@@ -1,0 +1,610 @@
+package com.anuj.obsidian.ui.viewmodel
+
+import android.widget.Toast
+import com.anuj.obsidian.ObsidianApplication
+import com.anuj.obsidian.ObsidianCrashLogger
+import com.anuj.obsidian.data.model.AppSettings
+import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.data.model.ExtensionItem
+import com.anuj.obsidian.data.model.PlaybackLoadingType
+import com.anuj.obsidian.data.model.PlaybackSourceType
+import com.anuj.obsidian.data.model.SearchResultItem
+import com.anuj.obsidian.data.model.TrendingChart
+import com.anuj.obsidian.data.remote.MusicApiService
+import com.anuj.obsidian.data.remote.SpotiFlacModule
+import com.anuj.obsidian.data.repository.ObsidianRepository
+import com.anuj.obsidian.ui.PlayerState
+import com.anuj.obsidian.ui.controller.QueueController
+import com.anuj.obsidian.ui.controller.SearchPlaybackCoordinator
+import com.anuj.obsidian.ui.player.AudioPlayerManager
+import com.anuj.obsidian.util.NetworkReachabilityObserver
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
+
+internal class ViewModelSearchCoordinator(
+    private val viewModelScope: CoroutineScope,
+    private val repository: ObsidianRepository,
+    private val playerManager: AudioPlayerManager,
+    private val queueController: QueueController,
+    private val searchPlaybackCoordinator: SearchPlaybackCoordinator,
+    private val settingsFlow: StateFlow<AppSettings>,
+    private val tracksFlow: StateFlow<List<DownloadedTrack>>,
+    private val allExtensionsFlow: StateFlow<List<ExtensionItem>>,
+    private val playerStateFlow: MutableStateFlow<PlayerState>,
+    private val currentPositionSecondsFlow: MutableStateFlow<Float>,
+    private val currentTrackLyricsFlow: MutableStateFlow<String>,
+    private val isFetchingLyricsFlow: MutableStateFlow<Boolean>,
+    private val urlOrSearchQueryFlow: MutableStateFlow<String>,
+    private val isSearchingFlow: MutableStateFlow<Boolean>,
+    private val searchResultsFlow: MutableStateFlow<List<SearchResultItem>>,
+    private val onlineSearchSuggestionsFlow: MutableStateFlow<List<String>>,
+    private val trendingChartsFlow: MutableStateFlow<List<TrendingChart>>,
+    private val selectedChartIdFlow: MutableStateFlow<String>,
+    private val isChartsLoadingFlow: MutableStateFlow<Boolean>,
+    private val trendingInIndiaFlow: MutableStateFlow<List<SearchResultItem>>,
+    private val featuredThisWeekFlow: MutableStateFlow<List<SearchResultItem>>,
+    private val recentOnlinePlayedTracksFlow: MutableStateFlow<List<DownloadedTrack>>,
+    private val playbackErrorMessageFlow: MutableStateFlow<String?>,
+    private val latestUiPlaybackEpoch: AtomicLong,
+    private val findDownloadedTrack: (SearchResultItem) -> DownloadedTrack?,
+    private val playTrack: (DownloadedTrack) -> Unit,
+    private val showFullPlayer: (Boolean) -> Unit,
+    private val loadLyricsForTrack: (DownloadedTrack) -> Unit,
+    private val syncPlayerState: () -> Unit,
+    private val showToast: (String, Int) -> Unit
+) {
+    private var defaultOnlineSuggestions: List<String> = emptyList()
+    private var searchDebounceJob: Job? = null
+    private var suggestionDebounceJob: Job? = null
+    private var currentSearchJob: Job? = null
+    private var chartLoadJob: Job? = null
+    private val searchRequestSeq = AtomicLong(0L)
+    private val chartRequestSeq = AtomicLong(0L)
+
+    fun setDefaultOnlineSuggestions(suggestions: List<String>) {
+        defaultOnlineSuggestions = suggestions
+    }
+
+    fun onQueryChanged(query: String) {
+        urlOrSearchQueryFlow.value = query
+        searchDebounceJob?.cancel()
+        suggestionDebounceJob?.cancel()
+
+        val trimmed = query.trim()
+        if (trimmed.length >= 2) {
+            val isOfflineOrNoNet = settingsFlow.value.offlineMode ||
+                !NetworkReachabilityObserver.isNetworkAvailable
+
+            // Keep typing 60/120fps on main thread: move library suggestion scan off Main onto Default
+            suggestionDebounceJob = viewModelScope.launch {
+                delay(60L)
+                val localMatches = withContext(Dispatchers.Default) {
+                    tracksFlow.value
+                        .asSequence()
+                        .filter { it.title.contains(trimmed, ignoreCase = true) || it.artist.contains(trimmed, ignoreCase = true) }
+                        .map { "${it.artist} - ${it.title}" }
+                        .distinct()
+                        .take(4)
+                        .toList()
+                }
+                if (urlOrSearchQueryFlow.value.trim() != trimmed) return@launch
+                if (localMatches.isNotEmpty()) {
+                    onlineSearchSuggestionsFlow.value = localMatches
+                }
+                if (isOfflineOrNoNet) return@launch
+
+                delay(180L)
+                if (urlOrSearchQueryFlow.value.trim() != trimmed) return@launch
+                val remoteSuggestions = withContext(Dispatchers.IO) {
+                    com.anuj.obsidian.util.runCatchingCancellable { MusicApiService.fetchLiveSearchSuggestions(trimmed) }.getOrDefault(emptyList())
+                }
+                if (urlOrSearchQueryFlow.value.trim() == trimmed) {
+                    onlineSearchSuggestionsFlow.value = (localMatches + remoteSuggestions).distinct().take(8)
+                }
+            }
+
+            if (!isOfflineOrNoNet) {
+                isSearchingFlow.value = true
+                searchDebounceJob = viewModelScope.launch {
+                    delay(380L)
+                    if (urlOrSearchQueryFlow.value.trim() == trimmed) {
+                        performSearchOrExtract(saveHistory = false)
+                    }
+                }
+            } else {
+                currentSearchJob?.cancel()
+                isSearchingFlow.value = false
+            }
+        } else if (trimmed.isEmpty()) {
+            currentSearchJob?.cancel()
+            isSearchingFlow.value = false
+            searchResultsFlow.value = emptyList()
+            onlineSearchSuggestionsFlow.value = defaultOnlineSuggestions
+        } else {
+            currentSearchJob?.cancel()
+            isSearchingFlow.value = false
+            onlineSearchSuggestionsFlow.value = defaultOnlineSuggestions.filter {
+                it.contains(trimmed, ignoreCase = true)
+            }.ifEmpty { defaultOnlineSuggestions }
+        }
+    }
+
+    fun clearSearch() {
+        searchRequestSeq.incrementAndGet()
+        searchDebounceJob?.cancel()
+        suggestionDebounceJob?.cancel()
+        currentSearchJob?.cancel()
+        isSearchingFlow.value = false
+        urlOrSearchQueryFlow.value = ""
+        searchResultsFlow.value = emptyList()
+        onlineSearchSuggestionsFlow.value = defaultOnlineSuggestions
+    }
+
+    fun performSearchOrExtract(saveHistory: Boolean = true) {
+        val query = urlOrSearchQueryFlow.value.trim()
+        if (query.isBlank()) {
+            isSearchingFlow.value = false
+            searchResultsFlow.value = emptyList()
+            return
+        }
+
+        searchDebounceJob?.cancel()
+        currentSearchJob?.cancel()
+        val requestSeq = searchRequestSeq.incrementAndGet()
+        if (settingsFlow.value.offlineMode || !NetworkReachabilityObserver.isNetworkAvailable) {
+            isSearchingFlow.value = false
+            if (saveHistory) {
+                showToast("Offline mode active — connect to search online", Toast.LENGTH_SHORT)
+            }
+            return
+        }
+        currentSearchJob = ObsidianApplication.applicationScope.launch(Dispatchers.Main) {
+            isSearchingFlow.value = true
+            if (saveHistory) {
+                onlineSearchSuggestionsFlow.value = emptyList()
+            }
+            try {
+                if (saveHistory) {
+                    repository.addSearchHistory(query)
+                }
+                val availableResults = withContext(Dispatchers.IO) {
+                    val isDirectLink = query.startsWith("http://", ignoreCase = true) ||
+                        query.startsWith("https://", ignoreCase = true) ||
+                        query.startsWith("spotify:", ignoreCase = true) ||
+                        query.startsWith("deezer:", ignoreCase = true)
+                    val results = if (isDirectLink) {
+                        SpotiFlacModule.extractLink(query).ifEmpty {
+                            MusicApiService.resolveSpotifyAlbumOrPlaylistTracks(query)
+                        }
+                    } else {
+                        val primary = SpotiFlacModule.searchLossless(query)
+                        if (primary.isNotEmpty()) primary else MusicApiService.searchTracks(query)
+                    }
+                    val enabledIds = MusicApiService.getEnabledExtensionIds()
+                    val normalized = MusicApiService.normalizeItemsPlayability(results, enabledIds)
+                    registerPlayableStreams(normalized)
+                    normalized
+                }
+                if (searchRequestSeq.get() != requestSeq || urlOrSearchQueryFlow.value.trim() != query) {
+                    return@launch
+                }
+                searchResultsFlow.value = availableResults
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (e is VirtualMachineError || e is LinkageError) throw e
+                ObsidianCrashLogger.logException(e, "ObsidianViewModel.performSearchOrExtract")
+            } finally {
+                if (searchRequestSeq.get() == requestSeq && urlOrSearchQueryFlow.value.trim() == query) {
+                    isSearchingFlow.value = false
+                }
+            }
+        }
+    }
+
+    fun registerPlayableStreams(items: List<SearchResultItem>): List<DownloadedTrack> {
+        val converted = mutableListOf<DownloadedTrack>()
+        items.forEach { item ->
+            val primaryUrl = item.streamUrl
+                .split(",")
+                .map { it.trim() }
+                .firstOrNull { it.isNotBlank() && MusicApiService.isSafeFullLengthUrl(it) }
+                ?: ""
+            if (primaryUrl.isNotBlank()) {
+                searchPlaybackCoordinator.prewarmStreamUrl(item, primaryUrl)
+                val track = searchPlaybackCoordinator.convertSearchResultToTrack(item, primaryUrl)
+                playerManager.registerDirectStreamUrl(track, primaryUrl)
+                converted.add(track)
+            }
+        }
+        return converted
+    }
+
+    fun selectChart(chartId: String) {
+        selectedChartIdFlow.value = chartId
+        // Instant fast-path if chart is already populated in memory
+        val existingTracks = trendingChartsFlow.value.firstOrNull { it.id == chartId }?.tracks.orEmpty()
+        if (existingTracks.isNotEmpty()) {
+            isChartsLoadingFlow.value = false
+            return
+        }
+        if (settingsFlow.value.offlineMode || !NetworkReachabilityObserver.isNetworkAvailable) {
+            isChartsLoadingFlow.value = false
+            return
+        }
+        chartLoadJob?.cancel()
+        val chartReqSeq = chartRequestSeq.incrementAndGet()
+        chartLoadJob = ObsidianApplication.applicationScope.launch(Dispatchers.Main) {
+            isChartsLoadingFlow.value = true
+            try {
+                val normalizedChartTracks = withContext(Dispatchers.IO) {
+                    val tracksForChart = com.anuj.obsidian.util.runCatchingCancellable {
+                        MusicApiService.fetchLiveTrendingChart(chartId, forceRefresh = false)
+                    }.getOrDefault(emptyList())
+                    val enabledIds = MusicApiService.getEnabledExtensionIds()
+                    val normalized = MusicApiService.normalizeItemsPlayability(tracksForChart, enabledIds)
+                    if (normalized.isNotEmpty()) {
+                        registerPlayableStreams(normalized)
+                    }
+                    normalized
+                }
+                if (chartRequestSeq.get() != chartReqSeq) {
+                    return@launch
+                }
+                if (normalizedChartTracks.isNotEmpty()) {
+                    if (chartId == "india_top_50" && trendingInIndiaFlow.value.isEmpty()) {
+                        trendingInIndiaFlow.value = normalizedChartTracks.take(16)
+                    }
+                    trendingChartsFlow.update { list ->
+                        list.map { if (it.id == chartId) it.copy(tracks = normalizedChartTracks) else it }
+                    }
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                android.util.Log.w("ObsidianViewModel", "loadTrendingChart failed: ${e.message}")
+            } finally {
+                if (chartRequestSeq.get() == chartReqSeq && selectedChartIdFlow.value == chartId) {
+                    isChartsLoadingFlow.value = false
+                }
+            }
+        }
+    }
+
+    fun playSearchResult(item: SearchResultItem, openFullPlayer: Boolean = false) {
+        val localMatch = findDownloadedTrack(item)?.takeIf { it.hasPlayableSource() }
+        if (localMatch != null) {
+            android.util.Log.i("ObsidianApi", "playSearchResult('${item.title}'): playing existing local file")
+            playTrack(localMatch)
+            if (openFullPlayer) {
+                showFullPlayer(true)
+            }
+            return
+        }
+
+        val extSnapshot = allExtensionsFlow.value
+        val enabledIds = if (extSnapshot.isEmpty()) {
+            setOf("jiosaavn", "soundcloud")
+        } else {
+            extSnapshot.filter { it.isEnabled && it.isInstalled }.map { it.id.lowercase() }.toSet()
+        }
+        val hasPlayableProvider = "jiosaavn" in enabledIds || "soundcloud" in enabledIds
+        if (item.isMetadataOnly && item.streamUrl.isBlank() && !hasPlayableProvider) {
+            android.util.Log.w("ObsidianApi", "playSearchResult('${item.title}'): blocked — streamUrl=EMPTY (metadata-only from ${item.provider})")
+            playerStateFlow.update { it.copy(isPlaying = false, loadingType = PlaybackLoadingType.NONE) }
+            playbackErrorMessageFlow.value = "No playable stream from this source"
+            showToast("No playable stream from this source", Toast.LENGTH_SHORT)
+            return
+        }
+
+        val requestEpoch = latestUiPlaybackEpoch.incrementAndGet()
+        val hasImmediateStream = item.hasPlayableStream()
+        if (hasImmediateStream) {
+            val previewTrack = searchPlaybackCoordinator.convertSearchResultToTrack(item, item.streamUrl)
+            currentPositionSecondsFlow.value = 0f
+            currentTrackLyricsFlow.value = ""
+            isFetchingLyricsFlow.value = false
+            playerStateFlow.update {
+                it.copy(
+                    currentTrack = previewTrack,
+                    durationSeconds = previewTrack.durationSeconds,
+                    isPlaying = true,
+                    loadingType = PlaybackLoadingType.NETWORK_BUFFERING
+                )
+            }
+            if (openFullPlayer) {
+                showFullPlayer(true)
+            }
+        } else {
+            playerStateFlow.update {
+                it.copy(loadingType = PlaybackLoadingType.NETWORK_BUFFERING)
+            }
+        }
+
+        ObsidianApplication.applicationScope.launch(Dispatchers.Main) {
+            val streamUrl = withContext(Dispatchers.IO) {
+                searchPlaybackCoordinator.resolveStreamUrl(item) ?: ""
+            }
+            if (latestUiPlaybackEpoch.get() != requestEpoch) {
+                android.util.Log.d("ObsidianApi", "playSearchResult('${item.title}'): ignoring stale callback (epoch=$requestEpoch vs current=${latestUiPlaybackEpoch.get()})")
+                return@launch
+            }
+            if (streamUrl.isBlank()) {
+                android.util.Log.w("ObsidianApi", "playSearchResult('${item.title}'): blocked after resolve — streamUrl=EMPTY")
+                if (!hasPlayableProvider) {
+                    searchResultsFlow.update { list ->
+                        list.map { if (it.id == item.id) it.copy(isMetadataOnly = true) else it }
+                    }
+                }
+                playerStateFlow.update { it.copy(isPlaying = false, loadingType = PlaybackLoadingType.NONE) }
+                playbackErrorMessageFlow.value = "No playable stream from this source"
+                showToast("No playable stream from this source", Toast.LENGTH_SHORT)
+                return@launch
+            }
+            android.util.Log.i("ObsidianApi", "playSearchResult('${item.title}'): streamUrl=SET, starting playback")
+            if (item.streamUrl.isBlank() || item.isMetadataOnly) {
+                searchResultsFlow.update { list ->
+                    list.map { if (it.id == item.id) it.copy(streamUrl = streamUrl, isMetadataOnly = false) else it }
+                }
+            }
+            val track = searchPlaybackCoordinator.convertSearchResultToTrack(item, streamUrl)
+            playerManager.registerDirectStreamUrl(track, streamUrl)
+            recentOnlinePlayedTracksFlow.update { current ->
+                (listOf(track) + current)
+                    .distinctBy { "${it.title.lowercase().trim()}::${it.artist.lowercase().trim()}" }
+                    .take(20)
+            }
+
+            if (!hasImmediateStream) {
+                currentPositionSecondsFlow.value = 0f
+                currentTrackLyricsFlow.value = ""
+                isFetchingLyricsFlow.value = false
+                playerStateFlow.update {
+                    it.copy(
+                        currentTrack = track,
+                        durationSeconds = track.durationSeconds,
+                        isPlaying = true,
+                        loadingType = PlaybackLoadingType.NETWORK_BUFFERING
+                    )
+                }
+                if (openFullPlayer) {
+                    showFullPlayer(true)
+                }
+            }
+
+            // Build full context from the list the user tapped
+            val sourceItems = when {
+                searchResultsFlow.value.isNotEmpty() && searchResultsFlow.value.any { it.id == item.id } -> searchResultsFlow.value
+                trendingInIndiaFlow.value.any { it.id == item.id } -> trendingInIndiaFlow.value
+                featuredThisWeekFlow.value.any { it.id == item.id } -> featuredThisWeekFlow.value
+                searchResultsFlow.value.isNotEmpty() -> searchResultsFlow.value
+                else -> trendingChartsFlow.value.find { it.id == selectedChartIdFlow.value }?.tracks ?: emptyList()
+            }
+            val contextList = sourceItems
+                .filter { res ->
+                    res.id == item.id ||
+                        res.hasPlayableStream() ||
+                        res.title.isNotBlank()
+                }
+                .map { res ->
+                    val primaryResUrl = if (res.id == item.id) {
+                        streamUrl
+                    } else {
+                        res.streamUrl.split(",").map { it.trim() }.firstOrNull { it.isNotBlank() && MusicApiService.isSafeFullLengthUrl(it) } ?: ""
+                    }
+                    val t = if (res.id == item.id) track else searchPlaybackCoordinator.convertSearchResultToTrack(res, primaryResUrl)
+                    if (primaryResUrl.isNotBlank()) {
+                        playerManager.registerDirectStreamUrl(t, primaryResUrl)
+                    }
+                    t
+                }
+                .ifEmpty { listOf(track) }
+
+            val finalContext = if (contextList.any { it.id == track.id }) contextList else listOf(track) + contextList
+
+            playerManager.playTrack(
+                track = track,
+                directStreamUrl = streamUrl,
+                contextTracks = finalContext,
+                sourceType = PlaybackSourceType.SEARCH,
+                sourceId = item.id
+            )
+            loadLyricsForTrack(track)
+            syncPlayerState()
+        }
+    }
+
+    fun addSearchResultToQueue(item: SearchResultItem) {
+        val extSnapshot = allExtensionsFlow.value
+        val enabledIds = if (extSnapshot.isEmpty()) setOf("jiosaavn", "soundcloud") else extSnapshot.filter { it.isEnabled && it.isInstalled }.map { it.id.lowercase() }.toSet()
+        val hasPlayableProvider = "jiosaavn" in enabledIds || "soundcloud" in enabledIds
+        if (item.isMetadataOnly && item.streamUrl.isBlank() && !hasPlayableProvider) {
+            showToast("No playable stream from this source", Toast.LENGTH_SHORT)
+            return
+        }
+        ObsidianApplication.applicationScope.launch(Dispatchers.Main) {
+            val streamUrl = withContext(Dispatchers.IO) {
+                searchPlaybackCoordinator.resolveStreamUrl(item)
+            }
+            if (streamUrl.isNullOrBlank()) {
+                showToast("No playable stream from this source", Toast.LENGTH_SHORT)
+                return@launch
+            }
+            val track = searchPlaybackCoordinator.convertSearchResultToTrack(item, streamUrl)
+            playerManager.registerDirectStreamUrl(track, streamUrl)
+            queueController.addToQueueEnd(track)
+            syncPlayerState()
+        }
+    }
+
+    fun queueAlbum(items: List<SearchResultItem>) {
+        val playableCandidates = items.filter {
+            it.hasPlayableStream() || it.title.isNotBlank()
+        }
+        if (playableCandidates.isEmpty()) return
+        ObsidianApplication.applicationScope.launch(Dispatchers.Main) {
+            var addedCount = 0
+            for (item in playableCandidates) {
+                val streamUrl = withContext(Dispatchers.IO) {
+                    searchPlaybackCoordinator.resolveStreamUrl(item)
+                }
+                if (!streamUrl.isNullOrBlank()) {
+                    val track = searchPlaybackCoordinator.convertSearchResultToTrack(item, streamUrl)
+                    playerManager.registerDirectStreamUrl(track, streamUrl)
+                    queueController.addToQueueEnd(track)
+                    addedCount++
+                }
+            }
+            if (addedCount > 0) {
+                syncPlayerState()
+                showToast("Added $addedCount tracks to queue", Toast.LENGTH_SHORT)
+            } else {
+                showToast("No playable streams found in collection", Toast.LENGTH_SHORT)
+            }
+        }
+    }
+
+    fun playWholePlaylist(items: List<SearchResultItem>, shuffle: Boolean = false) {
+        if (items.isEmpty()) return
+        val playableItems = items.filter {
+            it.hasPlayableStream() || it.title.isNotBlank()
+        }
+        if (playableItems.isEmpty()) {
+            playerStateFlow.update { it.copy(isPlaying = false, loadingType = PlaybackLoadingType.NONE) }
+            playbackErrorMessageFlow.value = "No playable tracks found in playlist"
+            return
+        }
+
+        val candidates = if (shuffle) playableItems.shuffled() else playableItems
+        val requestEpoch = latestUiPlaybackEpoch.incrementAndGet()
+        playerStateFlow.update { it.copy(loadingType = PlaybackLoadingType.NETWORK_BUFFERING) }
+
+        ObsidianApplication.applicationScope.launch(Dispatchers.Main) {
+            var firstPlayableIdx = -1
+            var firstTrack: DownloadedTrack? = null
+            var firstStream = ""
+
+            withContext(Dispatchers.IO) {
+                for ((idx, item) in candidates.withIndex()) {
+                    if (latestUiPlaybackEpoch.get() != requestEpoch) break
+                    val primaryUrl = item.streamUrl.split(",")
+                        .map { it.trim() }
+                        .firstOrNull { it.isNotBlank() && MusicApiService.isSafeFullLengthUrl(it) }
+                        ?: com.anuj.obsidian.util.runCatchingCancellable { searchPlaybackCoordinator.resolveStreamUrl(item) }.getOrNull().orEmpty()
+                    if (primaryUrl.isNotBlank()) {
+                        val resolvedTrack = searchPlaybackCoordinator.convertSearchResultToTrack(item, primaryUrl)
+                        playerManager.registerDirectStreamUrl(resolvedTrack, primaryUrl)
+                        firstTrack = resolvedTrack
+                        firstStream = primaryUrl
+                        firstPlayableIdx = idx
+                        break
+                    }
+                }
+            }
+
+            if (latestUiPlaybackEpoch.get() != requestEpoch) {
+                return@launch
+            }
+
+            val starter = firstTrack
+            if (starter == null || firstStream.isBlank()) {
+                playerStateFlow.update { it.copy(isPlaying = false, loadingType = PlaybackLoadingType.NONE) }
+                playbackErrorMessageFlow.value = "No verified stream found for these tracks"
+                showToast("No verified stream found for these tracks", Toast.LENGTH_SHORT)
+                return@launch
+            }
+
+            val remainingTracks = candidates.drop(firstPlayableIdx + 1).map { res ->
+                val direct = res.streamUrl.split(",")
+                    .map { it.trim() }
+                    .firstOrNull { it.isNotBlank() && MusicApiService.isSafeFullLengthUrl(it) }
+                    ?: ""
+                val track = searchPlaybackCoordinator.convertSearchResultToTrack(res, direct)
+                if (direct.isNotBlank()) {
+                    playerManager.registerDirectStreamUrl(track, direct)
+                }
+                track
+            }
+            val fullContext = listOf(starter) + remainingTracks
+
+            showFullPlayer(true)
+            playerManager.playTrack(
+                track = starter,
+                directStreamUrl = firstStream,
+                contextTracks = fullContext,
+                sourceType = PlaybackSourceType.SEARCH,
+                sourceId = "playlist_${System.currentTimeMillis()}"
+            )
+            queueController.clearExplicitQueue()
+            remainingTracks.forEach { queueController.addToQueueEnd(it) }
+            syncPlayerState()
+            showToast("Playing playlist (${fullContext.size} tracks)", Toast.LENGTH_SHORT)
+        }
+    }
+
+    fun importAndPlayPlaylistUrl(url: String, shuffle: Boolean = false) {
+        val clean = url.trim()
+        if (clean.isBlank()) return
+        searchDebounceJob?.cancel()
+        currentSearchJob?.cancel()
+        val requestSeq = searchRequestSeq.incrementAndGet()
+        isSearchingFlow.value = true
+        urlOrSearchQueryFlow.value = clean
+        currentSearchJob = ObsidianApplication.applicationScope.launch(Dispatchers.Main) {
+            try {
+                val results = withContext(Dispatchers.IO) {
+                    SpotiFlacModule.extractLink(clean).ifEmpty {
+                        MusicApiService.resolveSpotifyAlbumOrPlaylistTracks(clean)
+                    }
+                }
+                if (searchRequestSeq.get() != requestSeq) {
+                    return@launch
+                }
+                val enabledIds = MusicApiService.getEnabledExtensionIds()
+                val normalized = MusicApiService.normalizeItemsPlayability(results, enabledIds)
+                searchResultsFlow.value = normalized
+                if (normalized.isNotEmpty()) {
+                    playWholePlaylist(normalized, shuffle = shuffle)
+                } else {
+                    playerStateFlow.update { it.copy(isPlaying = false, loadingType = PlaybackLoadingType.NONE) }
+                    playbackErrorMessageFlow.value = "Could not extract tracks from link"
+                    showToast("Could not extract tracks from link", Toast.LENGTH_LONG)
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                ObsidianCrashLogger.logException(e, "importAndPlayPlaylistUrl")
+                showToast("Error loading playlist: ${e.message}", Toast.LENGTH_SHORT)
+            } finally {
+                if (searchRequestSeq.get() == requestSeq) {
+                    isSearchingFlow.value = false
+                }
+            }
+        }
+    }
+
+    fun startArtistRadio(artistName: String, seedTitle: String = "") {
+        ObsidianApplication.applicationScope.launch(Dispatchers.Main) {
+            val query = "$artistName $seedTitle".trim()
+            val rawResults = withContext(Dispatchers.IO) {
+                com.anuj.obsidian.util.runCatchingCancellable { MusicApiService.searchTracks(query) }.getOrDefault(emptyList())
+            }
+            val directPlayable = rawResults.filter {
+                it.streamUrl.isNotBlank() && MusicApiService.isSafeFullLengthUrl(it.streamUrl)
+            }
+            val results = directPlayable.ifEmpty { rawResults.filter { !it.isMetadataOnly } }
+            val firstResult = results.firstOrNull()
+            if (firstResult != null) {
+                playSearchResult(firstResult, openFullPlayer = true)
+                results.drop(1).take(15).forEach { addSearchResultToQueue(it) }
+            }
+        }
+    }
+}

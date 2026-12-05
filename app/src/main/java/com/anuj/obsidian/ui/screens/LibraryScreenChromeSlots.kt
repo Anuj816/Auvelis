@@ -1,0 +1,607 @@
+package com.anuj.obsidian.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.ObsidianMotion
+import com.anuj.obsidian.ui.animation.pressSpring
+import com.anuj.obsidian.ui.animation.safePerform
+import com.anuj.obsidian.ui.theme.AppThemePalette
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+private val LibraryCategoryChipShape = RoundedCornerShape(22.dp)
+
+enum class LibraryCategory(val label: String) {
+    SONGS("Tracks"),
+    ALBUMS("Albums"),
+    ARTISTS("Artists"),
+    GENRES("Genres"),
+    PLAYLISTS("Playlists"),
+    FOLDERS("Folders"),
+    ANALYTICS("Analytics")
+}
+
+enum class SortMode(val label: String) {
+    DATE_ADDED("Date Added"),
+    TITLE("Title"),
+    ARTIST("Artist"),
+    ALBUM("Album"),
+    DURATION("Duration")
+}
+
+@Composable
+internal fun LibraryCategoryStripSlot(
+    viewModel: ObsidianViewModel,
+    selectedCategory: LibraryCategory,
+    totalTracksCount: Int,
+    detectedFoldersCount: Int,
+    isReducedMotion: Boolean,
+    appColors: AppThemePalette,
+    onSelectCategory: (LibraryCategory) -> Unit
+) {
+    val albumsCount by remember(viewModel) {
+        viewModel.libraryAlbums.map { it.size }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.libraryAlbums.value.size)
+    val artistsCount by remember(viewModel) {
+        viewModel.libraryArtists.map { it.size }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.libraryArtists.value.size)
+    val genresCount by remember(viewModel) {
+        viewModel.libraryGenres.map { it.size }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.libraryGenres.value.size)
+    val playlistsCount by remember(viewModel) {
+        viewModel.playlists.map { it.size }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.playlists.value.size)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 14.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        LibraryCategory.entries.forEach { cat ->
+            val count = when (cat) {
+                LibraryCategory.SONGS -> totalTracksCount
+                LibraryCategory.ALBUMS -> albumsCount
+                LibraryCategory.ARTISTS -> artistsCount
+                LibraryCategory.GENRES -> genresCount
+                LibraryCategory.PLAYLISTS -> playlistsCount
+                LibraryCategory.FOLDERS -> detectedFoldersCount
+                LibraryCategory.ANALYTICS -> 0
+            }
+            val isSelected = selectedCategory == cat
+            val label = if (cat == LibraryCategory.ANALYTICS) cat.label else "${cat.label} ($count)"
+
+            val selectedBg = appColors.primary
+            val activeFillAlphaState = animateFloatAsState(
+                targetValue = if (isSelected) 1f else 0f,
+                animationSpec = if (isReducedMotion) {
+                    ObsidianMotion.Micro.QuickFadeTween
+                } else {
+                    MotionSpec.SpringMicro
+                },
+                label = "lib_cat_alpha_${cat.name}"
+            )
+            Surface(
+                onClick = { onSelectCategory(cat) },
+                shape = LibraryCategoryChipShape,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(
+                    1.dp,
+                    if (isSelected) appColors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                ),
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .pressSpring(scaleDown = 0.94f, shape = LibraryCategoryChipShape)
+                    .drawBehind {
+                        val a = activeFillAlphaState.value
+                        if (a > 0.005f) {
+                            drawRect(selectedBg.copy(alpha = a))
+                        }
+                    }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = label,
+                        color = if (isSelected) appColors.onPrimary else appColors.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LibrarySummaryTextSlot(
+    viewModel: ObsidianViewModel,
+    selectedCategory: LibraryCategory,
+    filteredSize: Int,
+    currentSortLabel: String,
+    detectedFoldersCount: Int,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val summaryText = when (selectedCategory) {
+        LibraryCategory.SONGS -> "$filteredSize tracks • $currentSortLabel"
+        LibraryCategory.ALBUMS -> {
+            val count by remember(viewModel) {
+                viewModel.libraryAlbums.map { it.size }.distinctUntilChanged()
+            }.collectAsStateWithLifecycle(initialValue = viewModel.libraryAlbums.value.size)
+            "Albums • $count"
+        }
+        LibraryCategory.ARTISTS -> {
+            val count by remember(viewModel) {
+                viewModel.libraryArtists.map { it.size }.distinctUntilChanged()
+            }.collectAsStateWithLifecycle(initialValue = viewModel.libraryArtists.value.size)
+            "Artists • $count"
+        }
+        LibraryCategory.GENRES -> {
+            val count by remember(viewModel) {
+                viewModel.libraryGenres.map { it.size }.distinctUntilChanged()
+            }.collectAsStateWithLifecycle(initialValue = viewModel.libraryGenres.value.size)
+            "Genres • $count"
+        }
+        LibraryCategory.PLAYLISTS -> {
+            val count by remember(viewModel) {
+                viewModel.playlists.map { it.size }.distinctUntilChanged()
+            }.collectAsStateWithLifecycle(initialValue = viewModel.playlists.value.size)
+            "Playlists • $count"
+        }
+        LibraryCategory.FOLDERS -> "Folders • $detectedFoldersCount"
+        LibraryCategory.ANALYTICS -> "Library Analytics"
+    }
+    Text(
+        text = summaryText,
+        color = color,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+    )
+}
+
+@Composable
+internal fun LibraryStatusAndSortBarSlot(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette,
+    haptic: HapticFeedback,
+    selectedCategory: LibraryCategory,
+    isSelectionMode: Boolean,
+    filtered: List<DownloadedTrack>,
+    selectedKeysProvider: () -> Set<String>,
+    onUpdateSelectedKeys: (Set<String>) -> Unit,
+    onExitSelectionMode: () -> Unit,
+    onEnterSelectionMode: () -> Unit,
+    overlayState: LibraryControlsOverlayState,
+    activeFilterCount: Int,
+    chevronRotationState: State<Float>,
+    currentSortMode: SortMode,
+    isDescending: Boolean,
+    detectedFoldersCount: Int,
+    songListState: LazyListState,
+    playingIndexInList: Int,
+    onJumpToPlaying: (Int) -> Unit,
+    isSearchActive: Boolean,
+    searchFilter: String,
+    onToggleSearch: () -> Unit,
+    showSortMenu: Boolean,
+    onShowSortMenuChanged: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 2.dp)
+            .testTag("library_status_sort_row"),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (selectedCategory == LibraryCategory.SONGS && isSelectionMode) {
+            LibrarySelectionStatusActions(
+                filtered = filtered,
+                selectedKeysProvider = selectedKeysProvider,
+                appColors = appColors,
+                onUpdateSelectedKeys = onUpdateSelectedKeys,
+                onExitSelection = onExitSelectionMode
+            )
+        } else {
+            // Anchored Collapsible Tools & Filters Trigger Pill
+            Surface(
+                onClick = {
+                    haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                    overlayState.toggle()
+                },
+                shape = RoundedCornerShape(14.dp),
+                color = if (overlayState.isExpanded || activeFilterCount > 0) {
+                    appColors.primary.copy(alpha = 0.14f)
+                } else {
+                    appColors.surfaceCard.copy(alpha = 0.72f)
+                },
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (overlayState.isExpanded || activeFilterCount > 0) {
+                        appColors.primary.copy(alpha = 0.45f)
+                    } else {
+                        appColors.surfaceBorder.copy(alpha = 0.45f)
+                    }
+                ),
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .defaultMinSize(minHeight = 48.dp)
+                    .padding(vertical = 4.dp)
+                    .pressSpring(scaleDown = 0.96f, shape = RoundedCornerShape(14.dp))
+                    .testTag("library_header_collapse_toggle")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Tune,
+                        contentDescription = "Toggle Library Controls",
+                        tint = if (overlayState.isExpanded || activeFilterCount > 0) appColors.primary else appColors.textSecondary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    LibrarySummaryTextSlot(
+                        viewModel = viewModel,
+                        selectedCategory = selectedCategory,
+                        filteredSize = filtered.size,
+                        currentSortLabel = currentSortMode.label,
+                        detectedFoldersCount = detectedFoldersCount,
+                        color = if (overlayState.isExpanded) appColors.textPrimary else appColors.textSecondary,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (activeFilterCount > 0) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .graphicsLayer {
+                                    shape = CircleShape
+                                    clip = true
+                                }
+                                .background(appColors.primary)
+                        ) {
+                            Text(
+                                text = "$activeFilterCount",
+                                color = appColors.onPrimary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (overlayState.isExpanded) "Collapse Controls" else "Expand Controls",
+                        tint = if (overlayState.isExpanded || activeFilterCount > 0) appColors.primary else appColors.textSecondary,
+                        modifier = Modifier
+                            .size(17.dp)
+                            .graphicsLayer { rotationZ = chevronRotationState.value }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(4.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
+                if (selectedCategory == LibraryCategory.SONGS) {
+                    val songsHeaderOffset = if (!isSelectionMode && filtered.isNotEmpty()) 1 else 0
+                    LibraryJumpToPlayingButton(
+                        songListState = songListState,
+                        playingIndexInList = playingIndexInList,
+                        headerOffset = songsHeaderOffset,
+                        isSelectionMode = isSelectionMode,
+                        primaryColor = appColors.primary,
+                        onJump = { onJumpToPlaying(songsHeaderOffset) }
+                    )
+
+                    if (filtered.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                overlayState.collapse()
+                                onEnterSelectionMode()
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("library_multi_select_toggle")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Checklist,
+                                contentDescription = "Select Multiple Tracks",
+                                tint = appColors.textSecondary,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = {
+                            overlayState.collapse()
+                            onToggleSearch()
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("library_search_toggle")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search Tracks",
+                            tint = if (isSearchActive || searchFilter.isNotBlank()) appColors.primary else appColors.textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box {
+                            Surface(
+                                onClick = {
+                                    haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                    overlayState.collapse()
+                                    onShowSortMenuChanged(true)
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = appColors.surfaceElevated.copy(alpha = 0.72f),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("library_sort_menu_btn")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = currentSortMode.label,
+                                        color = appColors.textPrimary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+
+                            DropdownMenu(
+                                expanded = showSortMenu,
+                                onDismissRequest = { onShowSortMenuChanged(false) },
+                                modifier = Modifier.background(appColors.surfaceElevated)
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (isDescending) "Order: Descending (Z → A) • Switch to ASC" else "Order: Ascending (A → Z) • Switch to DESC",
+                                            color = appColors.primary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.5.sp
+                                        )
+                                    },
+                                    onClick = {
+                                        haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                        viewModel.setLibrarySortDescending(!isDescending)
+                                        onShowSortMenuChanged(false)
+                                    }
+                                )
+                                SortMode.entries.forEach { mode ->
+                                    val selectedMode = mode == currentSortMode
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = if (selectedMode) "✓ ${mode.label}" else mode.label,
+                                                color = if (selectedMode) appColors.primary else appColors.textPrimary,
+                                                fontWeight = if (selectedMode) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
+                                        onClick = {
+                                            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                            viewModel.setLibrarySortMode(mode.name)
+                                            onShowSortMenuChanged(false)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        // Dedicated 1-tap Ascending / Descending sort direction toggle
+                        Surface(
+                            onClick = {
+                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                overlayState.collapse()
+                                viewModel.setLibrarySortDescending(!isDescending)
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            color = appColors.primary.copy(alpha = 0.16f),
+                            border = BorderStroke(0.8.dp, appColors.primary.copy(alpha = 0.42f)),
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .testTag("library_sort_direction_btn")
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = if (isDescending) "↓ DESC" else "↑ ASC",
+                                    color = appColors.primary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LibraryExtractionBannerSlot(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette
+) {
+    val extractionStatus by viewModel.libraryExtractionStatus.collectAsStateWithLifecycle()
+    AnimatedVisibility(
+        visible = extractionStatus.isExtracting,
+        enter = MotionSpec.ExpandPanelEnter,
+        exit = MotionSpec.ExpandPanelExit
+    ) {
+        val targetProgress = if (extractionStatus.totalCount > 0) {
+            (extractionStatus.processedCount.toFloat() / extractionStatus.totalCount.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+        val smoothProgressState = animateFloatAsState(
+            targetValue = targetProgress,
+            animationSpec = MotionSpec.SpringProgress,
+            label = "library_extraction_progress"
+        )
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.35f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 4.dp)
+                .testTag("library_extraction_banner")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.GraphicEq,
+                            contentDescription = null,
+                            tint = appColors.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = extractionStatus.currentLabel.ifBlank { extractionStatus.phase },
+                            color = appColors.textPrimary,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    val countLabel = if (extractionStatus.totalCount > 0) {
+                        "${extractionStatus.processedCount}/${extractionStatus.totalCount}"
+                    } else {
+                        extractionStatus.phase
+                    }
+                    Text(
+                        text = countLabel,
+                        color = appColors.primary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                if (extractionStatus.totalCount > 0) {
+                    LinearProgressIndicator(
+                        progress = { smoothProgressState.value },
+                        color = appColors.primary,
+                        trackColor = appColors.primary.copy(alpha = 0.18f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .graphicsLayer {
+                                shape = CircleShape
+                                clip = true
+                            }
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        color = appColors.primary,
+                        trackColor = appColors.primary.copy(alpha = 0.18f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .graphicsLayer {
+                                shape = CircleShape
+                                clip = true
+                            }
+                    )
+                }
+            }
+        }
+    }
+}
