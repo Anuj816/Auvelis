@@ -1,0 +1,679 @@
+package com.anuj.obsidian.ui.screens
+
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.ObsidianMotion
+import com.anuj.obsidian.ui.animation.pressSpring
+import com.anuj.obsidian.ui.animation.safePerform
+import com.anuj.obsidian.ui.components.FastScrollSection
+import com.anuj.obsidian.ui.components.MadeByAnujFooter
+import com.anuj.obsidian.ui.components.MadeByAnujPill
+import com.anuj.obsidian.ui.components.ObsidianVerticalFastScroller
+import com.anuj.obsidian.ui.components.buildAlphabeticalSections
+import com.anuj.obsidian.ui.components.formatSecToTime
+import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.ObsidianTheme
+import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private val BatchDockShape = RoundedCornerShape(22.dp)
+private val ActionPillShape = RoundedCornerShape(16.dp)
+
+internal fun trackSelectionKey(track: DownloadedTrack): String =
+    if (track.id > 0L) "id:${track.id}" else "path:${track.localFilePath}:${track.title}"
+
+@Composable
+internal fun RowScope.LibrarySelectionStatusActions(
+    filtered: List<DownloadedTrack>,
+    selectedKeysProvider: () -> Set<String>,
+    appColors: AppThemePalette,
+    onUpdateSelectedKeys: (Set<String>) -> Unit,
+    onExitSelection: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val selectedKeys = selectedKeysProvider()
+    val allSelected = filtered.isNotEmpty() && selectedKeys.size >= filtered.size
+    Text(
+        text = "${selectedKeys.size} selected",
+        color = appColors.primary,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.weight(1f)
+    )
+    TextButton(
+        onClick = {
+            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+            onUpdateSelectedKeys(
+                if (allSelected) {
+                    emptySet()
+                } else {
+                    filtered.mapTo(LinkedHashSet(filtered.size)) { trackSelectionKey(it) }
+                }
+            )
+        },
+        modifier = Modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .testTag("library_select_all_btn")
+    ) {
+        Text(
+            text = if (allSelected) "Clear All" else "Select All",
+            color = appColors.primary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+    IconButton(
+        onClick = onExitSelection,
+        modifier = Modifier
+            .size(48.dp)
+            .testTag("library_exit_selection_btn")
+    ) {
+        Icon(
+            imageVector = Icons.Default.Close,
+            contentDescription = "Exit Selection Mode",
+            tint = appColors.textSecondary,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+internal fun LibrarySongsTab(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette,
+    filtered: List<DownloadedTrack>,
+    songListState: LazyListState,
+    currentSortMode: SortMode,
+    searchFilter: String,
+    quickFilter: String,
+    selectedFolderFilter: String?,
+    currentPlayingId: Long?,
+    currentPlayingPath: String?,
+    allowRgb565: Boolean,
+    isReducedMotion: Boolean,
+    isSelectionMode: Boolean,
+    selectedKeysProvider: () -> Set<String>,
+    onEnterSelectionWithKey: (String) -> Unit,
+    onToggleSelectedKey: (String) -> Unit,
+    onExitSelectionMode: () -> Unit,
+    onOpenTrackOptions: (DownloadedTrack) -> Unit,
+    onOpenPlaylistPicker: (List<DownloadedTrack>) -> Unit
+) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val isSongListScrolling = remember(songListState) {
+        derivedStateOf { songListState.isScrollInProgress }
+    }
+    val currentFilteredRef by rememberUpdatedState(filtered)
+    val currentSelectionMode by rememberUpdatedState(isSelectionMode)
+    val currentSelectedKeysProvider by rememberUpdatedState(selectedKeysProvider)
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Top
+    ) {
+        if (filtered.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = when {
+                            searchFilter.isNotBlank() -> "No matching tracks found."
+                            quickFilter == "FAVORITES" -> "No favorite tracks yet. Tap the heart on any song."
+                            quickFilter == "LOSSLESS" -> "No lossless/Hi-Res tracks in this view."
+                            quickFilter == "LYRICS" -> "No tracks with saved lyrics in this view."
+                            else -> "No tracks in library."
+                        },
+                        color = appColors.textSecondary,
+                        fontSize = 14.sp
+                    )
+                    if (quickFilter != "ALL" || searchFilter.isNotBlank() || selectedFolderFilter != null) {
+                        TextButton(
+                            onClick = {
+                                viewModel.setLibraryQuickFilter("ALL")
+                                viewModel.setLibrarySearchFilter("")
+                                viewModel.setLibraryFolderFilter(null)
+                            }
+                        ) {
+                            Text("Reset Filters", color = appColors.primary, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    MadeByAnujPill(
+                        compact = true,
+                        accentColor = appColors.primary
+                    )
+                }
+            }
+        } else {
+            val onSelectSong = remember(viewModel, onToggleSelectedKey) {
+                { selected: DownloadedTrack ->
+                    if (currentSelectionMode) {
+                        onToggleSelectedKey(trackSelectionKey(selected))
+                    } else {
+                        viewModel.playTrackFromList(selected, currentFilteredRef)
+                    }
+                }
+            }
+            val onLongPressSong = remember(onEnterSelectionWithKey, onToggleSelectedKey) {
+                { selected: DownloadedTrack ->
+                    haptic.safePerform(HapticFeedbackType.LongPress)
+                    val key = trackSelectionKey(selected)
+                    if (!currentSelectionMode) {
+                        onEnterSelectionWithKey(key)
+                    } else {
+                        onToggleSelectedKey(key)
+                    }
+                }
+            }
+            val onToggleSongFavorite = remember(viewModel) {
+                { selected: DownloadedTrack -> viewModel.toggleFavorite(selected) }
+            }
+            val onOpenSongOptions = remember(onOpenTrackOptions) {
+                { selected: DownloadedTrack -> onOpenTrackOptions(selected) }
+            }
+            val onSwipePlayNextSong = remember(viewModel, context) {
+                { selected: DownloadedTrack ->
+                    viewModel.playNext(selected)
+                    Toast.makeText(context, "Playing next: ${selected.title}", Toast.LENGTH_SHORT).show()
+                }
+            }
+            val onSwipeAddToQueueSong = remember(viewModel, context) {
+                { selected: DownloadedTrack ->
+                    viewModel.addToQueue(selected)
+                    Toast.makeText(context, "Added to queue: ${selected.title}", Toast.LENGTH_SHORT).show()
+                }
+            }
+
+            // Lazily resolve selected tracks ONLY when a batch action button is clicked — avoids O(N) list copy on every checkbox toggle
+            val resolveSelectedTracks = remember {
+                {
+                    val keys = currentSelectedKeysProvider()
+                    if (keys.isEmpty()) emptyList() else currentFilteredRef.filter { trackSelectionKey(it) in keys }
+                }
+            }
+
+            val isAlphaSort = currentSortMode == SortMode.TITLE ||
+                currentSortMode == SortMode.ARTIST ||
+                currentSortMode == SortMode.ALBUM
+            val headerOffset = if (!isSelectionMode && filtered.isNotEmpty()) 1 else 0
+
+            val syncFastScrollSections = remember(filtered, currentSortMode, isAlphaSort, headerOffset) {
+                if (!isAlphaSort || filtered.isEmpty() || filtered.size > 200) {
+                    emptyList()
+                } else {
+                    buildAlphabeticalSections(
+                        itemCount = filtered.size,
+                        headerOffset = headerOffset,
+                        labelAt = { idx ->
+                            val tr = filtered[idx]
+                            when (currentSortMode) {
+                                SortMode.ARTIST -> tr.artist
+                                SortMode.ALBUM -> tr.album
+                                else -> tr.title
+                            }
+                        }
+                    )
+                }
+            }
+            var asyncFastScrollSections by remember { mutableStateOf<List<FastScrollSection>>(emptyList()) }
+            LaunchedEffect(filtered, currentSortMode, isAlphaSort, headerOffset) {
+                if (!isAlphaSort || filtered.size <= 200) {
+                    if (asyncFastScrollSections.isNotEmpty()) {
+                        asyncFastScrollSections = emptyList()
+                    }
+                    return@LaunchedEffect
+                }
+                val snapshot = filtered
+                val sortMode = currentSortMode
+                val offset = headerOffset
+                asyncFastScrollSections = withContext(Dispatchers.Default) {
+                    buildAlphabeticalSections(
+                        itemCount = snapshot.size,
+                        headerOffset = offset,
+                        labelAt = { idx ->
+                            val tr = snapshot[idx]
+                            when (sortMode) {
+                                SortMode.ARTIST -> tr.artist
+                                SortMode.ALBUM -> tr.album
+                                else -> tr.title
+                            }
+                        }
+                    )
+                }
+            }
+            val fastScrollSections = if (filtered.size > 200) asyncFastScrollSections else syncFastScrollSections
+            val dateBubbleFormatter = remember {
+                java.text.SimpleDateFormat("MMM yyyy", java.util.Locale.getDefault())
+            }
+            val dateBubbleBuffer = remember { java.util.Date() }
+            val proportionalLabelProvider = remember(currentSortMode, dateBubbleFormatter, dateBubbleBuffer) {
+                { idx: Int ->
+                    val tr = currentFilteredRef.getOrNull(idx)
+                    when {
+                        tr == null -> "#${idx + 1}"
+                        currentSortMode == SortMode.DURATION -> formatSecToTime(tr.durationSeconds)
+                        currentSortMode == SortMode.DATE_ADDED && tr.dateAddedTimestamp > 0L -> {
+                            dateBubbleBuffer.time = tr.dateAddedTimestamp
+                            dateBubbleFormatter.format(dateBubbleBuffer)
+                        }
+                        else -> "#${idx + 1}"
+                    }
+                }
+            }
+
+            val isSongListScrollingProvider = remember(isSongListScrolling) {
+                { isSongListScrolling.value }
+            }
+            val songRowKeys = remember(filtered) {
+                val seen = HashMap<String, Int>(filtered.size.coerceAtLeast(16))
+                filtered.map { tr ->
+                    val base = if (tr.id > 0L) {
+                        "id_${tr.id}"
+                    } else {
+                        "p_${tr.localFilePath.ifBlank { "${tr.title}_${tr.artist}_${tr.durationSeconds}" }}"
+                    }
+                    val count = seen[base] ?: 0
+                    seen[base] = count + 1
+                    if (count == 0) base else "${base}_dup_$count"
+                }
+            }
+            val shouldTrimOffscreenSongArt = filtered.size > 100
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                LazyColumn(
+                    state = songListState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 14.dp,
+                        end = if (filtered.size >= 8) 24.dp else 14.dp,
+                        top = 6.dp,
+                        bottom = 6.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (!isSelectionMode && filtered.isNotEmpty()) {
+                        item(key = "library_editorial_play_shuffle_bar", contentType = "library_action_bar") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Button(
+                                    onClick = {
+                                        haptic.safePerform(HapticFeedbackType.LongPress)
+                                        viewModel.playTrackFromList(
+                                            track = currentFilteredRef.firstOrNull(),
+                                            list = currentFilteredRef,
+                                            forceShuffle = false
+                                        )
+                                    },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = appColors.primary,
+                                        contentColor = appColors.onPrimary
+                                    ),
+                                    shape = ActionPillShape,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .pressSpring(scaleDown = 0.96f, shape = ActionPillShape)
+                                        .testTag("library_play_all_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayArrow,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Play",
+                                        fontFamily = ObsidianTheme.displayFont,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+
+                                Surface(
+                                    onClick = {
+                                        haptic.safePerform(HapticFeedbackType.LongPress)
+                                        viewModel.playTrackFromList(
+                                            track = null,
+                                            list = currentFilteredRef,
+                                            forceShuffle = true
+                                        )
+                                    },
+                                    shape = ActionPillShape,
+                                    color = Color.Transparent,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .pressSpring(scaleDown = 0.96f, shape = ActionPillShape)
+                                        .obsidianMaterialSurface(
+                                            shape = ActionPillShape,
+                                            containerColor = appColors.surfaceCard,
+                                            elevated = true,
+                                            accentTint = appColors.primary,
+                                            accentBlend = 0.14f,
+                                            borderColor = appColors.primary.copy(alpha = 0.45f)
+                                        )
+                                        .testTag("library_shuffle_all_btn")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxSize(),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Shuffle,
+                                            contentDescription = null,
+                                            tint = appColors.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Shuffle",
+                                            color = appColors.primary,
+                                            fontFamily = ObsidianTheme.displayFont,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    itemsIndexed(
+                        items = filtered,
+                        key = { index, track ->
+                            songRowKeys.getOrElse(index) { trackSelectionKey(track) }
+                        },
+                        contentType = { _, _ -> "library_song_card" }
+                    ) { _, track ->
+                        val isPlaying = (currentPlayingId != null && currentPlayingId == track.id) ||
+                            (!currentPlayingPath.isNullOrBlank() && currentPlayingPath == track.localFilePath)
+                        val rowKey = remember(track.id, track.localFilePath, track.title) {
+                            trackSelectionKey(track)
+                        }
+                        val rowSelected by remember(rowKey, isSelectionMode, selectedKeysProvider) {
+                            derivedStateOf { isSelectionMode && rowKey in selectedKeysProvider() }
+                        }
+                        ObsidianSongCard(
+                            track = track,
+                            isPlaying = isPlaying,
+                            allowRgb565 = allowRgb565,
+                            isReducedMotion = isReducedMotion,
+                            inSelectionMode = isSelectionMode,
+                            isSelected = rowSelected,
+                            onSelectTrack = onSelectSong,
+                            onLongPressTrack = onLongPressSong,
+                            onToggleFavorite = onToggleSongFavorite,
+                            onOptionsClicked = onOpenSongOptions,
+                            onSwipePlayNext = onSwipePlayNextSong,
+                            onSwipeAddToQueue = onSwipeAddToQueueSong,
+                            isScrollingProvider = isSongListScrollingProvider,
+                            trimOffscreenMemory = shouldTrimOffscreenSongArt,
+                            modifier = if (isReducedMotion) {
+                                Modifier
+                            } else {
+                                Modifier.animateItem(
+                                    fadeInSpec = null,
+                                    fadeOutSpec = null,
+                                    placementSpec = com.anuj.obsidian.ui.animation.MotionSpec.SpringSmoothIntOffset
+                                )
+                            }
+                        )
+                    }
+
+                    item(key = "library_made_by_anuj_footer", contentType = "made_by_anuj_footer") {
+                        MadeByAnujFooter(
+                            title = "AUVELIS LIBRARY",
+                            subtitle = "${filtered.size} tracks · Offline Audiophile Engine",
+                            accentColor = appColors.primary,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
+                    }
+
+                    item(key = "library_songs_bottom_spacer", contentType = "bottom_spacer") {
+                        Spacer(modifier = Modifier.height(156.dp))
+                    }
+                }
+
+                ObsidianVerticalFastScroller(
+                    listState = songListState,
+                    itemCount = filtered.size,
+                    headerOffset = headerOffset,
+                    sections = fastScrollSections,
+                    proportionalLabelAt = proportionalLabelProvider,
+                    bottomClearance = if (isSelectionMode) 172.dp else 148.dp
+                )
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = isSelectionMode,
+                    enter = fadeIn(ObsidianMotion.PlayerFadeEnterSpring) +
+                        slideInVertically(animationSpec = MotionSpec.SpringExpressiveIntOffset) { it / 2 },
+                    exit = fadeOut(ObsidianMotion.PlayerFadeExitSpring) +
+                        slideOutVertically(animationSpec = MotionSpec.SpringSmoothIntOffset) { it / 2 },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                        .padding(bottom = 102.dp)
+                ) {
+                    val hasSelected by remember(selectedKeysProvider) {
+                        derivedStateOf { selectedKeysProvider().isNotEmpty() }
+                    }
+                    Surface(
+                        shape = BatchDockShape,
+                        color = Color.Transparent,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .obsidianMaterialSurface(
+                                shape = BatchDockShape,
+                                containerColor = appColors.surfaceElevated,
+                                elevated = true,
+                                borderColor = appColors.primary.copy(alpha = 0.35f)
+                            )
+                            .testTag("library_batch_action_dock")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            BatchActionDockItem(
+                                icon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                                label = "Play Next",
+                                enabled = hasSelected,
+                                accentColor = appColors.primary,
+                                onClick = {
+                                    haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                    val chosen = resolveSelectedTracks()
+                                    if (chosen.isNotEmpty()) {
+                                        viewModel.addTracksToNextQueue(chosen)
+                                        Toast.makeText(
+                                            context,
+                                            "Playing ${chosen.size} tracks next",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                    onExitSelectionMode()
+                                }
+                            )
+                            BatchActionDockItem(
+                                icon = Icons.AutoMirrored.Filled.QueueMusic,
+                                label = "Queue",
+                                enabled = hasSelected,
+                                accentColor = appColors.primary,
+                                onClick = {
+                                    haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                    val chosen = resolveSelectedTracks()
+                                    if (chosen.isNotEmpty()) {
+                                        viewModel.addTracksToQueue(chosen, playNext = false)
+                                        Toast.makeText(
+                                            context,
+                                            "Added ${chosen.size} tracks to queue",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                    onExitSelectionMode()
+                                }
+                            )
+                            BatchActionDockItem(
+                                icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                label = "Playlist",
+                                enabled = hasSelected,
+                                accentColor = appColors.primary,
+                                onClick = {
+                                    haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                    val chosen = resolveSelectedTracks()
+                                    if (chosen.isNotEmpty()) {
+                                        onOpenPlaylistPicker(chosen)
+                                    }
+                                }
+                            )
+                            BatchActionDockItem(
+                                icon = Icons.Default.Favorite,
+                                label = "Favorite",
+                                enabled = hasSelected,
+                                accentColor = appColors.primary,
+                                onClick = {
+                                    haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                    val chosen = resolveSelectedTracks()
+                                    if (chosen.isNotEmpty()) {
+                                        viewModel.setFavoriteBatch(chosen, isFavorite = true)
+                                    }
+                                    onExitSelectionMode()
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LibraryJumpToPlayingButton(
+    songListState: LazyListState,
+    playingIndexInList: Int,
+    headerOffset: Int = 0,
+    isSelectionMode: Boolean,
+    primaryColor: Color,
+    onJump: () -> Unit
+) {
+    val showJumpToPlaying by remember(songListState, playingIndexInList, headerOffset) {
+        derivedStateOf {
+            if (playingIndexInList < 0) {
+                false
+            } else {
+                val visible = songListState.layoutInfo.visibleItemsInfo
+                if (visible.isEmpty()) {
+                    false
+                } else {
+                    val targetLazyIndex = playingIndexInList + headerOffset
+                    val firstIdx = visible.first().index
+                    val lastIdx = visible.last().index
+                    targetLazyIndex < firstIdx || targetLazyIndex > lastIdx
+                }
+            }
+        }
+    }
+    AnimatedVisibility(
+        visible = !isSelectionMode && showJumpToPlaying,
+        enter = fadeIn(ObsidianMotion.PlayerFadeEnterSpring) + expandHorizontally(),
+        exit = fadeOut(ObsidianMotion.PlayerFadeExitSpring) + shrinkHorizontally()
+    ) {
+        IconButton(
+            onClick = onJump,
+            modifier = Modifier
+                .size(48.dp)
+                .testTag("library_jump_now_playing")
+        ) {
+            Icon(
+                imageVector = Icons.Default.GraphicEq,
+                contentDescription = "Jump to Now Playing",
+                tint = primaryColor,
+                modifier = Modifier.size(19.dp)
+            )
+        }
+    }
+}

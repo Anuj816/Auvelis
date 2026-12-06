@@ -1,0 +1,225 @@
+package com.anuj.obsidian
+
+import android.app.Activity
+import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.anuj.obsidian.ui.AppTab
+import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.animation.LocalNavAnimatedVisibilityScope
+import com.anuj.obsidian.ui.animation.LocalSharedTransitionScope
+import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.ObsidianMotion
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/**
+ * Dedicated Scoped [SharedTransitionLayout] for MiniPlayer <-> FullPlayer continuity.
+ * Kept completely separate from Scaffold/HorizontalPager/LazyColumns so scrolling lists
+ * incur zero LookaheadScope overhead while preserving 60/120Hz hero morph animations.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
+    viewModel: ObsidianViewModel,
+    context: Context,
+    coroutineScope: CoroutineScope,
+    density: Density,
+    playerTransition: Transition<Boolean>,
+    hasCurrentTrack: Boolean,
+    currentTab: AppTab,
+    isGlobalSearchVisible: Boolean,
+    isExpandedLayout: Boolean,
+    bottomNavHeightPx: Int,
+    unifiedReducedMotion: Boolean,
+    maxPx: Float,
+    dragCornerShapes: Array<RoundedCornerShape>,
+    miniDragOffsetState: MutableFloatState,
+    fullSheetDragOffsetState: MutableFloatState,
+    miniDragAnimatable: Animatable<Float, AnimationVector1D>,
+    fullSheetDragAnimatable: Animatable<Float, AnimationVector1D>,
+    predictiveBackProgress: Animatable<Float, AnimationVector1D>,
+    miniSnapJobProvider: () -> Job?,
+    onUpdateMiniSnapJob: (Job?) -> Unit,
+    fullSheetSnapJobProvider: () -> Job?,
+    onUpdateFullSheetSnapJob: (Job?) -> Unit
+) {
+    SharedTransitionLayout(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        val isReducedPlayerMotion = unifiedReducedMotion
+        val bottomNavOffsetDp = if (isExpandedLayout) {
+            12.dp
+        } else if (bottomNavHeightPx > 0) {
+            with(density) { bottomNavHeightPx.toDp() }
+        } else {
+            76.dp
+        }
+
+        // 1. Floating MiniPlayer Layer (aligned seamlessly above Bottom Navigation Bar)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = bottomNavOffsetDp),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            playerTransition.AnimatedVisibility(
+                visible = { isFull -> !isFull && hasCurrentTrack && currentTab != AppTab.PLAYER && !isGlobalSearchVisible },
+                enter = if (isReducedPlayerMotion) {
+                    fadeIn(animationSpec = MotionSpec.TweenQuick)
+                } else {
+                    ObsidianMotion.Player.MiniBarEnter
+                },
+                exit = if (isReducedPlayerMotion) {
+                    fadeOut(animationSpec = MotionSpec.TweenQuick)
+                } else {
+                    ObsidianMotion.Player.MiniBarExit
+                }
+            ) {
+                CompositionLocalProvider(
+                    LocalSharedTransitionScope provides this@SharedTransitionLayout,
+                    LocalNavAnimatedVisibilityScope provides this
+                ) {
+                    ObsidianMiniPlayerSlot(
+                        viewModel = viewModel,
+                        miniDragOffsetProvider = { miniDragOffsetState.floatValue },
+                        onVerticalDrag = { deltaY ->
+                            miniSnapJobProvider()?.cancel()
+                            onUpdateMiniSnapJob(null)
+                            val curY = miniDragOffsetState.floatValue
+                            val damping = if (curY + deltaY > 0f) 0.25f else 0.78f
+                            miniDragOffsetState.floatValue = (curY + deltaY * damping).coerceIn(-128f, 32f)
+                        },
+                        onVerticalDragEnd = { velocityY ->
+                            val curY = miniDragOffsetState.floatValue
+                            val shouldOpen = curY < -48f || velocityY < -440f
+                            miniSnapJobProvider()?.cancel()
+                            if (shouldOpen) {
+                                // Hold lifted placement coordinate so SharedTransitionLayout launches artwork/title
+                                // directly from the user's release height without snapping downward first.
+                                viewModel.showFullPlayer(true)
+                            } else {
+                                val job = coroutineScope.launch {
+                                    miniDragAnimatable.snapTo(curY)
+                                    miniDragAnimatable.animateTo(
+                                        targetValue = 0f,
+                                        initialVelocity = (velocityY * 0.35f).coerceIn(-1800f, 1800f),
+                                        animationSpec = MotionSpec.SheetDismissSpring
+                                    ) {
+                                        miniDragOffsetState.floatValue = value
+                                    }
+                                }
+                                onUpdateMiniSnapJob(job)
+                            }
+                        },
+                        onClosePlayer = {
+                            viewModel.stopPlayback()
+                            (context as? Activity)?.finishAndRemoveTask()
+                        }
+                    )
+                }
+            }
+        }
+
+        // 2. Full Screen Player Sheet with Shared Art/Title/Artist Hero Morph & Velocity-Aware Dismiss
+        playerTransition.AnimatedVisibility(
+            visible = { isFull -> isFull && hasCurrentTrack },
+            enter = if (isReducedPlayerMotion) {
+                fadeIn(animationSpec = MotionSpec.TweenQuick)
+            } else {
+                ObsidianMotion.Player.FullSheetEnter
+            },
+            exit = if (isReducedPlayerMotion) {
+                fadeOut(animationSpec = MotionSpec.TweenQuick)
+            } else {
+                ObsidianMotion.Player.FullSheetExit
+            }
+        ) {
+            CompositionLocalProvider(
+                LocalSharedTransitionScope provides this@SharedTransitionLayout,
+                LocalNavAnimatedVisibilityScope provides this
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val p = predictiveBackProgress.value.coerceIn(0f, 1f)
+                            if (p > 0.001f) {
+                                val s = 1f - 0.08f * p
+                                scaleX = s
+                                scaleY = s
+                                translationY = p * 56.dp.toPx()
+                                val shapeIdx = ((p * 28f) / 2f).toInt().coerceIn(0, dragCornerShapes.lastIndex)
+                                shape = dragCornerShapes[shapeIdx]
+                                clip = true
+                            }
+                        }
+                ) {
+                    ObsidianFullPlayerOverlaySlot(
+                        viewModel = viewModel,
+                        maxPx = maxPx,
+                        dragCornerShapes = dragCornerShapes,
+                        fullSheetDragOffsetProvider = { fullSheetDragOffsetState.floatValue },
+                        onVerticalDrag = { deltaY ->
+                            fullSheetSnapJobProvider()?.cancel()
+                            onUpdateFullSheetSnapJob(null)
+                            val curY = fullSheetDragOffsetState.floatValue
+                            val damping = if (curY + deltaY < 0f) 0.18f else 0.92f
+                            fullSheetDragOffsetState.floatValue = (curY + deltaY * damping).coerceIn(-48f, maxPx)
+                        },
+                        onVerticalDragEnd = { velocityY ->
+                            val curY = fullSheetDragOffsetState.floatValue
+                            val dismissThreshold = (maxPx * 0.18f).coerceAtMost(210f)
+                            val shouldDismiss = curY > dismissThreshold || velocityY > 450f
+                            fullSheetSnapJobProvider()?.cancel()
+                            if (shouldDismiss) {
+                                // Preserve dragged placement offset into collapse handoff; settled LaunchedEffect resets to 0f.
+                                viewModel.showFullPlayer(false)
+                            } else {
+                                val job = coroutineScope.launch {
+                                    fullSheetDragAnimatable.snapTo(curY)
+                                    fullSheetDragAnimatable.animateTo(
+                                        targetValue = 0f,
+                                        initialVelocity = (velocityY * 0.45f).coerceIn(-2400f, 2400f),
+                                        animationSpec = MotionSpec.SheetDismissSpring
+                                    ) {
+                                        fullSheetDragOffsetState.floatValue = value
+                                    }
+                                }
+                                onUpdateFullSheetSnapJob(job)
+                            }
+                        },
+                        onClosePlayer = {
+                            viewModel.stopPlayback()
+                            (context as? Activity)?.finishAndRemoveTask()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}

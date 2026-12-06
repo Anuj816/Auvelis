@@ -1,0 +1,8 @@
+{
+  "name": "Auvelis",
+  "description": "Auvelis Audio — Sound Without Compromise. Lossless audiophile music player with dual-deck Float32 DSP, USB DAC output, MilkDrop visualizers, Wrapped analytics, and hybrid playback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

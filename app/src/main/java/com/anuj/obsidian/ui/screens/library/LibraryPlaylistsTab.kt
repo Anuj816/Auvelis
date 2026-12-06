@@ -1,0 +1,1002 @@
+package com.anuj.obsidian.ui.screens
+
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anuj.obsidian.data.model.AlbumInfo
+import com.anuj.obsidian.data.model.ArtistInfo
+import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.data.model.Playlist
+import com.anuj.obsidian.data.repository.RuleField
+import com.anuj.obsidian.data.repository.RuleOp
+import com.anuj.obsidian.data.repository.SmartPlaylistEngine
+import com.anuj.obsidian.data.repository.SmartPlaylistRule
+import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.ObsidianMotion
+import com.anuj.obsidian.ui.components.DirectoryFolderBrowserSheet
+import com.anuj.obsidian.ui.components.LibraryIntegrityDoctorSheet
+import com.anuj.obsidian.ui.components.ObsidianRewindSheet
+import com.anuj.obsidian.ui.components.ObsidianVerticalFastScroller
+import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.ErrorRed
+import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
+import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.withContext
+
+private val SAFE_M3U_FILENAME_REGEX = Regex("[^a-zA-Z0-9._-]")
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LibraryModalsHost(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette,
+    showRewindSheet: Boolean,
+    onDismissRewind: () -> Unit,
+    showFolderTreeSheet: Boolean,
+    onDismissFolderTree: () -> Unit,
+    showLibraryDoctorSheet: Boolean,
+    onDismissLibraryDoctor: () -> Unit,
+    showCreatePlaylistDialog: Boolean,
+    onDismissCreatePlaylist: () -> Unit,
+    showImportPlaylistDialog: Boolean,
+    onDismissImportPlaylist: () -> Unit,
+    activeOptionsTrack: DownloadedTrack?,
+    onDismissOptionsTrack: () -> Unit,
+    onViewAlbumFromTrack: (AlbumInfo) -> Unit,
+    onViewArtistFromTrack: (ArtistInfo) -> Unit,
+    playlistPickerTracks: List<DownloadedTrack>,
+    onOpenPlaylistPicker: (List<DownloadedTrack>) -> Unit,
+    onDismissPlaylistPicker: () -> Unit,
+    isSelectionMode: Boolean,
+    onExitSelectionMode: () -> Unit
+) {
+    val context = LocalContext.current
+    if (showRewindSheet) {
+        val rewindTracks by viewModel.tracks.collectAsStateWithLifecycle()
+        ObsidianRewindSheet(
+            libraryTracks = rewindTracks,
+            onDismiss = onDismissRewind
+        )
+    }
+
+    if (showFolderTreeSheet) {
+        val folderSheetTracks by viewModel.tracks.collectAsStateWithLifecycle()
+        DirectoryFolderBrowserSheet(
+            libraryTracks = folderSheetTracks,
+            onPlayFolderQueue = { folderTracks, startIndex ->
+                val target = folderTracks.getOrNull(startIndex) ?: folderTracks.firstOrNull()
+                if (target != null) {
+                    viewModel.playTrackFromList(target, folderTracks)
+                }
+            },
+            onDismiss = onDismissFolderTree
+        )
+    }
+
+    if (showLibraryDoctorSheet) {
+        val doctorTracks by viewModel.tracks.collectAsStateWithLifecycle()
+        LibraryIntegrityDoctorSheet(
+            libraryTracks = doctorTracks,
+            onBatchHealTracks = { healedTracks, fetchLyrics ->
+                viewModel.batchHealTracksFromDoctor(healedTracks, fetchLyrics)
+            },
+            onExecuteDuplicatePurge = { plan ->
+                viewModel.executeDuplicatePurgePlan(plan)
+            },
+            onPlayTrack = { track ->
+                viewModel.playTrackFromList(track, doctorTracks)
+            },
+            onDismiss = onDismissLibraryDoctor
+        )
+    }
+
+    if (showCreatePlaylistDialog) {
+        var newPlaylistName by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = onDismissCreatePlaylist,
+            title = { Text("New Playlist", color = appColors.textPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = newPlaylistName,
+                    onValueChange = { newPlaylistName = it },
+                    label = { Text("Playlist Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (newPlaylistName.isNotBlank()) {
+                            viewModel.createPlaylist(newPlaylistName.trim())
+                            onDismissCreatePlaylist()
+                        }
+                    }
+                ) {
+                    Text("Create", color = appColors.primary, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissCreatePlaylist) {
+                    Text("Cancel", color = appColors.textSecondary)
+                }
+            },
+            containerColor = appColors.surfaceElevated
+        )
+    }
+
+    if (showImportPlaylistDialog) {
+        var playlistUrlInput by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = onDismissImportPlaylist,
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(22.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Play Whole Playlist", color = appColors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Paste any playlist URL to play the entire playlist seamlessly.",
+                        color = appColors.textSecondary,
+                        fontSize = 13.sp
+                    )
+                    OutlinedTextField(
+                        value = playlistUrlInput,
+                        onValueChange = { playlistUrlInput = it },
+                        placeholder = { Text("https://...", fontSize = 12.sp, color = appColors.textMuted) },
+                        singleLine = true,
+                        trailingIcon = {
+                            IconButton(
+                                onClick = {
+                                    val clip = runCatching {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        if (clipboard != null && clipboard.hasPrimaryClip()) {
+                                            val primary = clipboard.primaryClip
+                                            if (primary != null && primary.itemCount > 0) {
+                                                primary.getItemAt(0)?.coerceToText(context)?.toString()
+                                            } else null
+                                        } else null
+                                    }.getOrNull()
+                                    if (!clip.isNullOrBlank()) playlistUrlInput = clip.trim()
+                                }
+                            ) {
+                                Icon(Icons.Default.ContentPaste, contentDescription = "Paste", tint = appColors.primary, modifier = Modifier.size(18.dp))
+                            }
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = appColors.primary,
+                            unfocusedBorderColor = appColors.surfaceBorder,
+                            focusedTextColor = appColors.textPrimary,
+                            unfocusedTextColor = appColors.textPrimary,
+                            focusedContainerColor = appColors.surfaceCard,
+                            unfocusedContainerColor = appColors.surfaceCard
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            if (playlistUrlInput.isNotBlank()) {
+                                viewModel.importAndPlayPlaylistUrl(playlistUrlInput.trim(), shuffle = true)
+                                onDismissImportPlaylist()
+                            }
+                        },
+                        enabled = playlistUrlInput.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = appColors.surfaceCard,
+                            contentColor = appColors.primary
+                        )
+                    ) {
+                        Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Shuffle", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    Button(
+                        onClick = {
+                            if (playlistUrlInput.isNotBlank()) {
+                                viewModel.importAndPlayPlaylistUrl(playlistUrlInput.trim(), shuffle = false)
+                                onDismissImportPlaylist()
+                            }
+                        },
+                        enabled = playlistUrlInput.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = appColors.primary,
+                            contentColor = appColors.onPrimary
+                        )
+                    ) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Play All", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissImportPlaylist) {
+                    Text("Cancel", color = appColors.textSecondary)
+                }
+            },
+            containerColor = appColors.surfaceElevated,
+            shape = RoundedCornerShape(18.dp)
+        )
+    }
+
+    activeOptionsTrack?.let { track ->
+        ModalBottomSheet(
+            onDismissRequest = onDismissOptionsTrack,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = appColors.surfaceElevated
+        ) {
+            TrackOptionsSheetContent(
+                track = track,
+                onPlayNext = {
+                    viewModel.playNext(track)
+                    Toast.makeText(context, "Playing next", Toast.LENGTH_SHORT).show()
+                    onDismissOptionsTrack()
+                },
+                onAddToQueue = {
+                    viewModel.addToQueue(track)
+                    Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
+                    onDismissOptionsTrack()
+                },
+                onAddToPlaylist = {
+                    onDismissOptionsTrack()
+                    onOpenPlaylistPicker(listOf(track))
+                },
+                onStartRadio = {
+                    viewModel.playTrackRadio(track)
+                    Toast.makeText(context, "Starting ${track.title} Radio", Toast.LENGTH_SHORT).show()
+                    onDismissOptionsTrack()
+                },
+                onToggleFavorite = {
+                    viewModel.toggleFavorite(track)
+                    onDismissOptionsTrack()
+                },
+                onEditTags = {
+                    viewModel.openTagInspector(track)
+                    onDismissOptionsTrack()
+                },
+                onViewAlbum = {
+                    val albumTracks = viewModel.tracks.value.filter { it.album.equals(track.album, ignoreCase = true) }
+                    onViewAlbumFromTrack(
+                        AlbumInfo(
+                            title = track.album.ifBlank { "Unknown Album" },
+                            artist = track.artist,
+                            coverArtUrl = track.albumArtUrl,
+                            year = track.releaseDate.ifBlank { "2024" },
+                            tracks = albumTracks.ifEmpty { listOf(track) }
+                        )
+                    )
+                    onDismissOptionsTrack()
+                },
+                onViewArtist = {
+                    val artistTracks = viewModel.tracks.value.filter { it.artist.equals(track.artist, ignoreCase = true) }
+                    onViewArtistFromTrack(
+                        ArtistInfo(
+                            name = track.artist.ifBlank { "Unknown Artist" },
+                            albumCount = artistTracks.map { it.album }.distinct().size.coerceAtLeast(1),
+                            tracks = artistTracks.ifEmpty { listOf(track) }
+                        )
+                    )
+                    onDismissOptionsTrack()
+                },
+                onDeleteTrack = {
+                    viewModel.deleteTrack(track)
+                    Toast.makeText(context, "Track deleted", Toast.LENGTH_SHORT).show()
+                    onDismissOptionsTrack()
+                }
+            )
+        }
+    }
+
+    if (playlistPickerTracks.isNotEmpty()) {
+        val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+        val targetTracks = playlistPickerTracks
+        val firstTrack = targetTracks.first()
+        var inlineNewPlaylistName by remember(targetTracks) { mutableStateOf("") }
+        ModalBottomSheet(
+            onDismissRequest = onDismissPlaylistPicker,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = appColors.surfaceElevated
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = if (targetTracks.size == 1) "Add to Playlist" else "Add ${targetTracks.size} Tracks to Playlist",
+                    color = appColors.textPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = if (targetTracks.size == 1) {
+                        "${firstTrack.title} • ${firstTrack.artist}"
+                    } else {
+                        "Pick an existing playlist or create a new one"
+                    },
+                    color = appColors.textSecondary,
+                    fontSize = 12.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = inlineNewPlaylistName,
+                        onValueChange = { inlineNewPlaylistName = it },
+                        placeholder = { Text("New playlist name...", color = appColors.textMuted, fontSize = 13.sp) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            val clean = inlineNewPlaylistName.trim()
+                            if (clean.isNotBlank()) {
+                                viewModel.createPlaylistAndAddTracks(clean, targetTracks)
+                                onDismissPlaylistPicker()
+                                if (isSelectionMode) {
+                                    onExitSelectionMode()
+                                }
+                            }
+                        },
+                        enabled = inlineNewPlaylistName.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = appColors.primary,
+                            contentColor = appColors.onPrimary
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.defaultMinSize(minHeight = 52.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Create", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                if (playlists.isEmpty()) {
+                    Text(
+                        text = "No playlists yet. Type a name above to create your first one.",
+                        color = appColors.textMuted,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.Transparent,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .obsidianMaterialSurface(
+                                shape = RoundedCornerShape(16.dp),
+                                containerColor = appColors.surfaceCard
+                            )
+                    ) {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 260.dp),
+                            contentPadding = PaddingValues(vertical = 4.dp)
+                        ) {
+                            itemsIndexed(
+                                items = playlists,
+                                key = { _, pl -> "pl_${pl.id}" },
+                                contentType = { _, _ -> "playlist_picker_row" }
+                            ) { _, pl ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clickable {
+                                            val validIds = targetTracks.mapNotNull { it.id.takeIf { id -> id > 0L } }.distinct()
+                                            if (validIds.isNotEmpty()) {
+                                                viewModel.addTracksToPlaylist(pl.id, validIds)
+                                                val msg = if (validIds.size == 1) {
+                                                    "Added to \"${pl.name}\""
+                                                } else {
+                                                    "Added ${validIds.size} tracks to \"${pl.name}\""
+                                                }
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                            onDismissPlaylistPicker()
+                                            if (isSelectionMode) {
+                                                onExitSelectionMode()
+                                            }
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                                        contentDescription = null,
+                                        tint = appColors.primary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text(
+                                        text = pl.name,
+                                        color = appColors.textPrimary,
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = "Add",
+                                        tint = appColors.textSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun LibraryPlaylistsTab(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette,
+    isReducedMotion: Boolean,
+    selectedPlaylist: Playlist?,
+    onSelectPlaylist: (Playlist?) -> Unit,
+    onOpenCreatePlaylistDialog: () -> Unit,
+    onOpenImportPlaylistDialog: () -> Unit
+) {
+    val context = LocalContext.current
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val smartPlaylists by viewModel.smartPlaylists.collectAsStateWithLifecycle()
+    val hasSmartPlaylists = smartPlaylists.isNotEmpty()
+    val allLibraryTracks by remember(viewModel, hasSmartPlaylists) {
+        if (!hasSmartPlaylists) {
+            kotlinx.coroutines.flow.flowOf(emptyList())
+        } else {
+            viewModel.tracks
+        }
+    }.collectAsStateWithLifecycle(
+        initialValue = if (hasSmartPlaylists) viewModel.tracks.value else emptyList()
+    )
+    var showCreateSmartPlaylistDialog by remember { mutableStateOf(false) }
+    var playlistToExport by remember { mutableStateOf<Playlist?>(null) }
+
+    val m3uImportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val hint = uri.lastPathSegment?.substringAfterLast('/').orEmpty()
+            viewModel.importExternalPlaylistFromUri(
+                uri = uri,
+                playlistNameHint = hint,
+                onResult = { msg: String ->
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                }
+            )
+        }
+    }
+
+    val m3uExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("audio/x-mpegurl")
+    ) { uri ->
+        val pl = playlistToExport
+        if (uri != null && pl != null) {
+            viewModel.exportPlaylistToUri(
+                playlist = pl,
+                uri = uri,
+                asPls = false,
+                onResult = { msg: String ->
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                }
+            )
+        }
+        playlistToExport = null
+    }
+
+    if (showCreateSmartPlaylistDialog) {
+        var spName by remember { mutableStateOf("") }
+        var selectedPresetIdx by remember { mutableStateOf(0) }
+        val presets = remember {
+            listOf(
+                "Hi-Res Lossless (≥48 kHz)" to listOf(
+                    SmartPlaylistRule(RuleField.SAMPLE_RATE, RuleOp.GREATER_THAN, "48")
+                ),
+                "High Tempo Workout (≥122 BPM)" to listOf(
+                    SmartPlaylistRule(RuleField.BPM, RuleOp.GREATER_THAN, "122")
+                ),
+                "Loved Favorites" to listOf(
+                    SmartPlaylistRule(RuleField.FAVORITE, RuleOp.IS_TRUE, "true")
+                )
+            )
+        }
+        AlertDialog(
+            onDismissRequest = { showCreateSmartPlaylistDialog = false },
+            containerColor = appColors.surfaceElevated,
+            title = {
+                Text("Create Rule-Based Smart Playlist", color = appColors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = spName,
+                        onValueChange = { spName = it },
+                        label = { Text("Smart Playlist Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("Select Rule Template:", color = appColors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    presets.forEachIndexed { idx, presetPair ->
+                        val label = presetPair.first
+                        Surface(
+                            color = if (selectedPresetIdx == idx) appColors.primary.copy(alpha = 0.2f) else appColors.surfaceCard,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selectedPresetIdx = idx
+                                    if (spName.isBlank()) spName = label
+                                }
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (selectedPresetIdx == idx) appColors.primary else appColors.textPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.5.sp,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val chosen = presets.getOrElse(selectedPresetIdx) { presets[0] }
+                        viewModel.createSmartPlaylist(
+                            name = spName.ifBlank { chosen.first },
+                            description = chosen.first,
+                            matchAll = true,
+                            rules = chosen.second,
+                            sortBy = "RECENT"
+                        )
+                        showCreateSmartPlaylistDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = appColors.primary, contentColor = appColors.onPrimary)
+                ) {
+                    Text("Create", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreateSmartPlaylistDialog = false }) {
+                    Text("Cancel", color = appColors.textSecondary)
+                }
+            }
+        )
+    }
+
+    AnimatedContent(
+        targetState = selectedPlaylist,
+        transitionSpec = {
+            if (isReducedMotion) {
+                ObsidianMotion.Sheets.ReducedFadeIn
+                    .togetherWith(ObsidianMotion.Sheets.ReducedFadeOut)
+            } else if (targetState != null) {
+                (slideInHorizontally(MotionSpec.SpringSmoothIntOffset) { it / 5 } +
+                    fadeIn(ObsidianMotion.PlayerFadeEnterSpring)) togetherWith
+                    (slideOutHorizontally(MotionSpec.SpringSmoothIntOffset) { -it / 8 } +
+                        fadeOut(ObsidianMotion.PlayerFadeExitSpring))
+            } else {
+                (slideInHorizontally(MotionSpec.SpringSmoothIntOffset) { -it / 8 } +
+                    fadeIn(ObsidianMotion.PlayerFadeEnterSpring)) togetherWith
+                    (slideOutHorizontally(MotionSpec.SpringSmoothIntOffset) { it / 5 } +
+                        fadeOut(ObsidianMotion.PlayerFadeExitSpring))
+            }
+        },
+        label = "playlistDetailDrillDown"
+    ) { currentPlaylist ->
+        if (currentPlaylist != null) {
+            PlaylistDetailView(
+                playlist = currentPlaylist,
+                onBack = { onSelectPlaylist(null) },
+                viewModel = viewModel
+            )
+        } else {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp)
+                        .padding(top = 8.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = onOpenCreatePlaylistDialog,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = appColors.primary,
+                            contentColor = appColors.onPrimary
+                        )
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("New Playlist", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+
+                    Button(
+                        onClick = { showCreateSmartPlaylistDialog = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = appColors.surfaceElevated,
+                            contentColor = appColors.primary
+                        )
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("+ Smart Rules", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp)
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            m3uImportLauncher.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "audio/x-scpls", "text/plain", "*/*"))
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = appColors.surfaceCard,
+                            contentColor = appColors.textPrimary
+                        )
+                    ) {
+                        Text("Import .M3U / .PLS", fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
+                    }
+
+                    Button(
+                        onClick = onOpenImportPlaylistDialog,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = appColors.surfaceCard,
+                            contentColor = appColors.primary
+                        )
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Stream URL", fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
+                    }
+                }
+
+                val playlistListPrefetch = remember {
+                    LazyListPrefetchStrategy(nestedPrefetchItemCount = 2)
+                }
+                val playlistListState = rememberLazyListState(prefetchStrategy = playlistListPrefetch)
+                LaunchedEffect(playlistListState) {
+                    snapshotFlow { playlistListState.isScrollInProgress }
+                        .distinctUntilChanged()
+                        .collect { scrolling ->
+                            DevicePerformanceManager.setListScrolling(scrolling)
+                        }
+                }
+                DisposableEffect(Unit) {
+                    onDispose {
+                        DevicePerformanceManager.setListScrolling(false)
+                    }
+                }
+                val smartPlaylistCounts by produceState(
+                    initialValue = emptyMap<Long, Int>(),
+                    smartPlaylists,
+                    allLibraryTracks
+                ) {
+                    value = withContext(Dispatchers.Default) {
+                        smartPlaylists.associate { sp ->
+                            sp.id to SmartPlaylistEngine.evaluate(sp, allLibraryTracks).size
+                        }
+                    }
+                }
+                val totalPlaylistCount = smartPlaylists.size + playlists.size
+                val playlistMaxLazyIndex = remember(smartPlaylists.size, playlists.size) {
+                    val hasSmart = smartPlaylists.isNotEmpty()
+                    val userStart = if (hasSmart) 2 + smartPlaylists.size else 1
+                    if (playlists.isNotEmpty()) {
+                        userStart + playlists.lastIndex
+                    } else if (hasSmart) {
+                        smartPlaylists.size
+                    } else {
+                        0
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    LazyColumn(
+                        state = playlistListState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 14.dp,
+                            end = if (totalPlaylistCount >= 8) 28.dp else 14.dp,
+                            bottom = 120.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                    if (smartPlaylists.isNotEmpty()) {
+                        item(key = "smart_playlists_header", contentType = "section_header") {
+                            Text(
+                                text = "RULE-BASED SMART PLAYLISTS",
+                                color = appColors.primary,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                            )
+                        }
+                        itemsIndexed(
+                            items = smartPlaylists,
+                            key = { _, sp -> "smart_${sp.id}" },
+                            contentType = { _, _ -> "smart_playlist_card" }
+                        ) { _, sp ->
+                            val matchingCount = smartPlaylistCounts[sp.id] ?: 0
+                            Surface(
+                                modifier = Modifier
+                                    .then(
+                                        if (isReducedMotion || smartPlaylists.size > 32) Modifier
+                                        else Modifier.animateItem(
+                                            fadeInSpec = null,
+                                            fadeOutSpec = null,
+                                            placementSpec = MotionSpec.SpringSmoothIntOffset
+                                        )
+                                    )
+                                    .fillMaxWidth()
+                                    .obsidianMaterialSurface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        containerColor = appColors.surfaceCard
+                                    )
+                                    .clickable { viewModel.playSmartPlaylist(sp, shuffle = false) },
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.Transparent
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = sp.name,
+                                            color = appColors.textPrimary,
+                                            fontSize = 14.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "$matchingCount matching tracks • Tap to play",
+                                            color = appColors.primary,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(onClick = { viewModel.playSmartPlaylist(sp, shuffle = true) }) {
+                                            Icon(
+                                                imageVector = Icons.Default.Shuffle,
+                                                contentDescription = "Shuffle Smart Playlist",
+                                                tint = appColors.primary
+                                            )
+                                        }
+                                        IconButton(onClick = { viewModel.deleteSmartPlaylist(sp) }) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Delete Smart Playlist",
+                                                tint = ErrorRed
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item(key = "user_playlists_header", contentType = "section_header") {
+                        Text(
+                            text = "USER PLAYLISTS",
+                            color = appColors.textSecondary,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+                        )
+                    }
+
+                    itemsIndexed(
+                        items = playlists,
+                        key = { _, playlist -> playlist.id },
+                        contentType = { _, _ -> "library_playlist_card" }
+                    ) { _, playlist ->
+                        Surface(
+                            modifier = Modifier
+                                .then(
+                                    if (isReducedMotion || playlists.size > 32) Modifier
+                                    else Modifier.animateItem(
+                                        fadeInSpec = null,
+                                        fadeOutSpec = null,
+                                        placementSpec = MotionSpec.SpringSmoothIntOffset
+                                    )
+                                )
+                                .fillMaxWidth()
+                                .obsidianMaterialSurface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    containerColor = appColors.surfaceCard
+                                )
+                                .clickable { onSelectPlaylist(playlist) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.Transparent
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = playlist.name,
+                                        color = appColors.textPrimary,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (playlist.description.isNotBlank()) {
+                                        Text(
+                                            text = playlist.description,
+                                            color = appColors.textSecondary,
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(
+                                        onClick = {
+                                            playlistToExport = playlist
+                                            val safeName = playlist.name.replace(SAFE_M3U_FILENAME_REGEX, "_")
+                                            m3uExportLauncher.launch("$safeName.m3u8")
+                                        }
+                                    ) {
+                                        Text("M3U8", color = appColors.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    IconButton(onClick = { viewModel.deletePlaylist(playlist) }) {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = "Delete Playlist",
+                                            tint = ErrorRed
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                    ObsidianVerticalFastScroller(
+                        listState = playlistListState,
+                        itemCount = totalPlaylistCount,
+                        headerOffset = 1,
+                        maxDataLazyIndex = playlistMaxLazyIndex,
+                        proportionalLabelAt = { idx -> "#${idx + 1}" },
+                        bottomClearance = 148.dp,
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    )
+                }
+            }
+        }
+    }
+}

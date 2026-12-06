@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Custom MilkDrop preset sharing via FileProvider -->
+    <files-path
+        name="custom_presets"
+        path="presets/" />
+    <!-- Exported diagnostic crash logs subfolder -->
+    <files-path
+        name="shared_logs"
+        path="logs/" />
+</paths>

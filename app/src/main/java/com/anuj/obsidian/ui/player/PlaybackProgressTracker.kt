@@ -1,0 +1,323 @@
+package com.anuj.obsidian.ui.player
+
+import android.content.Context
+import android.util.Log
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import com.anuj.obsidian.ObsidianApplication
+import com.anuj.obsidian.audio.dualdeck.ObsidianDualDeckEngine
+import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.data.remote.scrobble.ScrobbleManager
+import com.anuj.obsidian.data.repository.ListeningAnalyticsAndFolderManager
+import com.anuj.obsidian.util.safeLaunch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
+
+internal class PlaybackProgressTracker(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val dualDeckEngine: ObsidianDualDeckEngine,
+    private val activePlaybackRequestId: AtomicLong,
+    private val currentPlayingTrackProvider: () -> DownloadedTrack?,
+    private val currentRepeatModeProvider: () -> Int,
+    private val currentPlaybackSpeedProvider: () -> Float,
+    private val sleepFadeMultiplierProvider: () -> Float,
+    private val basePlaybackVolumeProvider: () -> Float,
+    private val crossfadeDurationSecProvider: () -> Float,
+    private val scrobbleStartedEpochSecProvider: () -> Long,
+    private val abLoopStartProvider: () -> Long?,
+    private val abLoopEndProvider: () -> Long?,
+    private val isSettlingSeek: () -> Boolean,
+    private val withPlayer: (ExoPlayer.() -> Unit) -> Unit,
+    private val seekToSec: (Float, Boolean) -> Unit,
+    private val onObservedPositionSampled: (posMs: Long, bufferedAheadMs: Long, durationMs: Long, fallbackDurationSec: Int) -> Long,
+    private val onProgressCallbackProvider: () -> ((Float, Int) -> Unit)?,
+    private val computeTargetDeckVolume: () -> Float,
+    private val cueNextTrackForDualDeckAutoMix: (Long, Long) -> Unit,
+    private val promoteDualDeckSecondaryDeck: () -> Unit,
+    private val updateTrackLyrics: (Long, String, String, String) -> Unit
+) {
+    private var progressJob: Job? = null
+
+    @Volatile var scrobbleStartedEpochSec: Long = 0L
+    @Volatile var scrobbleSubmittedForRequestId: Long = -1L
+    @Volatile var analyticsRecordedForRequestId: Long = -1L
+    @Volatile var lyricsAutoLoadedForRequestId: Long = -1L
+
+    private val powerManager: android.os.PowerManager? by lazy {
+        runCatching {
+            context.applicationContext.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        }.getOrNull()
+    }
+    @Volatile private var lastPowerInteractiveProbeMs: Long = 0L
+
+    private fun resolveScreenInteractive(): Boolean {
+        if (com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.isScreenInteractive) {
+            return true
+        }
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        if (nowElapsed - lastPowerInteractiveProbeMs >= 2_000L) {
+            lastPowerInteractiveProbeMs = nowElapsed
+            val pmInteractive = runCatching { powerManager?.isInteractive }.getOrNull()
+            if (pmInteractive == true) {
+                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.onScreenInteractiveChanged(true)
+                return true
+            }
+        }
+        return false
+    }
+
+    fun cancel() {
+        progressJob?.cancel()
+    }
+
+    fun resetTransitionTracking() {
+        scrobbleStartedEpochSec = System.currentTimeMillis() / 1000L
+        scrobbleSubmittedForRequestId = -1L
+        analyticsRecordedForRequestId = -1L
+        lyricsAutoLoadedForRequestId = -1L
+    }
+
+    fun start(trackId: Long, requestId: Long, fallbackDurationSec: Int) {
+        progressJob?.cancel()
+        val initialTrack = currentPlayingTrackProvider()
+        if (initialTrack != null && initialTrack.id == trackId) {
+            if (analyticsRecordedForRequestId != requestId) {
+                analyticsRecordedForRequestId = requestId
+                scope.safeLaunch("RecordRewindAnalyticsPlay", Dispatchers.IO) {
+                    ListeningAnalyticsAndFolderManager.recordTrackPlay(context, initialTrack)
+                }
+            }
+            if (lyricsAutoLoadedForRequestId != requestId && initialTrack.lyrics.isBlank()) {
+                lyricsAutoLoadedForRequestId = requestId
+                scope.safeLaunch("AutoLoadTrackLyrics", Dispatchers.IO) {
+                    // Brief settle delay so song-start playback & transitions start cleanly before IO lookup
+                    delay(450L)
+                    if (activePlaybackRequestId.get() != requestId || currentPlayingTrackProvider()?.id != trackId) {
+                        return@safeLaunch
+                    }
+                    runCatching {
+                        val fetched = ObsidianApplication.repository
+                            .fetchAndSaveLyricsForTrack(initialTrack, forceRefresh = false)
+                        if (fetched.isNotBlank()) {
+                            updateTrackLyrics(initialTrack.id, fetched, initialTrack.title, initialTrack.artist)
+                        }
+                    }
+                }
+            }
+        }
+        progressJob = scope.safeLaunch("AudioPlayerManagerProgress", Dispatchers.Main) {
+            while (isActive) {
+                if (activePlaybackRequestId.get() != requestId || currentPlayingTrackProvider()?.id != trackId) {
+                    return@safeLaunch
+                }
+                var promotedThisTick = false
+                var wasPlayingThisTick = false
+                var inLegacyCrossfadeWindow = false
+                withPlayer {
+                    if (isPlaying) {
+                        wasPlayingThisTick = true
+                        val currentMs = currentPosition.coerceAtLeast(0L)
+                        val bufferedAheadMs = (bufferedPosition - currentMs).coerceAtLeast(0L)
+                        val durMs = onObservedPositionSampled(currentMs, bufferedAheadMs, duration, fallbackDurationSec)
+                        if (!isSettlingSeek()) {
+                            val loopA = abLoopStartProvider()
+                            val loopB = abLoopEndProvider()
+                            if (shouldLoopBackToStart(currentMs, loopA, loopB) && loopA != null) {
+                                seekToSec(loopA / 1000f, false)
+                                return@withPlayer
+                            }
+                            runCatching {
+                                onProgressCallbackProvider()?.invoke(currentMs / 1000f, (durMs / 1000L).toInt())
+                                val activeService = ObsidianPlaybackService.instance
+                                if (activeService != null) {
+                                    activeService.handleProgressTick(currentMs)
+                                } else if (resolveScreenInteractive()) {
+                                    currentPlayingTrackProvider()?.let { liveTrack ->
+                                        ObsidianWidgetProvider.updateProgressTickIfNeeded(
+                                            context = context,
+                                            track = liveTrack,
+                                            positionMs = currentMs,
+                                            durationMs = durMs,
+                                            isPlaying = true,
+                                            force = false
+                                        )
+                                    }
+                                }
+                            }.onFailure {
+                                Log.w(TAG, "Progress tick dispatch warning: ${it.message}")
+                            }
+
+                            // Last.fm / ListenBrainz Scrobble Threshold: track >= 30s and played >= 50% or >= 240s
+                            if (scrobbleSubmittedForRequestId != requestId && durMs >= 30_000L) {
+                                val thresholdMs = minOf(durMs / 2L, 240_000L)
+                                if (currentMs >= thresholdMs) {
+                                    scrobbleSubmittedForRequestId = requestId
+                                    val scrobbleTrack = currentPlayingTrackProvider()
+                                    val startedSec = scrobbleStartedEpochSecProvider().takeIf { it > 0L }
+                                        ?: (System.currentTimeMillis() / 1000L)
+                                    if (scrobbleTrack != null) {
+                                        scope.safeLaunch("ScrobbleSubmit", Dispatchers.IO) {
+                                            runCatching {
+                                                val appSettings = ObsidianApplication.repository.settings.value
+                                                val dao = ObsidianApplication.database.pendingScrobbleDao()
+                                                ScrobbleManager.submitOrQueueScrobble(
+                                                    context = context,
+                                                    pendingDao = dao,
+                                                    track = scrobbleTrack,
+                                                    startedAtEpochSec = startedSec,
+                                                    settings = appSettings
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (dualDeckEngine.isActive) {
+                            val remMs = (durMs - currentMs).coerceAtLeast(0L)
+                            val canAutoMix = dualDeckEngine.autoMixEnabled &&
+                                currentRepeatModeProvider() != Player.REPEAT_MODE_ONE &&
+                                durMs > 12_000L
+
+                            if (canAutoMix) {
+                                val outBpm = dualDeckEngine.currentTrackAnalysis?.estimatedBpm ?: 0f
+                                val inBpm = dualDeckEngine.cuedDeckState?.analysis?.estimatedBpm ?: 0f
+                                val alignedWindowMs = ObsidianDualDeckEngine
+                                    .computeBeatAlignedCrossfadeWindowMs(
+                                        outgoingBpm = outBpm,
+                                        incomingBpm = inBpm,
+                                        configuredSec = dualDeckEngine.autoMixDurationSec,
+                                        trackDurationMs = durMs
+                                    )
+
+                                // Pre-cue incoming track onto secondary deck 8 seconds prior to AutoMix trigger
+                                if (remMs <= alignedWindowMs + 8000L && dualDeckEngine.cuedDeckState == null) {
+                                    cueNextTrackForDualDeckAutoMix(trackId, requestId)
+                                }
+
+                                val cued = dualDeckEngine.cuedDeckState
+                                val secondary = dualDeckEngine.secondaryDeckPlayer
+                                if (cued != null && cued.isReady && secondary != null && remMs <= alignedWindowMs) {
+                                    if (!dualDeckEngine.isAutoMixInProgress) {
+                                        val effectiveWindowMs = minOf(alignedWindowMs, remMs.coerceAtLeast(1000L))
+                                        dualDeckEngine.beginAutoMixTransition(currentMs, effectiveWindowMs)
+                                        secondary.playWhenReady = true
+                                        secondary.play()
+                                    }
+                                    val elapsedMixMs = (currentMs - dualDeckEngine.autoMixStartedAtPosMs).coerceAtLeast(0L)
+                                    val safeMixWindowMs = dualDeckEngine.autoMixWindowDurationMs.coerceAtLeast(1L)
+                                    val rawProgress = (elapsedMixMs.toFloat() / safeMixWindowMs.toFloat())
+                                        .let { if (it.isFinite()) it.coerceIn(0f, 1f) else 1f }
+                                    val (outCurve, inCurve) = ObsidianDualDeckEngine
+                                        .computeEqualPowerGains(rawProgress, 1.0f)
+
+                                    val fadeMult = sleepFadeMultiplierProvider()
+                                    val outTargetVol = (outCurve * dualDeckEngine.currentReplayGainMultiplier * fadeMult)
+                                        .let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f }
+                                    val inTargetVol = (inCurve * cued.replayGainMultiplier * fadeMult)
+                                        .let { if (it.isFinite()) it.coerceIn(0f, 1f) else 1f }
+                                    if (abs(this.volume - outTargetVol) > 0.002f) {
+                                        this.volume = outTargetVol
+                                    }
+                                    if (abs(secondary.volume - inTargetVol) > 0.002f) {
+                                        secondary.volume = inTargetVol
+                                    }
+                                    val safeTempo = currentPlaybackSpeedProvider()
+                                        .let { if (it.isFinite()) it.coerceIn(0.25f, 3.0f) else 1.0f }
+                                    val remainingMixSec = ((safeMixWindowMs - elapsedMixMs).coerceAtLeast(0L)) / 1000f
+                                    dualDeckEngine.updateAutoMixProgress(rawProgress, remainingMixSec, safeTempo)
+
+                                    if (rawProgress >= 0.985f || remMs <= 160L) {
+                                        promotedThisTick = true
+                                    }
+                                } else {
+                                    val steadyVol = computeTargetDeckVolume()
+                                    if (!dualDeckEngine.isAutoMixInProgress && abs(this.volume - steadyVol) > 0.005f) {
+                                        this.volume = steadyVol
+                                    }
+                                }
+                            } else {
+                                val steadyVol = computeTargetDeckVolume()
+                                if (abs(this.volume - steadyVol) > 0.005f) {
+                                    this.volume = steadyVol
+                                }
+                            }
+                        } else {
+                            // Legacy Media3 Crossfade volume ramp down / up logic respecting basePlaybackVolume
+                            val crossfadeDurationSec = crossfadeDurationSecProvider()
+                            val basePlaybackVolume = basePlaybackVolumeProvider()
+                            if (crossfadeDurationSec > 0f && duration > 15000L) {
+                                val crossfadeMs = (crossfadeDurationSec * 1000).toLong().coerceAtLeast(1L)
+                                val remMs = duration - currentMs
+                                if (remMs in 0..crossfadeMs) {
+                                    inLegacyCrossfadeWindow = true
+                                    val ratio = (remMs.toFloat() / crossfadeMs.toFloat()).let { if (it.isFinite()) it else 1f }
+                                    val targetVol = (basePlaybackVolume * ratio.coerceIn(0.05f, 1f)).coerceIn(0f, 1f)
+                                    if (abs(this.volume - targetVol) > 0.002f) {
+                                        this.volume = targetVol
+                                    }
+                                } else if (currentMs in 0..crossfadeMs) {
+                                    inLegacyCrossfadeWindow = true
+                                    val ratio = (currentMs.toFloat() / crossfadeMs.toFloat()).let { if (it.isFinite()) it else 1f }
+                                    val targetVol = (basePlaybackVolume * ratio.coerceIn(0.05f, 1f)).coerceIn(0f, 1f)
+                                    if (abs(this.volume - targetVol) > 0.002f) {
+                                        this.volume = targetVol
+                                    }
+                                } else {
+                                    if (abs(this.volume - basePlaybackVolume) > 0.002f) {
+                                        this.volume = basePlaybackVolume
+                                    }
+                                }
+                            } else {
+                                if (abs(this.volume - basePlaybackVolume) > 0.002f) {
+                                    this.volume = basePlaybackVolume
+                                }
+                            }
+                        }
+                    }
+                }
+                if (promotedThisTick) {
+                    promoteDualDeckSecondaryDeck()
+                    return@safeLaunch
+                }
+                val hasActiveLyrics = currentPlayingTrackProvider()?.lyrics?.isNotBlank() == true
+                val isAppForeground = com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.isAppForeground
+                val isScreenInteractive = resolveScreenInteractive()
+                val tickDelay = when {
+                    !wasPlayingThisTick -> 500L
+                    dualDeckEngine.isActive && dualDeckEngine.isAutoMixInProgress -> 40L
+                    inLegacyCrossfadeWindow -> 80L
+                    !isScreenInteractive -> 1000L
+                    !isAppForeground -> when {
+                        hasActiveLyrics && ObsidianWidgetProvider.hasActiveWidgetsCachedOrUnknown() -> 300L
+                        hasActiveLyrics -> 400L
+                        else -> 650L
+                    }
+                    else -> 250L
+                }
+                delay(tickDelay)
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "AudioPlayerManager"
+
+        fun shouldLoopBackToStart(
+            currentPosMs: Long,
+            loopStartMs: Long?,
+            loopEndMs: Long?
+        ): Boolean {
+            val a = loopStartMs ?: return false
+            val b = loopEndMs ?: return false
+            return b > a + 400L && currentPosMs >= b
+        }
+    }
+}

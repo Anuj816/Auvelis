@@ -1,0 +1,63 @@
+cmake_minimum_required(VERSION 3.22.1)
+project("obsidian_projectm" VERSION 4.1.7)
+
+# Set projectM CMake options
+set(ENABLE_SDL_UI OFF CACHE BOOL "")
+set(BUILD_TESTING OFF CACHE BOOL "")
+set(ENABLE_INSTALL OFF CACHE BOOL "")
+set(ENABLE_PLAYLIST OFF CACHE BOOL "")
+set(ENABLE_GLES ON CACHE BOOL "")
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "")
+set(ENABLE_SYSTEM_GLM OFF CACHE BOOL "")
+set(ENABLE_SYSTEM_PROJECTM_EVAL OFF CACHE BOOL "" FORCE)
+set(ENABLE_FAST_MATH OFF CACHE BOOL "" FORCE)
+set(ENABLE_DEBUG_POSTFIX OFF CACHE BOOL "" FORCE)
+set(CMAKE_DEBUG_POSTFIX "" CACHE STRING "" FORCE)
+
+# Ensure assertions never abort in debug builds and preserve IEEE NaN/Inf safety for projectm-eval equations
+add_compile_definitions(NDEBUG)
+set(OBSIDIAN_PERF_FLAGS "-O2 -fno-math-errno -fno-trapping-math -fomit-frame-pointer -ffunction-sections -fdata-sections -fvisibility=hidden")
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OBSIDIAN_PERF_FLAGS}")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OBSIDIAN_PERF_FLAGS} -fvisibility-inlines-hidden")
+set(CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} ${OBSIDIAN_PERF_FLAGS}")
+set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} ${OBSIDIAN_PERF_FLAGS} -fvisibility-inlines-hidden")
+set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} ${OBSIDIAN_PERF_FLAGS}")
+set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} ${OBSIDIAN_PERF_FLAGS} -fvisibility-inlines-hidden")
+set(CMAKE_C_FLAGS_RELWITHDEBINFO "${CMAKE_C_FLAGS_RELWITHDEBINFO} ${OBSIDIAN_PERF_FLAGS}")
+set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO} ${OBSIDIAN_PERF_FLAGS} -fvisibility-inlines-hidden")
+
+add_subdirectory(projectm-4.1.7)
+
+set(CMAKE_DEBUG_POSTFIX "" CACHE STRING "" FORCE)
+
+add_library(
+        obsidian_projectm
+        SHARED
+        obsidian_projectm_jni.cpp)
+
+set_target_properties(obsidian_projectm PROPERTIES
+        OUTPUT_NAME "obsidian_projectm"
+        DEBUG_POSTFIX "")
+
+# 16KB page size alignment for Android 15+ and dead-section / identical code folding / static symbol pruning
+target_link_options(obsidian_projectm PRIVATE
+        "-Wl,-z,max-page-size=16384"
+        "-Wl,-z,common-page-size=16384"
+        "-Wl,--gc-sections"
+        "-Wl,--icf=safe"
+        "-Wl,--exclude-libs,ALL")
+
+target_include_directories(obsidian_projectm PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/projectm-4.1.7/src/api/include
+)
+
+find_library(log-lib log)
+find_library(GLES3-lib GLESv3)
+find_library(EGL-lib EGL)
+
+target_link_libraries(
+        obsidian_projectm
+        projectM
+        ${log-lib}
+        ${GLES3-lib}
+        ${EGL-lib})
