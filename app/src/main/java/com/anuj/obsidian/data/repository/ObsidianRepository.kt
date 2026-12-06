@@ -434,6 +434,13 @@ class ObsidianRepository(
         trackDao.updateTrack(track)
     }
 
+    suspend fun updateTracksBatch(tracks: List<DownloadedTrack>) = withContext(Dispatchers.IO) {
+        if (tracks.isEmpty()) return@withContext
+        for (chunk in tracks.chunked(500)) {
+            trackDao.updateTracks(chunk)
+        }
+    }
+
     suspend fun insertTrack(track: DownloadedTrack) = withContext(Dispatchers.IO) {
         trackDao.insertTrack(track)
     }
@@ -444,6 +451,18 @@ class ObsidianRepository(
 
     suspend fun deleteTrack(track: DownloadedTrack) = withContext(Dispatchers.IO) {
         trackDao.deleteTrack(track)
+    }
+
+    suspend fun deleteTracksBatch(tracks: List<DownloadedTrack>) = withContext(Dispatchers.IO) {
+        if (tracks.isEmpty()) return@withContext
+        val ids = tracks.mapNotNull { it.id.takeIf { id -> id > 0L } }
+        if (ids.isNotEmpty()) {
+            trackDao.deleteTracksByIdsChunked(ids)
+        }
+        val orphans = tracks.filter { it.id <= 0L }
+        if (orphans.isNotEmpty()) {
+            trackDao.deleteTracks(orphans)
+        }
     }
 
     suspend fun deleteTrackFromStorage(track: DownloadedTrack, context: Context? = null) = withContext(Dispatchers.IO) {

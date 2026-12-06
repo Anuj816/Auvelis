@@ -193,8 +193,10 @@ fun buildAudioTroubleshootingSnapshot(
     )
 }
 
+private val SAMPLE_RATE_NUM_REGEX = Regex("""(\d+(?:\.\d+)?)""")
+
 private fun parseRateHz(raw: String): Int {
     val cleaned = raw.lowercase(Locale.US).replace(",", "").trim()
-    val num = Regex("""(\d+(?:\.\d+)?)""").find(cleaned)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: return 0
+    val num = SAMPLE_RATE_NUM_REGEX.find(cleaned)?.groupValues?.getOrNull(1)?.toDoubleOrNull() ?: return 0
     return if (cleaned.contains("khz") || num < 1000.0) (num * 1000.0).toInt() else num.toInt()
 }

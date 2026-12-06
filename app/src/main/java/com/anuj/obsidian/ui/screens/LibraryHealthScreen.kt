@@ -98,10 +98,13 @@ fun LibraryHealthScreen(
     var activeTab by remember { mutableStateOf(LibraryHealthTab.OVERVIEW) }
     var statusBanner by remember { mutableStateOf<String?>(null) }
     var auditRefreshNonce by remember { mutableStateOf(0) }
-    var isAuditing by remember { mutableStateOf(true) }
+    val initialCachedReport = remember(tracks, context) {
+        LibraryIntegrityDoctorEngine.getCachedReportIfValid(tracks, context)
+    }
+    var isAuditing by remember { mutableStateOf(initialCachedReport == null) }
     var auditReport by remember {
         mutableStateOf(
-            LibraryHealthAuditReport(
+            initialCachedReport ?: LibraryHealthAuditReport(
                 totalTracks = tracks.size,
                 totalLibrarySizeMb = 0.0,
                 healthScorePercent = 100,
@@ -121,6 +124,12 @@ fun LibraryHealthScreen(
 
     LaunchedEffect(tracks, auditRefreshNonce, extractionStatus.isExtracting) {
         if (extractionStatus.isExtracting) return@LaunchedEffect
+        val warm = LibraryIntegrityDoctorEngine.getCachedReportIfValid(tracks, context)
+        if (warm != null) {
+            auditReport = warm
+            isAuditing = false
+            return@LaunchedEffect
+        }
         isAuditing = true
         auditReport = withContext(Dispatchers.IO) {
             LibraryIntegrityDoctorEngine.auditLibraryHealth(tracks, context)
@@ -274,7 +283,7 @@ fun LibraryHealthScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            items(LibraryHealthTab.entries, key = { it.name }) { tab ->
+            items(LibraryHealthTab.entries, key = { it.name }, contentType = { "health_tab" }) { tab ->
                 val isSelected = activeTab == tab
                 val badgeCount = tabCounts[tab]
                 val labelText = if (badgeCount != null && badgeCount > 0) {
@@ -329,12 +338,19 @@ fun LibraryHealthScreen(
                     onBatchHealMissingTags = {
                         scope.launch {
                             val healed = withContext(Dispatchers.Default) {
-                                tracks.map { LibraryIntegrityDoctorEngine.healTrackAcousticAndIdentityTags(it) }
+                                tracks.mapNotNull { track ->
+                                    val updated = LibraryIntegrityDoctorEngine.healTrackAcousticAndIdentityTags(track)
+                                    if (updated != track) updated else null
+                                }
                             }
-                            LibraryIntegrityDoctorEngine.invalidateCache()
-                            viewModel.batchHealTracksFromDoctor(healed, fetchMissingLyrics = true)
-                            statusBanner = "Enriched acoustic & identity tags for ${healed.size} track${if (healed.size == 1) "" else "s"}."
-                            auditRefreshNonce++
+                            if (healed.isEmpty()) {
+                                statusBanner = "All acoustic and identity tags are already complete."
+                            } else {
+                                LibraryIntegrityDoctorEngine.invalidateCache()
+                                viewModel.batchHealTracksFromDoctor(healed, fetchMissingLyrics = true)
+                                statusBanner = "Enriched acoustic & identity tags for ${healed.size} track${if (healed.size == 1) "" else "s"}."
+                                auditRefreshNonce++
+                            }
                         }
                     }
                 )

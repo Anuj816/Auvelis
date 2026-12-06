@@ -172,6 +172,11 @@
                 android:resource="@xml/widget_info_expanded" />
         </receiver>
 
+        <!-- Internal-only non-exported receiver for instant home-screen widget transport & seek taps. -->
+        <receiver
+            android:name=".ui.player.ObsidianWidgetActionReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

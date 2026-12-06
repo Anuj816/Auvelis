@@ -49,13 +49,39 @@ class BatchTagController(
             completedCount = 0
         )
 
-        val succeeded = mutableSetOf<Long>()
-        val failed = mutableSetOf<Long>()
+        val succeeded = HashSet<Long>(tracks.size)
+        val failed = HashSet<Long>()
+        val pendingDbBatch = ArrayList<DownloadedTrack>(24)
 
-        for (track in tracks) {
-            _progress.value = _progress.value.copy(
-                currentTrackTitle = track.title
-            )
+        suspend fun flushPendingDbBatch() {
+            if (pendingDbBatch.isEmpty()) return
+            try {
+                trackDao.updateTracks(pendingDbBatch)
+            } catch (e: Exception) {
+                ObsidianCrashLogger.logException(e, "BatchTagController.dbUpdateBatch")
+                // Fall back to per-item writes only if the chunked batch fails
+                for (item in pendingDbBatch) {
+                    try {
+                        trackDao.updateTrack(item)
+                    } catch (itemErr: Exception) {
+                        ObsidianCrashLogger.logException(itemErr, "BatchTagController.dbUpdate")
+                        succeeded.remove(item.id)
+                        failed.add(item.id)
+                    }
+                }
+            } finally {
+                pendingDbBatch.clear()
+            }
+        }
+
+        val total = tracks.size
+        for (index in tracks.indices) {
+            val track = tracks[index]
+            if (index == 0 || index % 4 == 0 || index == total - 1) {
+                _progress.value = _progress.value.copy(
+                    currentTrackTitle = track.title
+                )
+            }
 
             val updatedArtist = edits.artist?.takeIf { it.isNotBlank() } ?: track.artist
             val updatedAlbum = edits.album?.takeIf { it.isNotBlank() } ?: track.album
@@ -86,35 +112,43 @@ class BatchTagController(
                 Log.e("BatchTagController", "Failed to embed metadata for ${track.title}", e)
             }
 
-            try {
-                val updatedTrack = track.copy(
-                    artist = updatedArtist,
-                    album = updatedAlbum,
-                    genre = updatedGenre,
-                    releaseDate = updatedYear,
-                    albumArtUrl = updatedArt
-                )
-                trackDao.updateTrack(updatedTrack)
-                if (writeSuccess || track.localFilePath.isBlank()) {
-                    succeeded.add(track.id)
-                } else {
-                    failed.add(track.id)
-                }
-            } catch (e: Exception) {
-                ObsidianCrashLogger.logException(e, "BatchTagController.dbUpdate")
+            val updatedTrack = track.copy(
+                artist = updatedArtist,
+                album = updatedAlbum,
+                genre = updatedGenre,
+                releaseDate = updatedYear,
+                albumArtUrl = updatedArt
+            )
+            pendingDbBatch.add(updatedTrack)
+            if (writeSuccess || track.localFilePath.isBlank()) {
+                succeeded.add(track.id)
+            } else {
                 failed.add(track.id)
             }
 
-            _progress.value = _progress.value.copy(
-                completedCount = succeeded.size + failed.size,
-                succeededIds = succeeded.toSet(),
-                failedIds = failed.toSet()
-            )
+            val isChunkBoundary = pendingDbBatch.size >= 20 || index == total - 1
+            if (isChunkBoundary) {
+                flushPendingDbBatch()
+            }
+
+            val completed = succeeded.size + failed.size
+            if (isChunkBoundary || completed % 5 == 0) {
+                _progress.value = _progress.value.copy(
+                    completedCount = completed,
+                    succeededIds = if (isChunkBoundary) succeeded.toSet() else _progress.value.succeededIds,
+                    failedIds = if (isChunkBoundary) failed.toSet() else _progress.value.failedIds
+                )
+            }
         }
+
+        com.anuj.obsidian.data.repository.LibraryIntegrityDoctorEngine.invalidateCache()
 
         val finalState = _progress.value.copy(
             isRunning = false,
             isDone = true,
+            completedCount = succeeded.size + failed.size,
+            succeededIds = succeeded.toSet(),
+            failedIds = failed.toSet(),
             currentTrackTitle = ""
         )
         _progress.value = finalState

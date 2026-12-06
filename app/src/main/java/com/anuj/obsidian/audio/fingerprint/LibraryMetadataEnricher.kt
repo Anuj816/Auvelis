@@ -241,6 +241,7 @@ class LibraryMetadataEnricher(
                 null
             }
 
+            var previewDirty = false
             if (matched != null && matched.title.isNotBlank()) {
                 identifiedCount++
                 var wasApplied = false
@@ -261,6 +262,7 @@ class LibraryMetadataEnricher(
                             isApplied = wasApplied
                         )
                     )
+                    previewDirty = true
                 }
             } else if (previewResults.size < MAX_UI_PREVIEW_RESULTS) {
                 previewResults.add(
@@ -277,6 +279,7 @@ class LibraryMetadataEnricher(
                         errorMessage = "No matching acoustic fingerprint in cloud database"
                     )
                 )
+                previewDirty = true
             }
 
             attemptedIds.add(track.id)
@@ -288,7 +291,7 @@ class LibraryMetadataEnricher(
                 processedCount = processedCount,
                 identifiedCount = identifiedCount,
                 updatedCount = updatedCount,
-                enrichedResults = previewResults.toList()
+                enrichedResults = if (previewDirty) previewResults.toList() else _progress.value.enrichedResults
             )
         }
 

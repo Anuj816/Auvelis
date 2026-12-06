@@ -41,7 +41,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,9 +99,13 @@ fun LazyListScope.settingsDownloadsStorageSection(
                 badgeText = settings.downloadFormat.uppercase()
             )
 
+            val settingsLocalTrackCount by remember(viewModel) {
+                viewModel.tracks.map { it.size }.distinctUntilChanged()
+            }.collectAsStateWithLifecycle(initialValue = viewModel.tracks.value.size)
+
             com.anuj.obsidian.ui.components.PermissionRecoveryBanner(
                 viewModel = viewModel,
-                localTrackCount = viewModel.tracks.value.size,
+                localTrackCount = settingsLocalTrackCount,
                 linkedMusicFolders = settings.linkedMusicFolders,
                 showWhenEmptyOnlyIfMissingAccess = true
             )

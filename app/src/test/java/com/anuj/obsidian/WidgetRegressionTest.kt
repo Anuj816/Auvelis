@@ -698,5 +698,118 @@ class WidgetRegressionTest {
         assertEquals("00:05", ObsidianWidgetProvider.formatChronometerTimeSec(5))
         assertEquals("1:01:05", ObsidianWidgetProvider.formatChronometerTimeSec(3665))
     }
+
+    @Test
+    fun `14 expanded and compact widgets bind interactive seek segments and compute safe seek targets`() {
+        val shadowMgr = shadowOf(appWidgetManager)
+        val compactId = shadowMgr.createWidget(ObsidianWidgetProvider::class.java, R.layout.widget_obsidian)
+        val expandedId = shadowMgr.createWidget(ObsidianExpandedWidgetProvider::class.java, R.layout.widget_obsidian_expanded)
+
+        ObsidianWidgetProvider.updateCompactWidget(
+            context = context,
+            appWidgetManager = appWidgetManager,
+            appWidgetId = compactId,
+            art = null,
+            subtitle = "Artist",
+            title = "Title",
+            isPlaying = true,
+            posSec = 20,
+            maxSec = 200
+        )
+        ObsidianWidgetProvider.updateExpandedWidget(
+            context = context,
+            appWidgetManager = appWidgetManager,
+            appWidgetId = expandedId,
+            art = null,
+            title = "Title",
+            subtitle = "Artist",
+            badge = "FLAC • 96 KHZ",
+            isPlaying = true,
+            isShuffle = true,
+            isFavorite = true,
+            posSec = 20,
+            maxSec = 200
+        )
+
+        val compactView = shadowMgr.getViewFor(compactId)
+        val expandedView = shadowMgr.getViewFor(expandedId)
+        assertNotNull(compactView.findViewById<View>(R.id.widget_header))
+        assertNotNull(expandedView.findViewById<View>(R.id.widget_expanded_header))
+        for (segId in ObsidianWidgetProvider.COMPACT_SEEK_SEGMENT_IDS) {
+            assertNotNull("Compact seek segment missing", compactView.findViewById<View>(segId))
+        }
+        for (segId in ObsidianWidgetProvider.EXPANDED_SEEK_SEGMENT_IDS) {
+            assertNotNull("Expanded seek segment missing", expandedView.findViewById<View>(segId))
+        }
+
+        // All expanded seek broadcast PendingIntents must be distinct, immutable, and carry exact percentages
+        val seekIntents = ObsidianWidgetProvider.EXPANDED_SEEK_PERCENTS.mapIndexed { idx, pct ->
+            ObsidianWidgetProvider.getWidgetActionPendingIntent(
+                context = context,
+                action = ObsidianPlaybackService.ACTION_SEEK_TO,
+                reqCode = 400 + idx,
+                seekPercent = pct
+            )
+        }
+        assertEquals(ObsidianWidgetProvider.EXPANDED_SEEK_PERCENTS.size, seekIntents.distinct().size)
+        val midShadow = shadowOf(seekIntents[5])
+        assertEquals(ObsidianPlaybackService.ACTION_SEEK_TO, midShadow.savedIntent.action)
+        assertEquals(0.45f, midShadow.savedIntent.getFloatExtra(ObsidianPlaybackService.EXTRA_SEEK_PERCENT, -1f), 0.001f)
+        assertTrue((midShadow.flags and PendingIntent.FLAG_IMMUTABLE) != 0)
+
+        // Verify seek math including end-of-track guard (prevents tapping far right from skipping song)
+        assertEquals(0L, com.anuj.obsidian.ui.player.ObsidianWidgetActionReceiver.computeSeekTargetMs(200_000L, 0.0f, -1L))
+        assertEquals(90_000L, com.anuj.obsidian.ui.player.ObsidianWidgetActionReceiver.computeSeekTargetMs(200_000L, 0.45f, -1L))
+        assertEquals(196_000L, com.anuj.obsidian.ui.player.ObsidianWidgetActionReceiver.computeSeekTargetMs(200_000L, 0.98f, -1L))
+        assertEquals(198_500L, com.anuj.obsidian.ui.player.ObsidianWidgetActionReceiver.computeSeekTargetMs(200_000L, 1.0f, -1L))
+        assertEquals(42_000L, com.anuj.obsidian.ui.player.ObsidianWidgetActionReceiver.computeSeekTargetMs(200_000L, -1f, 42_000L))
+    }
+
+    @Test
+    fun `15 immediate shuffle and favorite partial updates apply without full layout rebuild`() {
+        val shadowMgr = shadowOf(appWidgetManager)
+        val expandedId = shadowMgr.createWidget(ObsidianExpandedWidgetProvider::class.java, R.layout.widget_obsidian_expanded)
+        settleInitialWidgetCreation()
+
+        val track = sampleTrack(id = 88L, title = "Pulse", artist = "Bicep", isFavorite = false)
+        ObsidianWidgetProvider.updateAllWidgets(
+            context = context,
+            title = track.title,
+            artist = track.artist,
+            isPlaying = true,
+            art = null,
+            positionMs = 15_000L,
+            durationMs = 200_000L,
+            isShuffle = false,
+            isFavorite = false,
+            immediate = true,
+            trackIdentityOverride = ObsidianWidgetProvider.trackIdentityKey(track),
+            trackIdOverride = track.id,
+            forceFullRebuild = true
+        )
+        waitForWidgetCondition {
+            shadowMgr.getViewFor(expandedId)?.findViewById<TextView>(R.id.widget_expanded_title)
+                ?.text?.toString() == "Pulse" &&
+                shadowMgr.getViewFor(expandedId)?.findViewById<ImageButton>(R.id.widget_expanded_btn_shuffle)
+                    ?.contentDescription?.toString()?.endsWith("Off") == true
+        }
+
+        ObsidianWidgetProvider.updateToggleControlsImmediate(
+            context = context,
+            isShuffle = true,
+            isFavorite = true
+        )
+        waitForWidgetCondition {
+            shadowMgr.getViewFor(expandedId)?.findViewById<ImageButton>(R.id.widget_expanded_btn_shuffle)
+                ?.contentDescription?.toString()?.endsWith("On") == true
+        }
+        assertTrue(
+            shadowMgr.getViewFor(expandedId).findViewById<ImageButton>(R.id.widget_expanded_btn_shuffle)
+                .contentDescription.toString().endsWith("On")
+        )
+        assertEquals(true, ObsidianWidgetProvider.lastPublishedSnapshot?.isShuffle)
+        assertEquals(true, ObsidianWidgetProvider.lastPublishedSnapshot?.isFavorite)
+    }
 }
+
 

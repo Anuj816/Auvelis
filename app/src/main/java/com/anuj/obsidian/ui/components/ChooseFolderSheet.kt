@@ -29,6 +29,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -40,7 +42,9 @@ fun ChooseFolderSheet(
 ) {
     val context = LocalContext.current
     val appColors = ObsidianTheme.colors
-    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val linkedMusicFolders by remember(viewModel) {
+        viewModel.settings.map { it.linkedMusicFolders }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.settings.value.linkedMusicFolders)
     var availableFolders by remember { mutableStateOf<List<Pair<String, Int>>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var isIndexingCustomFolder by remember { mutableStateOf(false) }
@@ -69,7 +73,9 @@ fun ChooseFolderSheet(
         isLoading = false
     }
 
-    val selectedFolders = settings.linkedMusicFolders.map { it.first }.toSet()
+    val selectedFolders = remember(linkedMusicFolders) {
+        linkedMusicFolders.mapTo(HashSet(linkedMusicFolders.size.coerceAtLeast(4))) { it.first }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -249,7 +255,7 @@ fun ChooseFolderSheet(
                 ) {
                     CircularProgressIndicator(color = appColors.primary, modifier = Modifier.size(32.dp))
                 }
-            } else if (availableFolders.isEmpty() && settings.linkedMusicFolders.isEmpty()) {
+            } else if (availableFolders.isEmpty() && linkedMusicFolders.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -276,9 +282,9 @@ fun ChooseFolderSheet(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     // Show custom linked folders
-                    if (settings.linkedMusicFolders.isNotEmpty()) {
+                    if (linkedMusicFolders.isNotEmpty()) {
                         itemsIndexed(
-                            items = settings.linkedMusicFolders,
+                            items = linkedMusicFolders,
                             key = { index, linked -> "linked_${linked.first}_$index" },
                             contentType = { _, _ -> "linked_folder" }
                         ) { _, linked ->

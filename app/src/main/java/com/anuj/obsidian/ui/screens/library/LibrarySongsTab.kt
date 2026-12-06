@@ -314,12 +314,20 @@ internal fun LibrarySongsTab(
                 }
             }
             val fastScrollSections = if (filtered.size > 200) asyncFastScrollSections else syncFastScrollSections
-            val proportionalLabelProvider = remember(currentSortMode) {
+            val dateBubbleFormatter = remember {
+                java.text.SimpleDateFormat("MMM yyyy", java.util.Locale.getDefault())
+            }
+            val dateBubbleBuffer = remember { java.util.Date() }
+            val proportionalLabelProvider = remember(currentSortMode, dateBubbleFormatter, dateBubbleBuffer) {
                 { idx: Int ->
                     val tr = currentFilteredRef.getOrNull(idx)
                     when {
                         tr == null -> "#${idx + 1}"
                         currentSortMode == SortMode.DURATION -> formatSecToTime(tr.durationSeconds)
+                        currentSortMode == SortMode.DATE_ADDED && tr.dateAddedTimestamp > 0L -> {
+                            dateBubbleBuffer.time = tr.dateAddedTimestamp
+                            dateBubbleFormatter.format(dateBubbleBuffer)
+                        }
                         else -> "#${idx + 1}"
                     }
                 }

@@ -69,7 +69,14 @@ fun FolderHierarchyScreen(
 ) {
     val context = LocalContext.current
     val appColors = ObsidianTheme.colors
-    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val folderSettingsSlice by remember(viewModel) {
+        viewModel.settings
+            .map { it.linkedMusicFolders to it.customDownloadFolderUri }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = viewModel.settings.value.let { it.linkedMusicFolders to it.customDownloadFolderUri }
+    )
+    val (linkedMusicFolders, customDownloadFolderUri) = folderSettingsSlice
     val playingTrackState by remember(viewModel) {
         viewModel.playerState
             .map { it.currentTrack?.id to it.isPlaying }
@@ -239,8 +246,8 @@ fun FolderHierarchyScreen(
         }
     }
 
-    val isFolderLinked = remember(currentPath, settings.linkedMusicFolders) {
-        settings.linkedMusicFolders.any { it.first == currentPath }
+    val isFolderLinked = remember(currentPath, linkedMusicFolders) {
+        linkedMusicFolders.any { it.first == currentPath }
     }
 
     val isLargeFolder = subfolders.size + audioFiles.size > 150
@@ -347,8 +354,8 @@ fun FolderHierarchyScreen(
                 QuickJumpChip("📥 Downloads", publicDownloadsDirPath, currentPath, jumpToPath)
                 QuickJumpChip("💾 App Music", appMusicDirPath, currentPath, jumpToPath)
                 QuickJumpChip("📱 Storage Root", storageRootPath, currentPath, jumpToPath)
-                if (settings.customDownloadFolderUri.isNotBlank()) {
-                    QuickJumpChip("📁 Custom SAF", settings.customDownloadFolderUri, currentPath, jumpToPath)
+                if (customDownloadFolderUri.isNotBlank()) {
+                    QuickJumpChip("📁 Custom SAF", customDownloadFolderUri, currentPath, jumpToPath)
                 }
             }
 

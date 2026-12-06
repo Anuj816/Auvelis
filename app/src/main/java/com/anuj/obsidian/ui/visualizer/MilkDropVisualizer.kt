@@ -14,6 +14,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.ui.animation.hardwareAccelerated
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
 /**
  * Modern Jetpack Compose Milkdrop Visualizer Component.
  * Powered by the Obsidian Milkdrop Hardware OpenGL ES Engine & IR Pipeline.
@@ -26,9 +29,15 @@ fun MilkDropVisualizerCanvas(
     modifier: Modifier = Modifier
 ) {
     val safeAlpha = if (alpha.isFinite()) alpha.coerceIn(0f, 1f) else 1f
-    val appSettings by com.anuj.obsidian.ObsidianApplication.repository.settings.collectAsStateWithLifecycle()
+    val visualizerMasterEnabled by remember {
+        com.anuj.obsidian.ObsidianApplication.repository.settings
+            .map { it.visualizerMasterEnabled }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = com.anuj.obsidian.ObsidianApplication.repository.settings.value.visualizerMasterEnabled
+    )
     val budget by DevicePerformanceManager.budgetFlow.collectAsStateWithLifecycle()
-    if (!appSettings.visualizerMasterEnabled ||
+    if (!visualizerMasterEnabled ||
         budget.effectivePerformanceMode == "disabled" ||
         safeAlpha <= 0.001f
     ) {

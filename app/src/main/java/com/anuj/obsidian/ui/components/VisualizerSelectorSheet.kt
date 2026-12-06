@@ -137,11 +137,10 @@ fun VisualizerSelectorSheet(
     val coroutineScope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(0) }
-    val tabs = listOf("Shaders", "Free", "MilkDrop", "Custom", "Settings")
+    val tabs = remember { listOf("Shaders", "Free", "MilkDrop", "Custom", "Settings") }
 
-    val settings by com.anuj.obsidian.ObsidianApplication.repository.settings.collectAsStateWithLifecycle()
-    val initialCategory = remember(settings.visualizerStyleCategory) {
-        when (settings.visualizerStyleCategory) {
+    val initialCategory = remember {
+        when (com.anuj.obsidian.ObsidianApplication.repository.settings.value.visualizerStyleCategory) {
             "MILKDROP" -> VisualizerCategory.OBSIDIAN_MILKDROP
             "BARS" -> VisualizerCategory.SPECTRUM_BARS
             "CIRCULAR" -> VisualizerCategory.CIRCULAR_RADIAL

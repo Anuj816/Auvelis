@@ -46,7 +46,7 @@ class ObsidianExpandedWidgetProvider : AppWidgetProvider() {
         val pendingResult = runCatching { goAsync() }.getOrNull()
         ObsidianWidgetProvider.widgetIoScope.launch {
             try {
-                ObsidianWidgetProvider.updateAllProviderInstances(appCtx, immediate = true)
+                ObsidianWidgetProvider.updateAllProviderInstances(appCtx, immediate = true, forceFullRebuild = true)
             } finally {
                 runCatching { pendingResult?.finish() }
             }
@@ -61,7 +61,7 @@ class ObsidianExpandedWidgetProvider : AppWidgetProvider() {
         val pendingResult = runCatching { goAsync() }.getOrNull()
         ObsidianWidgetProvider.widgetIoScope.launch {
             try {
-                ObsidianWidgetProvider.updateAllProviderInstances(appCtx, immediate = true)
+                ObsidianWidgetProvider.updateAllProviderInstances(appCtx, immediate = true, forceFullRebuild = true)
             } finally {
                 runCatching { pendingResult?.finish() }
             }

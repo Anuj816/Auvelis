@@ -66,13 +66,13 @@ fun LibraryIntegrityDoctorSheet(
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Overview & Batch Healer, 1 = Duplicate Finder, 2 = Tag & Path Auditor, 3 = Authenticity
     var statusMessage by remember { mutableStateOf<String?>(null) }
 
-    val useAsyncDoctorAudit = libraryTracks.size > 150
-    val syncAuditReport = remember(libraryTracks, useAsyncDoctorAudit) {
-        if (useAsyncDoctorAudit) null else LibraryIntegrityDoctorEngine.auditLibraryHealth(libraryTracks)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val warmCachedReport = remember(libraryTracks, context) {
+        LibraryIntegrityDoctorEngine.getCachedReportIfValid(libraryTracks, context)
     }
     var asyncAuditReport by remember {
         mutableStateOf(
-            LibraryHealthAuditReport(
+            warmCachedReport ?: LibraryHealthAuditReport(
                 totalTracks = libraryTracks.size,
                 totalLibrarySizeMb = 0.0,
                 healthScorePercent = 100,
@@ -88,14 +88,17 @@ fun LibraryIntegrityDoctorSheet(
             )
         )
     }
-    LaunchedEffect(libraryTracks, useAsyncDoctorAudit) {
-        if (useAsyncDoctorAudit) {
-            asyncAuditReport = withContext(Dispatchers.Default) {
-                LibraryIntegrityDoctorEngine.auditLibraryHealth(libraryTracks)
+    LaunchedEffect(libraryTracks, context) {
+        val cached = LibraryIntegrityDoctorEngine.getCachedReportIfValid(libraryTracks, context)
+        if (cached != null) {
+            asyncAuditReport = cached
+        } else {
+            asyncAuditReport = withContext(Dispatchers.IO) {
+                LibraryIntegrityDoctorEngine.auditLibraryHealth(libraryTracks, context)
             }
         }
     }
-    val auditReport = syncAuditReport ?: asyncAuditReport
+    val auditReport = warmCachedReport ?: asyncAuditReport
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -260,7 +263,7 @@ fun LibraryIntegrityDoctorSheet(
 
                 else -> LibraryDoctorAuthenticityTab(
                     libraryTracks = libraryTracks,
-                    useAsyncDoctorAudit = useAsyncDoctorAudit,
+                    useAsyncDoctorAudit = true,
                     onStatusMessage = { statusMessage = it }
                 )
             }

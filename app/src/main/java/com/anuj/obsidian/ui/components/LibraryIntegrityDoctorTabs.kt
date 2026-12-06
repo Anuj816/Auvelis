@@ -243,20 +243,16 @@ internal fun LibraryDoctorHealthTab(
 
                     Button(
                         onClick = {
-                            if (libraryTracks.size <= 150) {
-                                val tracksToHeal = libraryTracks.map {
-                                    LibraryIntegrityDoctorEngine.healTrackAcousticAndIdentityTags(it)
-                                }
-                                LibraryIntegrityDoctorEngine.invalidateCache()
-                                onBatchHealTracks(tracksToHeal, true)
-                                onStatusMessage("Batch healed ${tracksToHeal.size} track(s) with EBU R128 LUFS, BPM, Camelot keys & queued lyric sync.")
-                            } else {
-                                scope.launch {
-                                    val tracksToHeal = withContext(Dispatchers.Default) {
-                                        libraryTracks.map {
-                                            LibraryIntegrityDoctorEngine.healTrackAcousticAndIdentityTags(it)
-                                        }
+                            scope.launch {
+                                val tracksToHeal = withContext(Dispatchers.Default) {
+                                    libraryTracks.mapNotNull { track ->
+                                        val healed = LibraryIntegrityDoctorEngine.healTrackAcousticAndIdentityTags(track)
+                                        if (healed != track) healed else null
                                     }
+                                }
+                                if (tracksToHeal.isEmpty()) {
+                                    onStatusMessage("All acoustic & identity tags are already complete.")
+                                } else {
                                     LibraryIntegrityDoctorEngine.invalidateCache()
                                     onBatchHealTracks(tracksToHeal, true)
                                     onStatusMessage("Batch healed ${tracksToHeal.size} track(s) with EBU R128 LUFS, BPM, Camelot keys & queued lyric sync.")

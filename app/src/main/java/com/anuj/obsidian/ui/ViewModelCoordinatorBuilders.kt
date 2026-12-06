@@ -138,7 +138,9 @@ internal fun ObsidianViewModel.buildSearchCoordinator(): ViewModelSearchCoordina
         showFullPlayer = ::showFullPlayer,
         loadLyricsForTrack = ::loadLyricsForTrack,
         syncPlayerState = ::syncPlayerState,
-        showToast = ::showToast
+        showToast = ::showToast,
+        isChartFreshToday = { chartId -> homeDiscoveryCoordinator.isChartFreshToday(chartId) },
+        markChartRefreshedToday = { chartId -> homeDiscoveryCoordinator.markChartRefreshedToday(chartId) }
     )
 }
 

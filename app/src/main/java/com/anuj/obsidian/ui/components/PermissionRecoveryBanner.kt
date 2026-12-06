@@ -31,11 +31,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,9 +75,7 @@ fun PermissionRecoveryBanner(
     showWhenEmptyOnlyIfMissingAccess: Boolean = false
 ) {
     val context = LocalContext.current
-    val colors = ObsidianTheme.colors
     val lifecycleOwner = LocalLifecycleOwner.current
-    val extractionStatus by viewModel.libraryExtractionStatus.collectAsStateWithLifecycle()
 
     var resumeTick by remember { mutableIntStateOf(0) }
     var deniedInSession by remember { mutableStateOf(false) }
@@ -89,21 +90,54 @@ fun PermissionRecoveryBanner(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val accessReport = remember(context, linkedMusicFolders, localTrackCount, resumeTick) {
-        ObsidianPermissionHelper.inspectMusicAccess(
-            context = context,
-            linkedMusicFolders = linkedMusicFolders,
-            localTrackCount = localTrackCount
-        )
+    // Offload ContentResolver.persistedUriPermissions & SharedPreferences inspection off the UI thread.
+    // Initialize to null so READY libraries never flicker or block composition.
+    var accessReport by remember { mutableStateOf<com.anuj.obsidian.util.MusicAccessReport?>(null) }
+    LaunchedEffect(context, linkedMusicFolders, localTrackCount, resumeTick) {
+        accessReport = withContext(Dispatchers.IO) {
+            ObsidianPermissionHelper.inspectMusicAccess(
+                context = context,
+                linkedMusicFolders = linkedMusicFolders,
+                localTrackCount = localTrackCount
+            )
+        }
     }
+
+    val resolvedReport = accessReport ?: return
+    val shouldHide = resolvedReport.status == MusicAccessStatus.READY ||
+        (showWhenEmptyOnlyIfMissingAccess && resolvedReport.status == MusicAccessStatus.NO_LIBRARY_SCANNED)
+    if (shouldHide) return
+
+    PermissionRecoveryBannerBody(
+        viewModel = viewModel,
+        accessReport = resolvedReport,
+        deniedInSession = deniedInSession,
+        onDeniedInSessionChange = { deniedInSession = it },
+        onBumpResumeTick = { resumeTick++ },
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun PermissionRecoveryBannerBody(
+    viewModel: ObsidianViewModel,
+    accessReport: com.anuj.obsidian.util.MusicAccessReport,
+    deniedInSession: Boolean,
+    onDeniedInSessionChange: (Boolean) -> Unit,
+    onBumpResumeTick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val colors = ObsidianTheme.colors
+    val extractionStatus by viewModel.libraryExtractionStatus.collectAsStateWithLifecycle()
 
     val mediaPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
             ObsidianPermissionHelper.markMediaPermissionGranted(context)
-            deniedInSession = false
-            resumeTick++
+            onDeniedInSessionChange(false)
+            onBumpResumeTick()
             viewModel.rescanLibrary(context) { found ->
                 Toast.makeText(
                     context,
@@ -112,8 +146,8 @@ fun PermissionRecoveryBanner(
                 ).show()
             }
         } else {
-            deniedInSession = true
-            resumeTick++
+            onDeniedInSessionChange(true)
+            onBumpResumeTick()
         }
     }
 
@@ -136,14 +170,10 @@ fun PermissionRecoveryBanner(
                     "Linked \"$displayName\" ($found track${if (found == 1) "" else "s"})",
                     Toast.LENGTH_SHORT
                 ).show()
-                resumeTick++
+                onBumpResumeTick()
             }
         }
     }
-
-    val shouldHide = accessReport.status == MusicAccessStatus.READY ||
-        (showWhenEmptyOnlyIfMissingAccess && accessReport.status == MusicAccessStatus.NO_LIBRARY_SCANNED)
-    if (shouldHide) return
 
     val isRevokedWarning = accessReport.status == MusicAccessStatus.MEDIA_PERMISSION_REVOKED ||
         accessReport.status == MusicAccessStatus.SAF_FOLDER_ACCESS_REVOKED

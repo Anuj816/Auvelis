@@ -239,6 +239,7 @@ class ObsidianApplication : Application(), ImageLoaderFactory {
                     com.anuj.obsidian.audio.lyrics.SyncedLyricsParser.trimMemoryCache(evictAll = true)
                     com.anuj.obsidian.data.remote.MusicApiChartsModule.trimMemoryCache()
                     com.anuj.obsidian.data.remote.SpotiFlacModule.trimMemoryCache()
+                    com.anuj.obsidian.data.repository.LibraryIntegrityDoctorEngine.invalidateCache()
                     coil.Coil.imageLoader(this).memoryCache?.clear()
                 }
                 // App merely backgrounded (UI_HIDDEN = 20) or moderate pressure -> gentle trim only,
@@ -268,6 +269,7 @@ class ObsidianApplication : Application(), ImageLoaderFactory {
             com.anuj.obsidian.audio.lyrics.SyncedLyricsParser.trimMemoryCache(evictAll = true)
             com.anuj.obsidian.data.remote.MusicApiChartsModule.trimMemoryCache()
             com.anuj.obsidian.data.remote.SpotiFlacModule.trimMemoryCache()
+            com.anuj.obsidian.data.repository.LibraryIntegrityDoctorEngine.invalidateCache()
             coil.Coil.imageLoader(this).memoryCache?.clear()
         }
     }

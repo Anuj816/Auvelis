@@ -308,54 +308,48 @@ fun QueueScreen(
     }
     val showJumpToTopButton by remember {
         derivedStateOf {
-            explicitLazyListState.firstVisibleItemIndex > 2
+            explicitLazyListState.firstVisibleItemIndex > 3
         }
     }
 
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter
-    ) {
+    val queueTopHeaderContent: @Composable () -> Unit = {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 760.dp)
+                .fillMaxWidth()
+                .background(Color.Transparent)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Top Action & Header Bar
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.Transparent)
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Playing Queue",
-                        color = appColors.textPrimary,
-                        fontFamily = ObsidianTheme.displayFont,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    QueueHeaderMetaSubtitle(
-                        viewModel = viewModel,
-                        currentTrack = currentTrack,
-                        queueTracks = queueTracks,
-                        upcomingTracks = upcomingTracks,
-                        totalQueueDuration = totalQueueDuration,
-                        playbackSpeed = playerState.speed,
-                        isPlaying = isPlaying,
-                        is24HourClock = is24HourClock,
-                        accentColor = appColors.primary
-                    )
-                }
+            // Top Header Title + Action Strip (scrolls smoothly with the queue & never wraps mid-word)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "Playing Queue",
+                    color = appColors.textPrimary,
+                    fontFamily = ObsidianTheme.displayFont,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                QueueHeaderMetaSubtitle(
+                    viewModel = viewModel,
+                    currentTrack = currentTrack,
+                    queueTracks = queueTracks,
+                    upcomingTracks = upcomingTracks,
+                    totalQueueDuration = totalQueueDuration,
+                    playbackSpeed = playerState.speed,
+                    isPlaying = isPlaying,
+                    is24HourClock = is24HourClock,
+                    accentColor = appColors.primary
+                )
+            }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                     // Instant Queue Search Button (filter 100s of queued/shuffled songs live)
                     if (queueTracks.isNotEmpty() || upcomingTracks.isNotEmpty()) {
                         Surface(
@@ -721,10 +715,9 @@ fun QueueScreen(
                             )
                         }
                     }
-                }
             }
 
-            // Collapsible Live Queue Search Bar (find & jump to any track in 900+ track queues)
+            // Collapsible Live Queue Search Bar (scrolls smoothly with the queue header)
             AnimatedVisibility(
                 visible = showQueueSearch && (queueTracks.isNotEmpty() || upcomingTracks.isNotEmpty()),
                 enter = fadeIn(com.anuj.obsidian.ui.animation.ObsidianMotion.PlayerFadeEnterSpring) +
@@ -736,8 +729,8 @@ fun QueueScreen(
                     if (queueSearchQuery.isBlank()) {
                         queueTracks.size + upcomingTracks.size
                     } else {
-                        com.anuj.obsidian.ui.components.QueueFilterHelper.filterIndexed(queueTracks, queueSearchQuery).size +
-                            com.anuj.obsidian.ui.components.QueueFilterHelper.filterIndexed(upcomingTracks, queueSearchQuery).size
+                        com.anuj.obsidian.ui.components.QueueFilterHelper.countMatches(queueTracks, queueSearchQuery) +
+                            com.anuj.obsidian.ui.components.QueueFilterHelper.countMatches(upcomingTracks, queueSearchQuery)
                     }
                 }
                 OutlinedTextField(
@@ -797,31 +790,42 @@ fun QueueScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .padding(top = 4.dp)
                         .testTag("queue_search_input")
                 )
             }
+        }
+    }
 
-            if (showImportPlaylistDialog) {
-                QueueImportPlaylistDialog(
-                    context = context,
-                    appColors = appColors,
-                    viewModel = viewModel,
-                    onDismiss = { showImportPlaylistDialog = false }
-                )
-            }
+    if (showImportPlaylistDialog) {
+        QueueImportPlaylistDialog(
+            context = context,
+            appColors = appColors,
+            viewModel = viewModel,
+            onDismiss = { showImportPlaylistDialog = false }
+        )
+    }
 
-            if (showSaveQueuePlaylistDialog) {
-                QueueSaveAsPlaylistDialog(
-                    appColors = appColors,
-                    currentTrack = currentTrack,
-                    queueTracks = queueTracks,
-                    upcomingTracks = upcomingTracks,
-                    viewModel = viewModel,
-                    onDismiss = { showSaveQueuePlaylistDialog = false }
-                )
-            }
+    if (showSaveQueuePlaylistDialog) {
+        QueueSaveAsPlaylistDialog(
+            appColors = appColors,
+            currentTrack = currentTrack,
+            queueTracks = queueTracks,
+            upcomingTracks = upcomingTracks,
+            viewModel = viewModel,
+            onDismiss = { showSaveQueuePlaylistDialog = false }
+        )
+    }
 
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 760.dp)
+        ) {
             // Main Content Area
             val isQueueCompletelyEmpty = currentTrack == null && queueTracks.isEmpty() && upcomingTracks.isEmpty()
             AnimatedContent(
@@ -841,11 +845,14 @@ fun QueueScreen(
                     .weight(1f)
             ) { emptyState ->
             if (emptyState) {
-                QueueEmptyStateView(
-                    appColors = appColors,
-                    viewModel = viewModel,
-                    onAddSongsClick = { showAddSongsSheet = true }
-                )
+                Column(modifier = Modifier.fillMaxSize()) {
+                    queueTopHeaderContent()
+                    QueueEmptyStateView(
+                        appColors = appColors,
+                        viewModel = viewModel,
+                        onAddSongsClick = { showAddSongsSheet = true }
+                    )
+                }
             } else {
                 val audioMixConfig by remember(viewModel) {
                     viewModel.settings
@@ -936,12 +943,28 @@ fun QueueScreen(
                     onReorderUpcomingTrack = { from, to -> viewModel.reorderUpcomingTrack(from, to) },
                     onCommitQueueOrder = { entries -> viewModel.commitExplicitQueueOrder(entries) },
                     onCommitUpcomingOrder = { entries -> viewModel.commitUpcomingOrder(entries) },
-                    onRemoveQueueTrack = { index -> viewModel.removeTrackFromQueueAtIndex(index) },
-                    onClearAll = {
-                        viewModel.clearAllQueueAndUpcoming()
-                        Toast.makeText(context, "Cleared queue", Toast.LENGTH_SHORT).show()
+                    onRemoveQueueTrack = { index ->
+                        if (isQueueLocked) {
+                            Toast.makeText(context, "Unlock queue first to remove tracks", Toast.LENGTH_SHORT).show()
+                        } else {
+                            viewModel.removeTrackFromQueueAtIndex(index)
+                        }
                     },
-                    onAddSongsClick = { showAddSongsSheet = true },
+                    onClearAll = {
+                        if (isQueueLocked) {
+                            Toast.makeText(context, "Unlock queue first to clear tracks", Toast.LENGTH_SHORT).show()
+                        } else {
+                            viewModel.clearAllQueueAndUpcoming()
+                            Toast.makeText(context, "Cleared queue", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onAddSongsClick = {
+                        if (isQueueLocked) {
+                            Toast.makeText(context, "Unlock queue first to add tracks", Toast.LENGTH_SHORT).show()
+                        } else {
+                            showAddSongsSheet = true
+                        }
+                    },
                     onReshuffle = {
                         viewModel.reshuffle()
                         Toast.makeText(context, "Reshuffled all songs", Toast.LENGTH_SHORT).show()
@@ -951,6 +974,9 @@ fun QueueScreen(
                     searchQuery = if (showQueueSearch) queueSearchQuery else "",
                     listState = explicitLazyListState,
                     onReorderDraggingChanged = { dragging -> isQueueReorderDragging = dragging },
+                    topHeaderSlot = queueTopHeaderContent,
+                    bottomContentPadding = 132.dp,
+                    isQueueLocked = isQueueLocked,
                     modifier = Modifier.fillMaxSize()
                 )
             }

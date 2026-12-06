@@ -30,6 +30,7 @@ enum class MusicAccessStatus {
     NO_LIBRARY_SCANNED
 }
 
+@androidx.compose.runtime.Immutable
 data class MusicAccessReport(
     val status: MusicAccessStatus,
     val hasMediaPermission: Boolean,
@@ -43,6 +44,8 @@ object ObsidianPermissionHelper {
 
     private const val PREFS_NAME = "obsidian_permission_state"
     private const val KEY_MEDIA_EVER_GRANTED = "media_permission_ever_granted"
+    @Volatile
+    private var cachedMediaEverGranted: Boolean? = null
 
     fun mediaReadPermission(): String {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -64,6 +67,8 @@ object ObsidianPermissionHelper {
     }
 
     fun markMediaPermissionGranted(context: Context) {
+        if (cachedMediaEverGranted == true) return
+        cachedMediaEverGranted = true
         runCatching {
             context.applicationContext
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -74,11 +79,14 @@ object ObsidianPermissionHelper {
     }
 
     fun wasMediaPermissionEverGranted(context: Context): Boolean {
-        return runCatching {
+        cachedMediaEverGranted?.let { return it }
+        val stored = runCatching {
             context.applicationContext
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getBoolean(KEY_MEDIA_EVER_GRANTED, false)
         }.getOrDefault(false)
+        cachedMediaEverGranted = stored
+        return stored
     }
 
     fun findRevokedSafFolders(

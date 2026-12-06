@@ -24,6 +24,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
@@ -65,7 +67,7 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
         val pendingResult = runCatching { goAsync() }.getOrNull()
         widgetIoScope.launch {
             try {
-                updateAllProviderInstances(appCtx, immediate = true)
+                updateAllProviderInstances(appCtx, immediate = true, forceFullRebuild = true)
             } finally {
                 runCatching { pendingResult?.finish() }
             }
@@ -84,7 +86,7 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                 if (widgetStateVersion.get() != queuedVersion && lastPublishedSnapshot != null) {
                     return@launch
                 }
-                updateAllProviderInstances(appCtx, immediate = true)
+                updateAllProviderInstances(appCtx, immediate = true, forceFullRebuild = true)
             } finally {
                 runCatching { pendingResult?.finish() }
             }
@@ -93,12 +95,48 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
 
     companion object {
         private const val TAG = "ObsidianWidgetProvider"
-        private const val WIDGET_COALESCE_DEBOUNCE_MS = 350L
+        private const val WIDGET_COALESCE_DEBOUNCE_MS = 60L
         private const val WIDGET_PRESENCE_RECHECK_MS = 60_000L
         internal const val WIDGET_PROGRESS_THROTTLE_MS = 4_000L
         private const val COMPACT_NARROW_WIDTH_THRESHOLD_DP = 220
         private const val EXPANDED_NARROW_WIDTH_THRESHOLD_DP = 210
         private const val EXPANDED_SHORT_HEIGHT_THRESHOLD_DP = 135
+
+        internal val EXPANDED_SEEK_SEGMENT_IDS = intArrayOf(
+            R.id.widget_expanded_seek_0,
+            R.id.widget_expanded_seek_1,
+            R.id.widget_expanded_seek_2,
+            R.id.widget_expanded_seek_3,
+            R.id.widget_expanded_seek_4,
+            R.id.widget_expanded_seek_5,
+            R.id.widget_expanded_seek_6,
+            R.id.widget_expanded_seek_7,
+            R.id.widget_expanded_seek_8,
+            R.id.widget_expanded_seek_9,
+            R.id.widget_expanded_seek_10,
+            R.id.widget_expanded_seek_11
+        )
+        internal val EXPANDED_SEEK_PERCENTS = floatArrayOf(
+            0.00f, 0.09f, 0.18f, 0.27f, 0.36f, 0.45f,
+            0.55f, 0.64f, 0.73f, 0.82f, 0.91f, 0.98f
+        )
+
+        internal val COMPACT_SEEK_SEGMENT_IDS = intArrayOf(
+            R.id.widget_compact_seek_0,
+            R.id.widget_compact_seek_1,
+            R.id.widget_compact_seek_2,
+            R.id.widget_compact_seek_3,
+            R.id.widget_compact_seek_4,
+            R.id.widget_compact_seek_5,
+            R.id.widget_compact_seek_6,
+            R.id.widget_compact_seek_7,
+            R.id.widget_compact_seek_8,
+            R.id.widget_compact_seek_9
+        )
+        internal val COMPACT_SEEK_PERCENTS = floatArrayOf(
+            0.00f, 0.11f, 0.22f, 0.33f, 0.44f,
+            0.56f, 0.67f, 0.78f, 0.89f, 0.98f
+        )
 
         internal data class WidgetStateSnapshot(
             val version: Long,
@@ -137,7 +175,9 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
         internal val widgetStateVersion = AtomicLong(0L)
         private val widgetFullGeneration = AtomicLong(0L)
         private val widgetPartialGeneration = AtomicLong(0L)
+        private val widgetToggleGeneration = AtomicLong(0L)
         private val activeArtworkRequestGeneration = AtomicLong(0L)
+        private val widgetPushMutex = Mutex()
 
         @Volatile
         private var cachedHasActiveWidgets: Boolean? = null
@@ -182,6 +222,14 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
         private var lastAppliedPosSec: Int = -1
         @Volatile
         private var lastAppliedChronometerBaseMs: Long = Long.MIN_VALUE
+        @Volatile
+        private var lastAppliedShuffle: Boolean? = null
+        @Volatile
+        private var lastAppliedFavorite: Boolean? = null
+        @Volatile
+        private var lastAppliedFullStructuralKey: String = ""
+        @Volatile
+        private var hasAppliedFullWidgetLayout: Boolean = false
 
         private val pendingIntentCache = java.util.concurrent.ConcurrentHashMap<String, PendingIntent>()
         private val artCacheLock = Any()
@@ -202,6 +250,7 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
             lastWidgetPresenceCheckMs = if (hasWidgets != null) SystemClock.elapsedRealtime() else 0L
             if (hasWidgets == true) {
                 lastAppliedChronometerBaseMs = Long.MIN_VALUE
+                hasAppliedFullWidgetLayout = false
             }
         }
 
@@ -209,6 +258,7 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
             widgetStateVersion.set(0L)
             widgetFullGeneration.set(0L)
             widgetPartialGeneration.set(0L)
+            widgetToggleGeneration.set(0L)
             activeArtworkRequestGeneration.set(0L)
             cachedHasActiveWidgets = null
             lastWidgetPresenceCheckMs = 0L
@@ -226,6 +276,10 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
             lastAppliedMaxSec = -1
             lastAppliedPosSec = -1
             lastAppliedChronometerBaseMs = Long.MIN_VALUE
+            lastAppliedShuffle = null
+            lastAppliedFavorite = null
+            lastAppliedFullStructuralKey = ""
+            hasAppliedFullWidgetLayout = false
             pendingIntentCache.clear()
             synchronized(artCacheLock) {
                 cachedArtSourceGenId = Int.MIN_VALUE
@@ -375,7 +429,11 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
             return true
         }
 
-        fun updateAllProviderInstances(context: Context, immediate: Boolean = false) {
+        fun updateAllProviderInstances(
+            context: Context,
+            immediate: Boolean = false,
+            forceFullRebuild: Boolean = false
+        ) {
             val appCtx = context.applicationContext
             val pm = ObsidianApplication.getPlayerManagerOrNull()
             val currentTrack = pm?.getCurrentTrack()
@@ -402,7 +460,8 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                         immediate = immediate,
                         trackIdentityOverride = snap.trackIdentityKey,
                         trackIdOverride = snap.trackId,
-                        expectedVersion = snap.version
+                        expectedVersion = snap.version,
+                        forceFullRebuild = forceFullRebuild
                     )
                 } else {
                     updateAllWidgets(
@@ -420,7 +479,8 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                         immediate = immediate,
                         trackIdentityOverride = snap.trackIdentityKey,
                         trackIdOverride = snap.trackId,
-                        expectedVersion = snap.version
+                        expectedVersion = snap.version,
+                        forceFullRebuild = forceFullRebuild
                     )
                     val requestVersion = snap.version
                     loadTrackArtworkBitmap(appCtx, currentTrack, requestVersion = requestVersion) { art ->
@@ -442,7 +502,8 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                             immediate = immediate,
                             trackIdentityOverride = freshSnap.trackIdentityKey,
                             trackIdOverride = freshSnap.trackId,
-                            expectedVersion = freshSnap.version
+                            expectedVersion = freshSnap.version,
+                            forceFullRebuild = true
                         )
                     }
                 }
@@ -491,7 +552,8 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                             immediate = immediate,
                             trackIdentityOverride = restoredIdentity,
                             trackIdOverride = lastTrack.id,
-                            expectedVersion = coldStartVersion
+                            expectedVersion = coldStartVersion,
+                            forceFullRebuild = forceFullRebuild
                         )
                     } else {
                         if (ObsidianApplication.getPlayerManagerOrNull()?.getCurrentTrack() != null ||
@@ -519,9 +581,52 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                             immediate = immediate,
                             trackIdentityOverride = "none",
                             trackIdOverride = -1L,
-                            expectedVersion = coldStartVersion
+                            expectedVersion = coldStartVersion,
+                            forceFullRebuild = forceFullRebuild
                         )
                     }
+                }
+            }
+        }
+
+        /**
+         * Zero-latency partial update for interactive Shuffle & Favorite toggles on expanded widgets.
+         * Never re-inflates the widget layout or re-serializes artwork over Binder.
+         */
+        fun updateToggleControlsImmediate(
+            context: Context,
+            isShuffle: Boolean,
+            isFavorite: Boolean
+        ) {
+            if (canSkipWidgetWorkNow()) return
+            val appCtx = context.applicationContext
+            val toggleGen = widgetToggleGeneration.incrementAndGet()
+            lastAppliedShuffle = isShuffle
+            lastAppliedFavorite = isFavorite
+            lastPublishedSnapshot = lastPublishedSnapshot?.copy(
+                isShuffle = isShuffle,
+                isFavorite = isFavorite
+            )
+            widgetIoScope.launch {
+                try {
+                    widgetPushMutex.withLock {
+                        if (widgetToggleGeneration.get() != toggleGen) return@withLock
+                        val mgr = AppWidgetManager.getInstance(appCtx)
+                        val expandedIds = mgr.getAppWidgetIds(ComponentName(appCtx, ObsidianExpandedWidgetProvider::class.java))
+                        if (expandedIds.isEmpty()) return@withLock
+                        val partialExpanded = RemoteViews(appCtx.packageName, R.layout.widget_obsidian_expanded).apply {
+                            applyExpandedToggleViews(appCtx, this, isShuffle, isFavorite)
+                        }
+                        for (id in expandedIds) {
+                            if (widgetToggleGeneration.get() != toggleGen) return@withLock
+                            runCatching { partialUpdateDispatcher(mgr, id, partialExpanded) }
+                                .onFailure { Log.w(TAG, "Expanded toggle partial update failed (id=$id): ${it.message}") }
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    Log.w(TAG, "updateToggleControlsImmediate failed: ${t.message}")
                 }
             }
         }
@@ -667,9 +772,9 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
 
             val fullGenSnap = widgetFullGeneration.get()
             val partialGen = widgetPartialGeneration.incrementAndGet()
-            val chronometerBaseMs = nowElapsed - (posSec * 1000L)
+            val chronometerBaseMs = nowElapsed - safePositionMs
             // Lyric line changes, play/pause, seeks, track changes, and forced updates push immediately
-            // with 0ms debounce so live lyrics stay frame-accurate and never get coalesced away.
+            // with 0ms debounce so live lyrics and seeks stay frame-accurate and never get coalesced away.
             val immediatePush = force || trackChanged || playingChanged || positionDiscontinuity || subtitleChanged || durationChanged
 
             widgetIoScope.launch {
@@ -722,85 +827,88 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                     val badgeText = if (appliedTrackChanged) buildFormatBadge(track) else null
                     val durText = if (appliedDurationChanged) formatTimeSec(maxSec) else null
 
-                    if (compactIds.isNotEmpty()) {
-                        val compactHasChanges = appliedTrackChanged || appliedSubtitleChanged || appliedProgressChanged || appliedPlayingChanged
-                        if (compactHasChanges) {
-                            val partialCompact = RemoteViews(appCtx.packageName, R.layout.widget_obsidian).apply {
-                                if (appliedTrackChanged) {
-                                    setTextViewText(R.id.widget_title, track.title)
-                                }
-                                if (appliedSubtitleChanged) {
-                                    setTextViewText(R.id.widget_artist, subtitle)
-                                }
-                                if (appliedProgressChanged) {
-                                    setProgressBar(R.id.widget_progress, maxSec, posSec, false)
-                                }
-                                if (appliedPlayingChanged && playPauseDesc != null) {
-                                    setImageViewResource(R.id.widget_btn_play, playPauseIcon)
-                                    setContentDescription(R.id.widget_btn_play, playPauseDesc)
-                                }
-                            }
-                            for (id in compactIds) {
-                                if (widgetPartialGeneration.get() != partialGen) return@launch
-                                runCatching { partialUpdateDispatcher(mgr, id, partialCompact) }
-                                    .onFailure { Log.w(TAG, "Compact widget partial update failed (id=$id): ${it.message}") }
-                            }
-                        }
-                    }
-
-                    if (expandedIds.isNotEmpty()) {
-                        val expandedHasChanges = appliedTrackChanged ||
-                            appliedSubtitleChanged ||
-                            appliedProgressChanged ||
-                            appliedPlayingChanged ||
-                            appliedDurationChanged ||
-                            needChronometerSync
-                        if (expandedHasChanges) {
-                            val partialExpanded = RemoteViews(appCtx.packageName, R.layout.widget_obsidian_expanded).apply {
-                                if (appliedTrackChanged) {
-                                    setTextViewText(R.id.widget_expanded_title, track.title)
-                                    if (badgeText != null) {
-                                        setTextViewText(R.id.widget_expanded_badge, badgeText)
+                    widgetPushMutex.withLock {
+                        if (widgetPartialGeneration.get() != partialGen) return@withLock
+                        if (compactIds.isNotEmpty()) {
+                            val compactHasChanges = appliedTrackChanged || appliedSubtitleChanged || appliedProgressChanged || appliedPlayingChanged
+                            if (compactHasChanges) {
+                                val partialCompact = RemoteViews(appCtx.packageName, R.layout.widget_obsidian).apply {
+                                    if (appliedTrackChanged) {
+                                        setTextViewText(R.id.widget_title, track.title)
+                                    }
+                                    if (appliedSubtitleChanged) {
+                                        setTextViewText(R.id.widget_artist, subtitle)
+                                    }
+                                    if (appliedProgressChanged) {
+                                        setProgressBar(R.id.widget_progress, maxSec, posSec, false)
+                                    }
+                                    if (appliedPlayingChanged && playPauseDesc != null) {
+                                        setImageViewResource(R.id.widget_btn_play, playPauseIcon)
+                                        setContentDescription(R.id.widget_btn_play, playPauseDesc)
                                     }
                                 }
-                                if (appliedSubtitleChanged) {
-                                    setTextViewText(R.id.widget_expanded_subtitle, subtitle)
+                                for (id in compactIds) {
+                                    if (widgetPartialGeneration.get() != partialGen) return@withLock
+                                    runCatching { partialUpdateDispatcher(mgr, id, partialCompact) }
+                                        .onFailure { Log.w(TAG, "Compact widget partial update failed (id=$id): ${it.message}") }
                                 }
-                                if (needChronometerSync) {
-                                    setChronometer(R.id.widget_expanded_pos, chronometerBaseMs, null, isPlaying)
-                                    // Never overwrite a running Chronometer with setTextViewText — it snaps M:SS over MM:SS
-                                    // and causes visual jitter on every lyric change. Only set exact text when paused.
-                                    if (!isPlaying) {
-                                        setTextViewText(R.id.widget_expanded_pos, formatChronometerTimeSec(posSec))
-                                    }
-                                }
-                                if (appliedDurationChanged && durText != null) {
-                                    setTextViewText(R.id.widget_expanded_dur, durText)
-                                }
-                                if (appliedProgressChanged) {
-                                    setProgressBar(R.id.widget_expanded_progress, maxSec, posSec, false)
-                                }
-                                if (appliedPlayingChanged && playPauseDesc != null) {
-                                    setImageViewResource(R.id.widget_expanded_btn_play, playPauseIcon)
-                                    setContentDescription(R.id.widget_expanded_btn_play, playPauseDesc)
-                                }
-                            }
-                            for (id in expandedIds) {
-                                if (widgetPartialGeneration.get() != partialGen) return@launch
-                                runCatching { partialUpdateDispatcher(mgr, id, partialExpanded) }
-                                    .onFailure { Log.w(TAG, "Expanded widget partial update failed (id=$id): ${it.message}") }
                             }
                         }
-                    }
 
-                    // Commit applied state ONLY after pushing to AppWidgetManager succeeds.
-                    lastAppliedTrackIdentityKey = incomingIdentityKey
-                    lastAppliedSubtitle = subtitle
-                    lastAppliedPlaying = isPlaying
-                    lastAppliedMaxSec = maxSec
-                    lastAppliedPosSec = posSec
-                    if (needChronometerSync) {
-                        lastAppliedChronometerBaseMs = chronometerBaseMs
+                        if (expandedIds.isNotEmpty()) {
+                            val expandedHasChanges = appliedTrackChanged ||
+                                appliedSubtitleChanged ||
+                                appliedProgressChanged ||
+                                appliedPlayingChanged ||
+                                appliedDurationChanged ||
+                                needChronometerSync
+                            if (expandedHasChanges) {
+                                val partialExpanded = RemoteViews(appCtx.packageName, R.layout.widget_obsidian_expanded).apply {
+                                    if (appliedTrackChanged) {
+                                        setTextViewText(R.id.widget_expanded_title, track.title)
+                                        if (badgeText != null) {
+                                            setTextViewText(R.id.widget_expanded_badge, badgeText)
+                                        }
+                                    }
+                                    if (appliedSubtitleChanged) {
+                                        setTextViewText(R.id.widget_expanded_subtitle, subtitle)
+                                    }
+                                    if (needChronometerSync) {
+                                        setChronometer(R.id.widget_expanded_pos, chronometerBaseMs, null, isPlaying)
+                                        // Never overwrite a running Chronometer with setTextViewText — it snaps M:SS over MM:SS
+                                        // and causes visual jitter on every lyric change. Only set exact text when paused.
+                                        if (!isPlaying) {
+                                            setTextViewText(R.id.widget_expanded_pos, formatChronometerTimeSec(posSec))
+                                        }
+                                    }
+                                    if (appliedDurationChanged && durText != null) {
+                                        setTextViewText(R.id.widget_expanded_dur, durText)
+                                    }
+                                    if (appliedProgressChanged) {
+                                        setProgressBar(R.id.widget_expanded_progress, maxSec, posSec, false)
+                                    }
+                                    if (appliedPlayingChanged && playPauseDesc != null) {
+                                        setImageViewResource(R.id.widget_expanded_btn_play, playPauseIcon)
+                                        setContentDescription(R.id.widget_expanded_btn_play, playPauseDesc)
+                                    }
+                                }
+                                for (id in expandedIds) {
+                                    if (widgetPartialGeneration.get() != partialGen) return@withLock
+                                    runCatching { partialUpdateDispatcher(mgr, id, partialExpanded) }
+                                        .onFailure { Log.w(TAG, "Expanded widget partial update failed (id=$id): ${it.message}") }
+                                }
+                            }
+                        }
+
+                        // Commit applied state ONLY after pushing to AppWidgetManager succeeds.
+                        lastAppliedTrackIdentityKey = incomingIdentityKey
+                        lastAppliedSubtitle = subtitle
+                        lastAppliedPlaying = isPlaying
+                        lastAppliedMaxSec = maxSec
+                        lastAppliedPosSec = posSec
+                        if (needChronometerSync) {
+                            lastAppliedChronometerBaseMs = chronometerBaseMs
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -921,7 +1029,8 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
             immediate: Boolean = false,
             trackIdentityOverride: String? = null,
             trackIdOverride: Long? = null,
-            expectedVersion: Long? = null
+            expectedVersion: Long? = null,
+            forceFullRebuild: Boolean = false
         ) {
             val appCtx = context.applicationContext
             if (expectedVersion != null && expectedVersion < widgetStateVersion.get()) {
@@ -930,7 +1039,8 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
 
             val subtitle = subtitleOverride?.takeIf { it.isNotBlank() } ?: artist
             val resolvedVersion = expectedVersion ?: widgetStateVersion.incrementAndGet()
-            val liveTrack = ObsidianApplication.getPlayerManagerOrNull()?.getCurrentTrack()
+            val livePm = ObsidianApplication.getPlayerManagerOrNull()
+            val liveTrack = livePm?.getCurrentTrack()
             val resolvedIdentity = trackIdentityOverride
                 ?: liveTrack?.takeIf { it.title == title && it.artist == artist }?.let { trackIdentityKey(it) }
                 ?: "meta:|${title.trim().lowercase()}|${artist.trim().lowercase()}"
@@ -938,12 +1048,26 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                 ?: liveTrack?.takeIf { it.title == title && it.artist == artist }?.id
                 ?: lastWidgetTrackId
 
+            // Prevent delayed structural syncs from snapping position backward after an instant seek tap
+            val effectivePositionMs = if (expectedVersion == null &&
+                liveTrack != null &&
+                trackIdentityKey(liveTrack) == resolvedIdentity
+            ) {
+                runCatching { livePm.getCurrentPositionMs().coerceAtLeast(0L) }.getOrDefault(positionMs)
+            } else {
+                positionMs
+            }
+
+            val playStateChanged = lastAppliedPlaying != null && lastAppliedPlaying != isPlaying
+            val toggleChanged = (lastAppliedShuffle != null && lastAppliedShuffle != isShuffle) ||
+                (lastAppliedFavorite != null && lastAppliedFavorite != isFavorite)
+
             lastWidgetTrackId = resolvedTrackId
             lastWidgetTrackIdentityKey = resolvedIdentity
             lastWidgetSubtitle = subtitle
             lastWidgetPlaying = isPlaying
             lastWidgetDurationMs = durationMs
-            lastWidgetPositionMs = positionMs
+            lastWidgetPositionMs = effectivePositionMs
             lastProgressPushElapsedMs = SystemClock.elapsedRealtime()
             lastPublishedSnapshot = WidgetStateSnapshot(
                 version = resolvedVersion,
@@ -953,7 +1077,7 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                 artist = artist,
                 subtitle = subtitle,
                 isPlaying = isPlaying,
-                positionMs = positionMs,
+                positionMs = effectivePositionMs,
                 durationMs = durationMs,
                 isShuffle = isShuffle,
                 isFavorite = isFavorite,
@@ -961,11 +1085,12 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
             )
 
             val fullGen = widgetFullGeneration.incrementAndGet()
+            val capturedToggleGen = widgetToggleGeneration.get()
 
-            if (!immediate && canSkipWidgetWorkNow()) return
+            if (!immediate && !forceFullRebuild && !playStateChanged && !toggleChanged && canSkipWidgetWorkNow()) return
             widgetIoScope.launch {
                 try {
-                    if (!immediate) {
+                    if (!immediate && !forceFullRebuild && !playStateChanged && !toggleChanged) {
                         delay(WIDGET_COALESCE_DEBOUNCE_MS)
                     }
                     if (widgetFullGeneration.get() != fullGen) return@launch
@@ -978,50 +1103,126 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                     if (!hasAny) return@launch
 
                     val scaledArt = safeWidgetBitmap(art)
-                    val maxSec = (durationMs / 1000L).toInt().coerceAtLeast(1)
-                    val posSec = (positionMs / 1000L).toInt().coerceIn(0, maxSec)
+                    val safeDurationMs = durationMs.coerceAtLeast(0L)
+                    val maxSec = (safeDurationMs / 1000L).toInt().coerceAtLeast(1)
+                    val safePositionMs = effectivePositionMs.coerceIn(0L, maxSec * 1000L)
+                    val posSec = (safePositionMs / 1000L).toInt().coerceIn(0, maxSec)
                     val badge = formatBadge.ifBlank { appCtx.getString(R.string.widget_default_badge) }
+                    val structuralKey = "$resolvedIdentity|$title|$badge|${scaledArt?.generationId ?: 0}"
 
-                    for (id in compactIds) {
-                        if (widgetFullGeneration.get() != fullGen) return@launch
-                        updateCompactWidget(
-                            context = appCtx,
-                            appWidgetManager = appWidgetManager,
-                            appWidgetId = id,
-                            art = scaledArt,
-                            subtitle = subtitle,
-                            title = title,
-                            isPlaying = isPlaying,
-                            posSec = posSec,
-                            maxSec = maxSec,
-                            alreadyBoundedArt = true
-                        )
-                    }
+                    widgetPushMutex.withLock {
+                        if (widgetFullGeneration.get() != fullGen) return@withLock
 
-                    for (id in expandedIds) {
-                        if (widgetFullGeneration.get() != fullGen) return@launch
-                        updateExpandedWidget(
-                            context = appCtx,
-                            appWidgetManager = appWidgetManager,
-                            appWidgetId = id,
-                            art = scaledArt,
-                            title = title,
-                            subtitle = subtitle,
-                            badge = badge,
-                            isPlaying = isPlaying,
-                            isShuffle = isShuffle,
-                            isFavorite = isFavorite,
-                            posSec = posSec,
-                            maxSec = maxSec,
-                            alreadyBoundedArt = true
-                        )
+                        // If an instant Shuffle/Favorite tap occurred while this rebuild was queued,
+                        // preserve the newer toggle state so the rebuild cannot revert user taps.
+                        val toggleAdvanced = widgetToggleGeneration.get() != capturedToggleGen
+                        val effectiveShuffle = if (toggleAdvanced) (lastAppliedShuffle ?: isShuffle) else isShuffle
+                        val effectiveFavorite = if (toggleAdvanced) (lastAppliedFavorite ?: isFavorite) else isFavorite
+
+                        // Fast partial path: if track, title, badge, and artwork haven't changed and full layout is already bound,
+                        // update only dynamic controls (play/pause, shuffle, favorite, progress, chronometer, lyrics)
+                        // without re-inflating the widget hierarchy or re-sending a 262KB bitmap over Binder.
+                        val canUseFastPartial = !forceFullRebuild &&
+                            hasAppliedFullWidgetLayout &&
+                            lastAppliedFullStructuralKey == structuralKey
+
+                        if (canUseFastPartial) {
+                            val playPauseIcon = if (isPlaying) R.drawable.ic_notif_pause else R.drawable.ic_notif_play
+                            val playPauseDesc = appCtx.getString(if (isPlaying) R.string.notif_action_pause else R.string.notif_action_play)
+                            val nowElapsed = SystemClock.elapsedRealtime()
+                            val chronometerBaseMs = nowElapsed - safePositionMs
+                            val durText = formatTimeSec(maxSec)
+
+                            if (compactIds.isNotEmpty()) {
+                                val partialCompact = RemoteViews(appCtx.packageName, R.layout.widget_obsidian).apply {
+                                    setTextViewText(R.id.widget_artist, subtitle)
+                                    setProgressBar(R.id.widget_progress, maxSec, posSec, false)
+                                    setImageViewResource(R.id.widget_btn_play, playPauseIcon)
+                                    setContentDescription(R.id.widget_btn_play, playPauseDesc)
+                                }
+                                for (id in compactIds) {
+                                    if (widgetFullGeneration.get() != fullGen) return@withLock
+                                    runCatching { partialUpdateDispatcher(appWidgetManager, id, partialCompact) }
+                                        .onFailure { Log.w(TAG, "Compact fast partial update failed (id=$id): ${it.message}") }
+                                }
+                            }
+
+                            if (expandedIds.isNotEmpty()) {
+                                val partialExpanded = RemoteViews(appCtx.packageName, R.layout.widget_obsidian_expanded).apply {
+                                    setTextViewText(R.id.widget_expanded_subtitle, subtitle)
+                                    setChronometer(R.id.widget_expanded_pos, chronometerBaseMs, null, isPlaying)
+                                    if (!isPlaying) {
+                                        setTextViewText(R.id.widget_expanded_pos, formatChronometerTimeSec(posSec))
+                                    }
+                                    setTextViewText(R.id.widget_expanded_dur, durText)
+                                    setProgressBar(R.id.widget_expanded_progress, maxSec, posSec, false)
+                                    setImageViewResource(R.id.widget_expanded_btn_play, playPauseIcon)
+                                    setContentDescription(R.id.widget_expanded_btn_play, playPauseDesc)
+                                    applyExpandedToggleViews(appCtx, this, effectiveShuffle, effectiveFavorite)
+                                }
+                                for (id in expandedIds) {
+                                    if (widgetFullGeneration.get() != fullGen) return@withLock
+                                    runCatching { partialUpdateDispatcher(appWidgetManager, id, partialExpanded) }
+                                        .onFailure { Log.w(TAG, "Expanded fast partial update failed (id=$id): ${it.message}") }
+                                }
+                            }
+
+                            lastAppliedTrackIdentityKey = resolvedIdentity
+                            lastAppliedSubtitle = subtitle
+                            lastAppliedPlaying = isPlaying
+                            lastAppliedMaxSec = maxSec
+                            lastAppliedPosSec = posSec
+                            lastAppliedShuffle = effectiveShuffle
+                            lastAppliedFavorite = effectiveFavorite
+                            lastAppliedChronometerBaseMs = chronometerBaseMs
+                            return@withLock
+                        }
+
+                        for (id in compactIds) {
+                            if (widgetFullGeneration.get() != fullGen) return@withLock
+                            updateCompactWidget(
+                                context = appCtx,
+                                appWidgetManager = appWidgetManager,
+                                appWidgetId = id,
+                                art = scaledArt,
+                                subtitle = subtitle,
+                                title = title,
+                                isPlaying = isPlaying,
+                                posSec = posSec,
+                                maxSec = maxSec,
+                                alreadyBoundedArt = true
+                            )
+                        }
+
+                        for (id in expandedIds) {
+                            if (widgetFullGeneration.get() != fullGen) return@withLock
+                            updateExpandedWidget(
+                                context = appCtx,
+                                appWidgetManager = appWidgetManager,
+                                appWidgetId = id,
+                                art = scaledArt,
+                                title = title,
+                                subtitle = subtitle,
+                                badge = badge,
+                                isPlaying = isPlaying,
+                                isShuffle = effectiveShuffle,
+                                isFavorite = effectiveFavorite,
+                                posSec = posSec,
+                                maxSec = maxSec,
+                                alreadyBoundedArt = true
+                            )
+                        }
+                        lastAppliedTrackIdentityKey = resolvedIdentity
+                        lastAppliedSubtitle = subtitle
+                        lastAppliedPlaying = isPlaying
+                        lastAppliedMaxSec = maxSec
+                        lastAppliedPosSec = posSec
+                        lastAppliedShuffle = effectiveShuffle
+                        lastAppliedFavorite = effectiveFavorite
+                        lastAppliedFullStructuralKey = structuralKey
+                        hasAppliedFullWidgetLayout = true
+                        lastAppliedChronometerBaseMs = SystemClock.elapsedRealtime() - safePositionMs
                     }
-                    lastAppliedTrackIdentityKey = resolvedIdentity
-                    lastAppliedSubtitle = subtitle
-                    lastAppliedPlaying = isPlaying
-                    lastAppliedMaxSec = maxSec
-                    lastAppliedPosSec = posSec
-                    lastAppliedChronometerBaseMs = SystemClock.elapsedRealtime() - (posSec.coerceAtLeast(0) * 1000L)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (t: Throwable) {
@@ -1102,23 +1303,83 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                     requestCode = 0,
                     resumeFromTile = false
                 )
-                views.setOnClickPendingIntent(R.id.widget_container, pendingMain)
+                // Scope app-open click to header so tapping seek bar or near buttons never accidentally opens the app
+                views.setOnClickPendingIntent(R.id.widget_header, pendingMain)
                 views.setOnClickPendingIntent(
                     R.id.widget_btn_play,
-                    getServicePendingIntent(context, ObsidianPlaybackService.ACTION_PLAY_PAUSE, 201)
+                    getWidgetActionPendingIntent(context, ObsidianPlaybackService.ACTION_PLAY_PAUSE, 201)
                 )
                 views.setOnClickPendingIntent(
                     R.id.widget_btn_prev,
-                    getServicePendingIntent(context, ObsidianPlaybackService.ACTION_PREVIOUS, 202)
+                    getWidgetActionPendingIntent(context, ObsidianPlaybackService.ACTION_PREVIOUS, 202)
                 )
                 views.setOnClickPendingIntent(
                     R.id.widget_btn_next,
-                    getServicePendingIntent(context, ObsidianPlaybackService.ACTION_NEXT, 203)
+                    getWidgetActionPendingIntent(context, ObsidianPlaybackService.ACTION_NEXT, 203)
+                )
+                bindSeekSegments(
+                    context = context,
+                    views = views,
+                    segmentIds = COMPACT_SEEK_SEGMENT_IDS,
+                    percents = COMPACT_SEEK_PERCENTS,
+                    baseRequestCode = 420
                 )
 
                 pushRemoteViewsSafely(appWidgetManager, appWidgetId, views, R.id.widget_art, hasBitmapArt)
             } catch (t: Throwable) {
                 Log.w(TAG, "updateCompactWidget build failed for id=$appWidgetId: ${t.message}")
+            }
+        }
+
+        private fun applyExpandedToggleViews(
+            context: Context,
+            views: RemoteViews,
+            isShuffle: Boolean,
+            isFavorite: Boolean
+        ) {
+            views.setImageViewResource(
+                R.id.widget_expanded_btn_shuffle,
+                if (isShuffle) R.drawable.ic_notif_shuffle_on else R.drawable.ic_widget_shuffle_off
+            )
+            views.setContentDescription(
+                R.id.widget_expanded_btn_shuffle,
+                if (isShuffle) "${context.getString(R.string.notif_action_shuffle)} On"
+                else "${context.getString(R.string.notif_action_shuffle)} Off"
+            )
+            views.setImageViewResource(
+                R.id.widget_expanded_btn_favorite,
+                if (isFavorite) R.drawable.ic_widget_heart_filled else R.drawable.ic_widget_heart_outline
+            )
+            views.setContentDescription(
+                R.id.widget_expanded_btn_favorite,
+                context.getString(R.string.notif_action_favorite)
+            )
+        }
+
+        private fun bindSeekSegments(
+            context: Context,
+            views: RemoteViews,
+            segmentIds: IntArray,
+            percents: FloatArray,
+            baseRequestCode: Int
+        ) {
+            val count = minOf(segmentIds.size, percents.size)
+            for (i in 0 until count) {
+                val pct = percents[i]
+                val pctInt = (pct * 100f).toInt().coerceIn(0, 100)
+                views.setOnClickPendingIntent(
+                    segmentIds[i],
+                    getWidgetActionPendingIntent(
+                        context = context,
+                        action = ObsidianPlaybackService.ACTION_SEEK_TO,
+                        reqCode = baseRequestCode + i,
+                        seekPercent = pct
+                    )
+                )
+                views.setContentDescription(
+                    segmentIds[i],
+                    context.getString(R.string.widget_action_seek_percent, pctInt)
+                )
             }
         }
 
@@ -1175,49 +1436,49 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                     R.id.widget_expanded_btn_play,
                     context.getString(if (isPlaying) R.string.notif_action_pause else R.string.notif_action_play)
                 )
-                views.setImageViewResource(
-                    R.id.widget_expanded_btn_shuffle,
-                    if (isShuffle) R.drawable.ic_notif_shuffle_on else R.drawable.ic_notif_shuffle_off
-                )
-                views.setContentDescription(
-                    R.id.widget_expanded_btn_shuffle,
-                    if (isShuffle) "${context.getString(R.string.notif_action_shuffle)} On"
-                    else "${context.getString(R.string.notif_action_shuffle)} Off"
-                )
-                views.setImageViewResource(
-                    R.id.widget_expanded_btn_favorite,
-                    if (isFavorite) R.drawable.ic_notif_heart_filled else R.drawable.ic_notif_heart_outline
-                )
-                views.setContentDescription(
-                    R.id.widget_expanded_btn_favorite,
-                    context.getString(R.string.notif_action_favorite)
-                )
+                applyExpandedToggleViews(context, views, isShuffle, isFavorite)
 
                 val pendingMain = com.anuj.obsidian.util.ObsidianPermissionHelper.createLaunchMainActivityPendingIntent(
                     context = context,
                     requestCode = 1,
                     resumeFromTile = false
                 )
-                views.setOnClickPendingIntent(R.id.widget_expanded_container, pendingMain)
+                // Scope app-open click to header so tapping seek bar, time labels, or transport gaps never opens app
+                views.setOnClickPendingIntent(R.id.widget_expanded_header, pendingMain)
+                views.setOnClickPendingIntent(
+                    R.id.widget_expanded_pos,
+                    getWidgetActionPendingIntent(context, ObsidianPlaybackService.ACTION_REWIND, 306)
+                )
+                views.setOnClickPendingIntent(
+                    R.id.widget_expanded_dur,
+                    getWidgetActionPendingIntent(context, ObsidianPlaybackService.ACTION_FAST_FORWARD, 307)
+                )
+                bindSeekSegments(
+                    context = context,
+                    views = views,
+                    segmentIds = EXPANDED_SEEK_SEGMENT_IDS,
+                    percents = EXPANDED_SEEK_PERCENTS,
+                    baseRequestCode = 400
+                )
                 views.setOnClickPendingIntent(
                     R.id.widget_expanded_btn_shuffle,
-                    getServicePendingIntent(context, ObsidianPlaybackService.ACTION_SHUFFLE, 301)
+                    getWidgetActionPendingIntent(context, ObsidianPlaybackService.ACTION_SHUFFLE, 301)
                 )
                 views.setOnClickPendingIntent(
                     R.id.widget_expanded_btn_prev,
-                    getServicePendingIntent(context, ObsidianPlaybackService.ACTION_PREVIOUS, 302)
+                    getWidgetActionPendingIntent(context, ObsidianPlaybackService.ACTION_PREVIOUS, 302)
                 )
                 views.setOnClickPendingIntent(
                     R.id.widget_expanded_btn_play,
-                    getServicePendingIntent(context, ObsidianPlaybackService.ACTION_PLAY_PAUSE, 303)
+                    getWidgetActionPendingIntent(context, ObsidianPlaybackService.ACTION_PLAY_PAUSE, 303)
                 )
                 views.setOnClickPendingIntent(
                     R.id.widget_expanded_btn_next,
-                    getServicePendingIntent(context, ObsidianPlaybackService.ACTION_NEXT, 304)
+                    getWidgetActionPendingIntent(context, ObsidianPlaybackService.ACTION_NEXT, 304)
                 )
                 views.setOnClickPendingIntent(
                     R.id.widget_expanded_btn_favorite,
-                    getServicePendingIntent(context, ObsidianPlaybackService.ACTION_TOGGLE_FAVORITE, 305)
+                    getWidgetActionPendingIntent(context, ObsidianPlaybackService.ACTION_TOGGLE_FAVORITE, 305)
                 )
 
                 pushRemoteViewsSafely(appWidgetManager, appWidgetId, views, R.id.widget_expanded_art, hasBitmapArt)
@@ -1249,6 +1510,27 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
             } else {
                 "%02d:%02d".format(java.util.Locale.US, m, r)
             }
+        }
+
+        internal fun getWidgetActionPendingIntent(
+            context: Context,
+            action: String,
+            reqCode: Int,
+            seekPercent: Float = -1f
+        ): PendingIntent {
+            val cacheKey = "bcast:$action:$reqCode:$seekPercent"
+            pendingIntentCache[cacheKey]?.let { return it }
+            val appCtx = context.applicationContext
+            val intent = Intent(appCtx, ObsidianWidgetActionReceiver::class.java).apply {
+                this.action = action
+                if (seekPercent >= 0f) {
+                    putExtra(ObsidianPlaybackService.EXTRA_SEEK_PERCENT, seekPercent)
+                }
+            }
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            val pi = PendingIntent.getBroadcast(appCtx, reqCode, intent, flags)
+            pendingIntentCache.putIfAbsent(cacheKey, pi)
+            return pi
         }
 
         internal fun getServicePendingIntent(context: Context, action: String, reqCode: Int): PendingIntent {

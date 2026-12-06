@@ -120,12 +120,16 @@ internal class ViewModelLibraryPlaylistCoordinator(
     ) {
         if (healedTracks.isEmpty()) return
         scope.launch(Dispatchers.IO) {
-            for (track in healedTracks) {
-                runCatching {
-                    repository.updateTrack(track)
-                    playerManager.updateTrackMetadataOnly(track)
+            runCatching {
+                repository.updateTracksBatch(healedTracks)
+            }
+            val activeTrackId = playerManager.getCurrentTrack()?.id
+            if (activeTrackId != null) {
+                healedTracks.firstOrNull { it.id == activeTrackId }?.let { activeHealed ->
+                    runCatching { playerManager.updateTrackMetadataOnly(activeHealed) }
                 }
             }
+            com.anuj.obsidian.data.repository.LibraryIntegrityDoctorEngine.invalidateCache()
             if (fetchMissingLyrics) {
                 val missingLyricsSubset = healedTracks.filter { it.lyrics.isBlank() }.take(15)
                 for (track in missingLyricsSubset) {
@@ -142,15 +146,20 @@ internal class ViewModelLibraryPlaylistCoordinator(
 
     fun executeDuplicatePurgePlan(plan: DuplicatePurgePlan) {
         scope.launch(Dispatchers.IO) {
-            for (master in plan.upgradedMastersToSave) {
+            if (plan.upgradedMastersToSave.isNotEmpty()) {
                 runCatching {
-                    repository.updateTrack(master)
-                    playerManager.updateTrackMetadataOnly(master)
+                    repository.updateTracksBatch(plan.upgradedMastersToSave)
+                }
+                val activeTrackId = playerManager.getCurrentTrack()?.id
+                if (activeTrackId != null) {
+                    plan.upgradedMastersToSave.firstOrNull { it.id == activeTrackId }?.let { activeMaster ->
+                        runCatching { playerManager.updateTrackMetadataOnly(activeMaster) }
+                    }
                 }
             }
-            for (redundant in plan.redundantTracksToDelete) {
+            if (plan.redundantTracksToDelete.isNotEmpty()) {
                 runCatching {
-                    repository.deleteTrack(redundant)
+                    repository.deleteTracksBatch(plan.redundantTracksToDelete)
                 }
             }
             com.anuj.obsidian.data.repository.LibraryIntegrityDoctorEngine.invalidateCache()
@@ -166,13 +175,10 @@ internal class ViewModelLibraryPlaylistCoordinator(
             return
         }
         scope.launch(Dispatchers.IO) {
-            var removedCount = 0
-            for (track in tracksToRemove) {
-                runCatching {
-                    repository.deleteTrack(track)
-                    removedCount++
-                }
-            }
+            val removedCount = runCatching {
+                repository.deleteTracksBatch(tracksToRemove)
+                tracksToRemove.size
+            }.getOrDefault(0)
             com.anuj.obsidian.data.repository.LibraryIntegrityDoctorEngine.invalidateCache()
             if (removedCount > 0) {
                 showToast(

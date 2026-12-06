@@ -6,6 +6,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+@androidx.compose.runtime.Immutable
 data class DuplicateTrackCluster(
     val signatureKey: String,
     val canonicalTitle: String,
@@ -16,6 +17,7 @@ data class DuplicateTrackCluster(
     val reclaimableSizeMb: Double
 )
 
+@androidx.compose.runtime.Immutable
 data class TrackDiagnosticIssue(
     val track: DownloadedTrack,
     val missingAcousticTags: Boolean,
@@ -26,6 +28,7 @@ data class TrackDiagnosticIssue(
     val diagnosticBadges: List<String>
 )
 
+@androidx.compose.runtime.Immutable
 data class LibraryHealthAuditReport(
     val totalTracks: Int,
     val totalLibrarySizeMb: Double,
@@ -39,18 +42,13 @@ data class LibraryHealthAuditReport(
     val tracksMissingArtwork: Int,
     val tracksBrokenPathCount: Int,
     val diagnosticIssues: List<TrackDiagnosticIssue>,
-    val tracksMissingIdentityTags: Int = diagnosticIssues.count { it.incompleteIdentity }
-) {
-    val unavailableTracks: List<DownloadedTrack>
-        get() = diagnosticIssues.filter { it.brokenSourcePath }.map { it.track }
+    val tracksMissingIdentityTags: Int = diagnosticIssues.count { it.incompleteIdentity },
+    val unavailableTracks: List<DownloadedTrack> = diagnosticIssues.mapNotNull { if (it.brokenSourcePath) it.track else null },
+    val missingArtworkTracks: List<DownloadedTrack> = diagnosticIssues.mapNotNull { if (it.missingArtwork) it.track else null },
+    val missingIdentityTagTracks: List<DownloadedTrack> = diagnosticIssues.mapNotNull { if (it.incompleteIdentity) it.track else null }
+)
 
-    val missingArtworkTracks: List<DownloadedTrack>
-        get() = diagnosticIssues.filter { it.missingArtwork }.map { it.track }
-
-    val missingIdentityTagTracks: List<DownloadedTrack>
-        get() = diagnosticIssues.filter { it.incompleteIdentity }.map { it.track }
-}
-
+@androidx.compose.runtime.Immutable
 data class DuplicatePurgePlan(
     val upgradedMastersToSave: List<DownloadedTrack>,
     val redundantTracksToDelete: List<DownloadedTrack>,
@@ -224,16 +222,14 @@ object LibraryIntegrityDoctorEngine {
         return clusters.sortedByDescending { it.reclaimableSizeMb }
     }
 
-    fun auditLibraryHealth(tracks: List<DownloadedTrack>): LibraryHealthAuditReport =
-        auditLibraryHealth(tracks = tracks, context = null)
-
-    fun auditLibraryHealth(
+    private fun computeCacheSignature(
         tracks: List<DownloadedTrack>,
         context: android.content.Context?
-    ): LibraryHealthAuditReport {
-        val contextSalt = if (context != null) 7919 else 0
-        val cacheSignature = tracks.size * 31 + contextSalt + tracks.sumOf {
-            (it.id.toInt() * 17) +
+    ): Int {
+        var sig = tracks.size * 31 + (if (context != null) 7919 else 0)
+        for (i in tracks.indices) {
+            val it = tracks[i]
+            sig += (it.id.toInt() * 17) +
                 (if (it.lyrics.isNotBlank()) 3 else 0) +
                 (if (it.loudnessLufs != null) 7 else 0) +
                 (if (it.musicalKey.isNotBlank()) 11 else 0) +
@@ -242,6 +238,30 @@ object LibraryIntegrityDoctorEngine {
                 (it.album.hashCode() * 3) +
                 (it.localFilePath.hashCode() * 2)
         }
+        return sig
+    }
+
+    /**
+     * Zero-I/O cache lookup so Compose screens can reuse a warm report immediately
+     * without flashing a loading state or touching disk on the main thread.
+     */
+    fun getCachedReportIfValid(
+        tracks: List<DownloadedTrack>,
+        context: android.content.Context? = null
+    ): LibraryHealthAuditReport? {
+        val existing = cachedReport ?: return null
+        val sig = computeCacheSignature(tracks, context)
+        return if (cachedReportKey == sig) existing else null
+    }
+
+    fun auditLibraryHealth(tracks: List<DownloadedTrack>): LibraryHealthAuditReport =
+        auditLibraryHealth(tracks = tracks, context = null)
+
+    fun auditLibraryHealth(
+        tracks: List<DownloadedTrack>,
+        context: android.content.Context?
+    ): LibraryHealthAuditReport {
+        val cacheSignature = computeCacheSignature(tracks, context)
         val existing = cachedReport
         if (existing != null && cachedReportKey == cacheSignature) {
             return existing
@@ -261,7 +281,10 @@ object LibraryIntegrityDoctorEngine {
                 tracksMissingArtwork = 0,
                 tracksBrokenPathCount = 0,
                 diagnosticIssues = emptyList(),
-                tracksMissingIdentityTags = 0
+                tracksMissingIdentityTags = 0,
+                unavailableTracks = emptyList(),
+                missingArtworkTracks = emptyList(),
+                missingIdentityTagTracks = emptyList()
             )
         }
 
@@ -276,6 +299,9 @@ object LibraryIntegrityDoctorEngine {
         var brokenPaths = 0
         var totalMb = 0.0
         val issues = ArrayList<TrackDiagnosticIssue>()
+        val unavailableList = ArrayList<DownloadedTrack>()
+        val missingArtList = ArrayList<DownloadedTrack>()
+        val missingIdentityList = ArrayList<DownloadedTrack>()
 
         for (t in tracks) {
             totalMb += t.fileSizeMb.toDouble().coerceAtLeast(2.5)
@@ -290,9 +316,18 @@ object LibraryIntegrityDoctorEngine {
 
             if (noAcoustic) missingAcoustic++
             if (noLyrics) missingLyrics++
-            if (noArt) missingArt++
-            if (badIdentity) missingIdentity++
-            if (badPath) brokenPaths++
+            if (noArt) {
+                missingArt++
+                missingArtList.add(t)
+            }
+            if (badIdentity) {
+                missingIdentity++
+                missingIdentityList.add(t)
+            }
+            if (badPath) {
+                brokenPaths++
+                unavailableList.add(t)
+            }
 
             if (noAcoustic || noLyrics || noArt || badIdentity || badPath) {
                 val badges = ArrayList<String>(5)
@@ -351,7 +386,10 @@ object LibraryIntegrityDoctorEngine {
             tracksMissingArtwork = missingArt,
             tracksBrokenPathCount = brokenPaths,
             diagnosticIssues = issues,
-            tracksMissingIdentityTags = missingIdentity
+            tracksMissingIdentityTags = missingIdentity,
+            unavailableTracks = unavailableList,
+            missingArtworkTracks = missingArtList,
+            missingIdentityTagTracks = missingIdentityList
         )
         cachedReportKey = cacheSignature
         cachedReport = report

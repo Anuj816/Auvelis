@@ -138,6 +138,8 @@ class ObsidianPlaybackService : MediaLibraryService() {
         const val ACTION_FAST_FORWARD = "com.anuj.obsidian.action.FAST_FORWARD"
         const val ACTION_REWIND = "com.anuj.obsidian.action.REWIND"
         const val ACTION_SEEK_TO = "com.anuj.obsidian.action.SEEK_TO"
+        const val EXTRA_SEEK_PERCENT = "com.anuj.obsidian.extra.SEEK_PERCENT"
+        const val EXTRA_SEEK_POSITION_MS = "com.anuj.obsidian.extra.SEEK_POSITION_MS"
         const val DEFAULT_NOTIFICATION_ID = 1001
         const val CHANNEL_ID = "obsidian_playback_channel"
 
@@ -522,6 +524,7 @@ class ObsidianPlaybackService : MediaLibraryService() {
             incomingAction == ACTION_NEXT ||
             incomingAction == ACTION_FAST_FORWARD ||
             incomingAction == ACTION_REWIND ||
+            incomingAction == ACTION_SEEK_TO ||
             incomingAction == ACTION_SHUFFLE ||
             incomingAction == ACTION_TOGGLE_FAVORITE ||
             incomingAction == ACTION_REPEAT
@@ -539,7 +542,8 @@ class ObsidianPlaybackService : MediaLibraryService() {
                 android.util.Log.w("ObsidianPlaybackService", "Ignoring onStartCommand($action): playerManager unavailable")
                 return START_NOT_STICKY
             }
-            val hasTrack = pm.getCurrentTrack() != null
+            val curTrack = pm.getCurrentTrack()
+            val hasTrack = curTrack != null
             when (action) {
                 ACTION_STOP, ACTION_CLOSE_NOTIFICATION -> {
                     actionCallback?.invoke(action)
@@ -549,6 +553,17 @@ class ObsidianPlaybackService : MediaLibraryService() {
                 ACTION_PLAY_PAUSE -> {
                     if (hasTrack) {
                         pm.togglePlayPause()
+                        val liveTrack = pm.getCurrentTrack() ?: curTrack
+                        val liveDurSec = pm.getDurationSeconds()
+                        val durMs = if (liveDurSec > 0) liveDurSec * 1000L else liveTrack.durationSeconds.coerceAtLeast(1) * 1000L
+                        ObsidianWidgetProvider.updateProgressTickIfNeeded(
+                            context = this,
+                            track = liveTrack,
+                            positionMs = runCatching { pm.getCurrentPositionMs().coerceAtLeast(0L) }.getOrDefault(0L),
+                            durationMs = durMs,
+                            isPlaying = pm.isPlaying() || pm.playWhenReady(),
+                            force = true
+                        )
                         mainHandler.post { ObsidianPlaybackTileService.requestTileUpdate(this) }
                     } else {
                         recoverColdSessionAndDispatch(action)
@@ -570,21 +585,51 @@ class ObsidianPlaybackService : MediaLibraryService() {
                         recoverColdSessionAndDispatch(action)
                     }
                 }
+                ACTION_SEEK_TO -> {
+                    if (hasTrack) {
+                        val liveDurSec = pm.getDurationSeconds()
+                        val durMs = if (liveDurSec > 0) liveDurSec * 1000L else curTrack.durationSeconds.coerceAtLeast(1) * 1000L
+                        val targetMs = ObsidianWidgetActionReceiver.computeSeekTargetMs(
+                            durationMs = durMs,
+                            seekPercent = intent?.getFloatExtra(EXTRA_SEEK_PERCENT, -1f) ?: -1f,
+                            explicitPositionMs = intent?.getLongExtra(EXTRA_SEEK_POSITION_MS, -1L) ?: -1L
+                        )
+                        if (targetMs >= 0L) {
+                            pm.seekTo(targetMs / 1000f, isScrubbing = false)
+                        }
+                    } else {
+                        recoverColdSessionAndDispatch(action)
+                    }
+                }
                 ACTION_FAST_FORWARD -> {
-                    pm.withPlayer {
-                        val newPos = (currentPosition + 10000L).coerceAtMost(if (duration > 0) duration else Long.MAX_VALUE)
-                        seekTo(newPos)
+                    if (hasTrack) {
+                        val liveDurSec = pm.getDurationSeconds()
+                        val durMs = if (liveDurSec > 0) liveDurSec * 1000L else curTrack.durationSeconds.coerceAtLeast(1) * 1000L
+                        val curPos = runCatching { pm.getCurrentPositionMs().coerceAtLeast(0L) }.getOrDefault(0L)
+                        val maxSafe = if (durMs > 1_500L) durMs - 1_500L else durMs
+                        val newPos = if (maxSafe > 0L) (curPos + 10_000L).coerceAtMost(maxSafe) else curPos + 10_000L
+                        pm.seekTo(newPos / 1000f, isScrubbing = false)
+                    } else {
+                        recoverColdSessionAndDispatch(action)
                     }
                 }
                 ACTION_REWIND -> {
-                    pm.withPlayer {
-                        val newPos = (currentPosition - 10000L).coerceAtLeast(0L)
-                        seekTo(newPos)
+                    if (hasTrack) {
+                        val curPos = runCatching { pm.getCurrentPositionMs().coerceAtLeast(0L) }.getOrDefault(0L)
+                        val newPos = (curPos - 10_000L).coerceAtLeast(0L)
+                        pm.seekTo(newPos / 1000f, isScrubbing = false)
+                    } else {
+                        recoverColdSessionAndDispatch(action)
                     }
                 }
                 ACTION_SHUFFLE -> {
                     if (hasTrack) {
                         pm.toggleShuffle()
+                        ObsidianWidgetProvider.updateToggleControlsImmediate(
+                            context = this,
+                            isShuffle = runCatching { pm.isShuffleEnabled() }.getOrDefault(false),
+                            isFavorite = curTrack.isFavorite
+                        )
                         refreshCustomButtonPreferences()
                     } else {
                         recoverColdSessionAndDispatch(action)
@@ -696,6 +741,11 @@ class ObsidianPlaybackService : MediaLibraryService() {
         val cur = pm.getCurrentTrack() ?: return
         val optimistic = cur.copy(isFavorite = !cur.isFavorite)
         pm.updateTrackMetadataOnly(optimistic)
+        ObsidianWidgetProvider.updateToggleControlsImmediate(
+            context = this,
+            isShuffle = runCatching { pm.isShuffleEnabled() }.getOrDefault(false),
+            isFavorite = optimistic.isFavorite
+        )
         serviceScope.launch(Dispatchers.IO) {
             val saved = runCatching { ObsidianApplication.getRepositoryOrNull()?.toggleFavorite(cur) }
                 .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }

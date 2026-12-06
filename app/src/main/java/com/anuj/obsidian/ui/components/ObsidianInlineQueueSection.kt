@@ -36,6 +36,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.data.model.DownloadedTrack
@@ -76,10 +77,11 @@ private fun distinctQueueEntriesFast(entries: List<QueueEntry>): List<QueueEntry
 
 /**
  * Obsidian Inline Queue & 4-Pill Material 3 Hero Controls Row:
+ * - Optional scrollable top header slot (used by QueueScreen so its title, action buttons, and search bar scroll with the list)
  * - Compact Now-Playing Header: [52.dp Art] + [Title / Artist] + [Star Favorite] + [More ⋮]
  * - 4-Pill Control Row: [AudioMix] [Shuffle] [Repeat] [Infinity ∞] with Material 3 tonal switch animations
  * - "Continue Playing" header with total song count & "Clear" button
- * - Full scrollable & drag-reorderable queue + upcoming song list
+ * - Full scrollable & drag-reorderable queue + upcoming song list inside one unified LazyColumn
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -122,6 +124,9 @@ fun ObsidianInlineQueueView(
     searchQuery: String = "",
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     onReorderDraggingChanged: (Boolean) -> Unit = {},
+    topHeaderSlot: (@Composable () -> Unit)? = null,
+    bottomContentPadding: Dp = if (showCompactHeader) 60.dp else 20.dp,
+    isQueueLocked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -188,7 +193,7 @@ fun ObsidianInlineQueueView(
     }
 
     // Ensure reshuffling the active queue/upcoming list starts cleanly at the top (index 0)
-    // instead of keeping the viewport anchored down mid-list.
+    // instead of keeping the viewport anchored down mid-list, while never interrupting an active drag/scroll.
     val previousHeadKeysRef = remember { arrayOfNulls<String>(4) } // [queue0, queue1, up0, up1]
     LaunchedEffect(localQueue, localUpcoming, searchQuery, activeDragSection, awaitingQueueSync, awaitingUpcomingSync) {
         val curQ0 = localQueue.getOrNull(0)?.entryId
@@ -204,7 +209,11 @@ fun ObsidianInlineQueueView(
         previousHeadKeysRef[2] = curU0
         previousHeadKeysRef[3] = curU1
 
-        val isIdle = activeDragSection == null && !awaitingQueueSync && !awaitingUpcomingSync && searchQuery.isBlank()
+        val isIdle = activeDragSection == null &&
+            !awaitingQueueSync &&
+            !awaitingUpcomingSync &&
+            searchQuery.isBlank() &&
+            !lazyListState.isScrollInProgress
         if (isIdle) {
             val upcomingReshuffled = prevU0 != null && curU0 != null &&
                 curU0 != prevU0 && curU0 != prevU1
@@ -223,10 +232,13 @@ fun ObsidianInlineQueueView(
     val latestOnRemoveQueueTrack by androidx.compose.runtime.rememberUpdatedState(onRemoveQueueTrack)
     val latestOnCommitQueueOrder by androidx.compose.runtime.rememberUpdatedState(onCommitQueueOrder)
     val latestOnCommitUpcomingOrder by androidx.compose.runtime.rememberUpdatedState(onCommitUpcomingOrder)
+    val latestIsQueueLocked by androidx.compose.runtime.rememberUpdatedState(isQueueLocked)
     val onQueueDragStarted = remember(haptic) {
         {
-            activeDragSection = "queue"
-            haptic.safePerform(HapticFeedbackType.LongPress)
+            if (!latestIsQueueLocked) {
+                activeDragSection = "queue"
+                haptic.safePerform(HapticFeedbackType.LongPress)
+            }
         }
     }
     val onQueueDragStopped = remember {
@@ -243,8 +255,10 @@ fun ObsidianInlineQueueView(
     }
     val onUpcomingDragStarted = remember(haptic) {
         {
-            activeDragSection = "upcoming"
-            haptic.safePerform(HapticFeedbackType.LongPress)
+            if (!latestIsQueueLocked) {
+                activeDragSection = "upcoming"
+                haptic.safePerform(HapticFeedbackType.LongPress)
+            }
         }
     }
     val onUpcomingDragStopped = remember {
@@ -273,6 +287,7 @@ fun ObsidianInlineQueueView(
     }
 
     val reorderState = rememberReorderableLazyListState(lazyListState) { from, to ->
+        if (latestIsQueueLocked) return@rememberReorderableLazyListState
         val fromKey = from.key as? String ?: return@rememberReorderableLazyListState
         val toKey = to.key as? String ?: return@rememberReorderableLazyListState
 
@@ -323,180 +338,195 @@ fun ObsidianInlineQueueView(
         )
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .widthIn(max = 720.dp)
-    ) {
-        // 1. Obsidian Compact Now-Playing Header
-        if (showCompactHeader && currentTrack != null) {
-            InlineQueueCompactNowPlayingHeader(
-                currentTrack = currentTrack,
-                isPlaying = isPlaying,
-                accentColor = accentColor,
-                isQueueScrollingProvider = isQueueScrollingProvider,
-                showHeaderMenu = showHeaderMenu,
-                onShowHeaderMenuChange = { showHeaderMenu = it },
-                onHeaderArtworkClick = onHeaderArtworkClick,
-                onToggleFavorite = onToggleFavorite,
-                onOpenAudioMixDialog = { showAudioMixDialog = true },
-                onOpenTagInspector = onOpenTagInspector,
-                onAddSongsClick = onAddSongsClick,
-                onCloseInlineQueue = onCloseInlineQueue
+    // Whole Scrollable & Drag-Reorderable Queue + Upcoming List (zero wrapper allocations when unfiltered;
+    // offloads filtering to Dispatchers.Default for queues > 150 items so typing stays 60fps smooth)
+    val isSearchFiltering = searchQuery.isNotBlank()
+    val useAsyncQueueFilter = isSearchFiltering && (localQueue.size + localUpcoming.size > 150)
+    val syncFilteredPair = remember(localQueue, localUpcoming, searchQuery, isSearchFiltering, useAsyncQueueFilter) {
+        if (!isSearchFiltering || useAsyncQueueFilter) {
+            Pair(emptyList<IndexedQueueEntry>(), emptyList<IndexedQueueEntry>())
+        } else {
+            Pair(
+                QueueFilterHelper.filterIndexed(localQueue, searchQuery),
+                QueueFilterHelper.filterIndexed(localUpcoming, searchQuery)
             )
         }
-
-        // 2. Obsidian 4-Pill Material 3 Hero Switch Row: [AudioMix] [Shuffle] [Repeat] [Infinity ∞]
-        ObsidianFourPillControlStrip(
-            isAudioMixEnabled = isAudioMixEnabled,
-            audioMixDurationSec = audioMixDurationSec,
-            isShuffle = isShuffle,
-            autoplayMode = autoplayMode,
-            accentColor = accentColor,
-            onToggleAudioMix = onToggleAudioMix,
-            onOpenAudioMixDialog = { showAudioMixDialog = true },
-            onToggleShuffle = onToggleShuffle,
-            onLongClickShuffle = onLongClickShuffle,
-            onCycleRepeat = onCycleRepeat,
-            onToggleInfinityAutoplay = onToggleInfinityAutoplay
-        )
-
-        // 3. "Continue Playing" Section Header + Song Count + Shuffle/Autoplay Status + Actions
-        val totalRemainingCount = localQueue.size + localUpcoming.size
-        InlineQueueContinueHeader(
-            isShuffle = isShuffle,
-            autoplayMode = autoplayMode,
-            shuffleModeLabel = shuffleModeLabel,
-            totalRemainingCount = totalRemainingCount,
-            estimatedFinishTime = estimatedFinishTime,
-            estimatedFinishTimeState = estimatedFinishTimeState,
-            accentColor = accentColor,
-            onReshuffleClick = if (onReshuffle != null) {
-                {
-                    onReshuffle()
-                    sectionCoroutineScope.launch {
-                        runCatching { lazyListState.scrollToItem(0) }
-                    }
-                }
-            } else {
-                null
-            },
-            onAddSongsClick = onAddSongsClick,
-            onClearAll = onClearAll
-        )
-
-        InlineQueueUndoBanner(
-            queueUndoLabel = queueUndoLabel,
-            accentColor = accentColor,
-            onUndoQueueAction = onUndoQueueAction,
-            onDismissQueueUndo = onDismissQueueUndo
-        )
-
-        // 4. Whole Scrollable & Drag-Reorderable Queue + Upcoming List (zero wrapper allocations when unfiltered;
-        //    offloads filtering to Dispatchers.Default for queues > 150 items so typing stays 60fps smooth)
-        val isSearchFiltering = searchQuery.isNotBlank()
-        val useAsyncQueueFilter = isSearchFiltering && (localQueue.size + localUpcoming.size > 150)
-        val syncFilteredPair = remember(localQueue, localUpcoming, searchQuery, isSearchFiltering, useAsyncQueueFilter) {
-            if (!isSearchFiltering || useAsyncQueueFilter) {
-                Pair(emptyList<IndexedQueueEntry>(), emptyList<IndexedQueueEntry>())
-            } else {
+    }
+    val asyncFilteredPair by produceState(
+        initialValue = Pair(emptyList<IndexedQueueEntry>(), emptyList<IndexedQueueEntry>()),
+        localQueue,
+        localUpcoming,
+        searchQuery,
+        useAsyncQueueFilter
+    ) {
+        value = if (!useAsyncQueueFilter) {
+            Pair(emptyList(), emptyList())
+        } else {
+            withContext(Dispatchers.Default) {
                 Pair(
                     QueueFilterHelper.filterIndexed(localQueue, searchQuery),
                     QueueFilterHelper.filterIndexed(localUpcoming, searchQuery)
                 )
             }
         }
-        val asyncFilteredPair by produceState(
-            initialValue = Pair(emptyList<IndexedQueueEntry>(), emptyList<IndexedQueueEntry>()),
-            localQueue,
-            localUpcoming,
-            searchQuery,
-            useAsyncQueueFilter
-        ) {
-            value = if (!useAsyncQueueFilter) {
-                Pair(emptyList(), emptyList())
-            } else {
-                withContext(Dispatchers.Default) {
-                    Pair(
-                        QueueFilterHelper.filterIndexed(localQueue, searchQuery),
-                        QueueFilterHelper.filterIndexed(localUpcoming, searchQuery)
-                    )
-                }
+    }
+    val filteredPair = if (useAsyncQueueFilter) asyncFilteredPair else syncFilteredPair
+    val filteredQueueIndexed = filteredPair.first
+    val filteredUpcomingIndexed = filteredPair.second
+    val visibleQueueCount = if (isSearchFiltering) filteredQueueIndexed.size else localQueue.size
+    val visibleUpcomingCount = if (isSearchFiltering) filteredUpcomingIndexed.size else localUpcoming.size
+    val totalRemainingCount = localQueue.size + localUpcoming.size
+    val isReducedMotion = isObsidianReducedMotion()
+    val animateQueueRows = !isReducedMotion && !isSearchFiltering && activeDragSection == "queue" && visibleQueueCount <= 40
+    val animateUpcomingRows = !isReducedMotion && !isSearchFiltering && activeDragSection == "upcoming" && visibleUpcomingCount <= 40
+    val shouldTrimQueueMemory = (visibleQueueCount + visibleUpcomingCount) > 80
+    val canDragReorder = !isSearchFiltering && !isQueueLocked
+
+    LazyColumn(
+        state = lazyListState,
+        modifier = modifier
+            .fillMaxSize()
+            .widthIn(max = 720.dp),
+        contentPadding = PaddingValues(bottom = bottomContentPadding)
+    ) {
+        // 0. Optional scrollable top header slot (e.g. QueueScreen title, action buttons & search bar)
+        if (topHeaderSlot != null) {
+            item(key = "queue_screen_top_slot", contentType = "queue_screen_top_slot") {
+                topHeaderSlot()
             }
         }
-        val filteredPair = if (useAsyncQueueFilter) asyncFilteredPair else syncFilteredPair
-        val filteredQueueIndexed = filteredPair.first
-        val filteredUpcomingIndexed = filteredPair.second
-        val visibleQueueCount = if (isSearchFiltering) filteredQueueIndexed.size else localQueue.size
-        val visibleUpcomingCount = if (isSearchFiltering) filteredUpcomingIndexed.size else localUpcoming.size
+
+        // 1. Obsidian Compact Now-Playing Header (scrolls seamlessly with queue)
+        if (showCompactHeader && currentTrack != null) {
+            item(key = "queue_compact_now_playing", contentType = "queue_compact_now_playing") {
+                InlineQueueCompactNowPlayingHeader(
+                    currentTrack = currentTrack,
+                    isPlaying = isPlaying,
+                    accentColor = accentColor,
+                    isQueueScrollingProvider = isQueueScrollingProvider,
+                    showHeaderMenu = showHeaderMenu,
+                    onShowHeaderMenuChange = { showHeaderMenu = it },
+                    onHeaderArtworkClick = onHeaderArtworkClick,
+                    onToggleFavorite = onToggleFavorite,
+                    onOpenAudioMixDialog = { showAudioMixDialog = true },
+                    onOpenTagInspector = onOpenTagInspector,
+                    onAddSongsClick = onAddSongsClick,
+                    onCloseInlineQueue = onCloseInlineQueue
+                )
+            }
+        }
+
+        // 2. Obsidian 4-Pill Material 3 Hero Switch Row: [AudioMix] [Shuffle] [Repeat] [Infinity ∞]
+        item(key = "queue_four_pill_controls", contentType = "queue_four_pill_controls") {
+            ObsidianFourPillControlStrip(
+                isAudioMixEnabled = isAudioMixEnabled,
+                audioMixDurationSec = audioMixDurationSec,
+                isShuffle = isShuffle,
+                autoplayMode = autoplayMode,
+                accentColor = accentColor,
+                onToggleAudioMix = onToggleAudioMix,
+                onOpenAudioMixDialog = { showAudioMixDialog = true },
+                onToggleShuffle = onToggleShuffle,
+                onLongClickShuffle = onLongClickShuffle,
+                onCycleRepeat = onCycleRepeat,
+                onToggleInfinityAutoplay = onToggleInfinityAutoplay
+            )
+        }
+
+        // 3. "Continue Playing" Section Header + Song Count + Shuffle/Autoplay Status + Actions
+        item(key = "queue_continue_header", contentType = "queue_continue_header") {
+            InlineQueueContinueHeader(
+                isShuffle = isShuffle,
+                autoplayMode = autoplayMode,
+                shuffleModeLabel = shuffleModeLabel,
+                totalRemainingCount = totalRemainingCount,
+                estimatedFinishTime = estimatedFinishTime,
+                estimatedFinishTimeState = estimatedFinishTimeState,
+                accentColor = accentColor,
+                onReshuffleClick = if (onReshuffle != null) {
+                    {
+                        onReshuffle()
+                        sectionCoroutineScope.launch {
+                            runCatching { lazyListState.scrollToItem(0) }
+                        }
+                    }
+                } else {
+                    null
+                },
+                onAddSongsClick = onAddSongsClick,
+                onClearAll = onClearAll
+            )
+        }
+
+        if (!queueUndoLabel.isNullOrBlank() && onUndoQueueAction != null) {
+            item(key = "queue_undo_banner", contentType = "queue_undo_banner") {
+                InlineQueueUndoBanner(
+                    queueUndoLabel = queueUndoLabel,
+                    accentColor = accentColor,
+                    onUndoQueueAction = onUndoQueueAction,
+                    onDismissQueueUndo = onDismissQueueUndo
+                )
+            }
+        }
 
         if (localQueue.isEmpty() && localUpcoming.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "No upcoming songs in queue",
-                        color = Color.White.copy(alpha = 0.72f),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Play a playlist, album, or enable ∞ Autoplay to continue playing automatically.",
-                        color = Color.White.copy(alpha = 0.48f),
-                        fontSize = 12.5.sp,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
+            item(key = "queue_empty_state", contentType = "queue_empty_state") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 40.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "No upcoming songs in queue",
+                            color = Color.White.copy(alpha = 0.72f),
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Play a playlist, album, or enable ∞ Autoplay to continue playing automatically.",
+                            color = Color.White.copy(alpha = 0.48f),
+                            fontSize = 12.5.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         } else if (isSearchFiltering && filteredQueueIndexed.isEmpty() && filteredUpcomingIndexed.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "No songs match \"${searchQuery.trim()}\"",
-                        color = Color.White.copy(alpha = 0.80f),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Try searching another song title, artist, or album in your active queue.",
-                        color = Color.White.copy(alpha = 0.50f),
-                        fontSize = 12.5.sp,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
+            item(key = "queue_search_empty_state", contentType = "queue_search_empty_state") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 40.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "No songs match \"${searchQuery.trim()}\"",
+                            color = Color.White.copy(alpha = 0.80f),
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Try searching another song title, artist, or album in your active queue.",
+                            color = Color.White.copy(alpha = 0.50f),
+                            fontSize = 12.5.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         } else {
-            val isReducedMotion = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()
-            val animateQueueRows = !isReducedMotion && !isSearchFiltering && activeDragSection == "queue" && visibleQueueCount <= 40
-            val animateUpcomingRows = !isReducedMotion && !isSearchFiltering && activeDragSection == "upcoming" && visibleUpcomingCount <= 40
-            val shouldTrimQueueMemory = (visibleQueueCount + visibleUpcomingCount) > 80
-            LazyColumn(
-                state = lazyListState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(bottom = if (showCompactHeader) 60.dp else 16.dp)
-            ) {
-                // Explicit Queue Items
-                if (isSearchFiltering) {
-                    itemsIndexed(
-                        items = filteredQueueIndexed,
-                        key = { _, indexed -> "m_queue_${indexed.entry.entryId}" },
-                        contentType = { _, _ -> "obsidian_queue_row" }
-                    ) { _, indexed ->
+            // Explicit Queue Items
+            if (isSearchFiltering) {
+                itemsIndexed(
+                    items = filteredQueueIndexed,
+                    key = { _, indexed -> "m_queue_${indexed.entry.entryId}" },
+                    contentType = { _, _ -> "obsidian_queue_row" }
+                ) { _, indexed ->
                         val originalIndex = indexed.originalIndex
                         val entry = indexed.entry
                         val track = entry.track
@@ -591,12 +621,16 @@ fun ObsidianInlineQueueView(
                                 isDragging = isDragging,
                                 accentColor = accentColor,
                                 onClick = rowClick,
-                                onRemove = rowRemove,
-                                dragHandleModifier = Modifier.draggableHandle(
-                                    onDragStarted = { onQueueDragStarted() },
-                                    onDragStopped = onQueueDragStopped
-                                ),
-                                showDragHandle = true,
+                                onRemove = if (isQueueLocked) null else rowRemove,
+                                dragHandleModifier = if (canDragReorder) {
+                                    Modifier.draggableHandle(
+                                        onDragStarted = { onQueueDragStarted() },
+                                        onDragStopped = onQueueDragStopped
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                                showDragHandle = canDragReorder,
                                 isScrollingProvider = isQueueScrollingProvider,
                                 trimOffscreenMemory = shouldTrimQueueMemory,
                                 modifier = Modifier
@@ -707,11 +741,15 @@ fun ObsidianInlineQueueView(
                                 accentColor = accentColor,
                                 onClick = rowClick,
                                 onRemove = null,
-                                dragHandleModifier = Modifier.draggableHandle(
-                                    onDragStarted = { onUpcomingDragStarted() },
-                                    onDragStopped = onUpcomingDragStopped
-                                ),
-                                showDragHandle = true,
+                                dragHandleModifier = if (canDragReorder) {
+                                    Modifier.draggableHandle(
+                                        onDragStarted = { onUpcomingDragStarted() },
+                                        onDragStopped = onUpcomingDragStopped
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                                showDragHandle = canDragReorder,
                                 isScrollingProvider = isQueueScrollingProvider,
                                 trimOffscreenMemory = shouldTrimQueueMemory,
                                 modifier = Modifier
@@ -743,14 +781,13 @@ fun ObsidianInlineQueueView(
                     }
                 }
 
-                if (showCompactHeader) {
-                    item(key = "queue_made_by_anuj_footer", contentType = "made_by_anuj_footer") {
-                        MadeByAnujFooter(
-                            title = "AUVELIS QUEUE",
-                            accentColor = accentColor,
-                            modifier = Modifier.padding(top = 12.dp, bottom = 12.dp)
-                        )
-                    }
+            if (showCompactHeader) {
+                item(key = "queue_made_by_anuj_footer", contentType = "made_by_anuj_footer") {
+                    MadeByAnujFooter(
+                        title = "AUVELIS QUEUE",
+                        accentColor = accentColor,
+                        modifier = Modifier.padding(top = 12.dp, bottom = 12.dp)
+                    )
                 }
             }
         }

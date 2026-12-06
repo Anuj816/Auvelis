@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.pressSpring
@@ -42,7 +43,9 @@ fun FolderSelectionScreen(
 ) {
     val context = LocalContext.current
     val appColors = ObsidianTheme.colors
-    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val linkedMusicFolders by remember(viewModel) {
+        viewModel.settings.map { it.linkedMusicFolders }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.settings.value.linkedMusicFolders)
     var availableFolders by remember { mutableStateOf<List<Pair<String, Int>>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var searchQuery by remember { mutableStateOf("") }
@@ -93,8 +96,8 @@ fun FolderSelectionScreen(
         isLoading = false
     }
 
-    val selectedFolders = remember(settings.linkedMusicFolders) {
-        settings.linkedMusicFolders.mapTo(HashSet(settings.linkedMusicFolders.size.coerceAtLeast(4))) { it.first }
+    val selectedFolders = remember(linkedMusicFolders) {
+        linkedMusicFolders.mapTo(HashSet(linkedMusicFolders.size.coerceAtLeast(4))) { it.first }
     }
 
     val indexedFolders = remember(availableFolders) {
@@ -119,7 +122,7 @@ fun FolderSelectionScreen(
                     Column {
                         Text("Choose Offline Folders", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text(
-                            text = "${settings.linkedMusicFolders.size} active linked folder(s)",
+                            text = "${linkedMusicFolders.size} active linked folder(s)",
                             color = appColors.textSecondary,
                             fontSize = 12.sp
                         )
@@ -249,7 +252,7 @@ fun FolderSelectionScreen(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = appColors.primary)
                 }
-            } else if (availableFolders.isEmpty() && settings.linkedMusicFolders.isEmpty()) {
+            } else if (availableFolders.isEmpty() && linkedMusicFolders.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.FolderOff, contentDescription = null, tint = appColors.textMuted, modifier = Modifier.size(48.dp))
@@ -272,7 +275,7 @@ fun FolderSelectionScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // Display Custom Linked Folders first if any exist
-                    if (settings.linkedMusicFolders.isNotEmpty()) {
+                    if (linkedMusicFolders.isNotEmpty()) {
                         item(key = "linked_folders_header", contentType = "section_header") {
                             Text(
                                 text = "ACTIVE LINKED FOLDERS",
@@ -285,7 +288,7 @@ fun FolderSelectionScreen(
                         }
 
                         itemsIndexed(
-                            items = settings.linkedMusicFolders,
+                            items = linkedMusicFolders,
                             key = { index, it -> "linked_${it.first}_$index" },
                             contentType = { _, _ -> "linked_folder" }
                         ) { _, linked ->

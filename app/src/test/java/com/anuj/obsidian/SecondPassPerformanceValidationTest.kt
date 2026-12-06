@@ -558,9 +558,14 @@ class SecondPassPerformanceValidationTest {
         assertTrue(scrollDone.await(2, TimeUnit.SECONDS))
         assertTrue("Expected queue to be scrolled down before reshuffle", (capturedListState?.firstVisibleItemIndex ?: 0) >= 15)
 
-        // Tap the inline "Mix" reshuffle button
+        // Header controls now scroll cleanly offscreen when scrolled mid-list, freeing the full viewport
+        composeTestRule.onNodeWithTag("obsidian_queue_reshuffle_btn").assertDoesNotExist()
+
+        // Trigger a live reshuffle while scrolled mid-list (e.g., via toolbar or external reshuffle)
         val t0 = System.nanoTime()
-        composeTestRule.onNodeWithTag("obsidian_queue_reshuffle_btn").performClick()
+        composeTestRule.runOnUiThread {
+            upcomingEntries = upcomingEntries.reversed()
+        }
         ShadowLooper.idleMainLooper()
         composeTestRule.waitForIdle()
         val reshuffleUiMs = (System.nanoTime() - t0) / 1_000_000.0
@@ -568,6 +573,7 @@ class SecondPassPerformanceValidationTest {
         val postFirstIndex = capturedListState?.firstVisibleItemIndex ?: -1
         println(String.format(Locale.US, "[P4_QUEUE_MEASURE] reshuffleUiLatency=%.2fms firstVisibleAfterReshuffle=%d", reshuffleUiMs, postFirstIndex))
         assertEquals("Reshuffle MUST jump queue back to top index 0", 0, postFirstIndex)
+        composeTestRule.onNodeWithTag("obsidian_queue_reshuffle_btn").assertIsDisplayed()
     }
 
     // -------------------------------------------------------------------------

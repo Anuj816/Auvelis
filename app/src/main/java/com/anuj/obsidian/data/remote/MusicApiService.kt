@@ -154,8 +154,9 @@ object MusicApiService {
 
     suspend fun fetchRealTrending(
         chartUrl: String = "https://itunes.apple.com/us/rss/topsongs/limit=50/json",
-        limit: Int = 50
-    ): List<SearchResultItem> = MusicApiChartsModule.fetchRealTrending(chartUrl, limit)
+        limit: Int = 50,
+        forceRefresh: Boolean = false
+    ): List<SearchResultItem> = MusicApiChartsModule.fetchRealTrending(chartUrl, limit, forceRefresh)
 
     fun getFeaturedTracks(): List<SearchResultItem> = POPULAR_SONG_CATALOG
 

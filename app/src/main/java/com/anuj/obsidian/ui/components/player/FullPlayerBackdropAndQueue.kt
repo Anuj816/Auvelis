@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -413,6 +414,7 @@ internal fun FullPlayerInlineQueueStage(
         onUndoQueueAction = onUndoQueueAction,
         onDismissQueueUndo = onDismissQueueUndo,
         onCloseInlineQueue = if (isSheet) onCloseInlineQueue else null,
+        bottomContentPadding = 28.dp,
         modifier = Modifier.fillMaxSize()
     )
 }

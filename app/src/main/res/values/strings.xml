@@ -33,7 +33,10 @@
     <string name="widget_default_badge">HI-RES AUDIO</string>
     <string name="widget_album_art_desc">Track artwork</string>
     <string name="widget_expanded_label">Auvelis Audio</string>
-    <string name="widget_expanded_desc">Expanded player with lossless format badge, progress bar, shuffle, and favorites</string>
+    <string name="widget_expanded_desc">Expanded player with lossless format badge, interactive seek bar, shuffle, and favorites</string>
+    <string name="widget_action_rewind_10s">Rewind 10 seconds</string>
+    <string name="widget_action_forward_10s">Fast forward 10 seconds</string>
+    <string name="widget_action_seek_percent">Seek to %1$d percent</string>
     <string name="made_by_anuj">Made by Anuj</string>
     <string name="obsidian_studio_tagline">Sound Without Compromise.</string>
 </resources>

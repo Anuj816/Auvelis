@@ -60,7 +60,9 @@ internal class ViewModelSearchCoordinator(
     private val showFullPlayer: (Boolean) -> Unit,
     private val loadLyricsForTrack: (DownloadedTrack) -> Unit,
     private val syncPlayerState: () -> Unit,
-    private val showToast: (String, Int) -> Unit
+    private val showToast: (String, Int) -> Unit,
+    private val isChartFreshToday: (String) -> Boolean = { true },
+    private val markChartRefreshedToday: (String) -> Unit = {}
 ) {
     private var defaultOnlineSuggestions: List<String> = emptyList()
     private var searchDebounceJob: Job? = null
@@ -231,9 +233,10 @@ internal class ViewModelSearchCoordinator(
 
     fun selectChart(chartId: String) {
         selectedChartIdFlow.value = chartId
-        // Instant fast-path if chart is already populated in memory
+        // Instant fast-path ONLY if chart is already populated AND refreshed today
         val existingTracks = trendingChartsFlow.value.firstOrNull { it.id == chartId }?.tracks.orEmpty()
-        if (existingTracks.isNotEmpty()) {
+        val isFreshToday = isChartFreshToday(chartId)
+        if (existingTracks.isNotEmpty() && isFreshToday) {
             isChartsLoadingFlow.value = false
             return
         }
@@ -241,14 +244,15 @@ internal class ViewModelSearchCoordinator(
             isChartsLoadingFlow.value = false
             return
         }
+        val needsForceNetwork = !isFreshToday
         chartLoadJob?.cancel()
         val chartReqSeq = chartRequestSeq.incrementAndGet()
         chartLoadJob = ObsidianApplication.applicationScope.launch(Dispatchers.Main) {
-            isChartsLoadingFlow.value = true
+            isChartsLoadingFlow.value = existingTracks.isEmpty()
             try {
                 val normalizedChartTracks = withContext(Dispatchers.IO) {
                     val tracksForChart = com.anuj.obsidian.util.runCatchingCancellable {
-                        MusicApiService.fetchLiveTrendingChart(chartId, forceRefresh = false)
+                        MusicApiService.fetchLiveTrendingChart(chartId, forceRefresh = needsForceNetwork)
                     }.getOrDefault(emptyList())
                     val enabledIds = MusicApiService.getEnabledExtensionIds()
                     val normalized = MusicApiService.normalizeItemsPlayability(tracksForChart, enabledIds)
@@ -261,7 +265,8 @@ internal class ViewModelSearchCoordinator(
                     return@launch
                 }
                 if (normalizedChartTracks.isNotEmpty()) {
-                    if (chartId == "india_top_50" && trendingInIndiaFlow.value.isEmpty()) {
+                    markChartRefreshedToday(chartId)
+                    if (chartId == "india_top_50" && (trendingInIndiaFlow.value.isEmpty() || needsForceNetwork)) {
                         trendingInIndiaFlow.value = normalizedChartTracks.take(16)
                     }
                     trendingChartsFlow.update { list ->

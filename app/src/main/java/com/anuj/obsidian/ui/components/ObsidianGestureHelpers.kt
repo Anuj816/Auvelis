@@ -63,6 +63,19 @@ data class IndexedQueueEntry(
  * filtered result jumps to the exact track in the live queue.
  */
 object QueueFilterHelper {
+    private fun matchesAllTokens(track: com.anuj.obsidian.data.model.DownloadedTrack, tokens: List<String>): Boolean {
+        for (j in tokens.indices) {
+            val token = tokens[j]
+            if (!track.title.contains(token, ignoreCase = true) &&
+                !track.artist.contains(token, ignoreCase = true) &&
+                !track.album.contains(token, ignoreCase = true)
+            ) {
+                return false
+            }
+        }
+        return true
+    }
+
     fun filterIndexed(entries: List<QueueEntry>, rawQuery: String): List<IndexedQueueEntry> {
         val trimmed = rawQuery.trim()
         if (trimmed.isEmpty()) {
@@ -75,17 +88,23 @@ object QueueFilterHelper {
         val result = ArrayList<IndexedQueueEntry>(minOf(entries.size, 64))
         for (i in entries.indices) {
             val entry = entries[i]
-            val track = entry.track
-            val matchesAll = tokens.all { token ->
-                track.title.contains(token, ignoreCase = true) ||
-                    track.artist.contains(token, ignoreCase = true) ||
-                    track.album.contains(token, ignoreCase = true)
-            }
-            if (matchesAll) {
+            if (matchesAllTokens(entry.track, tokens)) {
                 result.add(IndexedQueueEntry(i, entry))
             }
         }
         return result
+    }
+
+    fun countMatches(entries: List<QueueEntry>, rawQuery: String): Int {
+        val trimmed = rawQuery.trim()
+        if (trimmed.isEmpty()) return entries.size
+        val tokens = trimmed.lowercase(Locale.ROOT).split(' ').filter { it.isNotBlank() }
+        if (tokens.isEmpty()) return entries.size
+        var count = 0
+        for (i in entries.indices) {
+            if (matchesAllTokens(entries[i].track, tokens)) count++
+        }
+        return count
     }
 }
 

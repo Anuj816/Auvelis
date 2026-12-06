@@ -48,7 +48,40 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.WarningAmber
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.BluetoothAudioCodecManager
+import com.anuj.obsidian.data.model.AppSettings
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.util.Locale
+
+@androidx.compose.runtime.Immutable
+private data class AudioTroubleshootingPlayerSlice(
+    val speed: Float,
+    val pitch: Float,
+    val trackId: Long?,
+    val sampleRate: String,
+    val bitDepth: String
+)
+
+@androidx.compose.runtime.Immutable
+private data class AudioTroubleshootingSettingsSlice(
+    val dualDeckAutoMixEnabled: Boolean,
+    val dualDeckAutoMixDurationSec: Float,
+    val dualDeckAAudioLowLatency: Boolean,
+    val crossfadeDurationSec: Float,
+    val skipSilenceEnabled: Boolean,
+    val volumeNormalizationEnabled: Boolean,
+    val dualDeckReplayGainMode: String
+) {
+    fun toAppSettingsProjection(): AppSettings = AppSettings(
+        dualDeckAutoMixEnabled = dualDeckAutoMixEnabled,
+        dualDeckAutoMixDurationSec = dualDeckAutoMixDurationSec,
+        dualDeckAAudioLowLatency = dualDeckAAudioLowLatency,
+        crossfadeDurationSec = crossfadeDurationSec,
+        skipSilenceEnabled = skipSilenceEnabled,
+        volumeNormalizationEnabled = volumeNormalizationEnabled,
+        dualDeckReplayGainMode = dualDeckReplayGainMode
+    )
+}
 
 @Composable
 fun AudioTroubleshootingCard(
@@ -59,20 +92,66 @@ fun AudioTroubleshootingCard(
     val btInfo by BluetoothAudioCodecManager.bluetoothAudioInfo.collectAsStateWithLifecycle()
     val obsidianDsp by ObsidianDspEngine.dspState.collectAsStateWithLifecycle()
     val dspState by viewModel.dspState.collectAsStateWithLifecycle()
-    val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val playerState by viewModel.playerState.collectAsStateWithLifecycle()
 
-    val snapshot = remember(dacInfo, btInfo, obsidianDsp, dspState, settings, playerState.speed, playerState.pitch, playerState.currentTrack?.id) {
+    val settingsSlice by remember(viewModel) {
+        viewModel.settings.map { s ->
+            AudioTroubleshootingSettingsSlice(
+                dualDeckAutoMixEnabled = s.dualDeckAutoMixEnabled,
+                dualDeckAutoMixDurationSec = s.dualDeckAutoMixDurationSec,
+                dualDeckAAudioLowLatency = s.dualDeckAAudioLowLatency,
+                crossfadeDurationSec = s.crossfadeDurationSec,
+                skipSilenceEnabled = s.skipSilenceEnabled,
+                volumeNormalizationEnabled = s.volumeNormalizationEnabled,
+                dualDeckReplayGainMode = s.dualDeckReplayGainMode
+            )
+        }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = viewModel.settings.value.let { s ->
+            AudioTroubleshootingSettingsSlice(
+                dualDeckAutoMixEnabled = s.dualDeckAutoMixEnabled,
+                dualDeckAutoMixDurationSec = s.dualDeckAutoMixDurationSec,
+                dualDeckAAudioLowLatency = s.dualDeckAAudioLowLatency,
+                crossfadeDurationSec = s.crossfadeDurationSec,
+                skipSilenceEnabled = s.skipSilenceEnabled,
+                volumeNormalizationEnabled = s.volumeNormalizationEnabled,
+                dualDeckReplayGainMode = s.dualDeckReplayGainMode
+            )
+        }
+    )
+
+    val playerSlice by remember(viewModel) {
+        viewModel.playerState.map { p ->
+            AudioTroubleshootingPlayerSlice(
+                speed = p.speed,
+                pitch = p.pitch,
+                trackId = p.currentTrack?.id,
+                sampleRate = p.currentTrack?.sampleRate.orEmpty(),
+                bitDepth = p.currentTrack?.bitDepth.orEmpty()
+            )
+        }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = viewModel.playerState.value.let { p ->
+            AudioTroubleshootingPlayerSlice(
+                speed = p.speed,
+                pitch = p.pitch,
+                trackId = p.currentTrack?.id,
+                sampleRate = p.currentTrack?.sampleRate.orEmpty(),
+                bitDepth = p.currentTrack?.bitDepth.orEmpty()
+            )
+        }
+    )
+
+    val snapshot = remember(dacInfo, btInfo, obsidianDsp, dspState, settingsSlice, playerSlice) {
         buildAudioTroubleshootingSnapshot(
             dacInfo = dacInfo,
             btInfo = btInfo,
             obsidianDsp = obsidianDsp,
             dspState = dspState,
-            settings = settings,
-            playbackSpeed = playerState.speed,
-            playbackPitch = playerState.pitch,
-            currentTrackSampleRate = playerState.currentTrack?.sampleRate.orEmpty(),
-            currentTrackBitDepth = playerState.currentTrack?.bitDepth.orEmpty()
+            settings = settingsSlice.toAppSettingsProjection(),
+            playbackSpeed = playerSlice.speed,
+            playbackPitch = playerSlice.pitch,
+            currentTrackSampleRate = playerSlice.sampleRate,
+            currentTrackBitDepth = playerSlice.bitDepth
         )
     }
 

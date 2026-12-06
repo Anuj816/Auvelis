@@ -431,10 +431,27 @@ internal fun LibraryStatusAndSortBarSlot(
                                 onDismissRequest = { onShowSortMenuChanged(false) },
                                 modifier = Modifier.background(appColors.surfaceElevated)
                             ) {
+                                val directionMenuLabel = when (currentSortMode) {
+                                    SortMode.DATE_ADDED -> if (isDescending) {
+                                        "Order: Newest First • Switch to Oldest"
+                                    } else {
+                                        "Order: Oldest First • Switch to Newest"
+                                    }
+                                    SortMode.DURATION -> if (isDescending) {
+                                        "Order: Longest First • Switch to Shortest"
+                                    } else {
+                                        "Order: Shortest First • Switch to Longest"
+                                    }
+                                    else -> if (isDescending) {
+                                        "Order: Descending (Z → A) • Switch to A → Z"
+                                    } else {
+                                        "Order: Ascending (A → Z) • Switch to Z → A"
+                                    }
+                                }
                                 DropdownMenuItem(
                                     text = {
                                         Text(
-                                            text = if (isDescending) "Order: Descending (Z → A) • Switch to ASC" else "Order: Ascending (A → Z) • Switch to DESC",
+                                            text = directionMenuLabel,
                                             color = appColors.primary,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 12.5.sp
@@ -458,7 +475,11 @@ internal fun LibraryStatusAndSortBarSlot(
                                         },
                                         onClick = {
                                             haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                                            viewModel.setLibrarySortMode(mode.name)
+                                            if (selectedMode) {
+                                                viewModel.setLibrarySortDescending(!isDescending)
+                                            } else {
+                                                viewModel.setLibrarySortMode(mode.name)
+                                            }
                                             onShowSortMenuChanged(false)
                                         }
                                     )
@@ -467,6 +488,11 @@ internal fun LibraryStatusAndSortBarSlot(
                         }
 
                         // Dedicated 1-tap Ascending / Descending sort direction toggle
+                        val directionPillLabel = when (currentSortMode) {
+                            SortMode.DATE_ADDED -> if (isDescending) "↓ NEW" else "↑ OLD"
+                            SortMode.DURATION -> if (isDescending) "↓ LONG" else "↑ SHORT"
+                            else -> if (isDescending) "↓ Z-A" else "↑ A-Z"
+                        }
                         Surface(
                             onClick = {
                                 haptic.safePerform(HapticFeedbackType.TextHandleMove)
@@ -485,7 +511,7 @@ internal fun LibraryStatusAndSortBarSlot(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                    text = if (isDescending) "↓ DESC" else "↑ ASC",
+                                    text = directionPillLabel,
                                     color = appColors.primary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,

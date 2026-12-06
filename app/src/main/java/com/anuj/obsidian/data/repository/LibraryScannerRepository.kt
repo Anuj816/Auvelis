@@ -661,18 +661,20 @@ class LibraryScannerRepository(
 
             settingsRepository.addLinkedMusicFolder(treeUri.toString(), folderDisplayName)
 
-            val existingPaths = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+            val existingByPath = HashMap<String, DownloadedTrack>()
             val existingCueKeys = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
             trackDao.forEachTrackPage(500) { page ->
                 for (it in page) {
-                    existingPaths.add(it.localFilePath)
                     if (it.isVirtualCueTrack) {
                         existingCueKeys.add("${it.localFilePath}#cue#${it.cueStartOffsetMs}#${it.trackNumber}")
+                    } else {
+                        existingByPath[it.localFilePath] = it
                     }
                 }
             }
 
             val newTracksBatch = ArrayList<DownloadedTrack>()
+            val repairedTimestampsBatch = ArrayList<DownloadedTrack>()
 
             try {
                 val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
@@ -695,10 +697,11 @@ class LibraryScannerRepository(
                         DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                         DocumentsContract.Document.COLUMN_MIME_TYPE,
                         DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                        DocumentsContract.Document.COLUMN_SIZE
+                        DocumentsContract.Document.COLUMN_SIZE,
+                        DocumentsContract.Document.COLUMN_LAST_MODIFIED
                     )
 
-                    val folderAudioDocs = mutableListOf<Triple<String, String, Long>>()
+                    val folderAudioDocs = mutableListOf<SafAudioDoc>()
                     val folderCueDocs = mutableListOf<Pair<String, String>>()
 
                     try {
@@ -707,6 +710,7 @@ class LibraryScannerRepository(
                             val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
                             val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                             val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+                            val modifiedCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
                             if (idCol == -1 || nameCol == -1) return@use
 
                             while (cursor.moveToNext()) {
@@ -724,7 +728,8 @@ class LibraryScannerRepository(
                                     folderCueDocs.add(docId to name)
                                 } else if (AudioMetadataExtractor.isSupportedAudio(name)) {
                                     val sizeBytes = if (sizeCol != -1 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol) else 0L
-                                    folderAudioDocs.add(Triple(docId, name, sizeBytes))
+                                    val lastModifiedMs = if (modifiedCol != -1 && !cursor.isNull(modifiedCol)) cursor.getLong(modifiedCol) else 0L
+                                    folderAudioDocs.add(SafAudioDoc(docId, name, sizeBytes, lastModifiedMs))
                                 }
                             }
                         }
@@ -734,7 +739,7 @@ class LibraryScannerRepository(
                         continue
                     }
 
-                    for ((docId, name, sizeBytes) in folderAudioDocs) {
+                    for ((docId, name, sizeBytes, lastModifiedMs) in folderAudioDocs) {
                         currentCoroutineContext().ensureActive()
                         try {
                             val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
@@ -743,6 +748,12 @@ class LibraryScannerRepository(
                             val ext = name.substringAfterLast(".", "FLAC").lowercase()
                             val isLossless = ext in LOSSLESS_EXTENSIONS
                             val (quickTitle, quickArtist) = parseQuickFilenameTitleArtist(name)
+                            val nowMs = System.currentTimeMillis()
+                            val realDateMs = resolveTrackDateAddedMs(
+                                fileLastModifiedMs = lastModifiedMs,
+                                fallbackNowMs = 0L
+                            )
+                            val resolvedDateMs = if (realDateMs > 0L) realDateMs else nowMs
                             val baseTrack = DownloadedTrack(
                                 id = 0L,
                                 tagsLoaded = false,
@@ -763,7 +774,7 @@ class LibraryScannerRepository(
                                 genre = "Audio",
                                 providerSource = "Folder: $folderDisplayName",
                                 isFavorite = false,
-                                dateAddedTimestamp = System.currentTimeMillis()
+                                dateAddedTimestamp = resolvedDateMs
                             )
 
                             val baseNoExt = name.substringBeforeLast(".")
@@ -802,9 +813,16 @@ class LibraryScannerRepository(
                             }
 
                             if (!addedVirtualCue) {
-                                if (!existingPaths.add(uriStr)) {
+                                val existingTrack = existingByPath[uriStr]
+                                if (existingTrack != null) {
+                                    if (realDateMs > 0L && abs(existingTrack.dateAddedTimestamp - realDateMs) > 2_000L) {
+                                        val repaired = existingTrack.copy(dateAddedTimestamp = realDateMs)
+                                        repairedTimestampsBatch.add(repaired)
+                                        existingByPath[uriStr] = repaired
+                                    }
                                     indexedCount++
                                 } else {
+                                    existingByPath[uriStr] = baseTrack
                                     newTracksBatch.add(baseTrack)
                                 }
                             }
@@ -835,6 +853,16 @@ class LibraryScannerRepository(
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 ObsidianCrashLogger.logException(e, "LibraryScannerRepository.scanDirectoryTree - traverse")
                 Log.e("LibraryScannerRepo", "Traversal error", e)
+            }
+
+            if (repairedTimestampsBatch.isNotEmpty()) {
+                for (chunk in repairedTimestampsBatch.chunked(DB_INSERT_BATCH_SIZE)) {
+                    currentCoroutineContext().ensureActive()
+                    com.anuj.obsidian.util.runCatchingCancellable { trackDao.updateTracks(chunk) }.onFailure { err ->
+                        ObsidianCrashLogger.logException(err, "LibraryScannerRepository.scanDirectoryTree.repairTimestamps")
+                    }
+                }
+                repairedTimestampsBatch.clear()
             }
 
             if (newTracksBatch.isNotEmpty()) {
@@ -926,6 +954,7 @@ class LibraryScannerRepository(
                 MediaStore.Audio.Media.DATA,
                 MediaStore.Audio.Media.ALBUM_ID,
                 MediaStore.Audio.Media.YEAR,
+                MediaStore.Audio.Media.DATE_ADDED,
                 MediaStore.Audio.Media.DATE_MODIFIED
             )
             val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
@@ -936,6 +965,7 @@ class LibraryScannerRepository(
 
             val discoveredTracks = ArrayList<DownloadedTrack>()
             val modifiedTracks = ArrayList<DownloadedTrack>()
+            val scanNowMs = System.currentTimeMillis()
             val scanContext = currentCoroutineContext()
             withBackgroundThreadPriority {
                 context.contentResolver.query(
@@ -954,6 +984,7 @@ class LibraryScannerRepository(
                     val dataColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
                     val albumIdColumn = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID)
                     val yearColumn = cursor.getColumnIndex(MediaStore.Audio.Media.YEAR)
+                    val addedColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DATE_ADDED)
                     val modifiedColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DATE_MODIFIED)
                     if (idColumn == -1) return@use
 
@@ -977,23 +1008,45 @@ class LibraryScannerRepository(
                             val dataPath = if (!dataPathCheck.isNullOrBlank()) dataPathCheck else contentUri
                             val sizeBytes = if (sizeColumn != -1 && !cursor.isNull(sizeColumn)) cursor.getLong(sizeColumn) else 0L
                             val sizeMb = (sizeBytes / (1024f * 1024f)).coerceAtLeast(0f)
-                            val dateModifiedMs = if (modifiedColumn != -1 && !cursor.isNull(modifiedColumn)) {
-                                cursor.getLong(modifiedColumn) * 1000L
+                            val rawDateAdded = if (addedColumn != -1 && !cursor.isNull(addedColumn)) {
+                                cursor.getLong(addedColumn)
                             } else 0L
+                            val rawDateModified = if (modifiedColumn != -1 && !cursor.isNull(modifiedColumn)) {
+                                cursor.getLong(modifiedColumn)
+                            } else 0L
+                            val dateModifiedMs = normalizeEpochMs(rawDateModified, scanNowMs + MAX_FUTURE_CLOCK_SKEW_MS)
+                            val fileFallbackMs = if (rawDateAdded <= 0L && rawDateModified <= 0L && !dataPath.startsWith("content://")) {
+                                runCatching { File(dataPath).lastModified() }.getOrDefault(0L)
+                            } else 0L
+                            val realDateAddedMs = resolveTrackDateAddedMs(
+                                mediaStoreDateAddedRaw = rawDateAdded,
+                                mediaStoreDateModifiedRaw = rawDateModified,
+                                fileLastModifiedMs = fileFallbackMs,
+                                fallbackNowMs = 0L,
+                                referenceNowMs = scanNowMs
+                            )
+                            val resolvedDateAddedMs = if (realDateAddedMs > 0L) realDateAddedMs else scanNowMs
 
                             val existing = existingByPath[dataPath] ?: existingByPath[contentUri]
                             if (existing != null) {
-                                if (hasFileChanged(existing, sizeBytes, dateModifiedMs)) {
+                                val fileChanged = hasFileChanged(existing, sizeBytes, dateModifiedMs)
+                                val timestampNeedsRepair = realDateAddedMs > 0L &&
+                                    abs(existing.dateAddedTimestamp - realDateAddedMs) > 2_000L
+                                if (fileChanged) {
                                     val durationMs = if (durationColumn != -1 && !cursor.isNull(durationColumn)) cursor.getLong(durationColumn) else 0L
                                     val durationSec = (durationMs / 1000L).toInt().coerceAtLeast(0)
                                     val updated = existing.copy(
                                         fileSizeMb = sizeMb,
                                         durationSeconds = if (durationSec > 0) durationSec else existing.durationSeconds,
                                         tagsLoaded = false,
-                                        dateAddedTimestamp = maxOf(dateModifiedMs, System.currentTimeMillis())
+                                        dateAddedTimestamp = resolvedDateAddedMs
                                     )
                                     modifiedTracks.add(updated)
                                     existingByPath[dataPath] = updated
+                                } else if (timestampNeedsRepair) {
+                                    val repaired = existing.copy(dateAddedTimestamp = realDateAddedMs)
+                                    modifiedTracks.add(repaired)
+                                    existingByPath[dataPath] = repaired
                                 }
                                 continue
                             }
@@ -1034,7 +1087,7 @@ class LibraryScannerRepository(
                                 genre = "Audio",
                                 providerSource = "MediaStore",
                                 isFavorite = false,
-                                dateAddedTimestamp = maxOf(dateModifiedMs, System.currentTimeMillis())
+                                dateAddedTimestamp = resolvedDateAddedMs
                             )
                             existingByPath[dataPath] = newTrack
                             discoveredTracks.add(newTrack)
@@ -1177,22 +1230,33 @@ class LibraryScannerRepository(
                 }
             }
 
+            val localScanNowMs = System.currentTimeMillis()
             for (file in dir.walkTopDown().maxDepth(16).onFail { _, _ -> }) {
                 currentCoroutineContext().ensureActive()
                 if (file.isFile && AudioMetadataExtractor.isSupportedAudio(file.name)) {
                     val hasCue = parentDirectoryHasCue(file) &&
                         com.anuj.obsidian.data.cue.CueVirtualTrackManager.findCueSheetForAudioFile(file) != null
                     val existing = existingByPath[file.absolutePath]
+                    val fileLastModMs = file.lastModified()
+                    val realFileDateMs = resolveTrackDateAddedMs(
+                        fileLastModifiedMs = fileLastModMs,
+                        fallbackNowMs = 0L,
+                        referenceNowMs = localScanNowMs
+                    )
                     if (hasCue || existing == null) {
                         pendingFiles.add(file)
-                    } else if (hasFileChanged(existing, file.length(), file.lastModified())) {
+                    } else if (hasFileChanged(existing, file.length(), fileLastModMs)) {
                         val updated = existing.copy(
                             fileSizeMb = file.length() / (1024f * 1024f),
                             tagsLoaded = false,
-                            dateAddedTimestamp = maxOf(file.lastModified(), System.currentTimeMillis())
+                            dateAddedTimestamp = if (realFileDateMs > 0L) realFileDateMs else localScanNowMs
                         )
                         changedExistingTracks.add(updated)
                         existingByPath[file.absolutePath] = updated
+                    } else if (realFileDateMs > 0L && abs(existing.dateAddedTimestamp - realFileDateMs) > 2_000L) {
+                        val repaired = existing.copy(dateAddedTimestamp = realFileDateMs)
+                        changedExistingTracks.add(repaired)
+                        existingByPath[file.absolutePath] = repaired
                     }
                 }
             }
@@ -1214,6 +1278,11 @@ class LibraryScannerRepository(
                     val ext = file.extension.ifBlank { "FLAC" }.lowercase()
                     val isLossless = ext in LOSSLESS_EXTENSIONS
                     val (quickTitle, quickArtist) = parseQuickFilenameTitleArtist(file.name)
+                    val resolvedFileDateMs = resolveTrackDateAddedMs(
+                        fileLastModifiedMs = file.lastModified(),
+                        fallbackNowMs = localScanNowMs,
+                        referenceNowMs = localScanNowMs
+                    )
 
                     val baseTrack = DownloadedTrack(
                         id = 0L,
@@ -1235,7 +1304,7 @@ class LibraryScannerRepository(
                         genre = "Audio",
                         providerSource = "local",
                         isFavorite = false,
-                        dateAddedTimestamp = maxOf(file.lastModified(), System.currentTimeMillis())
+                        dateAddedTimestamp = resolvedFileDateMs
                     )
 
                     val cueFile = if (parentDirectoryHasCue(file)) {
@@ -1313,6 +1382,7 @@ class LibraryScannerRepository(
         try {
             var fileName = "imported_audio.flac"
             var fileSize = 0L
+            var docLastModifiedMs = 0L
             context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -1322,6 +1392,10 @@ class LibraryScannerRepository(
                     val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
                     if (sizeIndex != -1) {
                         fileSize = cursor.getLong(sizeIndex)
+                    }
+                    val modifiedIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                    if (modifiedIndex != -1 && !cursor.isNull(modifiedIndex)) {
+                        docLastModifiedMs = cursor.getLong(modifiedIndex)
                     }
                 }
             }
@@ -1360,6 +1434,7 @@ class LibraryScannerRepository(
 
             val sizeMb = fileSize / (1024f * 1024f)
             val finalDuration = if (extracted.durationSeconds > 0) extracted.durationSeconds else 0
+            val importNowMs = System.currentTimeMillis()
             val downloadedTrack = DownloadedTrack(
                 id = 0L,
                 title = extracted.title,
@@ -1379,7 +1454,11 @@ class LibraryScannerRepository(
                 genre = if (extracted.genre.isNotBlank()) extracted.genre else "Imported",
                 providerSource = "Direct Local Playback",
                 isFavorite = false,
-                dateAddedTimestamp = System.currentTimeMillis()
+                dateAddedTimestamp = resolveTrackDateAddedMs(
+                    fileLastModifiedMs = docLastModifiedMs,
+                    fallbackNowMs = importNowMs,
+                    referenceNowMs = importNowMs
+                )
             )
             trackDao.insertTrack(downloadedTrack)
         } catch (e: Throwable) {
@@ -1403,6 +1482,13 @@ class LibraryScannerRepository(
         importedCount
     }
 
+    private data class SafAudioDoc(
+        val docId: String,
+        val name: String,
+        val sizeBytes: Long,
+        val lastModifiedMs: Long
+    )
+
     companion object {
         private val TRACK_PREFIX_REGEX = Regex("""^\s*\d{1,3}[\s.\-_]+""")
         private val LOSSLESS_EXTENSIONS = setOf("flac", "alac", "wav", "dsf", "dff", "aiff", "aif", "pcm")
@@ -1411,5 +1497,43 @@ class LibraryScannerRepository(
         private const val TAG_SYNC_UPDATE_BATCH_SIZE = 32
         private const val MAX_TAG_SYNC_ITERATIONS = 400
         private const val MAX_SAF_FOLDERS = 2000
+        private const val MIN_VALID_EPOCH_MS = 315_532_800_000L // 1980-01-01 UTC
+        private const val MAX_FUTURE_CLOCK_SKEW_MS = 86_400_000L // 24 hours tolerance
+
+        internal fun normalizeEpochMs(raw: Long, maxValidMs: Long): Long {
+            if (raw <= 0L) return 0L
+            // MediaStore stores DATE_ADDED / DATE_MODIFIED in Unix seconds (~1.7e9);
+            // File.lastModified() / DocumentsContract.COLUMN_LAST_MODIFIED store milliseconds (~1.7e12).
+            val asMs = if (raw < 100_000_000_000L) raw * 1000L else raw
+            if (asMs < MIN_VALID_EPOCH_MS || asMs > maxValidMs) return 0L
+            return asMs
+        }
+
+        /**
+         * Poweramp-style real track timestamp resolver:
+         * Prefers genuine MediaStore DATE_ADDED (or DATE_MODIFIED if modified later),
+         * then real filesystem / SAF lastModified, and only falls back to fallbackNowMs
+         * when no valid historical file timestamp exists.
+         */
+        internal fun resolveTrackDateAddedMs(
+            mediaStoreDateAddedRaw: Long = 0L,
+            mediaStoreDateModifiedRaw: Long = 0L,
+            fileLastModifiedMs: Long = 0L,
+            fallbackNowMs: Long = System.currentTimeMillis(),
+            referenceNowMs: Long = if (fallbackNowMs > 0L) fallbackNowMs else System.currentTimeMillis()
+        ): Long {
+            val maxValidMs = referenceNowMs + MAX_FUTURE_CLOCK_SKEW_MS
+            val addedMs = normalizeEpochMs(mediaStoreDateAddedRaw, maxValidMs)
+            val modifiedMs = normalizeEpochMs(mediaStoreDateModifiedRaw, maxValidMs)
+            val fileMs = normalizeEpochMs(fileLastModifiedMs, maxValidMs)
+
+            return when {
+                addedMs > 0L && modifiedMs > 0L -> maxOf(addedMs, modifiedMs)
+                addedMs > 0L -> addedMs
+                fileMs > 0L -> fileMs
+                modifiedMs > 0L -> modifiedMs
+                else -> fallbackNowMs
+            }
+        }
     }
 }

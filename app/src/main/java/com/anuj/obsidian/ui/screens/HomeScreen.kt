@@ -238,17 +238,30 @@ fun HomeScreen(
     }
 
     val pullToRefreshState = rememberPullToRefreshState()
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.LaunchedEffect(isActivePage) {
+        if (isActivePage) {
+            viewModel.refreshHomeDiscovery(forceRefresh = false)
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshHomeDiscovery(forceRefresh = false)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(false)
+        }
+    }
     androidx.compose.runtime.LaunchedEffect(homeListState) {
         androidx.compose.runtime.snapshotFlow { homeListState.isScrollInProgress }
             .distinctUntilChanged()
             .collect { scrolling ->
                 com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(scrolling)
             }
-    }
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose {
-            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(false)
-        }
     }
 
     if (showPlayPlaylistUrlDialog) {

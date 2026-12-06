@@ -14,12 +14,14 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import okhttp3.CacheControl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -93,6 +95,19 @@ internal object MusicApiChartsModule {
         inFlightSuggestions.clear()
     }
 
+    private fun chartCacheControl(forceRefresh: Boolean): CacheControl =
+        if (forceRefresh) {
+            CacheControl.FORCE_NETWORK
+        } else {
+            CacheControl.Builder().maxAge(30, TimeUnit.MINUTES).build()
+        }
+
+    private fun currentDailyCycleSeed(incrementCycle: Boolean = false): Int {
+        val epochDay = (System.currentTimeMillis() / 86_400_000L).toInt()
+        val extra = if (incrementCycle) discoveryRefreshCycle.incrementAndGet() else discoveryRefreshCycle.get()
+        return epochDay + extra
+    }
+
     /**
      * Peek stale-or-fresh cached endpoint tracks synchronously (0 network cost) for stale-while-revalidate.
      */
@@ -148,57 +163,124 @@ internal object MusicApiChartsModule {
 
     suspend fun fetchRealTrending(
         chartUrl: String = "https://itunes.apple.com/us/rss/topsongs/limit=50/json",
-        limit: Int = 50
+        limit: Int = 50,
+        forceRefresh: Boolean = false
     ): List<SearchResultItem> = withContext(Dispatchers.IO) {
         val cacheKey = "rss::$chartUrl"
         val fullList = getOrFetchTrackEndpoint(
             cacheKey = cacheKey,
-            forceRefresh = false,
+            forceRefresh = forceRefresh,
             ttlMs = ENDPOINT_FRESH_TTL_MS
         ) {
             val list = mutableListOf<SearchResultItem>()
             try {
-                val request = Request.Builder().url(chartUrl).build()
-                apiClient.newCall(request).execute().use { response ->
-                    if (response.isSuccessful) {
-                        val body = response.body?.string() ?: return@getOrFetchTrackEndpoint emptyList()
-                        val root = JSONObject(body)
-                        val feed = root.optJSONObject("feed") ?: return@getOrFetchTrackEndpoint emptyList()
-                        val entryArray = feed.optJSONArray("entry")
-                        if (entryArray != null) {
-                            for (i in 0 until entryArray.length()) {
-                                val item = entryArray.optJSONObject(i) ?: continue
-                                val title = item.optJSONObject("im:name")?.optString("label", "Unknown Track") ?: "Unknown Track"
-                                val artist = item.optJSONObject("im:artist")?.optString("label", "Unknown Artist") ?: "Unknown Artist"
-                                val album = item.optJSONObject("im:collection")?.optJSONObject("im:name")?.optString("label", "Single") ?: "Single"
+                // Prefer Apple Music's daily-updated Marketing Tools JSON feed when querying IN/US charts,
+                // then fall back to classic iTunes RSS JSON so charts always reflect today's live rankings.
+                val countryCode = when {
+                    chartUrl.contains("/in/", ignoreCase = true) -> "in"
+                    chartUrl.contains("/us/", ignoreCase = true) -> "us"
+                    chartUrl.contains("/gb/", ignoreCase = true) -> "gb"
+                    else -> null
+                }
+                if (countryCode != null) {
+                    val appleV2Url = "https://rss.applemarketingtools.com/api/v2/$countryCode/music/most-played/25/songs.json"
+                    runCatching {
+                        val v2Req = Request.Builder()
+                            .url(appleV2Url)
+                            .cacheControl(chartCacheControl(forceRefresh))
+                            .build()
+                        apiClient.newCall(v2Req).execute().use { resp ->
+                            if (resp.isSuccessful) {
+                                val body = resp.body?.string()
+                                if (!body.isNullOrBlank()) {
+                                    val results = JSONObject(body).optJSONObject("feed")?.optJSONArray("results")
+                                    if (results != null) {
+                                        for (i in 0 until results.length()) {
+                                            val item = results.optJSONObject(i) ?: continue
+                                            val title = item.optString("name", "").trim()
+                                            val artist = item.optString("artistName", "").trim()
+                                            if (title.isBlank() || artist.isBlank()) continue
+                                            val rawArt = item.optString("artworkUrl100", "")
+                                            val coverUrl = if (rawArt.isNotBlank()) {
+                                                FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(
+                                                    rawArt.replace("100x100bb", "1400x1400bb").replace("600x600bb", "1400x1400bb")
+                                                )
+                                            } else ""
+                                            val releaseYear = item.optString("releaseDate", "2026").take(4).ifBlank { "2026" }
+                                            val rawId = item.optString("id", "${title.hashCode()}_${artist.hashCode()}")
+                                            list.add(
+                                                SearchResultItem(
+                                                    id = "apple_chart_${countryCode}_$rawId",
+                                                    title = title,
+                                                    artist = artist,
+                                                    album = item.optString("collectionName", "Single").ifBlank { "Single" },
+                                                    durationSeconds = 210,
+                                                    coverUrl = coverUrl,
+                                                    bitDepth = "16-bit",
+                                                    sampleRate = "44.1 kHz",
+                                                    provider = "Obsidian Full-Length Stream",
+                                                    isrc = "",
+                                                    releaseYear = releaseYear,
+                                                    isExplicit = item.optString("contentAdvisoryRating", "").equals("Explicit", ignoreCase = true),
+                                                    streamUrl = "",
+                                                    isMetadataOnly = false
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
-                                var coverUrl = ""
-                                val images = item.optJSONArray("im:image")
-                                if (images != null && images.length() > 0) {
-                                    coverUrl = images.optJSONObject(images.length() - 1)?.optString("label", "") ?: ""
-                                    coverUrl = FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(
-                                        coverUrl.replace("170x170bb", "1400x1400bb").replace("600x600bb", "1400x1400bb")
+                if (list.isEmpty()) {
+                    val request = Request.Builder()
+                        .url(chartUrl)
+                        .cacheControl(chartCacheControl(forceRefresh))
+                        .build()
+                    apiClient.newCall(request).execute().use { response ->
+                        if (response.isSuccessful) {
+                            val body = response.body?.string() ?: return@getOrFetchTrackEndpoint emptyList()
+                            val root = JSONObject(body)
+                            val feed = root.optJSONObject("feed") ?: return@getOrFetchTrackEndpoint emptyList()
+                            val entryArray = feed.optJSONArray("entry")
+                            if (entryArray != null) {
+                                for (i in 0 until entryArray.length()) {
+                                    val item = entryArray.optJSONObject(i) ?: continue
+                                    val title = item.optJSONObject("im:name")?.optString("label", "Unknown Track") ?: "Unknown Track"
+                                    val artist = item.optJSONObject("im:artist")?.optString("label", "Unknown Artist") ?: "Unknown Artist"
+                                    val album = item.optJSONObject("im:collection")?.optJSONObject("im:name")?.optString("label", "Single") ?: "Single"
+
+                                    var coverUrl = ""
+                                    val images = item.optJSONArray("im:image")
+                                    if (images != null && images.length() > 0) {
+                                        coverUrl = images.optJSONObject(images.length() - 1)?.optString("label", "") ?: ""
+                                        coverUrl = FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(
+                                            coverUrl.replace("170x170bb", "1400x1400bb").replace("600x600bb", "1400x1400bb")
+                                        )
+                                    }
+
+                                    val id = "trend_${title.hashCode()}_${artist.hashCode()}"
+                                    list.add(
+                                        SearchResultItem(
+                                            id = id,
+                                            title = title,
+                                            artist = artist,
+                                            album = album,
+                                            durationSeconds = 210,
+                                            coverUrl = coverUrl,
+                                            bitDepth = "16-bit",
+                                            sampleRate = "44.1 kHz",
+                                            provider = "Obsidian Full-Length Stream",
+                                            isrc = "",
+                                            releaseYear = "2026",
+                                            isExplicit = false,
+                                            streamUrl = "",
+                                            isMetadataOnly = false
+                                        )
                                     )
                                 }
-
-                                val id = "trend_${title.hashCode()}_${artist.hashCode()}"
-                                list.add(
-                                    SearchResultItem(
-                                        id = id,
-                                        title = title,
-                                        artist = artist,
-                                        album = album,
-                                        durationSeconds = 210,
-                                        coverUrl = coverUrl,
-                                        bitDepth = "16-bit",
-                                        sampleRate = "44.1 kHz",
-                                        provider = "Obsidian Full-Length Stream",
-                                        isrc = "",
-                                        releaseYear = "2024",
-                                        isExplicit = false,
-                                        streamUrl = ""
-                                    )
-                                )
                             }
                         }
                     }
@@ -213,12 +295,81 @@ internal object MusicApiChartsModule {
         fullList.take(limit)
     }
 
-    private fun fetchJamendoFeedTracks(order: String = "popularity_week", tag: String = "", limit: Int = 20): List<SearchResultItem> {
+    private fun fetchDeezerLiveChartTracks(limit: Int = 25, forceRefresh: Boolean = false): List<SearchResultItem> {
+        val list = mutableListOf<SearchResultItem>()
+        try {
+            val url = "https://api.deezer.com/chart/0/tracks?limit=$limit"
+            val request = Request.Builder()
+                .url(url)
+                .cacheControl(chartCacheControl(forceRefresh))
+                .build()
+            apiClient.newCall(request).execute().use { response ->
+                if (response.isSuccessful) {
+                    val body = response.body?.string() ?: return emptyList()
+                    val data = JSONObject(body).optJSONArray("data") ?: return emptyList()
+                    for (i in 0 until data.length()) {
+                        val item = data.optJSONObject(i) ?: continue
+                        val id = item.optLong("id", 0L)
+                        val title = item.optString("title", "").trim()
+                        val artistObj = item.optJSONObject("artist")
+                        val artist = artistObj?.optString("name", "")?.trim().orEmpty()
+                        if (title.isBlank() || artist.isBlank()) continue
+                        val albumObj = item.optJSONObject("album")
+                        val album = albumObj?.optString("title", "Single")?.ifBlank { "Single" } ?: "Single"
+                        val rawCover = albumObj?.optString("cover_xl", "")
+                            ?.ifBlank { albumObj.optString("cover_big", "") }
+                            ?.ifBlank { albumObj.optString("cover_medium", "") }
+                            .orEmpty()
+                        val coverUrl = FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(rawCover)
+                        val duration = item.optInt("duration", 210).let { if (it > 45) it else 210 }
+                        val artistIdRaw = artistObj?.optLong("id", 0L) ?: 0L
+                        val canonicalSingerId = if (artistIdRaw > 0L) "deezer_art_$artistIdRaw" else MusicApiMatchScoring.generateSingerFingerprint(artist)
+                        list.add(
+                            SearchResultItem(
+                                id = "deezer_chart_$id",
+                                title = title,
+                                artist = artist,
+                                album = album,
+                                durationSeconds = duration,
+                                coverUrl = coverUrl,
+                                bitDepth = "16-bit",
+                                sampleRate = "44.1 kHz",
+                                provider = "Deezer",
+                                isrc = "",
+                                releaseYear = "2026",
+                                isExplicit = item.optBoolean("explicit_lyrics", false),
+                                streamUrl = "",
+                                artistId = canonicalSingerId,
+                                artistIds = listOf(canonicalSingerId),
+                                singerMatchScore = 1.0f,
+                                isMetadataOnly = false
+                            )
+                        )
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.d(TAG, "fetchDeezerLiveChartTracks note: ${e.message}")
+        }
+        return list
+    }
+
+    private fun fetchJamendoFeedTracks(
+        order: String = "popularity_week",
+        tag: String = "",
+        limit: Int = 20,
+        forceRefresh: Boolean = false
+    ): List<SearchResultItem> {
         val list = mutableListOf<SearchResultItem>()
         try {
             val tagParam = if (tag.isNotBlank()) "&tags=${URLEncoder.encode(tag, "UTF-8")}" else ""
             val jamendoUrl = "https://api.jamendo.com/v3.0/tracks/?client_id=56d30c95&format=json&limit=$limit&order=$order$tagParam&audioformat=mp32"
-            val request = Request.Builder().url(jamendoUrl).build()
+            val request = Request.Builder()
+                .url(jamendoUrl)
+                .cacheControl(chartCacheControl(forceRefresh))
+                .build()
             apiClient.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
                     val body = response.body?.string() ?: return emptyList()
@@ -272,7 +423,7 @@ internal object MusicApiChartsModule {
             cacheKey = "endpoint::india_trending",
             forceRefresh = forceRefresh
         ) {
-            val cycle = if (forceRefresh) discoveryRefreshCycle.get() else 0
+            val cycle = currentDailyCycleSeed(incrementCycle = false)
             val primaryIndiaQueries = listOf(
                 "trending india top hits",
                 "top bollywood hits",
@@ -294,8 +445,9 @@ internal object MusicApiChartsModule {
                 val indiaRssDef = async {
                     com.anuj.obsidian.util.runCatchingCancellable {
                         val rssItems = fetchRealTrending(
-                            chartUrl = "https://itunes.apple.com/in/rss/topsongs/limit=20/json",
-                            limit = 16
+                            chartUrl = "https://itunes.apple.com/in/rss/topsongs/limit=25/json",
+                            limit = 18,
+                            forceRefresh = forceRefresh
                         )
                         // Eagerly resolve only top 4 RSS items with bounded concurrency (max 2);
                         // remaining tracks resolve instantly on tap via SearchPlaybackCoordinator.
@@ -373,7 +525,7 @@ internal object MusicApiChartsModule {
             cacheKey = "endpoint::featured_this_week",
             forceRefresh = forceRefresh
         ) {
-            val cycle = if (forceRefresh) discoveryRefreshCycle.incrementAndGet() else discoveryRefreshCycle.get()
+            val cycle = currentDailyCycleSeed(incrementCycle = forceRefresh)
             val featuredQueries = listOf(
                 "new releases hits",
                 "global top hits",
@@ -388,12 +540,14 @@ internal object MusicApiChartsModule {
                 val rssTrendingDef = async {
                     com.anuj.obsidian.util.runCatchingCancellable {
                         val usRss = fetchRealTrending(
-                            chartUrl = "https://itunes.apple.com/us/rss/topsongs/limit=20/json",
-                            limit = 8
+                            chartUrl = "https://itunes.apple.com/us/rss/topsongs/limit=25/json",
+                            limit = 8,
+                            forceRefresh = forceRefresh
                         )
                         val inRss = fetchRealTrending(
-                            chartUrl = "https://itunes.apple.com/in/rss/topsongs/limit=20/json",
-                            limit = 8
+                            chartUrl = "https://itunes.apple.com/in/rss/topsongs/limit=25/json",
+                            limit = 8,
+                            forceRefresh = forceRefresh
                         )
                         val rssItems = (inRss.take(3) + usRss.take(3))
                         val eagerCount = 3
@@ -430,7 +584,9 @@ internal object MusicApiChartsModule {
                 }
 
                 val jamendoWeeklyDef = async {
-                    com.anuj.obsidian.util.runCatchingCancellable { fetchJamendoFeedTracks(order = "releasedate_desc", limit = 8) }.getOrDefault(emptyList())
+                    com.anuj.obsidian.util.runCatchingCancellable {
+                        fetchJamendoFeedTracks(order = "releasedate_desc", limit = 8, forceRefresh = forceRefresh)
+                    }.getOrDefault(emptyList())
                 }
 
                 val combined = mutableListOf<SearchResultItem>()
@@ -469,7 +625,7 @@ internal object MusicApiChartsModule {
             cacheKey = "endpoint::stay_indie",
             forceRefresh = forceRefresh
         ) {
-            val cycle = if (forceRefresh) discoveryRefreshCycle.get() else 0
+            val cycle = currentDailyCycleSeed(incrementCycle = false)
             val indieQueries = listOf(
                 "indie pop alternative",
                 "indie india acoustic",
@@ -488,8 +644,9 @@ internal object MusicApiChartsModule {
                         }
                 }
                 val jamendoIndie = async {
-                    com.anuj.obsidian.util.runCatchingCancellable { fetchJamendoFeedTracks(order = "popularity_week", tag = "indie", limit = 12) }
-                        .getOrDefault(emptyList())
+                    com.anuj.obsidian.util.runCatchingCancellable {
+                        fetchJamendoFeedTracks(order = "popularity_week", tag = "indie", limit = 12, forceRefresh = forceRefresh)
+                    }.getOrDefault(emptyList())
                 }
 
                 val combined = mutableListOf<SearchResultItem>()
@@ -538,29 +695,70 @@ internal object MusicApiChartsModule {
             cacheKey = "chart::$chartId",
             forceRefresh = forceRefresh
         ) {
-            val cycle = if (forceRefresh) discoveryRefreshCycle.get() else 0
+            val cycle = currentDailyCycleSeed(incrementCycle = false)
             val queries = when (chartId) {
-                "viral_hits" -> listOf("viral hits trending", "trending india & global viral", "top dance pop hits")
-                "audiophile_masters" -> listOf("classic rock remastered", "acoustic live unplugged", "jazz studio master")
-                else -> listOf("top global hits", "billboard hot hits", "popular songs")
+                "viral_hits" -> listOf("viral hits trending", "trending india & global viral", "top dance pop hits", "new viral songs")
+                "audiophile_masters" -> listOf("classic rock remastered", "acoustic live unplugged", "jazz studio master", "audiophile vocal sessions")
+                else -> listOf("top global hits", "billboard hot hits", "popular songs", "global pop hits")
             }
             val primaryQuery = queries[cycle.mod(queries.size)]
             val secondaryQuery = queries[(cycle + 1).mod(queries.size)]
 
             supervisorScope {
+                // Live daily internet chart feeds (Apple Music daily chart + Deezer daily global chart)
+                val liveChartPrimaryDef = async {
+                    when (chartId) {
+                        "global_top_50" -> com.anuj.obsidian.util.runCatchingCancellable {
+                            val usChart = fetchRealTrending(
+                                chartUrl = "https://itunes.apple.com/us/rss/topsongs/limit=25/json",
+                                limit = 20,
+                                forceRefresh = forceRefresh
+                            )
+                            enrichTopChartItems(usChart, eagerCount = 4)
+                        }.getOrDefault(emptyList())
+
+                        "viral_hits" -> com.anuj.obsidian.util.runCatchingCancellable {
+                            val ukChart = fetchRealTrending(
+                                chartUrl = "https://itunes.apple.com/gb/rss/topsongs/limit=25/json",
+                                limit = 16,
+                                forceRefresh = forceRefresh
+                            )
+                            enrichTopChartItems(ukChart, eagerCount = 4)
+                        }.getOrDefault(emptyList())
+
+                        else -> emptyList()
+                    }
+                }
+
+                val deezerLiveChartDef = async {
+                    if (chartId == "global_top_50" || chartId == "viral_hits") {
+                        com.anuj.obsidian.util.runCatchingCancellable {
+                            val deezerTracks = fetchDeezerLiveChartTracks(limit = 20, forceRefresh = forceRefresh)
+                            if (chartId == "viral_hits") deezerTracks.drop(6) + deezerTracks.take(6) else deezerTracks
+                        }.getOrDefault(emptyList())
+                    } else {
+                        emptyList()
+                    }
+                }
+
                 val d1 = async {
                     com.anuj.obsidian.util.runCatchingCancellable { MusicApiService.searchTracks(primaryQuery) }.getOrDefault(emptyList())
                         .filter { item ->
                             item.streamUrl.split(",").any { it.isNotBlank() && MusicApiService.isSafeFullLengthUrl(it.trim()) }
                         }
                 }
+
                 val d3 = async {
-                    if (chartId == "viral_hits") {
-                        com.anuj.obsidian.util.runCatchingCancellable { fetchJamendoFeedTracks(order = "popularity_week", limit = 10) }.getOrDefault(emptyList())
-                    } else if (chartId == "audiophile_masters") {
-                        com.anuj.obsidian.util.runCatchingCancellable { fetchJamendoFeedTracks(order = "popularity_month", tag = "instrumental", limit = 10) }.getOrDefault(emptyList())
-                    } else {
-                        com.anuj.obsidian.util.runCatchingCancellable { fetchJamendoFeedTracks(order = "popularity_tot", limit = 10) }.getOrDefault(emptyList())
+                    when (chartId) {
+                        "viral_hits" -> com.anuj.obsidian.util.runCatchingCancellable {
+                            fetchJamendoFeedTracks(order = "popularity_week", limit = 8, forceRefresh = forceRefresh)
+                        }.getOrDefault(emptyList())
+                        "audiophile_masters" -> com.anuj.obsidian.util.runCatchingCancellable {
+                            fetchJamendoFeedTracks(order = "popularity_week", tag = "acoustic", limit = 10, forceRefresh = forceRefresh)
+                        }.getOrDefault(emptyList())
+                        else -> com.anuj.obsidian.util.runCatchingCancellable {
+                            fetchJamendoFeedTracks(order = "popularity_week", limit = 8, forceRefresh = forceRefresh)
+                        }.getOrDefault(emptyList())
                     }
                 }
 
@@ -570,15 +768,17 @@ internal object MusicApiChartsModule {
                     for (item in list) {
                         val key = "${item.title.lowercase().trim()}::${item.artist.lowercase().trim()}"
                         if (seen.add(key)) {
-                            combined.add(item)
+                            combined.add(item.copy(isMetadataOnly = false))
                         }
                     }
                 }
 
+                addAllUnique(liveChartPrimaryDef.await())
+                addAllUnique(deezerLiveChartDef.await())
                 addAllUnique(d1.await())
                 addAllUnique(d3.await())
 
-                if (combined.size < 14) {
+                if (combined.size < 16) {
                     val secondary = com.anuj.obsidian.util.runCatchingCancellable { MusicApiService.searchTracks(secondaryQuery) }.getOrDefault(emptyList())
                         .filter { item ->
                             item.streamUrl.split(",").any { it.isNotBlank() && MusicApiService.isSafeFullLengthUrl(it.trim()) }
@@ -589,6 +789,37 @@ internal object MusicApiChartsModule {
                 combined.take(30)
             }
         }
+    }
+
+    private suspend fun enrichTopChartItems(
+        chartItems: List<SearchResultItem>,
+        eagerCount: Int
+    ): List<SearchResultItem> = supervisorScope {
+        if (chartItems.isEmpty()) return@supervisorScope emptyList()
+        val resolvedTop = chartItems.take(eagerCount).map { chartItem ->
+            async {
+                rssEnrichSemaphore.withPermit {
+                    com.anuj.obsidian.util.runCatchingCancellable {
+                        val enc = URLEncoder.encode("${chartItem.title} ${chartItem.artist}", "UTF-8")
+                        val match = MusicApiService.fetchSaavnTracks(enc).firstOrNull { cand ->
+                            cand.streamUrl.split(",").any { u -> u.isNotBlank() && MusicApiService.isSafeFullLengthUrl(u.trim()) }
+                        }
+                        if (match != null) {
+                            match.copy(
+                                title = chartItem.title.ifBlank { match.title },
+                                artist = chartItem.artist.ifBlank { match.artist },
+                                coverUrl = chartItem.coverUrl.ifBlank { match.coverUrl },
+                                album = chartItem.album.ifBlank { match.album },
+                                isMetadataOnly = false
+                            )
+                        } else {
+                            chartItem.copy(isMetadataOnly = false)
+                        }
+                    }.getOrDefault(chartItem.copy(isMetadataOnly = false))
+                }
+            }
+        }.map { it.await() }
+        resolvedTop + chartItems.drop(eagerCount).map { it.copy(isMetadataOnly = false) }
     }
 
     suspend fun fetchLiveSearchSuggestions(rawQuery: String): List<String> = withContext(Dispatchers.IO) {

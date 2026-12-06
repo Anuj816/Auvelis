@@ -459,7 +459,8 @@ internal fun LibraryHealthUnavailableTab(
         ) {
             itemsIndexed(
                 items = unavailableTracks,
-                key = { idx, tr -> "unavail_${tr.id}_$idx" }
+                key = { idx, tr -> "unavail_${tr.id}_$idx" },
+                contentType = { _, _ -> "unavailable_track_row" }
             ) { _, track ->
                 val isChecked = track.id in selectedIds
                 Surface(
@@ -583,7 +584,7 @@ internal fun LibraryHealthArtAndTagsTab(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            items(ArtTagFilter.entries, key = { it.name }) { item ->
+            items(ArtTagFilter.entries, key = { it.name }, contentType = { "art_tag_filter" }) { item ->
                 val isSelected = filter == item
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -623,7 +624,8 @@ internal fun LibraryHealthArtAndTagsTab(
             ) {
                 itemsIndexed(
                     items = filteredIssues,
-                    key = { idx, issue -> "art_tag_${issue.track.id}_$idx" }
+                    key = { idx, issue -> "art_tag_${issue.track.id}_$idx" },
+                    contentType = { _, _ -> "art_tag_issue_row" }
                 ) { _, issue ->
                     Surface(
                         color = Color.Transparent,
@@ -764,10 +766,20 @@ internal fun LibraryHealthDuplicatesTab(
         ) {
             itemsIndexed(
                 items = clusters,
-                key = { idx, c -> "dup_cluster_${c.signatureKey}_$idx" }
+                key = { idx, c -> "dup_cluster_${c.signatureKey}_$idx" },
+                contentType = { _, _ -> "duplicate_cluster_card" }
             ) { _, cluster ->
                 val masterBadge = remember(cluster.referenceMaster.id) {
                     LibraryIntegrityDoctorEngine.formatFidelityBadge(cluster.referenceMaster)
+                }
+                val copyDisplayMeta = remember(cluster.signatureKey, cluster.redundantCopies) {
+                    cluster.redundantCopies.map { copy ->
+                        Triple(
+                            copy,
+                            LibraryIntegrityDoctorEngine.formatFidelityBadge(copy),
+                            String.format(Locale.US, "~%.1f MB", copy.fileSizeMb.coerceAtLeast(2.5f))
+                        )
+                    }
                 }
                 Surface(
                     color = Color.Transparent,
@@ -801,9 +813,8 @@ internal fun LibraryHealthDuplicatesTab(
                             overflow = TextOverflow.Ellipsis
                         )
 
-                        cluster.redundantCopies.forEach { copy ->
+                        copyDisplayMeta.forEach { (copy, copyBadge, copySizeLabel) ->
                             val isChecked = copy.id in selectedCopyIds
-                            val copyBadge = LibraryIntegrityDoctorEngine.formatFidelityBadge(copy)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -830,7 +841,7 @@ internal fun LibraryHealthDuplicatesTab(
                                         fontFamily = FontFamily.Monospace
                                     )
                                     Text(
-                                        text = String.format(Locale.US, "~%.1f MB", copy.fileSizeMb.coerceAtLeast(2.5f)),
+                                        text = copySizeLabel,
                                         color = colors.textSecondary,
                                         fontSize = 11.5.sp
                                     )

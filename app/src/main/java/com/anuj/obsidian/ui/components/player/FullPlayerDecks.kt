@@ -652,7 +652,7 @@ internal fun FullPlayerPortraitDeck(
     onOpenDriveMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val portraitScrollModifier = if (layoutMetrics.needsVerticalScrollFallback) {
+    val portraitScrollModifier = if (layoutMetrics.needsVerticalScrollFallback && !showInlineQueue) {
         Modifier.verticalScroll(rememberScrollState())
     } else {
         Modifier
@@ -702,7 +702,7 @@ internal fun FullPlayerPortraitDeck(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(
-                    if (layoutMetrics.needsVerticalScrollFallback) {
+                    if (layoutMetrics.needsVerticalScrollFallback && !showInlineQueue) {
                         Modifier.height(176.dp)
                     } else {
                         Modifier.weight(1f)

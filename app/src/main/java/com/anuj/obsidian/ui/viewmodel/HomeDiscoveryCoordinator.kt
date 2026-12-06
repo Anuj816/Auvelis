@@ -57,15 +57,40 @@ internal class HomeDiscoveryCoordinator(
     private val fetchIndiaTrending: suspend (Boolean) -> List<SearchResultItem> = { MusicApiService.fetchLiveTrendingIndia(it) },
     private val fetchFeatured: suspend (Boolean) -> List<SearchResultItem> = { MusicApiService.fetchLiveFeaturedThisWeek(it) },
     private val fetchChart: suspend (String, Boolean) -> List<SearchResultItem> = { id, force -> MusicApiService.fetchLiveTrendingChart(id, force) },
-    private val isNetworkAvailableProvider: () -> Boolean = { NetworkReachabilityObserver.isNetworkAvailable }
+    private val isNetworkAvailableProvider: () -> Boolean = { NetworkReachabilityObserver.isNetworkAvailable },
+    private val clockProvider: () -> Long = { System.currentTimeMillis() },
+    private val dayKeyProvider: () -> String = { currentLocalDayKey(System.currentTimeMillis()) }
 ) {
     private val discoveryMutex = Mutex()
+    private val chartRefreshedDayKeys = java.util.concurrent.ConcurrentHashMap<String, String>()
     @Volatile
     private var activeJob: Job? = null
 
     companion object {
         private const val PREF_LAST_TRENDING_REFRESH = "last_trending_refresh"
+        private const val PREF_LAST_TRENDING_DAY_KEY = "last_trending_day_key"
         private const val REFRESH_TTL_MS = 12L * 3600L * 1000L
+
+        internal fun currentLocalDayKey(epochMs: Long): String {
+            val cal = java.util.Calendar.getInstance()
+            cal.timeInMillis = epochMs
+            return String.format(
+                java.util.Locale.US,
+                "%04d-%02d-%02d",
+                cal.get(java.util.Calendar.YEAR),
+                cal.get(java.util.Calendar.MONTH) + 1,
+                cal.get(java.util.Calendar.DAY_OF_MONTH)
+            )
+        }
+    }
+
+    fun isChartFreshToday(chartId: String): Boolean {
+        val todayKey = dayKeyProvider()
+        return chartRefreshedDayKeys[chartId] == todayKey
+    }
+
+    fun markChartRefreshedToday(chartId: String) {
+        chartRefreshedDayKeys[chartId] = dayKeyProvider()
     }
 
     fun isDiscoveryRunning(): Boolean = activeJob?.isActive == true
@@ -105,19 +130,34 @@ internal class HomeDiscoveryCoordinator(
 
                 val prefs = uiPrefsProvider()
                 val lastRefresh = prefs.getLong(PREF_LAST_TRENDING_REFRESH, 0L)
-                val now = System.currentTimeMillis()
+                val lastDayKey = prefs.getString(PREF_LAST_TRENDING_DAY_KEY, "") ?: ""
+                val now = clockProvider()
+                val todayKey = dayKeyProvider()
+                val isDayRollover = lastDayKey != todayKey
+                val isTtlExpired = (now - lastRefresh) >= REFRESH_TTL_MS
                 val hasLoadedData = trendingInIndia.value.isNotEmpty() ||
                     featuredThisWeek.value.isNotEmpty() ||
                     trendingCharts.value.any { it.tracks.isNotEmpty() }
 
-                if (!forceRefresh && hasLoadedData && (now - lastRefresh) < REFRESH_TTL_MS) {
+                if (!forceRefresh && hasLoadedData && !isDayRollover && !isTtlExpired) {
                     isRefreshingHome.value = false
                     isChartsLoading.value = false
                     return@withLock null
                 }
 
+                // Bypass memory and HTTP disk caches when forced OR when a new calendar day / TTL rollover occurs.
+                val effectiveForceNetwork = forceRefresh || isDayRollover || isTtlExpired
+                if (effectiveForceNetwork) {
+                    chartRefreshedDayKeys.clear()
+                }
+
                 val launched = scope.launch(Dispatchers.IO) {
-                    executeProgressiveDiscovery(forceRefresh = forceRefresh, prefs = prefs)
+                    executeProgressiveDiscovery(
+                        forceRefresh = effectiveForceNetwork,
+                        prefs = prefs,
+                        todayKey = todayKey,
+                        startedAtMs = now
+                    )
                 }
                 activeJob = launched
                 launched
@@ -128,7 +168,9 @@ internal class HomeDiscoveryCoordinator(
 
     private suspend fun executeProgressiveDiscovery(
         forceRefresh: Boolean,
-        prefs: SharedPreferences
+        prefs: SharedPreferences,
+        todayKey: String,
+        startedAtMs: Long
     ) {
         isRefreshingHome.value = true
         isChartsLoading.value = true
@@ -180,6 +222,7 @@ internal class HomeDiscoveryCoordinator(
             // Publish Stage 1 immediately so the Home screen populates fast without waiting for secondary carousels
             if (normalizedIndia.isNotEmpty()) {
                 didFetchFreshData = true
+                chartRefreshedDayKeys["india_top_50"] = todayKey
                 trendingInIndia.value = normalizedIndia.take(16)
                 if (onlineDailyMixFallback.value.isEmpty() && convertedIndia.isNotEmpty()) {
                     onlineDailyMixFallback.value = convertedIndia.take(10)
@@ -199,6 +242,7 @@ internal class HomeDiscoveryCoordinator(
                     }
                 }
                 if (normalizedIndia.isEmpty()) {
+                    chartRefreshedDayKeys["india_top_50"] = todayKey
                     trendingCharts.update { charts ->
                         charts.map { chart ->
                             if (chart.id == "india_top_50") chart.copy(tracks = normalizedFeatured) else chart
@@ -250,6 +294,7 @@ internal class HomeDiscoveryCoordinator(
             if (normalizedActiveChart.isNotEmpty()) {
                 didFetchFreshData = true
                 val chartToUpdate = selectedChartIdFlow.value
+                chartRefreshedDayKeys[chartToUpdate] = todayKey
                 trendingCharts.update { charts ->
                     charts.map { chart ->
                         if (chart.id == chartToUpdate) chart.copy(tracks = normalizedActiveChart) else chart
@@ -278,6 +323,7 @@ internal class HomeDiscoveryCoordinator(
                             n
                         }
                         didFetchFreshData = true
+                        chartRefreshedDayKeys["global_top_50"] = todayKey
                         trendingCharts.update { charts ->
                             charts.map { chart ->
                                 if (chart.id == "global_top_50") chart.copy(tracks = normGlobal) else chart
@@ -292,7 +338,10 @@ internal class HomeDiscoveryCoordinator(
             android.util.Log.w("HomeDiscoveryCoord", "refreshHomeDiscovery failed: ${e.message}")
         } finally {
             if (didFetchFreshData) {
-                prefs.edit().putLong(PREF_LAST_TRENDING_REFRESH, System.currentTimeMillis()).apply()
+                prefs.edit()
+                    .putLong(PREF_LAST_TRENDING_REFRESH, startedAtMs)
+                    .putString(PREF_LAST_TRENDING_DAY_KEY, todayKey)
+                    .apply()
             }
             isChartsLoading.value = false
             isRefreshingHome.value = false

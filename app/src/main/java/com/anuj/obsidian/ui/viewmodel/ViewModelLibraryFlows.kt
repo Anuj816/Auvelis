@@ -47,10 +47,19 @@ internal object ViewModelLibraryFlows {
     private val SORT_DATE_ASC = Comparator<DownloadedTrack> { a, b ->
         val primary = a.dateAddedTimestamp.compareTo(b.dateAddedTimestamp)
         if (primary != 0) return@Comparator primary
+        val trackCmp = a.trackNumber.compareTo(b.trackNumber)
+        if (trackCmp != 0) return@Comparator trackCmp
         val titleCmp = a.title.compareTo(b.title, ignoreCase = true)
         if (titleCmp != 0) titleCmp else a.id.compareTo(b.id)
     }
-    private val SORT_DATE_DESC = SORT_DATE_ASC.reversed()
+    private val SORT_DATE_DESC = Comparator<DownloadedTrack> { a, b ->
+        val primary = b.dateAddedTimestamp.compareTo(a.dateAddedTimestamp)
+        if (primary != 0) return@Comparator primary
+        val trackCmp = a.trackNumber.compareTo(b.trackNumber)
+        if (trackCmp != 0) return@Comparator trackCmp
+        val titleCmp = a.title.compareTo(b.title, ignoreCase = true)
+        if (titleCmp != 0) titleCmp else b.id.compareTo(a.id)
+    }
 
     private val ALBUM_TITLE_ASC = Comparator<AlbumInfo> { a, b -> a.title.compareTo(b.title, ignoreCase = true) }
     private val ARTIST_NAME_ASC = Comparator<ArtistInfo> { a, b -> a.name.compareTo(b.name, ignoreCase = true) }
