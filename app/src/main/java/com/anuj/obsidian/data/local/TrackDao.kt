@@ -1,0 +1,179 @@
+package com.anuj.obsidian.data.local
+
+import androidx.room.*
+import com.anuj.obsidian.data.model.DownloadedTrack
+import kotlinx.coroutines.flow.Flow
+
+data class TrackStatMetadata(
+    val id: Long,
+    val artist: String,
+    val genre: String,
+    val durationSeconds: Int
+)
+
+@Dao
+interface TrackDao {
+    @Query("SELECT * FROM downloaded_tracks ORDER BY dateAddedTimestamp DESC")
+    fun getAllTracks(): Flow<List<DownloadedTrack>>
+
+    @Query("SELECT id, artist, genre, durationSeconds FROM downloaded_tracks")
+    fun getTrackStatMetadataFlow(): Flow<List<TrackStatMetadata>>
+
+    @Query("SELECT * FROM downloaded_tracks ORDER BY dateAddedTimestamp DESC LIMIT :limit OFFSET :offset")
+    suspend fun getTracksPaged(limit: Int, offset: Int): List<DownloadedTrack>
+
+    /**
+     * Streams library tracks in bounded pages to avoid loading large libraries into a single contiguous list.
+     */
+    suspend fun forEachTrackPage(pageSize: Int = 500, action: suspend (List<DownloadedTrack>) -> Unit) {
+        val safePageSize = pageSize.coerceIn(50, 2000)
+        var offset = 0
+        while (true) {
+            val page = getTracksPaged(safePageSize, offset)
+            if (page.isEmpty()) break
+            action(page)
+            if (page.size < safePageSize) break
+            offset += page.size
+        }
+    }
+
+    /**
+     * Streams library tracks in bounded pages until [action] returns false or all pages finish.
+     */
+    suspend fun forEachTrackPageWhile(
+        pageSize: Int = 500,
+        action: suspend (List<DownloadedTrack>) -> Boolean
+    ) {
+        val safePageSize = pageSize.coerceIn(50, 2000)
+        var offset = 0
+        while (true) {
+            val page = getTracksPaged(safePageSize, offset)
+            if (page.isEmpty()) break
+            val shouldContinue = action(page)
+            if (!shouldContinue || page.size < safePageSize) break
+            offset += page.size
+        }
+    }
+
+    @Query("SELECT COUNT(*) FROM downloaded_tracks")
+    suspend fun getTrackCount(): Int
+
+    @Query("SELECT * FROM downloaded_tracks ORDER BY dateAddedTimestamp DESC")
+    suspend fun getAllTracksList(): List<DownloadedTrack>
+
+    @Query("SELECT * FROM downloaded_tracks ORDER BY dateAddedTimestamp DESC")
+    suspend fun getAllTracksDirect(): List<DownloadedTrack>
+
+    @Query("SELECT * FROM downloaded_tracks WHERE id IN (:ids)")
+    suspend fun getTracksByIds(ids: List<Long>): List<DownloadedTrack>
+
+    @Transaction
+    suspend fun getTracksByIdsChunked(ids: List<Long>): List<DownloadedTrack> {
+        if (ids.isEmpty()) return emptyList()
+        val result = ArrayList<DownloadedTrack>(ids.size)
+        for (chunk in ids.distinct().chunked(500)) {
+            result.addAll(getTracksByIds(chunk))
+        }
+        return result
+    }
+
+    @Query("SELECT * FROM downloaded_tracks WHERE isFavorite = 1 ORDER BY dateAddedTimestamp DESC")
+    fun getFavoriteTracks(): Flow<List<DownloadedTrack>>
+
+    @Query("SELECT * FROM downloaded_tracks WHERE bitDepth LIKE '%24%' OR bitDepth LIKE '%32%' OR sampleRate LIKE '%96%' OR sampleRate LIKE '%192%' ORDER BY dateAddedTimestamp DESC")
+    fun getHiResTracks(): Flow<List<DownloadedTrack>>
+
+    @Query("SELECT * FROM downloaded_tracks WHERE tagsLoaded = 0 LIMIT 50")
+    suspend fun getTracksNeedingTagSync(): List<DownloadedTrack>
+
+    @Query("SELECT COUNT(*) FROM downloaded_tracks WHERE tagsLoaded = 0")
+    suspend fun countTracksNeedingTagSync(): Int
+
+    @Query("SELECT * FROM downloaded_tracks WHERE id = :id LIMIT 1")
+    suspend fun getTrackById(id: Long): DownloadedTrack?
+
+    @Query("SELECT * FROM downloaded_tracks WHERE localFilePath = :path LIMIT 1")
+    suspend fun getTrackByPath(path: String): DownloadedTrack?
+
+    @Query("SELECT * FROM downloaded_tracks WHERE localFilePath LIKE :escapedPrefix || '%' ESCAPE '\\'")
+    suspend fun getTracksByPathPrefix(escapedPrefix: String): List<DownloadedTrack>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTrack(track: DownloadedTrack): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTracks(tracks: List<DownloadedTrack>)
+
+    @Update
+    suspend fun updateTrack(track: DownloadedTrack)
+
+    @Update
+    suspend fun updateTracks(tracks: List<DownloadedTrack>)
+
+    @Delete
+    suspend fun deleteTrack(track: DownloadedTrack)
+
+    @Delete
+    suspend fun deleteTracks(tracks: List<DownloadedTrack>)
+
+    @Query("DELETE FROM downloaded_tracks WHERE id = :id")
+    suspend fun deleteTrackById(id: Long)
+
+    @Query("DELETE FROM downloaded_tracks WHERE id IN (:ids)")
+    suspend fun deleteTracksByIds(ids: List<Long>)
+
+    @Transaction
+    suspend fun deleteTracksByIdsChunked(ids: List<Long>) {
+        if (ids.isEmpty()) return
+        for (chunk in ids.chunked(500)) {
+            deleteTracksByIds(chunk)
+        }
+    }
+
+    @Query("DELETE FROM downloaded_tracks WHERE localFilePath LIKE :pathPrefix || '%'")
+    suspend fun deleteTracksByPathPrefix(pathPrefix: String)
+
+    @Query("UPDATE downloaded_tracks SET isFavorite = :isFavorite WHERE id = :id")
+    suspend fun setFavorite(id: Long, isFavorite: Boolean)
+
+    @Query("UPDATE downloaded_tracks SET isFavorite = :isFavorite WHERE id IN (:ids)")
+    suspend fun setFavoriteByIds(ids: List<Long>, isFavorite: Boolean)
+
+    @Transaction
+    suspend fun setFavoriteByIdsChunked(ids: List<Long>, isFavorite: Boolean) {
+        if (ids.isEmpty()) return
+        for (chunk in ids.chunked(500)) {
+            setFavoriteByIds(chunk, isFavorite)
+        }
+    }
+
+    @Query("UPDATE downloaded_tracks SET lyrics = :lyrics WHERE id = :id")
+    suspend fun updateLyrics(id: Long, lyrics: String)
+
+    @Query("UPDATE downloaded_tracks SET bitDepth = '' WHERE LOWER(format) IN ('mp3', 'aac', 'm4a', 'ogg', 'opus')")
+    suspend fun clearLossyBitDepths()
+
+    @Query("UPDATE downloaded_tracks SET sampleRate = '44.1 kHz' WHERE LOWER(format) IN ('mp3', 'aac', 'm4a') AND (sampleRate LIKE '%96%' OR sampleRate LIKE '%192%')")
+    suspend fun sanitizeFakeSampleRates()
+
+    @Query("UPDATE downloaded_tracks SET sampleRate = '44.1 kHz' WHERE sampleRate = '' OR UPPER(sampleRate) = 'UNKNOWN'")
+    suspend fun sanitizeUnknownSampleRates()
+
+    @Query("UPDATE downloaded_tracks SET bitDepth = '16-bit' WHERE LOWER(format) IN ('flac', 'wav', 'alac') AND (bitDepth = '' OR UPPER(bitDepth) = 'UNKNOWN')")
+    suspend fun sanitizeUnknownBitDepths()
+
+    @Query("UPDATE downloaded_tracks SET loudnessLufs = :loudnessLufs, truePeakDb = :truePeakDb, bpm = :bpm, musicalKey = :musicalKey WHERE id = :id")
+    suspend fun updateAnalysisMetrics(
+        id: Long,
+        loudnessLufs: Float?,
+        truePeakDb: Float?,
+        bpm: Float?,
+        musicalKey: String
+    )
+
+    @Query("SELECT * FROM downloaded_tracks WHERE (loudnessLufs IS NULL OR bpm IS NULL OR musicalKey = '') AND localFilePath != '' LIMIT :limit")
+    suspend fun getTracksNeedingAnalysis(limit: Int = 100): List<DownloadedTrack>
+
+    @Query("DELETE FROM downloaded_tracks")
+    suspend fun deleteAllTracks()
+}

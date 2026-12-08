@@ -1,0 +1,839 @@
+package com.anuj.obsidian.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.data.repository.ListeningAnalyticsAndFolderManager
+import com.anuj.obsidian.data.repository.MusicDirectoryFolder
+import com.anuj.obsidian.data.repository.RewindAnalyticsReport
+import com.anuj.obsidian.ui.theme.ObsidianTheme
+import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ObsidianRewindSheet(
+    libraryTracks: List<DownloadedTrack>,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val colors = ObsidianTheme.colors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val useAsyncRewind = libraryTracks.size > 200
+    val syncReport = remember(libraryTracks, useAsyncRewind) {
+        if (useAsyncRewind) null else ListeningAnalyticsAndFolderManager.buildRewindReport(context, libraryTracks)
+    }
+    var asyncReport by remember {
+        mutableStateOf(
+            RewindAnalyticsReport(
+                totalListeningMinutes = 0L,
+                totalPlaysRecorded = 0,
+                losslessPurityPercent = 100,
+                personaTitle = "Calculating...",
+                personaSubtitle = "Analyzing listening telemetry in background",
+                hourlyDistribution = List(24) { 0 },
+                topArtists = emptyList(),
+                topAlbums = emptyList(),
+                topGenres = emptyList(),
+                peakHourLabel = "—"
+            )
+        )
+    }
+    LaunchedEffect(libraryTracks, useAsyncRewind) {
+        if (useAsyncRewind) {
+            asyncReport = withContext(Dispatchers.Default) {
+                ListeningAnalyticsAndFolderManager.buildRewindReport(context, libraryTracks)
+            }
+        }
+    }
+    val report = syncReport ?: asyncReport
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.surfaceElevated,
+        contentColor = colors.textPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .testTag("obsidian_rewind_sheet")
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .graphicsLayer {
+                                shape = CircleShape
+                                clip = true
+                            }
+                            .background(colors.primary.copy(alpha = 0.22f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Insights,
+                            contentDescription = "Auvelis Rewind",
+                            tint = colors.primary
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = "Auvelis Rewind • Studio Analytics",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = "Sound Without Compromise • Listening DNA",
+                            fontSize = 12.sp,
+                            color = colors.textSecondary
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (report.hasListeningData) {
+                        IconButton(
+                            onClick = {
+                                val text = ListeningAnalyticsAndFolderManager.buildShareableWrappedText(
+                                    periodLabel = "All Time",
+                                    totalMinutes = report.totalListeningMinutes,
+                                    totalPlays = report.totalPlaysRecorded,
+                                    topArtist = report.topArtists.firstOrNull()?.first,
+                                    topTracks = report.topTracks.take(5).map { "${it.title} — ${it.artist}" to it.playCount }
+                                )
+                                val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_SUBJECT, "My Auvelis Wrapped")
+                                    putExtra(android.content.Intent.EXTRA_TEXT, text)
+                                }
+                                runCatching {
+                                    context.startActivity(android.content.Intent.createChooser(sendIntent, "Share Auvelis Wrapped"))
+                                }
+                            },
+                            modifier = Modifier.testTag("share_rewind_sheet_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "Share Auvelis Wrapped",
+                                tint = colors.primary
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag("close_rewind_sheet_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close Auvelis Rewind",
+                            tint = colors.textMuted
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(440.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item(key = "rewind_archetype", contentType = "rewind_archetype") {
+                    Surface(
+                        color = Color.Transparent,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .obsidianMaterialSurface(
+                                shape = RoundedCornerShape(16.dp),
+                                containerColor = colors.surfaceCard,
+                                borderColor = colors.primary.copy(alpha = 0.35f),
+                                elevated = true,
+                                accentTint = colors.primary,
+                                accentBlend = 0.08f
+                            )
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = "AUVELIS WRAPPED • LISTENER DNA",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = colors.primary
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = report.personaTitle,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = colors.textPrimary
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = report.personaSubtitle,
+                                fontSize = 12.sp,
+                                color = colors.textSecondary
+                            )
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                RewindMetricTile(
+                                    "TOTAL TIME",
+                                    ListeningAnalyticsAndFolderManager.formatListeningDuration(report.totalListeningMinutes)
+                                )
+                                RewindMetricTile("HEARD COUNT", "${report.totalPlaysRecorded}")
+                                RewindMetricTile("HI-RES PURITY", "${report.losslessPurityPercent}%")
+                                RewindMetricTile("PEAK WINDOW", report.peakHourLabel.substringBefore(' '))
+                            }
+                        }
+                    }
+                }
+
+                if (report.topTracks.isNotEmpty()) {
+                    item(key = "rewind_top_tracks", contentType = "rewind_top_tracks") {
+                        Surface(
+                            color = Color.Transparent,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .obsidianMaterialSurface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    containerColor = colors.surfaceCard,
+                                    borderColor = colors.surfaceBorder
+                                )
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = "Top 5 Most-Heard Songs",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.textPrimary
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                report.topTracks.take(5).forEachIndexed { idx, trackStat ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "${idx + 1}. ${trackStat.title}",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = colors.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = trackStat.artist,
+                                                fontSize = 11.sp,
+                                                color = colors.textSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "${trackStat.playCount} plays",
+                                            fontSize = 12.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = if (idx == 0) colors.goldAccent else colors.primary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (report.hasListeningData) {
+                    item(key = "rewind_hourly_chart", contentType = "rewind_hourly_chart") {
+                        Surface(
+                            color = Color.Transparent,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .obsidianMaterialSurface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    containerColor = colors.surfaceCard,
+                                    borderColor = colors.surfaceBorder
+                                )
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = "24-Hour Acoustic Activity Distribution",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.textPrimary
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                val barColor = colors.primary
+                                val trackColor = colors.background
+                                Canvas(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(74.dp)
+                                ) {
+                                    val maxVal = (report.hourlyDistribution.maxOrNull() ?: 1).coerceAtLeast(1)
+                                    val count = 24
+                                    val slotW = size.width / count
+                                    val barW = (slotW * 0.66f).coerceAtLeast(3f)
+
+                                    for (hr in 0 until count) {
+                                        val v = report.hourlyDistribution.getOrElse(hr) { 0 }
+                                        val frac = (v.toFloat() / maxVal.toFloat()).coerceIn(0.08f, 1f)
+                                        val barH = size.height * frac
+                                        val x = hr * slotW + (slotW - barW) * 0.5f
+
+                                        drawRoundRect(
+                                            color = trackColor,
+                                            topLeft = Offset(x, 0f),
+                                            size = Size(barW, size.height),
+                                            cornerRadius = CornerRadius(4f, 4f)
+                                        )
+                                        if (v > 0) {
+                                            drawRoundRect(
+                                                color = barColor,
+                                                topLeft = Offset(x, size.height - barH),
+                                                size = Size(barW, barH),
+                                                cornerRadius = CornerRadius(4f, 4f)
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("00:00", fontSize = 10.sp, color = colors.textMuted, fontFamily = FontFamily.Monospace)
+                                    Text("06:00", fontSize = 10.sp, color = colors.textMuted, fontFamily = FontFamily.Monospace)
+                                    Text("12:00", fontSize = 10.sp, color = colors.textMuted, fontFamily = FontFamily.Monospace)
+                                    Text("18:00", fontSize = 10.sp, color = colors.textMuted, fontFamily = FontFamily.Monospace)
+                                    Text("23:00", fontSize = 10.sp, color = colors.textMuted, fontFamily = FontFamily.Monospace)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (report.topArtists.isNotEmpty()) {
+                    item(key = "rewind_top_artists", contentType = "rewind_top_artists") {
+                        Surface(
+                            color = Color.Transparent,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .obsidianMaterialSurface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    containerColor = colors.surfaceCard,
+                                    borderColor = colors.surfaceBorder
+                                )
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = "Top 5 Rotation Artists",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.textPrimary
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                report.topArtists.take(5).forEachIndexed { idx, (artist, plays) ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "${idx + 1}. $artist",
+                                            fontSize = 13.sp,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = "$plays plays",
+                                            fontSize = 12.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = colors.primary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (report.topAlbums.isNotEmpty()) {
+                    item(key = "rewind_top_albums", contentType = "rewind_top_albums") {
+                        Surface(
+                            color = Color.Transparent,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .obsidianMaterialSurface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    containerColor = colors.surfaceCard,
+                                    borderColor = colors.surfaceBorder
+                                )
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = "Top 5 Albums",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.textPrimary
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                report.topAlbums.take(5).forEachIndexed { idx, (album, plays) ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "${idx + 1}. $album",
+                                            fontSize = 13.sp,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = "$plays plays",
+                                            fontSize = 12.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = colors.secondary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RewindMetricTile(label: String, value: String) {
+    val colors = ObsidianTheme.colors
+    Column {
+        Text(
+            text = label,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            color = colors.textMuted
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = value,
+            fontSize = 12.sp,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+            color = colors.textPrimary
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DirectoryFolderBrowserSheet(
+    libraryTracks: List<DownloadedTrack>,
+    onPlayFolderQueue: (List<DownloadedTrack>, Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = ObsidianTheme.colors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val useAsyncFolders = libraryTracks.size > 200
+    val syncFolders = remember(libraryTracks, useAsyncFolders) {
+        if (useAsyncFolders) null else ListeningAnalyticsAndFolderManager.buildFolderHierarchy(libraryTracks)
+    }
+    var asyncFolders by remember { mutableStateOf<List<MusicDirectoryFolder>>(emptyList()) }
+    LaunchedEffect(libraryTracks, useAsyncFolders) {
+        if (useAsyncFolders) {
+            asyncFolders = withContext(Dispatchers.Default) {
+                ListeningAnalyticsAndFolderManager.buildFolderHierarchy(libraryTracks)
+            }
+        }
+    }
+    val folders = syncFolders ?: asyncFolders
+
+    var selectedFolder by remember { mutableStateOf<MusicDirectoryFolder?>(null) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.surfaceElevated,
+        contentColor = colors.textPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .testTag("directory_folder_browser_sheet")
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (selectedFolder != null) {
+                        IconButton(
+                            onClick = { selectedFolder = null },
+                            modifier = Modifier.testTag("folder_back_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back to All Folders",
+                                tint = colors.primary
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .graphicsLayer {
+                                    shape = CircleShape
+                                    clip = true
+                                }
+                                .background(colors.primary.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Folder,
+                                contentDescription = "Storage Folders",
+                                tint = colors.primary
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                    }
+                    Column {
+                        Text(
+                            text = selectedFolder?.folderName ?: "Directory Tree Browser",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = selectedFolder?.folderPath ?: "${folders.size} storage folders indexed",
+                            fontSize = 11.sp,
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("close_folder_browser_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close Directory Browser",
+                        tint = colors.textMuted
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            val foldersListState = rememberLazyListState()
+            val activeFolder = selectedFolder
+            if (activeFolder == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(420.dp)
+                ) {
+                    LazyColumn(
+                        state = foldersListState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            end = if (folders.size >= 8) 24.dp else 0.dp,
+                            bottom = 24.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                    itemsIndexed(
+                        folders,
+                        key = { index, f -> "folder_${f.folderPath}_$index" },
+                        contentType = { _, _ -> "folder_row" }
+                    ) { idx, folder ->
+                        Surface(
+                            color = Color.Transparent,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .obsidianMaterialSurface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    containerColor = colors.surfaceCard,
+                                    borderColor = colors.surfaceBorder
+                                )
+                                .clickable { selectedFolder = folder }
+                                .testTag("folder_row_$idx")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Folder,
+                                        contentDescription = folder.folderName,
+                                        tint = colors.primary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column {
+                                        Text(
+                                            text = folder.folderName,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = folder.folderPath,
+                                            fontSize = 11.sp,
+                                            color = colors.textMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = String.format(
+                                                Locale.US,
+                                                "%d tracks • %.1f MB • %s",
+                                                folder.tracks.size,
+                                                folder.totalSizeMb,
+                                                folder.primaryFormatBadge
+                                            ),
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = colors.textSecondary
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = {
+                                        onPlayFolderQueue(folder.tracks, 0)
+                                        onDismiss()
+                                    },
+                                    modifier = Modifier.testTag("play_folder_$idx")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayArrow,
+                                        contentDescription = "Play Folder",
+                                        tint = colors.primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    }
+
+                    ObsidianVerticalFastScroller(
+                        listState = foldersListState,
+                        itemCount = folders.size,
+                        proportionalLabelAt = { idx -> "#${idx + 1}" },
+                        bottomClearance = 16.dp,
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    )
+                }
+            } else {
+                Button(
+                    onClick = {
+                        onPlayFolderQueue(activeFolder.tracks, 0)
+                        onDismiss()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primary,
+                        contentColor = colors.background
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("play_entire_folder_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = "Play All in Folder",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Play Entire Folder (${activeFolder.tracks.size} Tracks)",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                val folderTracksListState = remember(activeFolder.folderPath) { LazyListState() }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(370.dp)
+                ) {
+                    LazyColumn(
+                        state = folderTracksListState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            end = if (activeFolder.tracks.size >= 8) 24.dp else 0.dp,
+                            bottom = 24.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                    itemsIndexed(
+                        activeFolder.tracks,
+                        key = { index, t ->
+                            if (t.id > 0L) "folder_tr_${t.id}_$index" else "folder_tr_${t.localFilePath.ifBlank { "${t.title}_${t.artist}" }}_$index"
+                        },
+                        contentType = { _, _ -> "folder_track_row" }
+                    ) { idx, track ->
+                        Surface(
+                            color = Color.Transparent,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .obsidianMaterialSurface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    containerColor = colors.surfaceCard,
+                                    borderColor = colors.surfaceBorder
+                                )
+                                .clickable {
+                                    onPlayFolderQueue(activeFolder.tracks, idx)
+                                    onDismiss()
+                                }
+                                .testTag("folder_track_$idx")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${idx + 1}. ${track.title}",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${track.artist} • ${track.album}",
+                                        fontSize = 11.sp,
+                                        color = colors.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                    ObsidianVerticalFastScroller(
+                        listState = folderTracksListState,
+                        itemCount = activeFolder.tracks.size,
+                        proportionalLabelAt = { idx -> "#${idx + 1}" },
+                        bottomClearance = 16.dp,
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    )
+                }
+            }
+        }
+    }
+}

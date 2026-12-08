@@ -1,0 +1,18 @@
+Auvelis Audio — Third-Party & Bundled Asset Notices
+===================================================
+
+1. Bundled MilkDrop Procedural Textures (app/src/main/assets/milkdrop_textures/)
+   - Files: caustics.png, cells.png, clouds.png, grad.png, grad2.png, grad3.png,
+     lichen.png, noise.png, noise_hq.png, noise_lq.png, noise_mq.png,
+     perlin.png, pic.png, plasma.png, radial_glow.png, shub1.png, sky.png,
+     star.png, vortex.png, worms.png, wrenches.png
+   - License: CC0 1.0 Universal (Public Domain Dedication)
+   - Origin: Procedurally generated original textures created specifically for
+     Auvelis Audio's bundled MilkDrop visualizer texture search path.
+
+2. projectM (libprojectM 4.1.7)
+   - License: GNU Lesser General Public License v2.1 (LGPL-2.1)
+   - Source: https://github.com/projectM-visualizer/projectm
+
+3. AndroidX Media3 / Jetpack Compose / Coil / OkHttp / JAudioTagger
+   - Respectively licensed under Apache License 2.0 and LGPL-2.1.
