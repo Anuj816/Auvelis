@@ -1,0 +1,793 @@
+package com.anuj.obsidian.ui.screens.settings
+
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
+import com.anuj.obsidian.ui.theme.ObsidianShapes
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ClearAll
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.OfflinePin
+import androidx.compose.material.icons.filled.PlayCircleOutline
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anuj.obsidian.ObsidianCrashLogger
+import com.anuj.obsidian.data.model.AdvancedShuffleMode
+import com.anuj.obsidian.data.model.AppSettings
+import com.anuj.obsidian.data.model.QueueReturnMode
+import com.anuj.obsidian.ui.AppTab
+import com.anuj.obsidian.ui.AutoplayMode
+import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.player.ShuffleMode
+import com.anuj.obsidian.ui.theme.ObsidianTheme
+import com.anuj.obsidian.ui.theme.computeContrastOnColor
+import com.anuj.obsidian.util.formatFixed
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+private val QueueInactivityOptions = listOf(0 to "Off", 30 to "30m", 60 to "60m", 120 to "2h")
+private val QueueSmartShuffleOptions = listOf(
+    ShuffleMode.OFF to "Off",
+    ShuffleMode.SMART_SHUFFLE to "Smart Shuffle",
+    ShuffleMode.ALL to "Random",
+    ShuffleMode.SMART_MIX to "Smart Mix",
+    ShuffleMode.ENERGY_FLOW to "Energy Flow",
+    ShuffleMode.GENRE_TRANSITIONS to "Genre Flow",
+    ShuffleMode.DISCOVERY to "Discovery",
+    ShuffleMode.RECENT_BIAS to "Familiar"
+)
+private val QueueSleepMinuteOptions = listOf(15, 30, 45, 60, 90)
+private val QueueCardShape14 = ObsidianShapes.Dp14
+private val QueueCardShape13 = ObsidianShapes.Dp13
+private val QueueChipShape12 = ObsidianShapes.Dp12
+private val QueueButtonShape11 = ObsidianShapes.Dp11
+private val QueueButtonShape10 = ObsidianShapes.Dp10
+private val QueueBadgeShape8 = ObsidianShapes.Dp8
+
+/**
+ * Dedicated Offline Playback, Smart Shuffle, Queue & Hardware Automation settings section.
+ * Consolidates all offline playback continuity, smart/category shuffle modes, queue return rules,
+ * inactivity auto-pause, sleep timer, and headset/Bluetooth actions in one clean audiophile view.
+ */
+fun LazyListScope.settingsPlaybackQueueSection(
+    settings: AppSettings,
+    sleepTimerMinutes: Int?,
+    viewModel: ObsidianViewModel
+) {
+    item(key = "settings_playback_queue_root") {
+        val colors = ObsidianTheme.colors
+        val context = LocalContext.current
+        val queueCounts by remember(viewModel) {
+            viewModel.playerState
+                .map { Triple(it.queueEntries.size, it.upcomingEntries.size, it.autoplayMode) }
+                .distinctUntilChanged()
+        }.collectAsStateWithLifecycle(
+            initialValue = viewModel.playerState.value.let {
+                Triple(it.queueEntries.size, it.upcomingEntries.size, it.autoplayMode)
+            }
+        )
+        val (explicitQueueCount, upcomingCount, activeAutoplayMode) = queueCounts
+
+        val curSmartShuffle = remember(settings.smartShuffleMode) {
+            ShuffleMode.entries.firstOrNull {
+                it.name.equals(settings.smartShuffleMode, ignoreCase = true)
+            } ?: ShuffleMode.OFF
+        }
+        val curAdvancedShuffle = remember(settings.advancedShuffleMode) {
+            try {
+                AdvancedShuffleMode.valueOf(settings.advancedShuffleMode)
+            } catch (e: Exception) {
+                ObsidianCrashLogger.logException(e, "SettingsPlaybackQueueSection.curAdvancedShuffle")
+                AdvancedShuffleMode.SHUFFLE_OFF
+            }
+        }
+        val curQueueReturn = remember(settings.queueReturnMode) {
+            try {
+                QueueReturnMode.valueOf(settings.queueReturnMode)
+            } catch (e: Exception) {
+                ObsidianCrashLogger.logException(e, "SettingsPlaybackQueueSection.curQueueReturn")
+                QueueReturnMode.RETURN_TO_PREVIOUS
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            SettingsStudioSectionHeader(
+                overline = "OFFLINE PLAYBACK, SHUFFLE & QUEUE",
+                title = "Playback, Shuffle & Queue",
+                subtitle = "Offline engine continuity, Smart Mix & Category Shuffle, Queue return rules, Headset & Sleep Timer",
+                icon = Icons.Default.Shuffle,
+                badgeText = if (settings.offlineMode) "OFFLINE ENGINE" else curAdvancedShuffle.shortName.uppercase()
+            )
+
+            // 1. Offline Playback & Continuity Card
+            SettingsStudioCard(
+                title = "Offline Playback & Continuity",
+                subtitle = "Local-first playback engine, gapless buffering, crossfade & ReplayGain leveling",
+                icon = Icons.Default.OfflinePin,
+                accentColor = colors.primary
+            ) {
+                SettingsStudioToggleRow(
+                    title = "Strict Offline Mode",
+                    description = "Play exclusively from local storage and Room offline library with zero network requests",
+                    checked = settings.offlineMode,
+                    onCheckedChange = { viewModel.setOfflineMode(it) },
+                    badge = if (settings.offlineMode) "OFFLINE ONLY" else "HYBRID",
+                    badgeHighlight = settings.offlineMode,
+                    switchTestTag = "switch_offline_mode"
+                )
+
+                SettingsStudioToggleRow(
+                    title = "Auto-Resume on App Launch",
+                    description = "Automatically resume last playback position when opening Auvelis (Off by default)",
+                    checked = settings.autoplayOnLaunch,
+                    onCheckedChange = { viewModel.setAutoplayOnLaunch(it) },
+                    switchTestTag = "switch_autoplay_launch"
+                )
+
+                SettingsStudioToggleRow(
+                    title = "Seamless Gapless Playback",
+                    description = "Sample-accurate 0ms track transitions for continuous live albums, or smooth crossfade above 0s",
+                    checked = settings.gaplessPlayback,
+                    onCheckedChange = { viewModel.setGaplessPlayback(it) },
+                    badge = if (settings.crossfadeDurationSec <= 0f) "0ms GAPLESS" else "${formatFixed(settings.crossfadeDurationSec, 1)}s FADE",
+                    switchTestTag = "switch_gapless"
+                )
+
+                if (settings.gaplessPlayback) {
+                    Surface(
+                        shape = QueueCardShape14,
+                        color = colors.surfaceElevated,
+                        border = BorderStroke(1.dp, colors.surfaceBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Transition Crossfade",
+                                    color = colors.textSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = if (settings.crossfadeDurationSec <= 0f) {
+                                        "0.0s (Sample-Accurate Gapless)"
+                                    } else {
+                                        "${formatFixed(settings.crossfadeDurationSec, 1)}s"
+                                    },
+                                    color = if (settings.crossfadeDurationSec <= 0f) colors.primary else colors.goldAccent,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Slider(
+                                value = settings.crossfadeDurationSec.coerceIn(0f, 12f),
+                                onValueChange = { viewModel.setCrossfadeDuration(it) },
+                                valueRange = 0f..12f,
+                                steps = 23,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = colors.primary,
+                                    activeTrackColor = colors.primary,
+                                    inactiveTrackColor = colors.surfaceBorder
+                                ),
+                                modifier = Modifier.testTag("crossfade_duration_slider")
+                            )
+                        }
+                    }
+                }
+
+                SettingsStudioToggleRow(
+                    title = "Volume Normalization (ReplayGain)",
+                    description = "Maintain consistent perceived loudness across albums, compilations & local FLAC/MP3 tracks",
+                    checked = settings.volumeNormalizationEnabled,
+                    onCheckedChange = { viewModel.setVolumeNormalizationEnabled(it) },
+                    switchTestTag = "switch_replay_gain"
+                )
+
+                SettingsStudioToggleRow(
+                    title = "Skip Silence",
+                    description = "Automatically trim silent gaps inside tracks & podcasts using native PCM silence detection",
+                    checked = settings.skipSilenceEnabled,
+                    onCheckedChange = { viewModel.setSkipSilenceEnabled(it) },
+                    badge = if (settings.skipSilenceEnabled) "ACTIVE" else "OFF",
+                    badgeHighlight = settings.skipSilenceEnabled,
+                    switchTestTag = "switch_skip_silence"
+                )
+
+                // End-of-List Autoplay / Repeat Policy
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Repeat,
+                            contentDescription = null,
+                            tint = colors.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "END-OF-LIST PLAYBACK POLICY",
+                            color = colors.primary,
+                            fontFamily = ObsidianTheme.monoFont,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AutoplayMode.entries.forEach { mode ->
+                            val isSel = activeAutoplayMode == mode
+                            Surface(
+                                shape = ObsidianShapes.Dp12,
+                                color = if (isSel) colors.primary else colors.surfaceElevated,
+                                border = BorderStroke(1.dp, if (isSel) colors.primary else colors.surfaceBorder),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(ObsidianShapes.Dp12)
+                                    .clickable { viewModel.setAutoplayMode(mode) }
+                                    .testTag("settings_autoplay_${mode.name.lowercase()}")
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = mode.title,
+                                        color = if (isSel) computeContrastOnColor(colors.primary) else colors.textPrimary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Inactivity Auto-Pause Guard
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Timer,
+                            contentDescription = null,
+                            tint = colors.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "INACTIVITY AUTO-PAUSE TIMEOUT",
+                            color = colors.primary,
+                            fontFamily = ObsidianTheme.monoFont,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        QueueInactivityOptions.forEach { (mins, label) ->
+                            val isSel = settings.inactivityTimeoutMinutes == mins
+                            Surface(
+                                shape = QueueChipShape12,
+                                color = if (isSel) colors.primary else colors.surfaceElevated,
+                                border = BorderStroke(1.dp, if (isSel) colors.primary else colors.surfaceBorder),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(QueueChipShape12)
+                                    .clickable { viewModel.setInactivityTimeoutMinutes(mins) }
+                                    .testTag("settings_inactivity_$mins")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = label,
+                                        color = if (isSel) computeContrastOnColor(colors.primary) else colors.textPrimary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Smart Mix & Category Shuffle Engine Card
+            SettingsStudioCard(
+                title = "Shuffle Engine & Smart Mix",
+                subtitle = "Zero-repeat shuffle bag, artist separation, energy/genre flow & category traversal",
+                icon = Icons.Default.Shuffle,
+                accentColor = colors.secondary,
+                trailingHeaderContent = {
+                    OutlinedButton(
+                        onClick = {
+                            viewModel.reshuffle()
+                            Toast.makeText(context, "Active list reshuffled", Toast.LENGTH_SHORT).show()
+                        },
+                        shape = ObsidianShapes.Dp10,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("settings_reshuffle_now_btn")
+                    ) {
+                        Text("Reshuffle", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "SMART MIX ALGORITHM",
+                        color = colors.primary,
+                        fontFamily = ObsidianTheme.monoFont,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        QueueSmartShuffleOptions.forEach { (algo, label) ->
+                            val isSel = curSmartShuffle == algo
+                            Surface(
+                                shape = QueueChipShape12,
+                                color = if (isSel) colors.primary else colors.surfaceElevated,
+                                border = BorderStroke(1.dp, if (isSel) colors.primary else colors.surfaceBorder),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .clip(QueueChipShape12)
+                                    .clickable { viewModel.setSmartShuffleMode(algo) }
+                                    .testTag("settings_smart_shuffle_${algo.name.lowercase()}")
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (isSel) computeContrastOnColor(colors.primary) else colors.textPrimary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "CATEGORY SHUFFLE SCOPE",
+                        color = colors.primary,
+                        fontFamily = ObsidianTheme.monoFont,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AdvancedShuffleMode.entries.forEach { mode ->
+                            val isSelected = curAdvancedShuffle == mode
+                            Surface(
+                                shape = QueueCardShape13,
+                                color = if (isSelected) colors.primary.copy(alpha = 0.14f) else colors.surfaceElevated,
+                                border = BorderStroke(
+                                    if (isSelected) 1.5.dp else 1.dp,
+                                    if (isSelected) colors.primary else colors.surfaceBorder
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 54.dp)
+                                    .clip(QueueCardShape13)
+                                    .clickable { viewModel.setAdvancedShuffleMode(mode) }
+                                    .testTag("settings_adv_shuffle_${mode.name.lowercase()}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = mode.title,
+                                            color = if (isSelected) colors.primary else colors.textPrimary,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = mode.description,
+                                            color = colors.textSecondary,
+                                            fontSize = 11.5.sp
+                                        )
+                                    }
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = "Selected",
+                                            tint = colors.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Explicit Queue Engine & Return Policy Card
+            SettingsStudioCard(
+                title = "Queue Engine & Completion Behavior",
+                subtitle = "FIFO priority queue, undoable edits & seamless return to albums or folders",
+                icon = Icons.AutoMirrored.Filled.QueueMusic,
+                accentColor = colors.primary,
+                trailingHeaderContent = {
+                    Surface(
+                        shape = ObsidianShapes.Dp8,
+                        color = colors.primary.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = "$explicitQueueCount QUEUED",
+                            color = colors.primary,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            ) {
+                // Live Queue Control Strip
+                Surface(
+                    shape = ObsidianShapes.Dp14,
+                    color = colors.surfaceElevated,
+                    border = BorderStroke(1.dp, colors.surfaceBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Explicit Queue: $explicitQueueCount  ·  Up Next: $upcomingCount",
+                                color = colors.textPrimary,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { viewModel.setTab(AppTab.QUEUE) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.primary,
+                                    contentColor = computeContrastOnColor(colors.primary)
+                                ),
+                                shape = ObsidianShapes.Dp11,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("settings_open_queue_btn")
+                            ) {
+                                Icon(Icons.Default.PlayCircleOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Open Queue", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    viewModel.shuffleExplicitQueue()
+                                    Toast.makeText(context, "Explicit queue shuffled", Toast.LENGTH_SHORT).show()
+                                },
+                                enabled = explicitQueueCount > 1,
+                                shape = ObsidianShapes.Dp11,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("settings_shuffle_queue_btn")
+                            ) {
+                                Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Shuffle", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    viewModel.clearQueue()
+                                    Toast.makeText(context, "Queue cleared", Toast.LENGTH_SHORT).show()
+                                },
+                                enabled = explicitQueueCount > 0,
+                                shape = ObsidianShapes.Dp11,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("settings_clear_queue_btn")
+                            ) {
+                                Icon(Icons.Default.ClearAll, contentDescription = "Clear queue", modifier = Modifier.size(16.dp))
+                            }
+                        }
+                        if (explicitQueueCount > 1) {
+                            OutlinedButton(
+                                onClick = {
+                                    val removed = viewModel.removeDuplicateQueueTracks()
+                                    val msg = if (removed > 0) "Removed $removed duplicate track${if (removed == 1) "" else "s"}" else "No duplicate tracks in queue"
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                },
+                                shape = ObsidianShapes.Dp11,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("settings_dedup_queue_btn")
+                            ) {
+                                Text("Remove Duplicate Queue Tracks", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = "WHEN QUEUE FINISHES",
+                    color = colors.primary,
+                    fontFamily = ObsidianTheme.monoFont,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QueueReturnMode.entries.forEach { qMode ->
+                        val isSelected = curQueueReturn == qMode
+                        Surface(
+                            shape = ObsidianShapes.Dp13,
+                            color = if (isSelected) colors.primary.copy(alpha = 0.14f) else colors.surfaceElevated,
+                            border = BorderStroke(
+                                if (isSelected) 1.5.dp else 1.dp,
+                                if (isSelected) colors.primary else colors.surfaceBorder
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 54.dp)
+                                .clip(ObsidianShapes.Dp13)
+                                .clickable { viewModel.setQueueReturnMode(qMode) }
+                                .testTag("settings_queue_return_${qMode.name.lowercase()}")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = qMode.title,
+                                        color = if (isSelected) colors.primary else colors.textPrimary,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = qMode.description,
+                                        color = colors.textSecondary,
+                                        fontSize = 11.5.sp
+                                    )
+                                }
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = "Selected",
+                                        tint = colors.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Headset & Bluetooth Auto-Actions Card
+            SettingsStudioCard(
+                title = "Headset & Bluetooth Triggers",
+                subtitle = "Automatic playback resume on connect & smooth fade-out on unplug",
+                icon = Icons.Default.Headphones
+            ) {
+                SettingsStudioToggleRow(
+                    title = "Auto-Resume on Connect",
+                    description = "Automatically resume playback when wired headphones or Bluetooth audio connects",
+                    checked = settings.headsetAutoresume,
+                    onCheckedChange = {
+                        viewModel.setHeadsetActions(
+                            autoresume = it,
+                            fadeOut = settings.headsetFadeOutOnDisconnect,
+                            fadeOutDurSec = settings.headsetFadeOutDurationSec
+                        )
+                    }
+                )
+
+                SettingsStudioToggleRow(
+                    title = "Fade-Out on Disconnect",
+                    description = "Smoothly fade volume down when headphones unplug or Bluetooth drops",
+                    checked = settings.headsetFadeOutOnDisconnect,
+                    onCheckedChange = {
+                        viewModel.setHeadsetActions(
+                            autoresume = settings.headsetAutoresume,
+                            fadeOut = it,
+                            fadeOutDurSec = settings.headsetFadeOutDurationSec
+                        )
+                    },
+                    badge = if (settings.headsetFadeOutOnDisconnect) "ON" else "OFF"
+                )
+
+                if (settings.headsetFadeOutOnDisconnect) {
+                    Surface(
+                        shape = ObsidianShapes.Dp14,
+                        color = colors.surfaceElevated,
+                        border = BorderStroke(1.dp, colors.surfaceBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Fade-Out Duration",
+                                    color = colors.textSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = "${formatFixed(settings.headsetFadeOutDurationSec, 1)}s",
+                                    color = colors.primary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Slider(
+                                value = settings.headsetFadeOutDurationSec.let {
+                                    if (it.isFinite()) it.coerceIn(0.5f, 5.0f) else 1.5f
+                                },
+                                onValueChange = {
+                                    viewModel.setHeadsetActions(
+                                        autoresume = settings.headsetAutoresume,
+                                        fadeOut = true,
+                                        fadeOutDurSec = it
+                                    )
+                                },
+                                valueRange = 0.5f..5.0f,
+                                steps = 8,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = colors.primary,
+                                    activeTrackColor = colors.primary,
+                                    inactiveTrackColor = colors.surfaceBorder
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 5. Audiophile Sleep Timer Card
+            val isSleepActive = (sleepTimerMinutes ?: 0) > 0
+            SettingsStudioCard(
+                title = "Audiophile Sleep Timer",
+                subtitle = if (isSleepActive) {
+                    "Active: Stops playback in ${sleepTimerMinutes ?: 0} min with exponential fade-out"
+                } else {
+                    "Smooth exponential fade-out before pausing playback"
+                },
+                icon = Icons.Default.Bedtime,
+                accentColor = if (isSleepActive) colors.goldAccent else colors.primary,
+                trailingHeaderContent = if (isSleepActive) {
+                    {
+                        Button(
+                            onClick = { viewModel.cancelSleepTimer() },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.surfaceElevated,
+                                contentColor = colors.textPrimary
+                            ),
+                            shape = ObsidianShapes.Dp10,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                        ) {
+                            Text("Cancel", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else null
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    QueueSleepMinuteOptions.forEach { mins ->
+                        val isSel = sleepTimerMinutes == mins
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(QueueChipShape12)
+                                .clickable { viewModel.startSleepTimer(mins) },
+                            shape = QueueChipShape12,
+                            color = if (isSel) colors.primary else colors.surfaceElevated,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSel) colors.primary else colors.surfaceBorder
+                            )
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "${mins}m",
+                                    color = if (isSel) computeContrastOnColor(colors.primary) else colors.textPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

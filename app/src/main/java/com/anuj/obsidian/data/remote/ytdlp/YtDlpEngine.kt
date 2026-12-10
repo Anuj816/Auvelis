@@ -1,0 +1,790 @@
+package com.anuj.obsidian.data.remote.ytdlp
+
+import android.content.Context
+import android.util.Log
+import androidx.annotation.Keep
+import com.chaquo.python.PyObject
+import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/**
+ * Coroutine-native, writer-preferring, cancellation-safe Read-Write coordinator protecting
+ * embedded Python runtime lifecycle:
+ * - Independent extraction/search/download operations hold shared (read) access concurrently.
+ * - Runtime replacement/reload operations hold exclusive (write) access, waiting until all
+ *   in-flight operations finish and blocking new operations until the swap/reload completes.
+ * - Never blocks the Android main thread and releases permits cleanly under [NonCancellable]
+ *   on cancellation or failure to prevent deadlocks and permit leaks.
+ */
+internal class YtDlpRuntimeReadWriteGate {
+    /**
+     * Single-use, idempotent shared read permit that may be released safely from any thread
+     * (including a background Chaquopy worker thread's `finally` block) without suspending,
+     * double-releasing, or leaking.
+     */
+    internal class ReadPermit internal constructor(
+        private val onRelease: () -> Unit
+    ) {
+        private val released = AtomicBoolean(false)
+
+        fun release() {
+            if (released.compareAndSet(false, true)) {
+                onRelease()
+            }
+        }
+    }
+
+    private val stateLock = Any()
+    private var activeReaders = 0
+    private var writerActive = false
+    private val readerWaiters = ArrayDeque<CompletableDeferred<Unit>>()
+    private val writerWaiters = ArrayDeque<CompletableDeferred<Unit>>()
+
+    private fun dispatchWaitersLocked(): List<CompletableDeferred<Unit>> {
+        if (writerActive) return emptyList()
+        val toComplete = ArrayList<CompletableDeferred<Unit>>(4)
+        if (writerWaiters.isNotEmpty()) {
+            if (activeReaders == 0) {
+                while (writerWaiters.isNotEmpty()) {
+                    val nextWriter = writerWaiters.removeFirst()
+                    if (!nextWriter.isCompleted) {
+                        writerActive = true
+                        toComplete.add(nextWriter)
+                        return toComplete
+                    }
+                }
+            } else {
+                // Readers are still draining; keep waiting writers ahead of new readers
+                return emptyList()
+            }
+        }
+        while (readerWaiters.isNotEmpty()) {
+            val nextReader = readerWaiters.removeFirst()
+            if (!nextReader.isCompleted) {
+                activeReaders++
+                toComplete.add(nextReader)
+            }
+        }
+        return toComplete
+    }
+
+    private fun releaseReadInternal() {
+        val toWake: List<CompletableDeferred<Unit>> = synchronized(stateLock) {
+            if (activeReaders > 0) activeReaders--
+            dispatchWaitersLocked()
+        }
+        toWake.forEach { it.complete(Unit) }
+    }
+
+    suspend fun acquireReadPermit(): ReadPermit {
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        val waiter: CompletableDeferred<Unit>? = synchronized(stateLock) {
+            if (!writerActive && writerWaiters.isEmpty()) {
+                activeReaders++
+                null
+            } else {
+                CompletableDeferred<Unit>().also { readerWaiters.addLast(it) }
+            }
+        }
+        if (waiter == null) {
+            return ReadPermit(::releaseReadInternal)
+        }
+        try {
+            waiter.await()
+            return ReadPermit(::releaseReadInternal)
+        } catch (t: Throwable) {
+            val toWake: List<CompletableDeferred<Unit>> = synchronized(stateLock) {
+                val removedPending = readerWaiters.remove(waiter)
+                if (!removedPending) {
+                    if (activeReaders > 0) activeReaders--
+                    dispatchWaitersLocked()
+                } else {
+                    emptyList()
+                }
+            }
+            toWake.forEach { it.complete(Unit) }
+            throw t
+        }
+    }
+
+    suspend fun acquireRead() {
+        acquireReadPermit()
+    }
+
+    suspend fun releaseRead() = withContext(NonCancellable) {
+        releaseReadInternal()
+    }
+
+    suspend fun acquireWrite() {
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        val waiter: CompletableDeferred<Unit>? = synchronized(stateLock) {
+            if (!writerActive && activeReaders == 0) {
+                writerActive = true
+                null
+            } else {
+                CompletableDeferred<Unit>().also { writerWaiters.addLast(it) }
+            }
+        }
+        if (waiter == null) return
+        try {
+            waiter.await()
+        } catch (t: Throwable) {
+            val toWake: List<CompletableDeferred<Unit>> = synchronized(stateLock) {
+                val removedPending = writerWaiters.remove(waiter)
+                if (!removedPending) {
+                    writerActive = false
+                }
+                dispatchWaitersLocked()
+            }
+            toWake.forEach { it.complete(Unit) }
+            throw t
+        }
+    }
+
+    suspend fun releaseWrite() = withContext(NonCancellable) {
+        val toWake: List<CompletableDeferred<Unit>> = synchronized(stateLock) {
+            writerActive = false
+            dispatchWaitersLocked()
+        }
+        toWake.forEach { it.complete(Unit) }
+    }
+
+    suspend fun <T> withSharedAccess(block: suspend () -> T): T {
+        val permit = acquireReadPermit()
+        return try {
+            block()
+        } finally {
+            permit.release()
+        }
+    }
+
+    suspend fun <T> withExclusiveAccess(block: suspend () -> T): T {
+        acquireWrite()
+        return try {
+            block()
+        } finally {
+            releaseWrite()
+        }
+    }
+
+    internal fun activeReaderCountForTesting(): Int = synchronized(stateLock) { activeReaders }
+    internal fun isWriterActiveForTesting(): Boolean = synchronized(stateLock) { writerActive }
+}
+
+/**
+ * First-class yt-dlp extraction engine interface backed by embedded Chaquopy Python (`ChaquopyYtDlpEngine`).
+ * Cleanly decoupled behind an interface for deterministic Robolectric/JVM testing.
+ */
+interface YtDlpEngine {
+    val status: StateFlow<YtDlpEngineStatus>
+
+    suspend fun ensureInitialized(): YtDlpEngineStatus
+    suspend fun reloadRuntime(): YtDlpEngineStatus
+
+    suspend fun searchYouTube(query: String, limit: Int = 18): YtDlpSearchResponse
+
+    suspend fun extractInfo(
+        url: String,
+        audioQualityId: String = "hi_res_96"
+    ): YtDlpExtractResponse
+
+    suspend fun downloadAudio(
+        url: String,
+        outputDir: File,
+        fileStem: String,
+        audioQualityId: String = "hi_res_96",
+        preferredExt: String = "M4A",
+        onProgress: (YtDlpDownloadProgress) -> Unit = {}
+    ): YtDlpDownloadResult
+}
+
+@Keep
+class CancelSignalCallback(private val cancelledFlag: AtomicBoolean) {
+    @Keep
+    fun isCancelled(): Boolean = cancelledFlag.get()
+}
+
+@Keep
+class DownloadProgressCallback(
+    private val cancelledFlag: AtomicBoolean,
+    private val onProgress: (YtDlpDownloadProgress) -> Unit
+) {
+    @Keep
+    fun onProgress(
+        downloadedBytes: Long,
+        totalBytes: Long,
+        speedBytesPerSec: Double,
+        etaSeconds: Int,
+        status: String
+    ) {
+        if (cancelledFlag.get()) return
+        onProgress(
+            YtDlpDownloadProgress(
+                downloadedBytes = downloadedBytes.coerceAtLeast(0L),
+                totalBytes = totalBytes.coerceAtLeast(0L),
+                speedBytesPerSec = speedBytesPerSec.toFloat().coerceAtLeast(0f),
+                etaSeconds = etaSeconds,
+                status = status
+            )
+        )
+    }
+}
+
+class ChaquopyYtDlpEngine(
+    private val context: Context
+) : YtDlpEngine {
+
+    companion object {
+        private const val TAG = "ChaquopyYtDlpEngine"
+        private const val RUNTIME_ROOT_DIR = "ytdlp_runtime"
+        private const val ACTIVE_OVERRIDE_DIR = "active"
+        private val workerCounter = AtomicInteger(0)
+        private val pythonExecutor = ThreadPoolExecutor(
+            4,
+            8,
+            45L,
+            TimeUnit.SECONDS,
+            LinkedBlockingQueue()
+        ) { runnable ->
+            Thread(runnable, "auvelis-ytdlp-${workerCounter.incrementAndGet()}").apply {
+                isDaemon = true
+                priority = (Thread.NORM_PRIORITY - 1).coerceAtLeast(Thread.MIN_PRIORITY)
+            }
+        }.apply {
+            allowCoreThreadTimeOut(true)
+        }
+
+        @Volatile
+        private var instance: ChaquopyYtDlpEngine? = null
+
+        fun getInstance(context: Context): ChaquopyYtDlpEngine {
+            return instance ?: synchronized(this) {
+                instance ?: ChaquopyYtDlpEngine(context.applicationContext).also { instance = it }
+            }
+        }
+    }
+
+    /**
+     * Runs a blocking Chaquopy Python invocation on a daemon background worker while binding
+     * coroutine cancellation directly via [kotlinx.coroutines.CancellableContinuation.invokeOnCancellation],
+     * flipping [cancelFlag] immediately when cancellation begins without waiting for completion.
+     *
+     * When [heldReadPermit] is supplied, permit ownership transfers atomically to the worker thread
+     * once execution begins: if the coroutine is cancelled mid-call, the coroutine unwinds immediately
+     * while the read permit remains held until the worker actually exits [block], preventing
+     * `YtDlpUpdater` from swapping or unloading Python modules out from under a cancelled worker.
+     */
+    internal suspend fun <T> runCancellablePythonCall(
+        heldReadPermit: YtDlpRuntimeReadWriteGate.ReadPermit? = null,
+        block: (cancelFlag: AtomicBoolean) -> T
+    ): T = withContext(Dispatchers.IO) {
+        try {
+            ensureActive()
+        } catch (t: Throwable) {
+            heldReadPermit?.release()
+            throw t
+        }
+        suspendCancellableCoroutine { cont ->
+            val cancelFlag = AtomicBoolean(false)
+            val permitOwnerClaimed = AtomicBoolean(false)
+            val future = try {
+                pythonExecutor.submit {
+                    if (!permitOwnerClaimed.compareAndSet(false, true)) {
+                        // Cancelled before worker started; invokeOnCancellation already released the permit.
+                        if (cont.isActive) {
+                            cont.resumeWithException(CancellationException("yt-dlp operation cancelled"))
+                        }
+                        return@submit
+                    }
+                    try {
+                        if (cancelFlag.get()) {
+                            if (cont.isActive) {
+                                cont.resumeWithException(CancellationException("yt-dlp operation cancelled"))
+                            }
+                            return@submit
+                        }
+                        val result = block(cancelFlag)
+                        if (cancelFlag.get()) {
+                            if (cont.isActive) {
+                                cont.resumeWithException(CancellationException("yt-dlp operation cancelled"))
+                            }
+                        } else if (cont.isActive) {
+                            cont.resume(result)
+                        }
+                    } catch (ce: CancellationException) {
+                        cancelFlag.set(true)
+                        if (cont.isActive) cont.resumeWithException(ce)
+                    } catch (t: Throwable) {
+                        if (cancelFlag.get()) {
+                            if (cont.isActive) {
+                                cont.resumeWithException(CancellationException("yt-dlp operation cancelled"))
+                            }
+                        } else if (cont.isActive) {
+                            cont.resumeWithException(t)
+                        }
+                    } finally {
+                        heldReadPermit?.release()
+                    }
+                }
+            } catch (t: Throwable) {
+                if (permitOwnerClaimed.compareAndSet(false, true)) {
+                    heldReadPermit?.release()
+                }
+                if (cont.isActive) cont.resumeWithException(t)
+                return@suspendCancellableCoroutine
+            }
+            cont.invokeOnCancellation {
+                cancelFlag.set(true)
+                future.cancel(true)
+                if (permitOwnerClaimed.compareAndSet(false, true)) {
+                    // Worker never started; release permit immediately so writers are never starved.
+                    heldReadPermit?.release()
+                }
+                // Otherwise worker has already claimed ownership and WILL release permit in its finally block.
+            }
+        }
+    }
+
+    /**
+     * Acquires a shared runtime read permit and executes [block] on the Python worker pool,
+     * keeping the read permit held until the worker thread finishes even if the caller is cancelled.
+     */
+    internal suspend fun <T> runSharedWorkerUnderRuntimeGate(
+        block: (cancelFlag: AtomicBoolean) -> T
+    ): T {
+        val permit = runtimeGate.acquireReadPermit()
+        return runCancellablePythonCall(heldReadPermit = permit, block = block)
+    }
+
+    private val appContext = context.applicationContext ?: context
+    private val _status = MutableStateFlow(YtDlpEngineStatus())
+    override val status: StateFlow<YtDlpEngineStatus> = _status.asStateFlow()
+
+    internal val runtimeGate = YtDlpRuntimeReadWriteGate()
+    private val runtimeInitLock = Any()
+    private val moduleRef = AtomicReference<PyObject?>(null)
+    private val startupRecoveryCompleted = AtomicBoolean(false)
+
+    fun runtimeRootDirectory(): File {
+        return File(appContext.filesDir, RUNTIME_ROOT_DIR)
+    }
+
+    fun activeOverrideDirectory(): File {
+        return File(runtimeRootDirectory(), ACTIVE_OVERRIDE_DIR)
+    }
+
+    fun isInitializedInMemory(): Boolean {
+        val current = _status.value
+        return moduleRef.get() != null && current.isAvailable && current.healthCheckPassed
+    }
+
+    override suspend fun ensureInitialized(): YtDlpEngineStatus = withContext(Dispatchers.IO) {
+        val current = _status.value
+        if (moduleRef.get() != null && current.isAvailable && current.healthCheckPassed) {
+            return@withContext current
+        }
+        runtimeGate.withExclusiveAccess {
+            val rechecked = _status.value
+            if (moduleRef.get() != null && rechecked.isAvailable && rechecked.healthCheckPassed) {
+                rechecked
+            } else {
+                initOrReloadUnderLock(forceReload = false)
+            }
+        }
+    }
+
+    override suspend fun reloadRuntime(): YtDlpEngineStatus = withContext(Dispatchers.IO) {
+        runtimeGate.withExclusiveAccess {
+            initOrReloadUnderLock(forceReload = true)
+        }
+    }
+
+    /**
+     * Executes a transactional runtime mutation (such as `YtDlpUpdater` swap/rollback/reset)
+     * with exclusive access to the embedded Python runtime so no search, extraction, or download
+     * runs concurrently with directory swaps or `sys.modules` reloads.
+     *
+     * Passes a deadlock-free [reloadLocked] lambda that reloads Python while already holding
+     * the exclusive write lock.
+     */
+    internal suspend fun <T> withExclusiveRuntimeUpdate(
+        block: suspend (reloadLocked: suspend () -> YtDlpEngineStatus) -> T
+    ): T = withContext(Dispatchers.IO) {
+        runtimeGate.withExclusiveAccess {
+            block {
+                withContext(Dispatchers.IO) {
+                    initOrReloadUnderLock(forceReload = true)
+                }
+            }
+        }
+    }
+
+    private fun initOrReloadUnderLock(forceReload: Boolean): YtDlpEngineStatus {
+        synchronized(runtimeInitLock) {
+            if (!forceReload && moduleRef.get() != null && _status.value.isAvailable && _status.value.healthCheckPassed) {
+                return _status.value
+            }
+            return try {
+                if (startupRecoveryCompleted.compareAndSet(false, true)) {
+                    YtDlpUpdater.recoverInterruptedUpdateIfNeeded(appContext)
+                }
+                AndroidJsBridge.init(appContext)
+                if (!Python.isStarted()) {
+                    Python.start(AndroidPlatform(appContext))
+                }
+                val py = Python.getInstance()
+                val mod = py.getModule("obsidian_ytdlp")
+                moduleRef.set(mod)
+
+                val overrideDir = activeOverrideDirectory()
+                val validOverridePath = overrideDir.takeIf {
+                    it.isDirectory && File(it, "yt_dlp/__init__.py").isFile
+                }?.absolutePath
+
+                val infoJson = mod.callAttr(
+                    "configure_runtime",
+                    validOverridePath,
+                    AndroidJsBridge,
+                    forceReload
+                ).toString()
+
+                val parsed = parseStatusJson(infoJson)
+                _status.value = parsed
+                if (parsed.isAvailable && parsed.healthCheckPassed) {
+                    YtDlpRuntimePolicy.persistRuntimeMetadata(appContext, parsed)
+                }
+                parsed
+            } catch (t: Throwable) {
+                Log.w(TAG, "Failed to initialize Chaquopy yt-dlp engine: ${t.message}")
+                val failed = YtDlpEngineStatus(
+                    isInitialized = true,
+                    isAvailable = false,
+                    healthCheckPassed = false,
+                    jsRuntimeAvailable = AndroidJsBridge.isAvailable(),
+                    jsRuntimeLabel = AndroidJsBridge.describeRuntimeStatus(),
+                    lastError = t.message ?: t::class.java.simpleName
+                )
+                _status.value = failed
+                failed
+            }
+        }
+    }
+
+    override suspend fun searchYouTube(query: String, limit: Int): YtDlpSearchResponse = withContext(Dispatchers.IO) {
+        val cleanQuery = query.trim()
+        if (cleanQuery.isBlank()) {
+            return@withContext YtDlpSearchResponse(ok = true, tracks = emptyList())
+        }
+        val engineStatus = ensureInitialized()
+        if (!engineStatus.isAvailable) {
+            return@withContext YtDlpSearchResponse(
+                ok = false,
+                errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE,
+                errorMessage = engineStatus.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage
+            )
+        }
+
+        val permit = runtimeGate.acquireReadPermit()
+        val mod = moduleRef.get()
+        if (!_status.value.isAvailable || mod == null) {
+            permit.release()
+            return@withContext YtDlpSearchResponse(
+                ok = false,
+                errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE,
+                errorMessage = _status.value.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage
+            )
+        }
+        try {
+            val rawJson = runCancellablePythonCall(heldReadPermit = permit) { cancelFlag ->
+                mod.callAttr(
+                    "search_youtube",
+                    cleanQuery,
+                    limit.coerceIn(1, 30),
+                    CancelSignalCallback(cancelFlag)
+                ).toString()
+            }
+            parseSearchResponse(rawJson)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            YtDlpSearchResponse(
+                ok = false,
+                errorKind = YtDlpErrorKind.fromCode(null, t.message),
+                errorMessage = t.message ?: "YouTube search failed"
+            )
+        }
+    }
+
+    override suspend fun extractInfo(url: String, audioQualityId: String): YtDlpExtractResponse = withContext(Dispatchers.IO) {
+        val cleanUrl = url.trim()
+        if (cleanUrl.isBlank()) {
+            return@withContext YtDlpExtractResponse(
+                ok = false,
+                errorKind = YtDlpErrorKind.UNKNOWN,
+                errorMessage = "Empty YouTube URL"
+            )
+        }
+        val engineStatus = ensureInitialized()
+        if (!engineStatus.isAvailable) {
+            return@withContext YtDlpExtractResponse(
+                ok = false,
+                errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE,
+                errorMessage = engineStatus.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage
+            )
+        }
+
+        val permit = runtimeGate.acquireReadPermit()
+        val mod = moduleRef.get()
+        if (!_status.value.isAvailable || mod == null) {
+            permit.release()
+            return@withContext YtDlpExtractResponse(
+                ok = false,
+                errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE,
+                errorMessage = _status.value.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage
+            )
+        }
+        try {
+            val rawJson = runCancellablePythonCall(heldReadPermit = permit) { cancelFlag ->
+                mod.callAttr(
+                    "extract_info",
+                    cleanUrl,
+                    audioQualityId,
+                    CancelSignalCallback(cancelFlag)
+                ).toString()
+            }
+            parseExtractResponse(rawJson)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            YtDlpExtractResponse(
+                ok = false,
+                errorKind = YtDlpErrorKind.fromCode(null, t.message),
+                errorMessage = t.message ?: "YouTube extraction failed"
+            )
+        }
+    }
+
+    override suspend fun downloadAudio(
+        url: String,
+        outputDir: File,
+        fileStem: String,
+        audioQualityId: String,
+        preferredExt: String,
+        onProgress: (YtDlpDownloadProgress) -> Unit
+    ): YtDlpDownloadResult = withContext(Dispatchers.IO) {
+        val cleanUrl = url.trim()
+        if (cleanUrl.isBlank()) {
+            return@withContext YtDlpDownloadResult(
+                ok = false,
+                errorKind = YtDlpErrorKind.UNKNOWN,
+                errorMessage = "Empty YouTube URL"
+            )
+        }
+        val engineStatus = ensureInitialized()
+        if (!engineStatus.isAvailable) {
+            return@withContext YtDlpDownloadResult(
+                ok = false,
+                errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE,
+                errorMessage = engineStatus.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage
+            )
+        }
+
+        val permit = runtimeGate.acquireReadPermit()
+        val mod = moduleRef.get()
+        if (!_status.value.isAvailable || mod == null) {
+            permit.release()
+            return@withContext YtDlpDownloadResult(
+                ok = false,
+                errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE,
+                errorMessage = _status.value.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage
+            )
+        }
+        try {
+            val rawJson = runCancellablePythonCall(heldReadPermit = permit) { cancelFlag ->
+                mod.callAttr(
+                    "download_audio",
+                    cleanUrl,
+                    outputDir.absolutePath,
+                    fileStem,
+                    audioQualityId,
+                    preferredExt,
+                    DownloadProgressCallback(cancelFlag, onProgress),
+                    CancelSignalCallback(cancelFlag)
+                ).toString()
+            }
+            parseDownloadResult(rawJson)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            YtDlpDownloadResult(
+                ok = false,
+                errorKind = YtDlpErrorKind.fromCode(null, t.message),
+                errorMessage = t.message ?: "yt-dlp audio download failed"
+            )
+        }
+    }
+
+    internal fun parseStatusJson(rawJson: String): YtDlpEngineStatus {
+        val obj = JSONObject(rawJson)
+        val ytVer = obj.optString("yt_dlp_version", "")
+        val hasVersion = ytVer.isNotBlank() && ytVer != "unavailable"
+        val healthOk = if (obj.has("health_check_ok")) obj.optBoolean("health_check_ok", hasVersion) else hasVersion
+        val healthErr = obj.optString("health_check_error", "").takeIf { it.isNotBlank() }
+        val available = hasVersion && healthOk
+        return YtDlpEngineStatus(
+            isInitialized = true,
+            isAvailable = available,
+            healthCheckPassed = healthOk,
+            ytDlpVersion = ytVer,
+            ytDlpEjsVersion = obj.optString("yt_dlp_ejs_version", ""),
+            pythonVersion = obj.optString("python_version", ""),
+            isOverrideActive = obj.optBoolean("override_active", false),
+            overridePath = obj.optString("override_path", ""),
+            jsRuntimeAvailable = obj.optBoolean("js_runtime_available", false),
+            jsRuntimeLabel = obj.optString("js_runtime_label", "Standby"),
+            lastError = when {
+                available -> null
+                healthErr != null -> healthErr
+                else -> "yt-dlp package unavailable"
+            }
+        )
+    }
+
+    internal fun parseSearchResponse(rawJson: String): YtDlpSearchResponse {
+        val obj = JSONObject(rawJson)
+        val ok = obj.optBoolean("ok", false)
+        val errCode = obj.optString("error_code", "")
+        val errMsg = obj.optString("error_message", "")
+        val tracks = parseTracksArray(obj.optJSONArray("tracks"))
+        return YtDlpSearchResponse(
+            ok = ok,
+            tracks = tracks,
+            errorKind = if (ok) YtDlpErrorKind.NONE else YtDlpErrorKind.fromCode(errCode, errMsg),
+            errorMessage = errMsg
+        )
+    }
+
+    internal fun parseExtractResponse(rawJson: String): YtDlpExtractResponse {
+        val obj = JSONObject(rawJson)
+        val ok = obj.optBoolean("ok", false)
+        val errCode = obj.optString("error_code", "")
+        val errMsg = obj.optString("error_message", "")
+        val tracks = parseTracksArray(obj.optJSONArray("tracks"))
+        return YtDlpExtractResponse(
+            ok = ok,
+            isPlaylist = obj.optBoolean("is_playlist", false),
+            playlistTitle = obj.optString("playlist_title", ""),
+            tracks = tracks,
+            errorKind = if (ok) YtDlpErrorKind.NONE else YtDlpErrorKind.fromCode(errCode, errMsg),
+            errorMessage = errMsg
+        )
+    }
+
+    internal fun parseDownloadResult(rawJson: String): YtDlpDownloadResult {
+        val obj = JSONObject(rawJson)
+        val ok = obj.optBoolean("ok", false)
+        val errCode = obj.optString("error_code", "")
+        val errMsg = obj.optString("error_message", "")
+        return YtDlpDownloadResult(
+            ok = ok,
+            filePath = obj.optString("file_path", ""),
+            ext = obj.optString("ext", ""),
+            fileSizeBytes = obj.optLong("file_size_bytes", 0L),
+            videoId = obj.optString("video_id", ""),
+            webpageUrl = obj.optString("webpage_url", ""),
+            title = obj.optString("title", ""),
+            artist = obj.optString("artist", ""),
+            durationSeconds = obj.optInt("duration_seconds", 0),
+            thumbnailUrl = obj.optString("thumbnail_url", ""),
+            abrKbps = obj.optInt("abr_kbps", 0),
+            codec = obj.optString("codec", ""),
+            errorKind = if (ok) YtDlpErrorKind.NONE else YtDlpErrorKind.fromCode(errCode, errMsg),
+            errorMessage = errMsg
+        )
+    }
+
+    private fun parseTracksArray(arr: JSONArray?): List<YtDlpTrackInfo> {
+        if (arr == null || arr.length() == 0) return emptyList()
+        val list = ArrayList<YtDlpTrackInfo>(arr.length())
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            val formatsArr = item.optJSONArray("formats")
+            val formats = if (formatsArr != null && formatsArr.length() > 0) {
+                ArrayList<YtDlpAudioFormat>(formatsArr.length()).apply {
+                    for (j in 0 until formatsArr.length()) {
+                        val f = formatsArr.optJSONObject(j) ?: continue
+                        val headersObj = f.optJSONObject("http_headers")
+                        val headersMap = if (headersObj != null) {
+                            LinkedHashMap<String, String>().apply {
+                                val keys = headersObj.keys()
+                                while (keys.hasNext()) {
+                                    val k = keys.next()
+                                    val v = headersObj.optString(k, "")
+                                    if (v.isNotBlank()) put(k, v)
+                                }
+                            }
+                        } else emptyMap()
+                        add(
+                            YtDlpAudioFormat(
+                                formatId = f.optString("format_id", ""),
+                                ext = f.optString("ext", ""),
+                                acodec = f.optString("acodec", ""),
+                                abrKbps = f.optInt("abr_kbps", 0),
+                                tbrKbps = f.optInt("tbr_kbps", 0),
+                                asrHz = f.optInt("asr_hz", 0),
+                                filesizeBytes = f.optLong("filesize_bytes", 0L),
+                                url = f.optString("url", ""),
+                                httpHeaders = headersMap,
+                                formatNote = f.optString("format_note", ""),
+                                protocol = f.optString("protocol", "https"),
+                                isAudioOnly = f.optBoolean("is_audio_only", true),
+                                qualityScore = f.optDouble("quality_score", 0.0)
+                            )
+                        )
+                    }
+                }
+            } else emptyList()
+
+            list.add(
+                YtDlpTrackInfo(
+                    videoId = item.optString("video_id", ""),
+                    webpageUrl = item.optString("webpage_url", ""),
+                    title = item.optString("title", ""),
+                    artist = item.optString("artist", ""),
+                    channel = item.optString("channel", ""),
+                    album = item.optString("album", ""),
+                    durationSeconds = item.optInt("duration_seconds", 0),
+                    thumbnailUrl = item.optString("thumbnail_url", ""),
+                    releaseYear = item.optString("release_year", ""),
+                    viewCount = item.optLong("view_count", 0L),
+                    isLive = item.optBoolean("is_live", false),
+                    isUpcoming = item.optBoolean("is_upcoming", false),
+                    availability = item.optString("availability", ""),
+                    formats = formats
+                )
+            )
+        }
+        return list
+    }
+}

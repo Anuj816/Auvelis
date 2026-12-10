@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Custom MilkDrop preset sharing via FileProvider -->
+    <files-path
+        name="custom_presets"
+        path="presets/" />
+    <!-- Exported diagnostic crash logs subfolder -->
+    <files-path
+        name="shared_logs"
+        path="logs/" />
+    <!-- App-internal files and cache for offline/downloaded track sharing -->
+    <files-path
+        name="internal_app_files"
+        path="." />
+    <cache-path
+        name="internal_app_cache"
+        path="." />
+    <!-- External shared storage & app-external music/downloads sharing -->
+    <external-path
+        name="external_storage"
+        path="." />
+    <external-files-path
+        name="external_app_files"
+        path="." />
+    <external-cache-path
+        name="external_app_cache"
+        path="." />
+</paths>

@@ -1,0 +1,938 @@
+package com.anuj.obsidian.ui.screens
+
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.data.model.SearchResultItem
+import com.anuj.obsidian.ui.AppTab
+import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.animation.pressSpring
+import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.ObsidianShapes
+import com.anuj.obsidian.ui.theme.ObsidianTheme
+import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+
+private val TopPickFavGradient = Brush.verticalGradient(
+    colors = listOf(Color(0xFF7C65E6), Color(0xFF5A45C2), Color(0xFF33237D))
+)
+private val TopPickPopGradient = Brush.verticalGradient(
+    colors = listOf(Color(0xFF2B998A), Color(0xFF1C6E63), Color(0xFF0E3D37))
+)
+private val TopPickLosslessGradient = Brush.verticalGradient(
+    colors = listOf(Color(0xFFE0244E), Color(0xFF9E1536), Color(0xFF4A0A1B))
+)
+
+@Immutable
+private data class TopPicksSummary(
+    val favArtistsPreview: String,
+    val localDiscoveryArtists: List<String>,
+    val losslessArtistsPreview: String
+)
+
+private fun computeTopPicksSummary(allLocalTracks: List<DownloadedTrack>): TopPicksSummary {
+    val favArtists = LinkedHashSet<String>(4)
+    val generalArtists = LinkedHashSet<String>(6)
+    val losslessArtists = LinkedHashSet<String>(4)
+    var hasFav = false
+    var hasLossless = false
+
+    for (track in allLocalTracks) {
+        val artist = track.artist.trim()
+        val validArtist = artist.isNotBlank() && !artist.equals("Unknown Artist", ignoreCase = true)
+        if (validArtist && generalArtists.size < 4) {
+            generalArtists.add(artist)
+        }
+        if (track.isFavorite) {
+            hasFav = true
+            if (validArtist && favArtists.size < 2) favArtists.add(artist)
+        }
+        val path = track.localFilePath
+        if (path.endsWith(".flac", ignoreCase = true) ||
+            path.endsWith(".wav", ignoreCase = true) ||
+            path.endsWith(".m4a", ignoreCase = true)
+        ) {
+            hasLossless = true
+            if (validArtist && losslessArtists.size < 2) losslessArtists.add(artist)
+        }
+    }
+
+    val fallbackGeneral = generalArtists.take(2)
+    val favList = if (hasFav && favArtists.isNotEmpty()) favArtists.toList() else fallbackGeneral
+    val favPreview = if (favList.isNotEmpty()) {
+        "${favList.joinToString(", ")} and more"
+    } else {
+        "Your Top Tracks, Favorites and more"
+    }
+
+    val losslessList = if (hasLossless && losslessArtists.isNotEmpty()) losslessArtists.toList() else fallbackGeneral
+    val losslessPreview = if (losslessList.isNotEmpty()) {
+        "${losslessList.joinToString(", ")} and more"
+    } else {
+        "24-bit Studio Master & Hi-Res Selection"
+    }
+
+    return TopPicksSummary(
+        favArtistsPreview = favPreview,
+        localDiscoveryArtists = generalArtists.drop(2).take(2),
+        losslessArtistsPreview = losslessPreview
+    )
+}
+
+@Composable
+internal fun HomePlayPlaylistUrlDialog(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var playlistInputUrl by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                    contentDescription = null,
+                    tint = appColors.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Play Whole Playlist",
+                    color = appColors.textPrimary,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Paste any playlist URL to stream the full playlist seamlessly.",
+                    color = appColors.textSecondary,
+                    fontSize = 13.sp
+                )
+                OutlinedTextField(
+                    value = playlistInputUrl,
+                    onValueChange = { playlistInputUrl = it },
+                    placeholder = { Text("https://...", fontSize = 12.sp, color = appColors.textMuted) },
+                    singleLine = true,
+                    trailingIcon = {
+                        IconButton(
+                            onClick = {
+                                val clip = runCatching {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    if (clipboard?.hasPrimaryClip() == true && (clipboard.primaryClip?.itemCount ?: 0) > 0) {
+                                        clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+                                    } else null
+                                }.getOrNull()
+                                if (!clip.isNullOrBlank()) playlistInputUrl = clip.trim()
+                            }
+                        ) {
+                            Icon(Icons.Default.ContentPaste, contentDescription = "Paste", tint = appColors.primary, modifier = Modifier.size(18.dp))
+                        }
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = appColors.primary,
+                        unfocusedBorderColor = appColors.surfaceBorder,
+                        focusedTextColor = appColors.textPrimary,
+                        unfocusedTextColor = appColors.textPrimary,
+                        focusedContainerColor = appColors.surfaceCard,
+                        unfocusedContainerColor = appColors.surfaceCard
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        if (playlistInputUrl.isNotBlank()) {
+                            viewModel.importAndPlayPlaylistUrl(playlistInputUrl.trim(), shuffle = true)
+                            onDismiss()
+                        }
+                    },
+                    enabled = playlistInputUrl.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = appColors.surfaceCard,
+                        contentColor = appColors.primary
+                    )
+                ) {
+                    Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Shuffle", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+
+                Button(
+                    onClick = {
+                        if (playlistInputUrl.isNotBlank()) {
+                            viewModel.importAndPlayPlaylistUrl(playlistInputUrl.trim(), shuffle = false)
+                            onDismiss()
+                        }
+                    },
+                    enabled = playlistInputUrl.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = appColors.primary,
+                        contentColor = appColors.onPrimary
+                    )
+                ) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Play All", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = appColors.textSecondary)
+            }
+        },
+        containerColor = appColors.surfaceElevated,
+        shape = ObsidianShapes.Dp18
+    )
+}
+
+@Composable
+internal fun HomeTopPicksSection(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette
+) {
+    val summary by remember(viewModel) {
+        viewModel.coalescedTracksFlow
+            .map { computeTopPicksSummary(it) }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+    }.collectAsStateWithLifecycle(initialValue = remember(viewModel) { computeTopPicksSummary(viewModel.coalescedTracksFlow.value) })
+
+    val trendingArtists by remember(viewModel) {
+        viewModel.trendingInIndia
+            .map { items ->
+                items.asSequence()
+                    .map { it.artist.trim() }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .take(2)
+                    .toList()
+            }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val discoveryArtistsPreview = remember(summary.localDiscoveryArtists, trendingArtists) {
+        val picks = if (summary.localDiscoveryArtists.isNotEmpty()) {
+            summary.localDiscoveryArtists
+        } else {
+            trendingArtists
+        }
+        if (picks.isNotEmpty()) {
+            "${picks.joinToString(", ")} and more"
+        } else {
+            "Curated Pop, Chill & Fresh Additions"
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "Top Picks for You",
+            color = appColors.textPrimary,
+            fontFamily = ObsidianTheme.displayFont,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-0.4).sp,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+
+        val onFavoritesMixClick = remember(viewModel) {
+            {
+                val allLocal = viewModel.tracks.value
+                val favs = allLocal.filter { it.isFavorite }
+                val targetPool = if (favs.isNotEmpty()) favs else allLocal
+                if (targetPool.isNotEmpty()) {
+                    viewModel.playTrackFromList(
+                        track = null,
+                        list = targetPool,
+                        forceShuffle = true
+                    )
+                } else {
+                    viewModel.setTab(AppTab.LIBRARY)
+                }
+            }
+        }
+        val onPopChillMixClick = remember(viewModel) {
+            {
+                val allLocal = viewModel.tracks.value
+                if (allLocal.isNotEmpty()) {
+                    viewModel.playTrackFromList(
+                        track = null,
+                        list = allLocal,
+                        forceShuffle = true
+                    )
+                } else {
+                    val indiaTop = viewModel.trendingInIndia.value
+                    if (indiaTop.isNotEmpty()) {
+                        viewModel.playSearchResult(indiaTop.first())
+                    }
+                }
+            }
+        }
+        val onStudioHiResMixClick = remember(viewModel) {
+            {
+                val allLocal = viewModel.tracks.value
+                val lossless = allLocal.filter {
+                    it.localFilePath.endsWith(".flac", ignoreCase = true) ||
+                        it.localFilePath.endsWith(".wav", ignoreCase = true) ||
+                        it.localFilePath.endsWith(".m4a", ignoreCase = true)
+                }
+                val pool = if (lossless.isNotEmpty()) lossless else allLocal
+                if (pool.isNotEmpty()) {
+                    viewModel.playTrackFromList(
+                        track = null,
+                        list = pool,
+                        forceShuffle = true
+                    )
+                } else {
+                    viewModel.setTab(AppTab.LIBRARY)
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            TopPickPosterCard(
+                title = "Favorites\nMix",
+                subtitle = summary.favArtistsPreview,
+                gradient = TopPickFavGradient,
+                titleSize = 31f,
+                titleLineHeight = 35f,
+                onClick = onFavoritesMixClick
+            )
+
+            TopPickPosterCard(
+                title = "Pop & Chill\nMix",
+                subtitle = discoveryArtistsPreview,
+                gradient = TopPickPopGradient,
+                titleSize = 31f,
+                titleLineHeight = 35f,
+                onClick = onPopChillMixClick
+            )
+
+            TopPickPosterCard(
+                title = "Studio Hi-Res\nMix",
+                subtitle = summary.losslessArtistsPreview,
+                gradient = TopPickLosslessGradient,
+                titleSize = 30f,
+                titleLineHeight = 34f,
+                onClick = onStudioHiResMixClick
+            )
+        }
+    }
+}
+
+@Composable
+private fun TopPickPosterCard(
+    title: String,
+    subtitle: String,
+    gradient: Brush,
+    titleSize: Float,
+    titleLineHeight: Float,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = ObsidianShapes.Dp22,
+        color = Color.Transparent,
+        modifier = Modifier
+            .width(246.dp)
+            .height(312.dp)
+            .pressSpring(scaleDown = 0.97f, shape = ObsidianShapes.Dp22)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(brush = gradient)
+                .padding(18.dp)
+        ) {
+            Row(
+                modifier = Modifier.align(Alignment.TopCenter),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.GraphicEq,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(
+                    text = "Auvelis",
+                    color = Color.White.copy(alpha = 0.88f),
+                    fontFamily = ObsidianTheme.displayFont,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Text(
+                text = title,
+                color = Color.White,
+                fontFamily = ObsidianTheme.displayFont,
+                fontSize = titleSize.sp,
+                lineHeight = titleLineHeight.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.Center)
+            )
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Made for You",
+                    color = Color.White,
+                    fontFamily = ObsidianTheme.displayFont,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = subtitle,
+                    color = Color.White.copy(alpha = 0.78f),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeQuickBentoGrid(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette
+) {
+    val downloadedTracksCount by remember(viewModel) {
+        viewModel.tracks.map { it.size }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.tracks.value.size)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                onClick = {
+                    val allLocal = viewModel.tracks.value
+                    if (allLocal.isNotEmpty()) {
+                        viewModel.playTrackFromList(
+                            track = null,
+                            list = allLocal,
+                            forceShuffle = true
+                        )
+                    } else {
+                        viewModel.setTab(AppTab.LIBRARY)
+                    }
+                },
+                shape = ObsidianShapes.Dp20,
+                color = Color.Transparent,
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 76.dp)
+                    .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp20)
+                    .obsidianMaterialSurface(
+                        shape = ObsidianShapes.Dp20,
+                        containerColor = appColors.surfaceCard,
+                        elevated = true,
+                        accentTint = appColors.primary,
+                        accentBlend = 0.14f,
+                        borderColor = appColors.primary.copy(alpha = 0.42f)
+                    )
+                    .testTag("home_bento_shuffle_library")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    Surface(
+                        shape = ObsidianShapes.Dp13,
+                        color = appColors.primary,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Shuffle,
+                                contentDescription = "Shuffle Library",
+                                tint = appColors.onPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Shuffle All",
+                            color = appColors.textPrimary,
+                            fontFamily = ObsidianTheme.displayFont,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (downloadedTracksCount > 0) "$downloadedTracksCount tracks" else "Open Library",
+                            color = appColors.textSecondary,
+                            fontFamily = ObsidianTheme.bodyFont,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                onClick = {
+                    val allLocal = viewModel.tracks.value
+                    val favs = allLocal.filter { it.isFavorite }
+                    if (favs.isNotEmpty()) {
+                        viewModel.playTrackFromList(
+                            track = favs.first(),
+                            list = favs,
+                            forceShuffle = false
+                        )
+                    } else if (viewModel.recommendedForYou.value.isNotEmpty()) {
+                        viewModel.playRecommendedMix()
+                    } else {
+                        viewModel.setTab(AppTab.LIBRARY)
+                    }
+                },
+                shape = ObsidianShapes.Dp20,
+                color = Color.Transparent,
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 76.dp)
+                    .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp20)
+                    .obsidianMaterialSurface(
+                        shape = ObsidianShapes.Dp20,
+                        containerColor = appColors.surfaceCard,
+                        elevated = true,
+                        accentTint = appColors.secondary,
+                        accentBlend = 0.06f
+                    )
+                    .testTag("home_bento_favorites")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    Surface(
+                        shape = ObsidianShapes.Dp13,
+                        color = appColors.secondary.copy(alpha = 0.18f),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = "Play Favorites Mix",
+                                tint = appColors.secondary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Favorites",
+                            color = appColors.textPrimary,
+                            fontFamily = ObsidianTheme.displayFont,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Instant Mix",
+                            color = appColors.textSecondary,
+                            fontFamily = ObsidianTheme.bodyFont,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                onClick = { viewModel.setTab(AppTab.FOLDER_EXPLORER) },
+                shape = ObsidianShapes.Dp20,
+                color = Color.Transparent,
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 76.dp)
+                    .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp20)
+                    .obsidianMaterialSurface(
+                        shape = ObsidianShapes.Dp20,
+                        containerColor = appColors.surfaceCard
+                    )
+                    .testTag("home_bento_folders")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    Surface(
+                        shape = ObsidianShapes.Dp13,
+                        color = appColors.surfaceElevated,
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Folder,
+                                contentDescription = "Offline Folders",
+                                tint = appColors.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Folders",
+                            color = appColors.textPrimary,
+                            fontFamily = ObsidianTheme.displayFont,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Local Storage",
+                            color = appColors.textSecondary,
+                            fontFamily = ObsidianTheme.bodyFont,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                onClick = { viewModel.setTab(AppTab.DJ_STUDIO) },
+                shape = ObsidianShapes.Dp20,
+                color = Color.Transparent,
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minHeight = 76.dp)
+                    .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp20)
+                    .obsidianMaterialSurface(
+                        shape = ObsidianShapes.Dp20,
+                        containerColor = appColors.surfaceCard,
+                        accentTint = appColors.tertiary,
+                        accentBlend = 0.05f
+                    )
+                    .testTag("home_bento_dj_studio")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    Surface(
+                        shape = ObsidianShapes.Dp13,
+                        color = appColors.tertiary.copy(alpha = 0.16f),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.GraphicEq,
+                                contentDescription = "Pro DJ Studio",
+                                tint = appColors.tertiary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "DJ Studio",
+                            color = appColors.textPrimary,
+                            fontFamily = ObsidianTheme.displayFont,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Decks & Visuals",
+                            color = appColors.textSecondary,
+                            fontFamily = ObsidianTheme.bodyFont,
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeMadeForYouSection(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette
+) {
+    // Each recommendation carousel collects ONLY its own StateFlow inside an isolated slot so
+    // playback history updates (Recently Played) never recompose Daily Mix, On Repeat, etc.
+    val onPlayRecommendedMix = remember(viewModel) { { viewModel.playRecommendedMix() } }
+    val onPlayRecommendedTrack = remember(viewModel) {
+        { track: DownloadedTrack, _: List<DownloadedTrack> -> viewModel.playRecommendedMix(track) }
+    }
+    val onPlayListTrack = remember(viewModel) {
+        { track: DownloadedTrack, list: List<DownloadedTrack> -> viewModel.playTrackFromList(track, list) }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.FlashOn,
+                    contentDescription = null,
+                    tint = appColors.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Made For You",
+                    color = appColors.textPrimary,
+                    fontFamily = ObsidianTheme.displayFont,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.55).sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        HomeRecommendedForYouSlot(
+            viewModel = viewModel,
+            appColors = appColors,
+            onPlayRecommendedMix = onPlayRecommendedMix,
+            onPlayRecommendedTrack = onPlayRecommendedTrack
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        HomeRecentlyPlayedSlot(
+            viewModel = viewModel,
+            appColors = appColors,
+            onPlayListTrack = onPlayListTrack
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        HomeDailyMixSlot(
+            viewModel = viewModel,
+            appColors = appColors,
+            onPlayListTrack = onPlayListTrack
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        HomeOnRepeatSlot(
+            viewModel = viewModel,
+            appColors = appColors,
+            onPlayListTrack = onPlayListTrack
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        HomeForgottenFavoritesSlot(
+            viewModel = viewModel,
+            appColors = appColors,
+            onPlayListTrack = onPlayListTrack
+        )
+    }
+}
+
+@Composable
+private fun HomeRecommendedForYouSlot(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette,
+    onPlayRecommendedMix: () -> Unit,
+    onPlayRecommendedTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit
+) {
+    val recommendedForYouTracks by viewModel.recommendedForYou.collectAsStateWithLifecycle()
+    val recommendationSubtitle by viewModel.recommendationSubtitle.collectAsStateWithLifecycle()
+    ForYouSubsectionRow(
+        title = "Recommended For You",
+        subtitle = recommendationSubtitle,
+        tracks = recommendedForYouTracks,
+        emptyText = "Play songs to unlock personalized recommendations.",
+        appColors = appColors,
+        actionLabel = if (recommendedForYouTracks.isNotEmpty()) "Play Mix" else null,
+        onActionClick = if (recommendedForYouTracks.isNotEmpty()) onPlayRecommendedMix else null,
+        actionTestTag = "home_play_recommended_mix",
+        onTrackClick = onPlayRecommendedTrack
+    )
+}
+
+@Composable
+private fun HomeRecentlyPlayedSlot(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette,
+    onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit
+) {
+    val recentlyPlayedTracks by viewModel.recentlyPlayedPersistent.collectAsStateWithLifecycle()
+    ForYouSubsectionRow(
+        title = "Recently Played",
+        subtitle = "Your recent local & streamed tracks saved across sessions",
+        tracks = recentlyPlayedTracks,
+        emptyText = "Songs you play will stay saved here.",
+        appColors = appColors,
+        onTrackClick = onPlayListTrack
+    )
+}
+
+@Composable
+private fun HomeDailyMixSlot(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette,
+    onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit
+) {
+    val dailyMixTracks by viewModel.dailyMixSmartPlaylist.collectAsStateWithLifecycle()
+    ForYouSubsectionRow(
+        title = "Daily Mix",
+        subtitle = "Updated daily based on your listening history",
+        tracks = dailyMixTracks,
+        emptyText = "Keep listening to build your Daily Mix!",
+        appColors = appColors,
+        onTrackClick = onPlayListTrack
+    )
+}
+
+@Composable
+private fun HomeOnRepeatSlot(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette,
+    onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit
+) {
+    val onRepeatTracks by viewModel.onRepeatSmartPlaylist.collectAsStateWithLifecycle()
+    ForYouSubsectionRow(
+        title = "On Repeat",
+        subtitle = "Most played tracks in the last 7 days",
+        tracks = onRepeatTracks,
+        emptyText = "Tracks you play often will appear here.",
+        appColors = appColors,
+        onTrackClick = onPlayListTrack
+    )
+}
+
+@Composable
+private fun HomeForgottenFavoritesSlot(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette,
+    onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit
+) {
+    val forgottenFavoritesTracks by viewModel.forgottenFavoritesSmartPlaylist.collectAsStateWithLifecycle()
+    ForYouSubsectionRow(
+        title = "Forgotten Favorites",
+        subtitle = "High play count, unplayed in 60+ days",
+        tracks = forgottenFavoritesTracks,
+        emptyText = "Rediscover old favorites as your history grows.",
+        appColors = appColors,
+        onTrackClick = onPlayListTrack
+    )
+}

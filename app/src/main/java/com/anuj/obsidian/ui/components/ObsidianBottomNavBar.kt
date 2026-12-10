@@ -1,0 +1,601 @@
+package com.anuj.obsidian.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.anuj.obsidian.ui.AppTab
+import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.ObsidianMotion
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
+import com.anuj.obsidian.ui.animation.safePerform
+import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.ObsidianShapes
+import com.anuj.obsidian.ui.theme.ObsidianTheme
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+@Immutable
+internal data class NavDockEdgeZoom(
+    val pivotFractionX: Float,
+    val scaleX: Float,
+    val scaleY: Float,
+    val shiftFraction: Float,
+    val leftEdgeIntensity: Float,
+    val rightEdgeIntensity: Float
+)
+
+internal fun computeNavRubberBandSlot(rawSlot: Float, maxSlot: Float): Float {
+    if (!rawSlot.isFinite() || !maxSlot.isFinite()) return 0f
+    val clampedMax = maxSlot.coerceAtLeast(0f)
+    if (clampedMax <= 0f) return 0f
+    return when {
+        rawSlot < 0f -> (rawSlot * 0.22f).coerceAtLeast(-0.32f)
+        rawSlot > clampedMax -> clampedMax + ((rawSlot - clampedMax) * 0.22f).coerceAtMost(0.32f)
+        else -> rawSlot
+    }
+}
+
+internal fun computeNavTabProximity(lensPos: Float, tabIndex: Int): Float {
+    if (!lensPos.isFinite()) return 0f
+    val linear = (1f - abs(lensPos - tabIndex.toFloat())).coerceIn(0f, 1f)
+    return linear * linear * (3f - 2f * linear)
+}
+
+internal fun computeNavLensScale(
+    pos: Float,
+    velocitySlotsPerSec: Float,
+    maxSlot: Float,
+    inflateScale: Float
+): Pair<Float, Float> {
+    if (!pos.isFinite() || !velocitySlotsPerSec.isFinite() || !inflateScale.isFinite()) {
+        return 1f to 1f
+    }
+    val clampedMax = maxSlot.coerceAtLeast(0f)
+    val fractional = (pos - floor(pos)).coerceIn(0f, 1f)
+    val arcStretch = sin(fractional * PI.toFloat())
+    val velStretch = (abs(velocitySlotsPerSec) / 13f).coerceIn(0f, 1f)
+    val edgeStretch = when {
+        pos < 0f -> (-pos * 0.50f).coerceIn(0f, 0.16f)
+        pos > clampedMax -> ((pos - clampedMax) * 0.50f).coerceIn(0f, 0.16f)
+        else -> 0f
+    }
+    val combinedStretch = (arcStretch * 0.08f + velStretch * 0.11f + edgeStretch).coerceIn(0f, 0.20f)
+    val sx = ((1f + combinedStretch) * inflateScale).coerceIn(0.85f, 1.32f)
+    val sy = ((1f - combinedStretch * 0.20f) * inflateScale).coerceIn(0.85f, 1.24f)
+    return sx to sy
+}
+
+internal fun computeNavDockEdgeZoom(
+    lensPos: Float,
+    maxSlot: Float,
+    externalEdgeOverscroll: Float = 0f
+): NavDockEdgeZoom {
+    val safePos = if (lensPos.isFinite()) lensPos else 0f
+    val safeMax = if (maxSlot.isFinite()) maxSlot.coerceAtLeast(0f) else 0f
+    val safeExt = if (externalEdgeOverscroll.isFinite()) externalEdgeOverscroll.coerceIn(-1f, 1f) else 0f
+
+    val lensEdgeSigned = when {
+        safePos < 0f -> (safePos / 0.32f).coerceIn(-1f, 0f)
+        safePos > safeMax -> ((safePos - safeMax) / 0.32f).coerceIn(0f, 1f)
+        else -> 0f
+    }
+    val combinedSigned = (lensEdgeSigned + safeExt * 0.72f).coerceIn(-1f, 1f)
+    val absEdge = abs(combinedSigned)
+    if (absEdge < 0.002f) {
+        return NavDockEdgeZoom(
+            pivotFractionX = 0.5f,
+            scaleX = 1f,
+            scaleY = 1f,
+            shiftFraction = 0f,
+            leftEdgeIntensity = 0f,
+            rightEdgeIntensity = 0f
+        )
+    }
+    val eased = absEdge * (2f - absEdge)
+    return NavDockEdgeZoom(
+        pivotFractionX = if (combinedSigned < 0f) 1f else 0f,
+        scaleX = 1f + eased * 0.048f,
+        scaleY = 1f + eased * 0.028f,
+        shiftFraction = combinedSigned * eased,
+        leftEdgeIntensity = if (combinedSigned < 0f) eased else 0f,
+        rightEdgeIntensity = if (combinedSigned > 0f) eased else 0f
+    )
+}
+
+/**
+ * Maps a horizontal pointer coordinate within the navigation pill track to a clamped
+ * continuous slot in [0f, itemCount - 1].
+ */
+internal fun computeNavDragSlotFromPointerX(
+    pointerXPx: Float,
+    trackWidthPx: Float,
+    itemCount: Int,
+    isRtl: Boolean = false
+): Float {
+    if (!pointerXPx.isFinite() || !trackWidthPx.isFinite() || trackWidthPx <= 0f || itemCount <= 1) {
+        return 0f
+    }
+    val orientedX = if (isRtl) (trackWidthPx - pointerXPx) else pointerXPx
+    val slotWidthPx = trackWidthPx / itemCount.toFloat()
+    val rawSlot = (orientedX / slotWidthPx) - 0.5f
+    return rawSlot.coerceIn(0f, (itemCount - 1).toFloat())
+}
+
+/**
+ * Settles a bottom navigation horizontal drag gesture onto the nearest valid destination index,
+ * factoring in fling velocity for responsive quick left/right swipes and clamping to [0, itemCount - 1].
+ */
+internal fun resolveNavDragSettleIndex(
+    currentSlot: Float,
+    velocityXSlotsPerSec: Float,
+    itemCount: Int,
+    startIndex: Int
+): Int {
+    if (itemCount <= 1) return 0
+    val maxIdx = itemCount - 1
+    val safeSlot = if (currentSlot.isFinite()) currentSlot.coerceIn(0f, maxIdx.toFloat()) else 0f
+    val safeVel = if (velocityXSlotsPerSec.isFinite()) velocityXSlotsPerSec else 0f
+    val safeStart = startIndex.coerceIn(0, maxIdx)
+
+    if (abs(safeVel) >= 2.2f) {
+        val projected = (safeSlot + (safeVel * 0.14f).coerceIn(-0.92f, 0.92f))
+            .roundToInt()
+            .coerceIn(0, maxIdx)
+        if (projected == safeStart && abs(safeSlot - safeStart.toFloat()) < 0.5f) {
+            return if (safeVel > 0f) (safeStart + 1).coerceAtMost(maxIdx) else (safeStart - 1).coerceAtLeast(0)
+        }
+        return projected
+    }
+    return safeSlot.roundToInt().coerceIn(0, maxIdx)
+}
+
+@Immutable
+data class ObsidianNavItem(
+    val tab: AppTab,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val testTag: String
+)
+
+/**
+ * Clean Material 3 Floating Navigation Bar with tonal pill active indicator,
+ * one-finger horizontal drag & quick-swipe destination selection, and dedicated Search button.
+ */
+@Composable
+fun ObsidianSlidingBottomNavBar(
+    items: List<ObsidianNavItem>,
+    pagerState: PagerState,
+    activeIndex: Int,
+    appColors: AppThemePalette,
+    onSelectTab: (AppTab) -> Unit,
+    modifier: Modifier = Modifier,
+    pagerTabCount: Int = items.size,
+    pagerEdgeOverscrollProvider: () -> Float = { 0f },
+    isSearchActive: Boolean = false,
+    onOpenSearch: (() -> Unit)? = null
+) {
+    if (items.isEmpty()) return
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val isRtl = layoutDirection == LayoutDirection.Rtl
+    val colorScheme = MaterialTheme.colorScheme
+    val isReducedMotion = isObsidianReducedMotion()
+    val scope = rememberCoroutineScope()
+    val clampedActive = activeIndex.coerceIn(0, items.lastIndex)
+
+    var isDraggingBar by remember { mutableStateOf(false) }
+    var settleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val dragSlotState = remember { mutableFloatStateOf(clampedActive.toFloat()) }
+    var isPagerUserDragging by remember { mutableStateOf(false) }
+    val indicatorSlotAnim = remember { Animatable(clampedActive.toFloat()) }
+
+    val latestItems by rememberUpdatedState(items)
+    val latestClampedActive by rememberUpdatedState(clampedActive)
+    val latestOnSelectTab by rememberUpdatedState(onSelectTab)
+
+    LaunchedEffect(pagerState) {
+        pagerState.interactionSource.interactions.collect { interaction ->
+            if (interaction is DragInteraction.Start) {
+                isPagerUserDragging = true
+            }
+        }
+    }
+
+    LaunchedEffect(pagerState.isScrollInProgress, isPagerUserDragging, items.size) {
+        if (!pagerState.isScrollInProgress && isPagerUserDragging) {
+            val settled = pagerState.currentPage.coerceIn(0, (items.size - 1).coerceAtLeast(0)).toFloat()
+            indicatorSlotAnim.snapTo(settled)
+            isPagerUserDragging = false
+        }
+    }
+
+    LaunchedEffect(clampedActive, isDraggingBar, isReducedMotion) {
+        if (!isDraggingBar) {
+            val target = clampedActive.toFloat()
+            if (abs(indicatorSlotAnim.value - target) > 0.001f) {
+                if (isReducedMotion) {
+                    indicatorSlotAnim.snapTo(target)
+                } else {
+                    indicatorSlotAnim.animateTo(
+                        targetValue = target,
+                        animationSpec = ObsidianMotion.Navigation.LensSpring
+                    )
+                }
+            }
+        }
+    }
+
+    val hoveredDragIndex by remember(items.size) {
+        derivedStateOf {
+            if (isDraggingBar) {
+                dragSlotState.floatValue.roundToInt().coerceIn(0, (items.size - 1).coerceAtLeast(0))
+            } else {
+                -1
+            }
+        }
+    }
+
+    LaunchedEffect(hoveredDragIndex, isDraggingBar) {
+        if (isDraggingBar && hoveredDragIndex >= 0) {
+            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+        }
+    }
+
+    val activePillBg = remember(colorScheme.surfaceContainerHigh, appColors.primary) {
+        lerp(colorScheme.surfaceContainerHigh, appColors.primary, 0.22f)
+    }
+    val dockBorder = remember(colorScheme.outlineVariant) {
+        BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.60f))
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Primary Material 3 Navigation Pill Container with one-finger horizontal drag support
+        Surface(
+            shape = ObsidianShapes.Dp28,
+            color = colorScheme.surfaceContainer,
+            tonalElevation = 3.dp,
+            shadowElevation = 0.dp,
+            border = dockBorder,
+            modifier = Modifier
+                .weight(1f)
+                .height(62.dp)
+                .testTag("nav_dock_container")
+        ) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 5.dp, vertical = 5.dp)
+            ) {
+                val slotCount = items.size.coerceAtLeast(1)
+                val slotWidthDp = maxWidth / slotCount
+                val trackWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
+                val slotWidthPx = with(density) { slotWidthDp.toPx() }.coerceAtLeast(1f)
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(slotCount, trackWidthPx, slotWidthPx, isRtl) {
+                            if (slotCount <= 1) return@pointerInput
+                            val touchSlop = viewConfiguration.touchSlop
+                            val horizontalSlop = (touchSlop * 0.75f).coerceAtLeast(6f)
+
+                            awaitEachGesture {
+                                val down = awaitFirstDown(
+                                    requireUnconsumed = false,
+                                    pass = PointerEventPass.Initial
+                                )
+                                val startX = down.position.x
+                                var totalDx = 0f
+                                var totalDy = 0f
+                                var horizontalLocked = false
+                                var interrupted = false
+                                var activePointerId = down.id
+                                val startSlotIndex = latestClampedActive
+                                val velocityTracker = VelocityTracker()
+                                velocityTracker.addPosition(down.uptimeMillis, down.position)
+
+                                try {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        val change = event.changes.firstOrNull { it.id == activePointerId }
+                                            ?: event.changes.firstOrNull()
+                                            ?: break
+                                        activePointerId = change.id
+
+                                        // Cancel gracefully if a second pointer disrupts single-finger drag
+                                        val pressedCount = event.changes.count { it.pressed }
+                                        if (horizontalLocked && pressedCount > 1) {
+                                            interrupted = true
+                                            break
+                                        }
+
+                                        velocityTracker.addPosition(change.uptimeMillis, change.position)
+
+                                        if (!change.pressed) {
+                                            if (horizontalLocked) {
+                                                change.consume()
+                                            }
+                                            break
+                                        }
+
+                                        if (change.isConsumed && !horizontalLocked) {
+                                            interrupted = true
+                                            break
+                                        }
+
+                                        val delta = change.positionChange()
+                                        totalDx += delta.x
+                                        totalDy += delta.y
+
+                                        if (!horizontalLocked) {
+                                            val absX = abs(totalDx)
+                                            val absY = abs(totalDy)
+                                            if (absY > touchSlop && absY >= absX) {
+                                                // Vertical gesture (e.g. scrolling/sheet drag) wins cleanly
+                                                break
+                                            }
+                                            if (absX > horizontalSlop && absX > absY * 1.25f) {
+                                                settleJob?.cancel()
+                                                horizontalLocked = true
+                                                isDraggingBar = true
+                                                val initialDragSlot = computeNavDragSlotFromPointerX(
+                                                    pointerXPx = change.position.x.coerceIn(0f, trackWidthPx),
+                                                    trackWidthPx = trackWidthPx,
+                                                    itemCount = slotCount,
+                                                    isRtl = isRtl
+                                                )
+                                                dragSlotState.floatValue = initialDragSlot
+                                                change.consume()
+                                            }
+                                        } else {
+                                            change.consume()
+                                            dragSlotState.floatValue = computeNavDragSlotFromPointerX(
+                                                pointerXPx = change.position.x.coerceIn(0f, trackWidthPx),
+                                                trackWidthPx = trackWidthPx,
+                                                itemCount = slotCount,
+                                                isRtl = isRtl
+                                            )
+                                        }
+                                    }
+                                } finally {
+                                    if (horizontalLocked) {
+                                        val currentSlot = dragSlotState.floatValue
+                                        val rawVelX = velocityTracker.calculateVelocity().x
+                                        val orientedVelX = if (isRtl) -rawVelX else rawVelX
+                                        val safeSlotWidth = slotWidthPx.coerceAtLeast(1f)
+                                        val velSlotsPerSec = if (interrupted) 0f else (orientedVelX / safeSlotWidth)
+                                        val targetIdx = resolveNavDragSettleIndex(
+                                            currentSlot = currentSlot,
+                                            velocityXSlotsPerSec = velSlotsPerSec,
+                                            itemCount = slotCount,
+                                            startIndex = startSlotIndex
+                                        )
+                                        isDraggingBar = false
+                                        settleJob?.cancel()
+                                        settleJob = scope.launch {
+                                            indicatorSlotAnim.snapTo(currentSlot)
+                                            val targetItem = latestItems.getOrNull(targetIdx)
+                                            if (targetItem != null) {
+                                                latestOnSelectTab(targetItem.tab)
+                                            }
+                                            if (targetIdx == latestClampedActive) {
+                                                indicatorSlotAnim.animateTo(
+                                                    targetValue = targetIdx.toFloat(),
+                                                    animationSpec = if (isReducedMotion) snap() else ObsidianMotion.Navigation.LensSpring
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        isDraggingBar = false
+                                    }
+                                }
+                            }
+                        }
+                ) {
+                    // Smooth Material 3 active tonal indicator pill (GPU-only translationX)
+                    if (!isSearchActive || isDraggingBar) {
+                        Box(
+                            modifier = Modifier
+                                .width(slotWidthDp)
+                                .fillMaxHeight()
+                                .graphicsLayer {
+                                    val maxSlot = (slotCount - 1).toFloat().coerceAtLeast(0f)
+                                    val slot = when {
+                                        isDraggingBar -> dragSlotState.floatValue
+                                        isPagerUserDragging && pagerState.isScrollInProgress ->
+                                            (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, maxSlot)
+                                        else -> indicatorSlotAnim.value.coerceIn(0f, maxSlot)
+                                    }
+                                    translationX = slot.coerceIn(0f, maxSlot) * slotWidthPx
+                                    shape = ObsidianShapes.Dp22
+                                    clip = true
+                                }
+                                .background(activePillBg)
+                                .testTag("nav_active_indicator")
+                        )
+                    }
+
+                    val visualSelectedIndex = if (isDraggingBar && hoveredDragIndex >= 0) {
+                        hoveredDragIndex
+                    } else {
+                        clampedActive
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        items.forEachIndexed { index, item ->
+                            val isSelected = (!isSearchActive || isDraggingBar) && index == visualSelectedIndex
+                            val contentTint by animateColorAsState(
+                                targetValue = if (isSelected) appColors.primary else colorScheme.onSurfaceVariant,
+                                animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
+                                label = "m3_nav_tint_${item.testTag}"
+                            )
+                            val interactionSource = remember { MutableInteractionSource() }
+
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .graphicsLayer {
+                                        shape = ObsidianShapes.Dp22
+                                        clip = true
+                                    }
+                                    .semantics(mergeDescendants = true) {
+                                        selected = isSelected
+                                    }
+                                    .clickable(
+                                        interactionSource = interactionSource,
+                                        indication = ripple(bounded = true),
+                                        role = Role.Tab,
+                                        onClick = {
+                                            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                            onSelectTab(item.tab)
+                                        }
+                                    )
+                                    .testTag(item.testTag),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
+                                    contentDescription = item.label,
+                                    tint = contentTint,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = item.label,
+                                    color = contentTint,
+                                    fontFamily = ObsidianTheme.bodyFont,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Dedicated Material 3 Search Button
+        if (onOpenSearch != null) {
+            val searchBg by animateColorAsState(
+                targetValue = if (isSearchActive) colorScheme.primaryContainer else colorScheme.surfaceContainer,
+                animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
+                label = "m3_search_btn_bg"
+            )
+            val searchTint by animateColorAsState(
+                targetValue = if (isSearchActive) appColors.primary else colorScheme.onSurface,
+                animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
+                label = "m3_search_btn_tint"
+            )
+
+            Surface(
+                onClick = {
+                    haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                    onOpenSearch()
+                },
+                shape = CircleShape,
+                color = searchBg,
+                tonalElevation = 3.dp,
+                shadowElevation = 0.dp,
+                border = if (isSearchActive) {
+                    BorderStroke(1.dp, appColors.primary.copy(alpha = 0.55f))
+                } else {
+                    dockBorder
+                },
+                modifier = Modifier
+                    .size(56.dp)
+                    .testTag("nav_search_orb")
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = if (isSearchActive) "Close search" else "Search music",
+                        tint = searchTint,
+                        modifier = Modifier.size(23.dp)
+                    )
+                }
+            }
+        }
+    }
+}

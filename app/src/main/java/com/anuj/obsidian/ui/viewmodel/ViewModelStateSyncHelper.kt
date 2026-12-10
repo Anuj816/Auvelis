@@ -1,0 +1,589 @@
+package com.anuj.obsidian.ui.viewmodel
+
+import android.app.Application
+import android.os.Looper
+import android.util.Log
+import android.widget.Toast
+import com.anuj.obsidian.data.local.FastAlbumArtHelper
+import com.anuj.obsidian.data.model.AdvancedShuffleMode
+import com.anuj.obsidian.data.model.AppSettings
+import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.data.model.PlaybackLoadingType
+import com.anuj.obsidian.data.model.PlayedSongHistory
+import com.anuj.obsidian.data.model.QueueEntry
+import com.anuj.obsidian.data.remote.ObsidianHttpClient
+import com.anuj.obsidian.data.repository.ObsidianRepository
+import com.anuj.obsidian.data.repository.RecommendationEngine
+import com.anuj.obsidian.ui.AutoplayMode
+import com.anuj.obsidian.ui.PlayerState
+import com.anuj.obsidian.ui.player.AudioPlayerManager
+import com.anuj.obsidian.ui.player.ShuffleMode
+import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
+import com.anuj.obsidian.ui.visualizer.DevicePerformanceTier
+import com.anuj.obsidian.ui.visualizer.VisualizerFadeController
+import com.anuj.obsidian.util.NetworkReachabilityObserver
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Coordinates player callbacks, authoritative state synchronization, lyrics loading,
+ * session snapshot persistence, and startup/settings binding for [com.anuj.obsidian.ui.ObsidianViewModel].
+ */
+internal class ViewModelStateSyncHelper(
+    private val application: Application,
+    private val scope: CoroutineScope,
+    private val repository: ObsidianRepository,
+    private val playerManager: AudioPlayerManager,
+    private val tracksFlow: StateFlow<List<DownloadedTrack>>,
+    private val coalescedTracksFlow: StateFlow<List<DownloadedTrack>>,
+    private val recentlyPlayedPersistentFlow: StateFlow<List<DownloadedTrack>>,
+    private val recommendedForYouFlow: StateFlow<List<DownloadedTrack>>,
+    private val settingsFlow: StateFlow<AppSettings>,
+    private val playerStateFlow: MutableStateFlow<PlayerState>,
+    private val currentPositionSecondsFlow: MutableStateFlow<Float>,
+    private val previousTrackFlow: MutableStateFlow<DownloadedTrack?>,
+    private val nextTrackFlow: MutableStateFlow<DownloadedTrack?>,
+    private val playbackSequenceFlow: MutableStateFlow<List<DownloadedTrack>>,
+    private val isFetchingLyricsFlow: MutableStateFlow<Boolean>,
+    private val currentTrackLyricsFlow: MutableStateFlow<String>,
+    private val playbackErrorMessageFlow: MutableStateFlow<String?>,
+    private val visualizerFadeOpacityFlow: StateFlow<Float>,
+    private val visualizerFadeModeFlow: StateFlow<VisualizerFadeController.FadeMode>,
+    private val isFullPlayerVisibleFlow: StateFlow<Boolean>,
+    private val isLyricsVisibleFlow: StateFlow<Boolean>,
+    private val isDriveModeVisibleFlow: StateFlow<Boolean>,
+    private val isTagInspectorVisibleFlow: StateFlow<Boolean>,
+    private val tagInspectorTrackFlow: StateFlow<DownloadedTrack?>,
+    private val customReposFlow: MutableStateFlow<Set<String>>,
+    private val cancelActiveDiscovery: () -> Unit,
+    private val refreshHomeDiscovery: (Boolean) -> Unit,
+    private val syncRegistry: (Boolean) -> Unit,
+    private val refreshStorageStats: () -> Unit,
+    private val showToast: (String, Int) -> Unit
+) {
+    private var lyricsFetchJob: Job? = null
+    private var lazyTagEnrichJob: Job? = null
+    private var persistPlaybackContextJob: Job? = null
+
+    @Volatile private var tracksByIdMap: Map<Long, DownloadedTrack> = emptyMap()
+    @Volatile private var tracksByPathMap: Map<String, DownloadedTrack> = emptyMap()
+    @Volatile private var latestPlayedSongHistory: List<PlayedSongHistory> = emptyList()
+
+    private var lastSyncedQueueFingerprint: Int = Int.MIN_VALUE
+    private var hasSyncedUpcomingCache: Boolean = false
+    private var cachedExplicitEntries: List<QueueEntry> = emptyList()
+    private var cachedUpcomingEntries: List<QueueEntry> = emptyList()
+    private var cachedUpcomingTracks: List<DownloadedTrack> = emptyList()
+    private var cachedContextTracks: List<DownloadedTrack> = emptyList()
+
+    fun invalidateUpcomingCache() {
+        lastSyncedQueueFingerprint = Int.MIN_VALUE
+        hasSyncedUpcomingCache = false
+    }
+
+    fun attachAndObserve(autoplayModeByName: Map<String, AutoplayMode>) {
+        var lastSavedTime = 0L
+        playerManager.setCallbacks(
+            onProgress = { posSec, durSec ->
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    handleProgressTick(posSec, durSec, lastSavedTime).also { updated ->
+                        lastSavedTime = updated
+                    }
+                } else {
+                    scope.launch(Dispatchers.Main.immediate) {
+                        lastSavedTime = handleProgressTick(posSec, durSec, lastSavedTime)
+                    }
+                }
+            },
+            onCompletion = {
+                scope.launch(Dispatchers.Main) {
+                    val track = playerStateFlow.value.currentTrack
+                    if (track != null) {
+                        scope.launch(Dispatchers.IO) {
+                            repository.recordTrackPlayed(track.id)
+                        }
+                    }
+                }
+            },
+            onLoadingState = { loadingType ->
+                scope.launch(Dispatchers.Main) {
+                    playerStateFlow.update { it.copy(loadingType = loadingType) }
+                }
+            },
+            onQueueChanged = { _ ->
+                scope.launch(Dispatchers.Main) {
+                    playerStateFlow.update { state ->
+                        state.copy(
+                            queueEntries = playerManager.getAuthoritativeState().explicitQueue
+                        )
+                    }
+                    persistPlaybackContext()
+                }
+            },
+            onError = {
+                scope.launch(Dispatchers.Main) {
+                    playerStateFlow.update { it.copy(isPlaying = false, loadingType = PlaybackLoadingType.NONE) }
+                }
+            },
+            onErrorMessage = { msg ->
+                scope.launch(Dispatchers.Main) {
+                    playerStateFlow.update { it.copy(isPlaying = false, loadingType = PlaybackLoadingType.NONE) }
+                    playbackErrorMessageFlow.value = msg
+                    showToast(msg, Toast.LENGTH_SHORT)
+                }
+            },
+            onTrackTransitioned = { newTrack ->
+                scope.launch(Dispatchers.Main) {
+                    val prevTrackId = playerStateFlow.value.currentTrack?.id
+                    if (newTrack != null && newTrack.id != prevTrackId && !playerManager.isSettlingSeek()) {
+                        currentPositionSecondsFlow.value = (playerManager.getCurrentPositionMs().coerceAtLeast(0L)) / 1000f
+                    }
+                    playerStateFlow.update { it.copy(currentTrack = newTrack, isPlaying = playerManager.isPlaying()) }
+                    persistPlaybackContext()
+                    if (newTrack != null) {
+                        loadLyricsForTrack(newTrack)
+                        if (!newTrack.tagsLoaded &&
+                            newTrack.id > 0L &&
+                            newTrack.localFilePath.isNotBlank() &&
+                            !newTrack.localFilePath.startsWith("http", ignoreCase = true)
+                        ) {
+                            lazyTagEnrichJob?.cancel()
+                            lazyTagEnrichJob = scope.launch(Dispatchers.IO) {
+                                // Wait until track start & player transition settle before disk tag parsing
+                                delay(2200L)
+                                if (!com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.isAppForeground) {
+                                    return@launch
+                                }
+                                val enriched = repository.enrichTrackOnDemand(newTrack)
+                                if (enriched != null &&
+                                    (enriched.title != newTrack.title ||
+                                        enriched.artist != newTrack.artist ||
+                                        enriched.album != newTrack.album ||
+                                        enriched.albumArtUrl != newTrack.albumArtUrl ||
+                                        enriched.bitDepth != newTrack.bitDepth ||
+                                        enriched.sampleRate != newTrack.sampleRate ||
+                                        enriched.durationSeconds != newTrack.durationSeconds ||
+                                        enriched.lyrics != newTrack.lyrics)
+                                ) {
+                                    withContext(Dispatchers.Main) {
+                                        if (playerStateFlow.value.currentTrack?.id == enriched.id) {
+                                            playerManager.updateTrackMetadataOnly(enriched)
+                                            if (enriched.lyrics.isNotBlank() && currentTrackLyricsFlow.value.isBlank()) {
+                                                currentTrackLyricsFlow.value = enriched.lyrics
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        )
+
+        scope.launch {
+            playerManager.playbackStateFlow.collect { syncPlayerState() }
+        }
+        scope.launch {
+            coalescedTracksFlow.collect { syncPlayerState() }
+        }
+        scope.launch(Dispatchers.IO) {
+            repository.playedSongHistoryFlow.collect { history ->
+                latestPlayedSongHistory = history
+            }
+        }
+        val savedRepos = settingsFlow.value.customRepoUrl
+            .split(",")
+            .map { it.trim() }
+            .filter { it.startsWith("https://") }
+        if (savedRepos.isNotEmpty()) {
+            customReposFlow.update { it + savedRepos }
+        }
+
+        val initialSettings = settingsFlow.value
+        val savedSmartShuffle = ShuffleMode.entries.firstOrNull {
+            it.name.equals(initialSettings.smartShuffleMode, ignoreCase = true)
+        } ?: ShuffleMode.OFF
+        val savedAdvShuffle = AdvancedShuffleMode.entries.firstOrNull {
+            it.name.equals(initialSettings.advancedShuffleMode, ignoreCase = true)
+        } ?: AdvancedShuffleMode.SHUFFLE_OFF
+        val savedAutoplay = autoplayModeByName[initialSettings.autoplayMode] ?: AutoplayMode.AUTOPLAY_LIBRARY
+
+        playerManager.setVisualizerFadeOpacity(visualizerFadeOpacityFlow.value)
+        playerManager.setVisualizerFadeMode(visualizerFadeModeFlow.value)
+        playerManager.setAutoplayMode(savedAutoplay)
+        playerManager.setNextRecommendedTrackProvider { seedTrack ->
+            val library = tracksFlow.value
+            val cachedRecs = recommendedForYouFlow.value
+            val recentIds = playerManager.getRecentAutoplayTrackIds()
+            val recentKeys = recentlyPlayedPersistentFlow.value
+                .take(4)
+                .mapTo(HashSet()) { PlayedSongHistory.buildSongKey(it.title, it.artist) }
+            RecommendationEngine.pickNextAutoplayTrack(
+                currentTrack = seedTrack,
+                cachedRecommendations = cachedRecs,
+                history = latestPlayedSongHistory,
+                libraryTracks = library,
+                recentTrackIds = recentIds,
+                recentSongKeys = recentKeys
+            )
+        }
+        val savedQueueReturn = com.anuj.obsidian.data.model.QueueReturnMode.entries.firstOrNull {
+            it.name.equals(initialSettings.queueReturnMode, ignoreCase = true)
+        } ?: com.anuj.obsidian.data.model.QueueReturnMode.RETURN_TO_PREVIOUS
+        playerManager.setQueueReturnMode(savedQueueReturn)
+        if (savedSmartShuffle != ShuffleMode.OFF) {
+            playerManager.setShuffleMode(savedSmartShuffle)
+        } else if (savedAdvShuffle != AdvancedShuffleMode.SHUFFLE_OFF) {
+            playerManager.setAdvancedShuffleMode(savedAdvShuffle)
+        }
+        playerManager.onPlaybackPreferencesChangedCallback = {
+            repository.persistAdvancedShuffleMode(playerManager.getAdvancedShuffleMode().name)
+            repository.persistSmartShuffleMode(playerManager.getSmartShuffleMode().name)
+            repository.persistAutoplayMode(playerManager.getAutoplayMode().name)
+            invalidateUpcomingCache()
+        }
+
+        scope.launch {
+            val snap = withContext(Dispatchers.IO) {
+                com.anuj.obsidian.util.runCatchingCancellable { repository.restorePlaybackSessionSnapshot() }.getOrNull()
+            }
+            if (snap?.currentTrack != null && playerManager.getCurrentTrack() == null) {
+                playerManager.restoreSessionSnapshot(snap, autoPlay = initialSettings.autoplayOnLaunch)
+                val restoredTrack = playerManager.getCurrentTrack() ?: snap.currentTrack
+                currentPositionSecondsFlow.value = snap.positionSec.coerceAtLeast(0f)
+                loadLyricsForTrack(restoredTrack)
+                syncPlayerState()
+            }
+        }
+
+        scope.launch {
+            val isPotato = DevicePerformanceManager.getDeviceTier(application) == DevicePerformanceTier.POTATO
+            delay(if (isPotato) 950L else 550L)
+            if (!settingsFlow.value.offlineMode && NetworkReachabilityObserver.isNetworkAvailable) {
+                refreshHomeDiscovery(false)
+                delay(if (isPotato) 2_200L else 1_500L)
+                syncRegistry(false)
+            }
+            delay(1_800L)
+            refreshStorageStats()
+        }
+
+        scope.launch {
+            var wasOnline = NetworkReachabilityObserver.debouncedReachabilityState.value.hasActiveInternet
+            NetworkReachabilityObserver.debouncedReachabilityState
+                .map { it.hasActiveInternet }
+                .distinctUntilChanged()
+                .collect { isOnline ->
+                    if (isOnline && !wasOnline) {
+                        if (!settingsFlow.value.offlineMode) {
+                            refreshHomeDiscovery(false)
+                            delay(1_200L)
+                            if (!settingsFlow.value.offlineMode && NetworkReachabilityObserver.isNetworkAvailable) {
+                                syncRegistry(false)
+                            }
+                        }
+                    }
+                    wasOnline = isOnline
+                }
+        }
+
+        scope.launch(Dispatchers.Default) {
+            coalescedTracksFlow.collect { list ->
+                val byId = HashMap<Long, DownloadedTrack>(list.size)
+                val byPath = HashMap<String, DownloadedTrack>(list.size)
+                for (tr in list) {
+                    if (tr.id > 0L) byId[tr.id] = tr
+                    if (tr.localFilePath.isNotBlank()) byPath[tr.localFilePath] = tr
+                }
+                tracksByIdMap = byId
+                tracksByPathMap = byPath
+                if (list.isNotEmpty()) {
+                    playerManager.setLibraryTracks(list)
+                }
+            }
+        }
+
+        scope.launch(Dispatchers.Main.immediate) {
+            var lastSettings: AppSettings? = null
+            settingsFlow.collect { s ->
+                val prev = lastSettings
+                if (prev == null || prev.playbackEngineMode != s.playbackEngineMode) {
+                    playerManager.setPlaybackEngineMode(s.playbackEngineMode)
+                }
+                if (prev == null ||
+                    prev.dualDeckAutoMixEnabled != s.dualDeckAutoMixEnabled ||
+                    prev.dualDeckAutoMixDurationSec != s.dualDeckAutoMixDurationSec ||
+                    prev.dualDeckAAudioLowLatency != s.dualDeckAAudioLowLatency ||
+                    prev.dualDeckReplayGainMode != s.dualDeckReplayGainMode
+                ) {
+                    playerManager.setDualDeckConfig(
+                        autoMixEnabled = s.dualDeckAutoMixEnabled,
+                        autoMixDurationSec = s.dualDeckAutoMixDurationSec,
+                        aAudioLowLatency = s.dualDeckAAudioLowLatency,
+                        replayGainModeName = s.dualDeckReplayGainMode
+                    )
+                }
+                if (prev == null ||
+                    prev.gaplessPlayback != s.gaplessPlayback ||
+                    prev.crossfadeDurationSec != s.crossfadeDurationSec
+                ) {
+                    playerManager.setGaplessConfig(s.gaplessPlayback, s.crossfadeDurationSec)
+                }
+                if (prev == null || prev.volumeNormalizationEnabled != s.volumeNormalizationEnabled) {
+                    playerManager.setVolumeNormalization(s.volumeNormalizationEnabled)
+                }
+                if (prev == null || prev.skipSilenceEnabled != s.skipSilenceEnabled) {
+                    playerManager.setSkipSilenceEnabled(s.skipSilenceEnabled)
+                }
+                if (prev == null || prev.offlineMode != s.offlineMode) {
+                    playerManager.setOfflineMode(s.offlineMode)
+                    ObsidianHttpClient.isAppOfflineMode = s.offlineMode
+                    FastAlbumArtHelper.isAppOfflineMode = s.offlineMode
+                    if (s.offlineMode) {
+                        cancelActiveDiscovery()
+                    }
+                }
+                if (prev == null ||
+                    prev.headsetAutoresume != s.headsetAutoresume ||
+                    prev.headsetFadeOutOnDisconnect != s.headsetFadeOutOnDisconnect ||
+                    prev.headsetFadeOutDurationSec != s.headsetFadeOutDurationSec
+                ) {
+                    playerManager.setHeadsetConfig(
+                        autoresume = s.headsetAutoresume,
+                        fadeOut = s.headsetFadeOutOnDisconnect,
+                        fadeOutDur = s.headsetFadeOutDurationSec
+                    )
+                }
+                lastSettings = s
+            }
+        }
+    }
+
+    private fun handleProgressTick(posSec: Float, durSec: Int, lastSavedTime: Long): Long {
+        if (!playerManager.isSettlingSeek()) {
+            currentPositionSecondsFlow.value = posSec
+        }
+        if (durSec > 0 && durSec != playerStateFlow.value.durationSeconds) {
+            playerStateFlow.update { it.copy(durationSeconds = durSec) }
+        }
+        val now = System.currentTimeMillis()
+        if (now - lastSavedTime >= 60_000L && playerManager.isPlaying()) {
+            val currentTrack = playerStateFlow.value.currentTrack
+            if (currentTrack != null) {
+                scope.launch(Dispatchers.IO) {
+                    repository.saveLastPlaybackState(currentTrack, posSec)
+                }
+            }
+            return now
+        }
+        return lastSavedTime
+    }
+
+    fun syncPlayerState() {
+        try {
+            val auth = playerManager.getAuthoritativeState()
+            val playingNow = playerManager.isPlaying()
+            if (!playerManager.isSettlingSeek() && !playingNow) {
+                val posSec = (playerManager.getCurrentPositionMs().coerceAtLeast(0L)) / 1000f
+                if (kotlin.math.abs(posSec - currentPositionSecondsFlow.value) > 0.25f) {
+                    currentPositionSecondsFlow.value = posSec
+                }
+            }
+
+            val prev = auth.previousTrack
+            val next = auth.nextTrack
+            if (previousTrackFlow.value != prev) previousTrackFlow.value = prev
+            if (nextTrackFlow.value != next) nextTrackFlow.value = next
+
+            val explicitEntries = auth.explicitQueue
+            val currentSmartShuffle = playerManager.getSmartShuffleMode()
+            val repeatModeVal = playerManager.getRepeatMode()
+            val activeAutoplay = playerManager.getAutoplayMode()
+            var queueFingerprint = 17
+            queueFingerprint = queueFingerprint * 31 + auth.queueRevision.hashCode()
+            queueFingerprint = queueFingerprint * 31 + (auth.currentTrack?.id?.hashCode() ?: 0)
+            queueFingerprint = queueFingerprint * 31 + auth.playbackContext.size
+            queueFingerprint = queueFingerprint * 31 + auth.playbackContext.sourceType.hashCode()
+            queueFingerprint = queueFingerprint * 31 + explicitEntries.size
+            queueFingerprint = queueFingerprint * 31 + (next?.id?.hashCode() ?: 0)
+            queueFingerprint = queueFingerprint * 31 + auth.shuffleTraversal.isEnabled.hashCode()
+            queueFingerprint = queueFingerprint * 31 + auth.shuffleTraversal.mode.hashCode()
+            queueFingerprint = queueFingerprint * 31 + auth.shuffleTraversal.traversalOrder.size
+            queueFingerprint = queueFingerprint * 31 + (auth.shuffleTraversal.traversalOrder.firstOrNull()?.hashCode() ?: 0)
+            queueFingerprint = queueFingerprint * 31 + (auth.shuffleTraversal.traversalOrder.lastOrNull()?.hashCode() ?: 0)
+            queueFingerprint = queueFingerprint * 31 + currentSmartShuffle.hashCode()
+            queueFingerprint = queueFingerprint * 31 + repeatModeVal
+            queueFingerprint = queueFingerprint * 31 + activeAutoplay.hashCode()
+            queueFingerprint = queueFingerprint * 31 + auth.playbackContext.contextPosition
+            queueFingerprint = queueFingerprint * 31 + auth.shuffleTraversal.shufflePosition
+            queueFingerprint = queueFingerprint * 31 + auth.isPlayingFromExplicitQueue.hashCode()
+            queueFingerprint = queueFingerprint * 31 + tracksFlow.value.size
+
+            val stableExplicitEntries: List<QueueEntry>
+            val upcomingEntries: List<QueueEntry>
+            if (hasSyncedUpcomingCache && queueFingerprint == lastSyncedQueueFingerprint) {
+                stableExplicitEntries = cachedExplicitEntries
+                upcomingEntries = cachedUpcomingEntries
+            } else {
+                lastSyncedQueueFingerprint = queueFingerprint
+                hasSyncedUpcomingCache = true
+                cachedExplicitEntries = explicitEntries
+                stableExplicitEntries = explicitEntries
+                val ctxTracks = auth.playbackContext.tracks
+                cachedContextTracks = ctxTracks
+                upcomingEntries = playerManager.getUpcomingQueueEntries().also { entries ->
+                    cachedUpcomingEntries = entries
+                    cachedUpcomingTracks = entries.map { it.track }
+                }
+                val newSeq = if (ctxTracks.isNotEmpty()) ctxTracks else cachedUpcomingTracks
+                if (playbackSequenceFlow.value !== newSeq && playbackSequenceFlow.value != newSeq) {
+                    playbackSequenceFlow.value = newSeq
+                }
+            }
+
+            val prevTrackId = playerStateFlow.value.currentTrack?.id
+            val rawCurTrack = auth.currentTrack
+            val dbMatchedTrack = if (rawCurTrack != null) {
+                (if (rawCurTrack.id > 0L) tracksByIdMap[rawCurTrack.id] else null)
+                    ?: (if (rawCurTrack.localFilePath.isNotBlank()) tracksByPathMap[rawCurTrack.localFilePath] else null)
+            } else null
+            val curTrack = if (rawCurTrack != null && dbMatchedTrack != null && dbMatchedTrack.isFavorite != rawCurTrack.isFavorite) {
+                rawCurTrack.copy(isFavorite = dbMatchedTrack.isFavorite).also { fixed ->
+                    playerManager.updateTrackMetadataOnly(fixed)
+                }
+            } else {
+                rawCurTrack
+            }
+
+            val livePlayerDurationSec = playerManager.getDurationSeconds()
+            val liveLoadingType = playerManager.getCurrentLoadingType()
+            val currentSnapshot = playerStateFlow.value
+            val trackDur = curTrack?.durationSeconds ?: 0
+            val resolvedDuration = when {
+                livePlayerDurationSec > 0 -> livePlayerDurationSec
+                trackDur > 0 -> trackDur
+                else -> currentSnapshot.durationSeconds
+            }
+            val nextState = currentSnapshot.copy(
+                currentTrack = curTrack ?: currentSnapshot.currentTrack,
+                previousTrack = prev,
+                nextTrack = next,
+                isPlaying = playingNow,
+                durationSeconds = resolvedDuration,
+                loadingType = liveLoadingType,
+                isShuffle = auth.shuffleTraversal.isEnabled,
+                shuffleMode = auth.shuffleTraversal.mode,
+                smartShuffleMode = currentSmartShuffle,
+                autoplayMode = activeAutoplay,
+                queueEntries = stableExplicitEntries,
+                upcomingEntries = upcomingEntries,
+                isFullPlayerVisible = isFullPlayerVisibleFlow.value,
+                isLyricsVisible = isLyricsVisibleFlow.value,
+                isDriveModeVisible = isDriveModeVisibleFlow.value,
+                isTagInspectorVisible = isTagInspectorVisibleFlow.value,
+                tagInspectorTrack = tagInspectorTrackFlow.value ?: curTrack
+            )
+            if (nextState != currentSnapshot) {
+                playerStateFlow.value = nextState
+            }
+
+            val prevChanged = prev?.id != currentSnapshot.previousTrack?.id ||
+                prev?.localFilePath != currentSnapshot.previousTrack?.localFilePath
+            val nextChanged = next?.id != currentSnapshot.nextTrack?.id ||
+                next?.localFilePath != currentSnapshot.nextTrack?.localFilePath
+            val curChanged = curTrack?.id != prevTrackId ||
+                curTrack?.localFilePath != currentSnapshot.currentTrack?.localFilePath
+
+            if (curTrack != null && curTrack.id != prevTrackId) {
+                loadLyricsForTrack(curTrack)
+            }
+            if ((curChanged || prevChanged || nextChanged) && (curTrack != null || prev != null || next != null)) {
+                FastAlbumArtHelper.preloadPlaybackWindowArtwork(
+                    context = application,
+                    currentTrack = curTrack ?: currentSnapshot.currentTrack,
+                    previousTrack = prev,
+                    nextTrack = next
+                )
+            }
+        } catch (e: Throwable) {
+            if (e is CancellationException || e is VirtualMachineError || e is LinkageError) throw e
+            Log.d("ObsidianViewModel", "syncPlayerState notice: ${e.message}")
+        }
+    }
+
+    fun loadLyricsForTrack(track: DownloadedTrack, forceRefresh: Boolean = false) {
+        lyricsFetchJob?.cancel()
+        lyricsFetchJob = scope.launch {
+            isFetchingLyricsFlow.value = true
+            try {
+                if (!forceRefresh && track.lyrics.isNotBlank()) {
+                    if (playerStateFlow.value.currentTrack?.id == track.id) {
+                        currentTrackLyricsFlow.value = track.lyrics
+                    }
+                    playerManager.updateTrackLyrics(track.id, track.lyrics, track.title, track.artist)
+                } else {
+                    val fetched = repository.fetchAndSaveLyricsForTrack(track, forceRefresh)
+                    if (playerStateFlow.value.currentTrack?.id == track.id) {
+                        currentTrackLyricsFlow.value = fetched
+                        if (fetched.isNotBlank()) {
+                            playerStateFlow.update { state ->
+                                val cur = state.currentTrack
+                                if (cur != null && cur.id == track.id) {
+                                    state.copy(currentTrack = cur.copy(lyrics = fetched))
+                                } else state
+                            }
+                        }
+                    }
+                    if (fetched.isNotBlank()) {
+                        playerManager.updateTrackLyrics(track.id, fetched, track.title, track.artist)
+                    }
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.w("ObsidianViewModel", "loadLyricsForTrack failed: ${e.message}")
+            } finally {
+                isFetchingLyricsFlow.value = false
+            }
+        }
+    }
+
+    fun persistPlaybackContext(immediate: Boolean = false) {
+        persistPlaybackContextJob?.cancel()
+        if (immediate) {
+            val snapshot = playerManager.buildSessionSnapshot()
+            if (snapshot != null) {
+                scope.launch(Dispatchers.IO) {
+                    repository.savePlaybackSessionSnapshot(snapshot)
+                }
+                return
+            }
+            val cur = playerStateFlow.value.currentTrack ?: return
+            val posSec = currentPositionSecondsFlow.value
+            scope.launch(Dispatchers.IO) {
+                repository.saveLastPlaybackState(cur, posSec)
+            }
+            return
+        }
+        persistPlaybackContextJob = scope.launch(Dispatchers.IO) {
+            delay(600L)
+            val snapshot = playerManager.buildSessionSnapshot()
+            if (snapshot != null) {
+                repository.savePlaybackSessionSnapshot(snapshot)
+                return@launch
+            }
+            val cur = playerStateFlow.value.currentTrack ?: return@launch
+            repository.saveLastPlaybackState(cur, currentPositionSecondsFlow.value)
+        }
+    }
+}

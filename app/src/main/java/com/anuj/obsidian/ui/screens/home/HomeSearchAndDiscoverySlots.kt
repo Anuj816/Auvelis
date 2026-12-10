@@ -1,0 +1,442 @@
+package com.anuj.obsidian.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anuj.obsidian.data.model.SearchResultItem
+import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.pressSpring
+import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.ObsidianShapes
+import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+@Composable
+internal fun HomeOfflineBannerSlot(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette
+) {
+    val isOfflineMode by remember(viewModel) {
+        viewModel.settings.map { it.offlineMode }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.settings.value.offlineMode)
+    if (!isOfflineMode) return
+    Spacer(modifier = Modifier.height(10.dp))
+    Surface(
+        shape = ObsidianShapes.Dp12,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.40f)),
+        tonalElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CloudOff,
+                    contentDescription = "Offline Mode",
+                    tint = appColors.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column {
+                    Text(
+                        text = "Offline Mode Active",
+                        color = appColors.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Playing & searching local Room DB and device storage only",
+                        color = appColors.textSecondary,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+            Button(
+                onClick = { viewModel.setOfflineMode(false) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = appColors.primary,
+                    contentColor = appColors.onPrimary
+                ),
+                shape = ObsidianShapes.Dp8,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+            ) {
+                Text("Disable", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeAutocompleteSuggestionsSlot(
+    viewModel: ObsidianViewModel,
+    query: String,
+    appColors: AppThemePalette,
+    onSelectSuggestion: (String) -> Unit
+) {
+    val onlineSearchSuggestions by viewModel.onlineSearchSuggestions.collectAsStateWithLifecycle()
+    AnimatedVisibility(
+        visible = query.trim().length >= 2 && onlineSearchSuggestions.isNotEmpty(),
+        enter = fadeIn() + expandVertically(animationSpec = MotionSpec.SpringExpandIntSize),
+        exit = fadeOut() + shrinkVertically(animationSpec = MotionSpec.SpringExpandIntSize)
+    ) {
+        Column {
+            Spacer(modifier = Modifier.height(6.dp))
+            val suggestionKeys = remember(onlineSearchSuggestions) {
+                buildUniqueHomeLazyKeys(onlineSearchSuggestions) { "sug_$it" }
+            }
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                itemsIndexed(
+                    items = onlineSearchSuggestions,
+                    key = { index, _ -> suggestionKeys.getOrElse(index) { "sug_fallback_$index" } },
+                    contentType = { _, _ -> "online_search_suggestion" }
+                ) { _, suggestion ->
+                    Surface(
+                        shape = HomeGlassShape14,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = obsidianOutlineBorder(),
+                        modifier = Modifier
+                            .pressSpring(scaleDown = 0.94f, shape = HomeGlassShape14)
+                            .clickable { onSelectSuggestion(suggestion) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = null,
+                                tint = appColors.primary,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = suggestion,
+                                color = appColors.textPrimary,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeSearchScopeChipsSlot(
+    viewModel: ObsidianViewModel,
+    visible: Boolean,
+    searchResults: List<SearchResultItem>,
+    selectedSearchScope: HomeSearchScope,
+    onSelectScope: (HomeSearchScope) -> Unit,
+    appColors: AppThemePalette
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn() + expandVertically(animationSpec = MotionSpec.SpringExpandIntSize),
+        exit = fadeOut() + shrinkVertically(animationSpec = MotionSpec.SpringExpandIntSize)
+    ) {
+        val downloadedTracksCount by remember(viewModel) {
+            viewModel.tracks.map { it.size }.distinctUntilChanged()
+        }.collectAsStateWithLifecycle(initialValue = viewModel.tracks.value.size)
+        val distinctAlbumCount = remember(searchResults) {
+            if (searchResults.isEmpty()) 0 else searchResults.distinctBy { it.album }.size
+        }
+        val distinctArtistCount = remember(searchResults) {
+            if (searchResults.isEmpty()) 0 else searchResults.distinctBy { it.artist }.size
+        }
+        Column {
+            Spacer(modifier = Modifier.height(6.dp))
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(
+                    items = HomeSearchScope.entries,
+                    key = { it.name },
+                    contentType = { "home_search_scope" }
+                ) { scope ->
+                    val isSelected = selectedSearchScope == scope
+                    val countSuffix = when (scope) {
+                        HomeSearchScope.ALL -> if (searchResults.isNotEmpty()) " (${searchResults.size})" else ""
+                        HomeSearchScope.TRACKS -> if (searchResults.isNotEmpty()) " (${searchResults.size})" else ""
+                        HomeSearchScope.ALBUM -> if (distinctAlbumCount > 0) " ($distinctAlbumCount)" else ""
+                        HomeSearchScope.ARTIST -> if (distinctArtistCount > 0) " ($distinctArtistCount)" else ""
+                        HomeSearchScope.DOWNLOADED -> if (downloadedTracksCount > 0) " ($downloadedTracksCount)" else ""
+                    }
+                    val icon = when (scope) {
+                        HomeSearchScope.ALL -> Icons.Default.Search
+                        HomeSearchScope.TRACKS -> Icons.Default.MusicNote
+                        HomeSearchScope.ALBUM -> Icons.Default.Album
+                        HomeSearchScope.ARTIST -> Icons.Default.Person
+                        HomeSearchScope.DOWNLOADED -> Icons.Default.Download
+                    }
+                    Surface(
+                        onClick = { onSelectScope(scope) },
+                        shape = ObsidianShapes.Dp20,
+                        color = if (isSelected) appColors.primary else Color.White.copy(alpha = 0.08f),
+                        border = BorderStroke(
+                            width = 0.75.dp,
+                            color = if (isSelected) appColors.primaryLight.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isSelected) appColors.onPrimary else appColors.primaryLight,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "${scope.label}$countSuffix",
+                                color = if (isSelected) appColors.onPrimary else appColors.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeRecentSearchesSlot(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette
+) {
+    val searchHistory by viewModel.searchHistory.collectAsStateWithLifecycle()
+    if (searchHistory.isEmpty()) return
+    val historyKeys = remember(searchHistory) {
+        buildUniqueHomeLazyKeys(searchHistory) { "hist_${it.query}" }
+    }
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.History,
+                    contentDescription = null,
+                    tint = appColors.textMuted,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "RECENT SEARCHES",
+                    color = appColors.textMuted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+            }
+            Text(
+                text = "Clear All",
+                color = appColors.textSecondary,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .clickable { viewModel.clearSearchHistory() }
+                    .padding(4.dp)
+            )
+        }
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            itemsIndexed(
+                items = searchHistory,
+                key = { index, _ -> historyKeys.getOrElse(index) { "hist_fallback_$index" } },
+                contentType = { _, _ -> "recent_search_chip" }
+            ) { _, historyItem ->
+                Surface(
+                    shape = HomeGlassShape16,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = obsidianOutlineBorder(),
+                    modifier = Modifier
+                        .pressSpring(scaleDown = 0.94f, shape = HomeGlassShape16)
+                        .clickable {
+                            viewModel.onQueryChange(historyItem.query)
+                            viewModel.executeSearch()
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = historyItem.query,
+                            color = appColors.textPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Remove",
+                            tint = appColors.textMuted,
+                            modifier = Modifier
+                                .size(14.dp)
+                                .clickable { viewModel.removeSearchHistory(historyItem.query) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HomeDiscoveryCarouselSlot(
+    itemsFlow: StateFlow<List<SearchResultItem>>,
+    title: String,
+    subtitle: String,
+    badgeText: String,
+    isRefreshingHome: Boolean,
+    appColors: AppThemePalette,
+    onPlayItem: (SearchResultItem) -> Unit,
+    onDownloadItem: (SearchResultItem) -> Unit
+) {
+    val items by itemsFlow.collectAsStateWithLifecycle()
+    CategoryArtworkCarousel(
+        title = title,
+        subtitle = subtitle,
+        badgeText = badgeText,
+        items = items,
+        isLoading = isRefreshingHome && items.isEmpty(),
+        appColors = appColors,
+        onPlayItem = onPlayItem,
+        onDownloadItem = onDownloadItem
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun HomePopularSearchQueriesSlot(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette
+) {
+    val onlineSearchSuggestions by viewModel.onlineSearchSuggestions.collectAsStateWithLifecycle()
+    Column(modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+        Text(
+            text = "POPULAR SEARCH QUERIES",
+            color = appColors.textMuted,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            onlineSearchSuggestions.forEach { suggestion ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = obsidianOutlineBorder(),
+                    shape = HomeGlassShape14,
+                    modifier = Modifier
+                        .pressSpring(scaleDown = 0.94f, shape = HomeGlassShape14)
+                        .clickable {
+                            viewModel.onQueryChange(suggestion)
+                            viewModel.executeSearch()
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = null,
+                            tint = appColors.primary,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = suggestion,
+                            color = appColors.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
