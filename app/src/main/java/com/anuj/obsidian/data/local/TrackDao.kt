@@ -22,36 +22,50 @@ interface TrackDao {
     @Query("SELECT * FROM downloaded_tracks ORDER BY dateAddedTimestamp DESC LIMIT :limit OFFSET :offset")
     suspend fun getTracksPaged(limit: Int, offset: Int): List<DownloadedTrack>
 
+    @Query("SELECT * FROM downloaded_tracks ORDER BY dateAddedTimestamp DESC, id DESC LIMIT :limit")
+    suspend fun getFirstTrackPage(limit: Int): List<DownloadedTrack>
+
+    @Query(
+        """
+        SELECT * FROM downloaded_tracks
+        WHERE dateAddedTimestamp < :lastDateAdded
+           OR (dateAddedTimestamp = :lastDateAdded AND id < :lastId)
+        ORDER BY dateAddedTimestamp DESC, id DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getTracksAfterCursor(lastDateAdded: Long, lastId: Long, limit: Int): List<DownloadedTrack>
+
     /**
-     * Streams library tracks in bounded pages to avoid loading large libraries into a single contiguous list.
+     * Streams library tracks in bounded pages using O(N) keyset cursor pagination
+     * to avoid O(N^2) SQLite OFFSET scans and prevent skipped/duplicated rows during concurrent mutations.
      */
     suspend fun forEachTrackPage(pageSize: Int = 500, action: suspend (List<DownloadedTrack>) -> Unit) {
         val safePageSize = pageSize.coerceIn(50, 2000)
-        var offset = 0
-        while (true) {
-            val page = getTracksPaged(safePageSize, offset)
-            if (page.isEmpty()) break
+        var page = getFirstTrackPage(safePageSize)
+        while (page.isNotEmpty()) {
             action(page)
             if (page.size < safePageSize) break
-            offset += page.size
+            val last = page[page.lastIndex]
+            page = getTracksAfterCursor(last.dateAddedTimestamp, last.id, safePageSize)
         }
     }
 
     /**
-     * Streams library tracks in bounded pages until [action] returns false or all pages finish.
+     * Streams library tracks in bounded pages using O(N) keyset cursor pagination
+     * until [action] returns false or all pages finish.
      */
     suspend fun forEachTrackPageWhile(
         pageSize: Int = 500,
         action: suspend (List<DownloadedTrack>) -> Boolean
     ) {
         val safePageSize = pageSize.coerceIn(50, 2000)
-        var offset = 0
-        while (true) {
-            val page = getTracksPaged(safePageSize, offset)
-            if (page.isEmpty()) break
+        var page = getFirstTrackPage(safePageSize)
+        while (page.isNotEmpty()) {
             val shouldContinue = action(page)
             if (!shouldContinue || page.size < safePageSize) break
-            offset += page.size
+            val last = page[page.lastIndex]
+            page = getTracksAfterCursor(last.dateAddedTimestamp, last.id, safePageSize)
         }
     }
 

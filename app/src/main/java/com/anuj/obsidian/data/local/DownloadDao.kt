@@ -24,6 +24,27 @@ interface DownloadDao {
     @Update
     suspend fun updateTask(task: DownloadTask)
 
+    @Query(
+        """
+        UPDATE download_tasks
+        SET status = 'DOWNLOADING_STREAM',
+            progress = CASE WHEN :progress > progress THEN :progress ELSE progress END,
+            speedKbps = :speedKbps,
+            downloadedBytes = CASE WHEN :downloadedBytes > downloadedBytes THEN :downloadedBytes ELSE downloadedBytes END,
+            totalBytes = CASE WHEN :totalBytes > totalBytes THEN :totalBytes ELSE totalBytes END
+        WHERE taskId = :taskId
+          AND status IN ('QUEUED', 'FETCHING_METADATA', 'CONNECTING_PROVIDER', 'DOWNLOADING_STREAM')
+          AND (status != 'DOWNLOADING_STREAM' OR downloadedBytes <= :downloadedBytes)
+        """
+    )
+    suspend fun updateDownloadProgressIfActive(
+        taskId: Long,
+        progress: Float,
+        speedKbps: Float,
+        downloadedBytes: Long,
+        totalBytes: Long
+    ): Int
+
     @Delete
     suspend fun deleteTask(task: DownloadTask)
 

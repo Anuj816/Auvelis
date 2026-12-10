@@ -17,11 +17,17 @@ interface SmartPlaylistDao {
     @Query("SELECT * FROM smart_playlists ORDER BY updatedAt DESC")
     suspend fun getAllSmartPlaylistsDirect(): List<SmartPlaylistEntity>
 
+    @Query("SELECT COUNT(*) FROM smart_playlists")
+    suspend fun countSmartPlaylists(): Int
+
     @Query("SELECT * FROM smart_playlists WHERE id = :id LIMIT 1")
     suspend fun getSmartPlaylistById(id: Long): SmartPlaylistEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSmartPlaylist(entity: SmartPlaylistEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSmartPlaylists(entities: List<SmartPlaylistEntity>)
 
     @Update
     suspend fun updateSmartPlaylist(entity: SmartPlaylistEntity)

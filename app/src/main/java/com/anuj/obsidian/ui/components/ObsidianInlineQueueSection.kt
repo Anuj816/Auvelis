@@ -143,6 +143,7 @@ fun ObsidianInlineQueueView(
     onCommitUpcomingOrder: ((List<QueueEntry>) -> Unit)? = null,
     onRemoveQueueTrack: (Int) -> Unit = {},
     onRemoveQueueEntries: ((Set<String>) -> Unit)? = null,
+    onPromoteUpcomingToPlayNext: ((DownloadedTrack) -> Unit)? = null,
     onShareTracks: ((List<DownloadedTrack>) -> Unit)? = null,
     onClearAll: () -> Unit = {},
     onAddSongsClick: (() -> Unit)? = null,
@@ -303,9 +304,119 @@ fun ObsidianInlineQueueView(
     val latestLocalUpcoming by androidx.compose.runtime.rememberUpdatedState(localUpcoming)
     val latestOnPlayQueueIndex by androidx.compose.runtime.rememberUpdatedState(onPlayQueueIndex)
     val latestOnRemoveQueueTrack by androidx.compose.runtime.rememberUpdatedState(onRemoveQueueTrack)
+    val latestOnRemoveQueueEntries by androidx.compose.runtime.rememberUpdatedState(onRemoveQueueEntries)
+    val latestOnMoveQueueTrack by androidx.compose.runtime.rememberUpdatedState(onMoveQueueTrack)
+    val latestOnReorderUpcomingTrack by androidx.compose.runtime.rememberUpdatedState(onReorderUpcomingTrack)
     val latestOnCommitQueueOrder by androidx.compose.runtime.rememberUpdatedState(onCommitQueueOrder)
     val latestOnCommitUpcomingOrder by androidx.compose.runtime.rememberUpdatedState(onCommitUpcomingOrder)
+    val latestOnPromoteUpcomingToPlayNext by androidx.compose.runtime.rememberUpdatedState(onPromoteUpcomingToPlayNext)
+    val latestOnToggleFavorite by androidx.compose.runtime.rememberUpdatedState(onToggleFavorite)
+    val latestOnOpenTagInspector by androidx.compose.runtime.rememberUpdatedState(onOpenTagInspector)
+    val latestOnShareTracks by androidx.compose.runtime.rememberUpdatedState(onShareTracks)
     val latestIsQueueLocked by androidx.compose.runtime.rememberUpdatedState(isQueueLocked)
+
+    val reorderQueueEntryToIndex = remember {
+        { entryId: String, targetIndexProvider: (currentIndex: Int, size: Int) -> Int ->
+            if (!latestIsQueueLocked) {
+                val cur = latestLocalQueue
+                val fromIdx = cur.indexOfFirst { it.entryId == entryId }
+                if (fromIdx in cur.indices) {
+                    val toIdx = targetIndexProvider(fromIdx, cur.size).coerceIn(0, cur.lastIndex)
+                    if (fromIdx != toIdx) {
+                        val mut = cur.toMutableList()
+                        val moved = mut.removeAt(fromIdx)
+                        mut.add(toIdx, moved)
+                        localQueue = mut
+                        val commit = latestOnCommitQueueOrder
+                        if (commit != null) {
+                            awaitingQueueSync = true
+                            commit(mut)
+                        } else {
+                            latestOnMoveQueueTrack(fromIdx, toIdx)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val reorderUpcomingEntryToIndex = remember {
+        { entryId: String, targetIndexProvider: (currentIndex: Int, size: Int) -> Int ->
+            if (!latestIsQueueLocked) {
+                val cur = latestLocalUpcoming
+                val fromIdx = cur.indexOfFirst { it.entryId == entryId }
+                if (fromIdx in cur.indices) {
+                    val toIdx = targetIndexProvider(fromIdx, cur.size).coerceIn(0, cur.lastIndex)
+                    if (fromIdx != toIdx) {
+                        val mut = cur.toMutableList()
+                        val moved = mut.removeAt(fromIdx)
+                        mut.add(toIdx, moved)
+                        localUpcoming = mut
+                        val commit = latestOnCommitUpcomingOrder
+                        if (commit != null) {
+                            awaitingUpcomingSync = true
+                            commit(mut)
+                        } else {
+                            latestOnReorderUpcomingTrack(fromIdx, toIdx)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val removeUpcomingEntryById = remember {
+        { entryId: String ->
+            if (!latestIsQueueLocked) {
+                val batchRemove = latestOnRemoveQueueEntries
+                if (batchRemove != null) {
+                    batchRemove(setOf(entryId))
+                } else {
+                    val filtered = latestLocalUpcoming.filterNot { it.entryId == entryId }
+                    localUpcoming = filtered
+                    latestOnCommitUpcomingOrder?.let { commit ->
+                        awaitingUpcomingSync = true
+                        commit(filtered)
+                    }
+                }
+            }
+        }
+    }
+
+    val promoteUpcomingEntryToPlayNext = remember {
+        { entry: QueueEntry ->
+            if (!latestIsQueueLocked) {
+                val directPromote = latestOnPromoteUpcomingToPlayNext
+                if (directPromote != null) {
+                    directPromote(entry.track)
+                } else {
+                    val updatedUpcoming = latestLocalUpcoming.filterNot { it.entryId == entry.entryId }
+                    val updatedQueue = listOf(entry) + latestLocalQueue.filterNot { it.entryId == entry.entryId }
+                    localUpcoming = updatedUpcoming
+                    localQueue = updatedQueue
+                    latestOnCommitQueueOrder?.let { commitQ ->
+                        awaitingQueueSync = true
+                        commitQ(updatedQueue)
+                    }
+                    latestOnCommitUpcomingOrder?.let { commitU ->
+                        awaitingUpcomingSync = true
+                        commitU(updatedUpcoming)
+                    }
+                }
+            }
+        }
+    }
+
+    val shareSingleQueueTrack = remember(context) {
+        { track: DownloadedTrack ->
+            val shareCb = latestOnShareTracks
+            if (shareCb != null) {
+                shareCb(listOf(track))
+            } else {
+                TrackShareHelper.shareTrack(context, track)
+            }
+        }
+    }
     val onQueueDragStarted = remember(haptic) {
         {
             if (!latestIsQueueLocked) {
@@ -656,8 +767,14 @@ fun ObsidianInlineQueueView(
                             isDragging = false,
                             accentColor = accentColor,
                             onClick = rowClick,
-                            onRemove = rowRemove,
+                            onRemove = if (isQueueLocked) null else rowRemove,
                             onLongClick = rowLongClick,
+                            onMoveToTop = if (!isQueueLocked && originalIndex > 0) {
+                                { reorderQueueEntryToIndex(entryId) { _, _ -> 0 } }
+                            } else null,
+                            onToggleFavorite = { latestOnToggleFavorite(track) },
+                            onEditTags = { latestOnOpenTagInspector(track) },
+                            onShare = { shareSingleQueueTrack(track) },
                             inSelectionMode = isSelectionMode,
                             isSelected = isSelected,
                             dragHandleModifier = Modifier,
@@ -738,6 +855,7 @@ fun ObsidianInlineQueueView(
                             } else {
                                 null
                             }
+                            val currentQueuePos = localQueue.indexOfFirst { it.entryId == entryId }
                             ObsidianQueueSongRow(
                                 track = track,
                                 isCurrent = isCurrent,
@@ -747,6 +865,18 @@ fun ObsidianInlineQueueView(
                                 onClick = rowClick,
                                 onRemove = if (isQueueLocked) null else rowRemove,
                                 onLongClick = rowLongClick,
+                                onMoveToTop = if (!isQueueLocked && currentQueuePos > 0) {
+                                    { reorderQueueEntryToIndex(entryId) { _, _ -> 0 } }
+                                } else null,
+                                onMoveUp = if (!isQueueLocked && currentQueuePos > 0) {
+                                    { reorderQueueEntryToIndex(entryId) { idx, _ -> idx - 1 } }
+                                } else null,
+                                onMoveDown = if (!isQueueLocked && currentQueuePos >= 0 && currentQueuePos < localQueue.lastIndex) {
+                                    { reorderQueueEntryToIndex(entryId) { idx, _ -> idx + 1 } }
+                                } else null,
+                                onToggleFavorite = { latestOnToggleFavorite(track) },
+                                onEditTags = { latestOnOpenTagInspector(track) },
+                                onShare = { shareSingleQueueTrack(track) },
                                 inSelectionMode = isSelectionMode,
                                 isSelected = isSelected,
                                 dragHandleModifier = if (canDragReorder) {
@@ -827,8 +957,12 @@ fun ObsidianInlineQueueView(
                             isDragging = false,
                             accentColor = accentColor,
                             onClick = rowClick,
-                            onRemove = null,
+                            onRemove = if (isQueueLocked) null else { { removeUpcomingEntryById(entryId) } },
                             onLongClick = rowLongClick,
+                            onMoveToPlayNext = if (isQueueLocked) null else { { promoteUpcomingEntryToPlayNext(indexed.entry) } },
+                            onToggleFavorite = { latestOnToggleFavorite(track) },
+                            onEditTags = { latestOnOpenTagInspector(track) },
+                            onShare = { shareSingleQueueTrack(track) },
                             inSelectionMode = isSelectionMode,
                             isSelected = isSelected,
                             dragHandleModifier = Modifier,
@@ -895,6 +1029,7 @@ fun ObsidianInlineQueueView(
                             } else {
                                 null
                             }
+                            val currentUpcomingPos = localUpcoming.indexOfFirst { it.entryId == entryId }
                             ObsidianQueueSongRow(
                                 track = track,
                                 isCurrent = isCurrent,
@@ -902,8 +1037,18 @@ fun ObsidianInlineQueueView(
                                 isDragging = isDragging,
                                 accentColor = accentColor,
                                 onClick = rowClick,
-                                onRemove = null,
+                                onRemove = if (isQueueLocked) null else { { removeUpcomingEntryById(entryId) } },
                                 onLongClick = rowLongClick,
+                                onMoveToPlayNext = if (isQueueLocked) null else { { promoteUpcomingEntryToPlayNext(entry) } },
+                                onMoveUp = if (!isQueueLocked && currentUpcomingPos > 0) {
+                                    { reorderUpcomingEntryToIndex(entryId) { idx, _ -> idx - 1 } }
+                                } else null,
+                                onMoveDown = if (!isQueueLocked && currentUpcomingPos >= 0 && currentUpcomingPos < localUpcoming.lastIndex) {
+                                    { reorderUpcomingEntryToIndex(entryId) { idx, _ -> idx + 1 } }
+                                } else null,
+                                onToggleFavorite = { latestOnToggleFavorite(track) },
+                                onEditTags = { latestOnOpenTagInspector(track) },
+                                onShare = { shareSingleQueueTrack(track) },
                                 inSelectionMode = isSelectionMode,
                                 isSelected = isSelected,
                                 dragHandleModifier = if (canDragReorder) {

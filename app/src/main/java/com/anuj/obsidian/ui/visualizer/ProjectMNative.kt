@@ -74,13 +74,6 @@ object ProjectMNative {
 
     init {
         try {
-            System.loadLibrary("c++_shared")
-            Log.d(TAG, "Loaded c++_shared successfully")
-        } catch (e: Throwable) {
-            Log.d(TAG, "c++_shared load notice: ${e.message}")
-        }
-
-        try {
             System.loadLibrary("obsidian_projectm")
             nativeLibraryLoaded = true
             Log.i(TAG, "Successfully loaded obsidian_projectm JNI library")

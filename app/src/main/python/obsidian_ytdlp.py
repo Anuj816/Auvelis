@@ -13,6 +13,7 @@ import glob
 import importlib
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -314,15 +315,15 @@ def _base_ydl_opts(logger: _SilentLogger) -> dict:
         "videopassword": None,
         "netrc": False,
         "nocheckcertificate": False,
-        "socket_timeout": 15,
-        "retries": 2,
-        "fragment_retries": 2,
+        "socket_timeout": 12,
+        "retries": 1,
+        "fragment_retries": 1,
         "geo_bypass": False,
         "cachedir": False,
         "extractor_args": {
             "youtube": {
-                # Unauthenticated public clients that yield reliable audio streams on mobile.
-                "player_client": ["android_vr", "android_sdkless", "tv", "web"],
+                # Unauthenticated public clients that yield reliable audio streams with low handshake latency.
+                "player_client": ["android_vr", "android_sdkless", "tv"],
             }
         },
     }
@@ -385,18 +386,69 @@ def _normalize_webpage_url(entry: dict) -> str:
     return ""
 
 
+_URL_QUERY_RE = re.compile(r"(https?://[^\s\"'<>?#]+)\?([^\s\"'<>#]+)", re.IGNORECASE)
+_BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._\-~+/]+=*", re.IGNORECASE)
+_SENSITIVE_KV_RE = re.compile(
+    r"\b(token|po_token|pot|sig|signature|lsig|key|auth|authorization|cookie|set-cookie|password|bearer)\s*([=:])\s*([^\s&;,\"']+)",
+    re.IGNORECASE,
+)
+
+
+def _sanitize_error_text(msg: str) -> str:
+    if not msg:
+        return ""
+    cleaned = _URL_QUERY_RE.sub(r"\1?[redacted]", str(msg).strip())
+    cleaned = _BEARER_RE.sub("Bearer [redacted]", cleaned)
+    cleaned = _SENSITIVE_KV_RE.sub(r"\1\2[redacted]", cleaned)
+    return " ".join(cleaned.split())[:320]
+
+
+_HTTP_STATUS_RE = re.compile(r"\b(?:http\s+error\s+|http\s+|status\s+)(\d{3})\b", re.IGNORECASE)
+
+
+def _extract_http_status(msg: str) -> int:
+    if not msg:
+        return 0
+    match = _HTTP_STATUS_RE.search(msg)
+    if match:
+        try:
+            code = int(match.group(1))
+            if 100 <= code <= 599:
+                return code
+        except Exception:
+            pass
+    lower = msg.lower()
+    if "403 forbidden" in lower:
+        return 403
+    if "404 not found" in lower:
+        return 404
+    if "410 gone" in lower:
+        return 410
+    if "429 too many" in lower:
+        return 429
+    return 0
+
+
 def _classify_error_code(msg: str) -> str:
     lower = (msg or "").replace("\u2019", "'").lower()
     if not lower:
         return "unknown"
     if "cancelled" in lower or "canceled" in lower:
         return "cancelled"
+    if "no space left" in lower or "enospc" in lower or "disk full" in lower or "edquot" in lower:
+        return "insufficient_storage"
     if "sign in to confirm you're not a bot" in lower or "sign in to confirm your age" in lower:
         return "auth_required" if "bot" in lower else "age_restricted"
     if "age-restricted" in lower or "age restricted" in lower:
         return "age_restricted"
-    if "po token" in lower or "potoken" in lower or "gvs po" in lower or ("http error 403" in lower and "youtube" in lower):
+    if "po token" in lower or "potoken" in lower or "gvs po" in lower:
         return "po_token_required"
+    if "http error 403" in lower or "403 forbidden" in lower or "http 403" in lower or "status 403" in lower:
+        return "http_403"
+    if "http error 404" in lower or "404 not found" in lower or "http 404" in lower or "status 404" in lower:
+        return "http_404"
+    if "http error 429" in lower or "429 too many" in lower or "too many requests" in lower or "status 429" in lower:
+        return "http_429"
     if "members-only" in lower or "join this channel" in lower or "requires payment" in lower or "sign in" in lower or "login required" in lower:
         return "auth_required"
     if "private video" in lower or "is private" in lower or "video unavailable" in lower or "this video has been removed" in lower or "not available" in lower:
@@ -409,7 +461,15 @@ def _classify_error_code(msg: str) -> str:
         return "live_unsupported"
     if "n challenge" in lower or "nsig" in lower or "signature" in lower or "js challenge" in lower:
         return "js_challenge_failed"
-    if "timed out" in lower or "connection" in lower or "network" in lower or "name resolution" in lower or "http error 429" in lower:
+    if "requested format is not available" in lower or "unsupported format" in lower or "no video formats" in lower:
+        return "unsupported_format"
+    if "invalid url" in lower or "unsupported url" in lower or "http error 410" in lower or "410 gone" in lower or "expired" in lower:
+        return "invalid_media_url"
+    if "name resolution" in lower or "getaddrinfo" in lower or "nodename nor servname" in lower or "failed to resolve" in lower:
+        return "dns_failure"
+    if "timed out" in lower or "timeout" in lower:
+        return "connection_timeout"
+    if "connection" in lower or "network" in lower:
         return "network_error"
     return "unknown"
 
@@ -611,6 +671,74 @@ def search_youtube(query: str, limit: int = 18, cancel_check=None) -> str:
         _CANCEL_TLS.cancel_check = None
 
 
+def fetch_playlist_tracks(url: str, limit: int = 30, cancel_check=None) -> str:
+    """
+    Fetches lightweight track metadata from a public YouTube or YouTube Music playlist
+    (e.g., official YouTube Top Songs charts) using flat playlist extraction in a single
+    request without probing individual media streams.
+    """
+    clean_url = (url or "").strip()
+    if not clean_url:
+        return json.dumps({"ok": True, "tracks": []})
+    if _is_cancelled(cancel_check):
+        return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Playlist fetch cancelled", "tracks": []})
+
+    _ensure_certifi_bundle()
+    logger = _SilentLogger()
+    bounded_limit = max(1, min(int(limit), 50))
+
+    _CANCEL_TLS.cancel_check = cancel_check
+    try:
+        from yt_dlp import YoutubeDL
+        opts = _base_ydl_opts(logger)
+        opts.update({
+            "extract_flat": "in_playlist",
+            "skip_download": True,
+            "ignoreerrors": True,
+            "noplaylist": False,
+            "playlistend": bounded_limit,
+        })
+        with YoutubeDL(opts) as ydl:
+            _install_cancellation_guard(ydl, cancel_check)
+            if _is_cancelled(cancel_check):
+                return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Playlist fetch cancelled", "tracks": []})
+            result = ydl.extract_info(clean_url, download=False)
+            entries = (result or {}).get("entries") or []
+            tracks: list[dict] = []
+            for entry in entries:
+                if _is_cancelled(cancel_check):
+                    return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Playlist fetch cancelled", "tracks": []})
+                if not isinstance(entry, dict):
+                    continue
+                if entry.get("_type") in ("playlist", "multi_video"):
+                    continue
+                if entry.get("live_status") in ("is_live", "is_upcoming") or entry.get("is_live"):
+                    continue
+                vid = str(entry.get("id") or "").strip()
+                title = str(entry.get("title") or "").strip()
+                if not vid or not title or title.lower() in ("[deleted video]", "[private video]"):
+                    continue
+                tracks.append(_serialize_track_info(entry, "hi_res_96", include_formats=False))
+                if len(tracks) >= bounded_limit:
+                    break
+            return json.dumps({"ok": True, "tracks": tracks})
+    except _CancelledError:
+        return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Playlist fetch cancelled", "tracks": []})
+    except Exception as exc:
+        if _is_cancelled(cancel_check):
+            return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Playlist fetch cancelled", "tracks": []})
+        msg = _sanitize_error_message(" | ".join(logger.errors) or str(exc) or "YouTube chart fetch failed")
+        return json.dumps({
+            "ok": False,
+            "error_code": _classify_error_code(msg),
+            "error_message": msg,
+            "http_status": _extract_http_status(msg),
+            "tracks": [],
+        })
+    finally:
+        _CANCEL_TLS.cancel_check = None
+
+
 def extract_info(url: str, audio_quality_id: str = "hi_res_96", cancel_check=None) -> str:
     clean_url = (url or "").strip()
     if not clean_url:
@@ -649,7 +777,9 @@ def extract_info(url: str, audio_quality_id: str = "hi_res_96", cancel_check=Non
             return json.dumps({
                 "ok": False,
                 "error_code": _classify_error_code(err_text),
-                "error_message": err_text,
+                "error_message": _sanitize_error_text(err_text),
+                "failure_stage": "metadata",
+                "http_status": _extract_http_status(err_text),
                 "tracks": [],
             })
 
@@ -674,7 +804,9 @@ def extract_info(url: str, audio_quality_id: str = "hi_res_96", cancel_check=Non
             return json.dumps({
                 "ok": False,
                 "error_code": _classify_error_code(err_text),
-                "error_message": err_text,
+                "error_message": _sanitize_error_text(err_text),
+                "failure_stage": "metadata",
+                "http_status": _extract_http_status(err_text),
                 "tracks": [],
             })
 
@@ -683,6 +815,8 @@ def extract_info(url: str, audio_quality_id: str = "hi_res_96", cancel_check=Non
                 "ok": False,
                 "error_code": "live_unsupported",
                 "error_message": "Live streams are not supported for full-length extraction",
+                "failure_stage": "metadata",
+                "http_status": 0,
                 "tracks": [],
             })
 
@@ -692,7 +826,9 @@ def extract_info(url: str, audio_quality_id: str = "hi_res_96", cancel_check=Non
             return json.dumps({
                 "ok": False,
                 "error_code": _classify_error_code(err_text),
-                "error_message": err_text,
+                "error_message": _sanitize_error_text(err_text),
+                "failure_stage": "metadata",
+                "http_status": _extract_http_status(err_text),
                 "tracks": [],
             })
 
@@ -702,15 +838,17 @@ def extract_info(url: str, audio_quality_id: str = "hi_res_96", cancel_check=Non
             "tracks": [track],
         })
     except _CancelledDownloadError:
-        return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Extraction cancelled", "tracks": []})
+        return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Extraction cancelled", "failure_stage": "metadata", "http_status": 0, "tracks": []})
     except Exception as exc:
         if _is_cancelled(cancel_check):
-            return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Extraction cancelled", "tracks": []})
+            return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Extraction cancelled", "failure_stage": "metadata", "http_status": 0, "tracks": []})
         err_text = " | ".join(logger.errors) or str(exc)
         return json.dumps({
             "ok": False,
             "error_code": _classify_error_code(err_text),
-            "error_message": err_text,
+            "error_message": _sanitize_error_text(err_text),
+            "failure_stage": "metadata",
+            "http_status": _extract_http_status(err_text),
             "tracks": [],
         })
     finally:
@@ -791,77 +929,186 @@ def download_audio(
         if _is_cancelled(cancel_check):
             raise _CancelledDownloadError("Download cancelled by user")
 
-    _CANCEL_TLS.cancel_check = cancel_check
-    try:
-        from yt_dlp import YoutubeDL
-        opts = _base_ydl_opts(logger)
-        opts.update({
-            "format": _build_format_selector(audio_quality_id, preferred_ext),
-            "outtmpl": os.path.join(output_dir, f"{file_stem}.%(ext)s"),
-            "noplaylist": True,
-            "overwrites": True,
-            "nopart": False,
-            "continuedl": True,
-            "buffersize": 65536,
-            "http_chunk_size": 10 * 1024 * 1024,
-            "concurrent_fragment_downloads": 3,
-            "progress_hooks": [_progress_hook],
-            "postprocessor_hooks": [_postprocessor_hook],
-        })
-
-        with YoutubeDL(opts) as ydl:
-            _install_cancellation_guard(ydl, cancel_check)
+    def _sleep_cancellable(seconds: float) -> None:
+        end_ts = time.monotonic() + seconds
+        while time.monotonic() < end_ts:
             if _is_cancelled(cancel_check):
                 raise _CancelledDownloadError("Download cancelled by user")
-            info = ydl.extract_info(clean_url, download=True)
+            time.sleep(min(0.05, max(0.0, end_ts - time.monotonic())))
 
-        if _is_cancelled(cancel_check):
-            raise _CancelledDownloadError("Download cancelled by user")
+    # Bounded credential-free YouTube client + format fallback profiles for transient/client-specific HTTP 403/404 recovery.
+    # Profile 0 starts with the lowest-latency public mobile clients; alternate profiles only run on recoverable media errors.
+    primary_format = _build_format_selector(audio_quality_id, preferred_ext)
+    alt_format = "bestaudio[acodec*=opus]/bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio/best"
+    recovery_profiles = [
+        (["android_vr", "android_sdkless"], primary_format),
+        (["tv", "web"], alt_format),
+        (["web_safari", "mweb"], "bestaudio/best"),
+    ]
 
-        resolved_path = ""
-        if isinstance(info, dict):
-            requested = info.get("requested_downloads") or []
-            if isinstance(requested, list) and requested:
-                candidate = requested[0].get("filepath") or requested[0].get("_filename") or ""
-                if isinstance(candidate, str) and os.path.isfile(candidate):
-                    resolved_path = candidate
-            if not resolved_path:
-                direct_fn = info.get("_filename") or ""
-                if isinstance(direct_fn, str) and os.path.isfile(direct_fn):
-                    resolved_path = direct_fn
+    def _collect_selected_urls(extracted_dict: dict | None) -> list[str]:
+        if not isinstance(extracted_dict, dict):
+            return []
+        urls: list[str] = []
+        direct = str(extracted_dict.get("url") or "").strip()
+        if direct:
+            urls.append(direct)
+        req_fmts = extracted_dict.get("requested_formats")
+        if isinstance(req_fmts, list):
+            for f in req_fmts:
+                if isinstance(f, dict):
+                    fu = str(f.get("url") or "").strip()
+                    if fu and fu not in urls:
+                        urls.append(fu)
+        return urls
 
-        if not resolved_path:
-            matches = [
-                p for p in glob.glob(os.path.join(output_dir, f"{file_stem}.*"))
-                if os.path.isfile(p) and not p.endswith(".part") and not p.endswith(".ytdl")
-            ]
-            if matches:
-                resolved_path = matches[0]
+    _CANCEL_TLS.cancel_check = cancel_check
+    last_err_code = "unknown"
+    last_err_text = ""
+    last_failure_stage = "metadata"
+    last_http_status = 0
+    failed_media_urls: set[str] = set()
+    http_404_download_retries = 0
+    try:
+        from yt_dlp import YoutubeDL
 
-        if not resolved_path or not os.path.isfile(resolved_path) or os.path.getsize(resolved_path) < 4096:
-            _cleanup_stem_artifacts(output_dir, file_stem)
-            err_text = " | ".join(logger.errors) or "Downloaded audio file missing or empty"
-            return json.dumps({
-                "ok": False,
-                "error_code": _classify_error_code(err_text),
-                "error_message": err_text,
+        for profile_idx, (clients, format_selector) in enumerate(recovery_profiles):
+            if _is_cancelled(cancel_check):
+                raise _CancelledDownloadError("Download cancelled by user")
+            if profile_idx > 0:
+                _cleanup_stem_artifacts(output_dir, file_stem)
+                # Bounded exponential backoff between fresh client-profile re-extractions (300ms, 600ms)
+                _sleep_cancellable(0.30 * (2 ** (profile_idx - 1)))
+
+            attempt_logger = _SilentLogger()
+            opts = _base_ydl_opts(attempt_logger)
+            opts["extractor_args"] = {"youtube": {"player_client": list(clients)}}
+            opts.update({
+                "format": format_selector,
+                "outtmpl": os.path.join(output_dir, f"{file_stem}.%(ext)s"),
+                "noplaylist": True,
+                "overwrites": True,
+                "nopart": False,
+                "continuedl": True,
+                "buffersize": 65536,
+                "http_chunk_size": 10 * 1024 * 1024,
+                "concurrent_fragment_downloads": 3,
+                "retries": 1,
+                "fragment_retries": 1,
+                "progress_hooks": [_progress_hook],
+                "postprocessor_hooks": [_postprocessor_hook],
             })
 
-        track_meta = _serialize_track_info(info if isinstance(info, dict) else {}, audio_quality_id, include_formats=False)
-        ext = os.path.splitext(resolved_path)[1].lstrip(".").lower()
+            info = None
+            attempt_exc_text = ""
+            attempt_stage = "metadata"
+            try:
+                with YoutubeDL(opts) as ydl:
+                    _install_cancellation_guard(ydl, cancel_check)
+                    if _is_cancelled(cancel_check):
+                        raise _CancelledDownloadError("Download cancelled by user")
+                    # Single extraction reused directly by process_ie_result(download=True) — no duplicate metadata fetch.
+                    extracted = ydl.extract_info(clean_url, download=False)
+                    selected_urls = _collect_selected_urls(extracted if isinstance(extracted, dict) else None)
+                    if selected_urls and all(u in failed_media_urls for u in selected_urls):
+                        attempt_stage = "download"
+                        last_failure_stage = "download"
+                        last_err_text = "Fresh extraction returned an already-failed media URL; trying alternate profile."
+                        continue
+                    attempt_stage = "download"
+                    try:
+                        info = ydl.process_ie_result(extracted, download=True) if isinstance(extracted, dict) else ydl.extract_info(clean_url, download=True)
+                    except Exception as dl_exc:
+                        for su in selected_urls:
+                            failed_media_urls.add(su)
+                        raise dl_exc
+            except _CancelledDownloadError:
+                raise
+            except Exception as exc:
+                if _is_cancelled(cancel_check):
+                    raise _CancelledDownloadError("Download cancelled by user")
+                attempt_exc_text = " | ".join(attempt_logger.errors) or str(exc)
+
+            if _is_cancelled(cancel_check):
+                raise _CancelledDownloadError("Download cancelled by user")
+
+            resolved_path = ""
+            if not attempt_exc_text and isinstance(info, dict):
+                requested = info.get("requested_downloads") or []
+                if isinstance(requested, list) and requested:
+                    candidate = requested[0].get("filepath") or requested[0].get("_filename") or ""
+                    if isinstance(candidate, str) and os.path.isfile(candidate):
+                        resolved_path = candidate
+                if not resolved_path:
+                    direct_fn = info.get("_filename") or ""
+                    if isinstance(direct_fn, str) and os.path.isfile(direct_fn):
+                        resolved_path = direct_fn
+
+            if not attempt_exc_text and not resolved_path:
+                matches = [
+                    p for p in glob.glob(os.path.join(output_dir, f"{file_stem}.*"))
+                    if os.path.isfile(p) and not p.endswith(".part") and not p.endswith(".ytdl")
+                ]
+                if matches:
+                    resolved_path = matches[0]
+
+            if resolved_path and os.path.isfile(resolved_path) and os.path.getsize(resolved_path) >= 4096:
+                track_meta = _serialize_track_info(info if isinstance(info, dict) else {}, audio_quality_id, include_formats=False)
+                ext = os.path.splitext(resolved_path)[1].lstrip(".").lower()
+                return json.dumps({
+                    "ok": True,
+                    "file_path": resolved_path,
+                    "ext": ext,
+                    "file_size_bytes": os.path.getsize(resolved_path),
+                    "video_id": track_meta.get("video_id", ""),
+                    "webpage_url": track_meta.get("webpage_url", clean_url),
+                    "title": track_meta.get("title", ""),
+                    "artist": track_meta.get("artist", ""),
+                    "duration_seconds": track_meta.get("duration_seconds", 0),
+                    "thumbnail_url": track_meta.get("thumbnail_url", ""),
+                    "abr_kbps": int(round(float((info or {}).get("abr") or (info or {}).get("tbr") or 0))),
+                    "codec": str((info or {}).get("acodec") or ""),
+                })
+
+            _cleanup_stem_artifacts(output_dir, file_stem)
+            raw_err = attempt_exc_text or " | ".join(attempt_logger.errors) or "Downloaded audio file missing or empty"
+            last_err_code = _classify_error_code(raw_err)
+            last_err_text = _sanitize_error_text(raw_err)
+            last_failure_stage = attempt_stage
+            last_http_status = _extract_http_status(raw_err)
+
+            # Canonical video unavailable / 404 during metadata extraction -> stop retrying this video immediately.
+            if attempt_stage == "metadata" and last_err_code in (
+                "http_404",
+                "private_unavailable",
+                "po_token_required",
+                "auth_required",
+                "age_restricted",
+                "geo_restricted",
+                "drm_protected",
+                "live_unsupported",
+                "cancelled",
+                "insufficient_storage",
+            ):
+                break
+
+            # On download-stage CDN 404, allow at most ONE fresh profile extraction before failing over to alternate candidates/providers.
+            if last_err_code == "http_404":
+                if attempt_stage != "download" or http_404_download_retries >= 1:
+                    break
+                http_404_download_retries += 1
+                continue
+
+            # Only continue to alternate YouTube client/format profiles on recoverable client/format/CDN errors.
+            if last_err_code not in ("http_403", "unsupported_format", "invalid_media_url", "js_challenge_failed"):
+                break
+
         return json.dumps({
-            "ok": True,
-            "file_path": resolved_path,
-            "ext": ext,
-            "file_size_bytes": os.path.getsize(resolved_path),
-            "video_id": track_meta.get("video_id", ""),
-            "webpage_url": track_meta.get("webpage_url", clean_url),
-            "title": track_meta.get("title", ""),
-            "artist": track_meta.get("artist", ""),
-            "duration_seconds": track_meta.get("duration_seconds", 0),
-            "thumbnail_url": track_meta.get("thumbnail_url", ""),
-            "abr_kbps": int(round(float((info or {}).get("abr") or (info or {}).get("tbr") or 0))),
-            "codec": str((info or {}).get("acodec") or ""),
+            "ok": False,
+            "error_code": last_err_code,
+            "error_message": last_err_text or "Unable to download audio stream",
+            "failure_stage": last_failure_stage,
+            "http_status": last_http_status,
         })
     except _CancelledDownloadError:
         _cleanup_stem_artifacts(output_dir, file_stem)
@@ -869,6 +1116,8 @@ def download_audio(
             "ok": False,
             "error_code": "cancelled",
             "error_message": "Download cancelled by user",
+            "failure_stage": last_failure_stage,
+            "http_status": 0,
         })
     except Exception as exc:
         _cleanup_stem_artifacts(output_dir, file_stem)
@@ -877,12 +1126,17 @@ def download_audio(
                 "ok": False,
                 "error_code": "cancelled",
                 "error_message": "Download cancelled by user",
+                "failure_stage": last_failure_stage,
+                "http_status": 0,
             })
-        err_text = " | ".join(logger.errors) or str(exc)
+        raw_err = " | ".join(logger.errors) or str(exc)
+        err_text = _sanitize_error_text(raw_err)
         return json.dumps({
             "ok": False,
-            "error_code": _classify_error_code(err_text),
+            "error_code": _classify_error_code(raw_err),
             "error_message": err_text,
+            "failure_stage": last_failure_stage,
+            "http_status": _extract_http_status(raw_err),
         })
     finally:
         _CANCEL_TLS.cancel_check = None

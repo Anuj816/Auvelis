@@ -277,7 +277,7 @@ object AudioCutterEngine {
                 if (tempFile.exists() && tempFile.length() > 1024L) return tempFile
                 context.contentResolver.openInputStream(Uri.parse(rawPath))?.use { input ->
                     FileOutputStream(tempFile).use { output ->
-                        input.copyTo(output)
+                        input.copyTo(output, bufferSize = 64 * 1024)
                     }
                 }
                 if (tempFile.exists() && tempFile.length() > 1024L) return tempFile
@@ -940,7 +940,7 @@ object AudioCutterEngine {
                     ?: return Uri.fromFile(sourceWavFile)
                 resolver.openOutputStream(insertedUri)?.use { out ->
                     FileInputStream(sourceWavFile).use { input ->
-                        input.copyTo(out)
+                        input.copyTo(out, bufferSize = 64 * 1024)
                     }
                 }
                 val finishValues = ContentValues().apply {

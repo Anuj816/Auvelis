@@ -17,6 +17,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -1051,8 +1053,9 @@ object YtDlpUpdater {
                 var bytesSincePolicyCheck = 0L
                 destFile.parentFile?.mkdirs()
                 body.byteStream().use { input ->
-                    FileOutputStream(destFile).use { output ->
+                    BufferedOutputStream(FileOutputStream(destFile), 64 * 1024).use { output ->
                         val buf = ByteArray(64 * 1024)
+                        var lastProgressEmitNs = 0L
                         while (true) {
                             currentCoroutineContext().ensureActive()
                             val n = input.read(buf)
@@ -1066,9 +1069,14 @@ object YtDlpUpdater {
                                 checkPolicy.invoke()
                             }
                             if (total > 0L) {
-                                onProgress((downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f))
+                                val nowNs = System.nanoTime()
+                                if (nowNs - lastProgressEmitNs >= 60_000_000L || downloaded >= total) {
+                                    lastProgressEmitNs = nowNs
+                                    onProgress((downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f))
+                                }
                             }
                         }
+                        output.flush()
                     }
                 }
             }
@@ -1119,7 +1127,7 @@ object YtDlpUpdater {
         if (!file.isFile || expectedSha256.length != 64) return false
         val digest = MessageDigest.getInstance("SHA-256")
         val buf = ByteArray(64 * 1024)
-        FileInputStream(file).use { input ->
+        BufferedInputStream(FileInputStream(file), 64 * 1024).use { input ->
             while (true) {
                 val n = input.read(buf)
                 if (n <= 0) break
@@ -1152,7 +1160,7 @@ object YtDlpUpdater {
         var extractedEntries = 0
         var totalExtractedBytes = 0L
 
-        ZipInputStream(FileInputStream(wheelFile)).use { zis ->
+        ZipInputStream(BufferedInputStream(FileInputStream(wheelFile), 64 * 1024)).use { zis ->
             while (true) {
                 val entry = zis.nextEntry ?: break
                 totalEntries++
@@ -1191,7 +1199,7 @@ object YtDlpUpdater {
                 if (isElf || isDex) {
                     throw SecurityException("Blocked native/executable binary payload in wheel entry: $name")
                 }
-                FileOutputStream(outFile).use { fos ->
+                BufferedOutputStream(FileOutputStream(outFile), 32 * 1024).use { fos ->
                     if (firstRead > 0) {
                         fos.write(headerCheck, 0, firstRead)
                         totalExtractedBytes += firstRead

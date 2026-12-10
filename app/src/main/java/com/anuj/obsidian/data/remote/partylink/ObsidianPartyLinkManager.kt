@@ -106,6 +106,8 @@ object ObsidianPartyLinkManager {
     private var beaconJob: Job? = null
     private var listenerJob: Job? = null
     private var guestSyncJob: Job? = null
+    private val peerSyncCoordinator = NodeMeshPeerSyncCoordinator()
+    private val roomLastSeenEpochMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     @Volatile
     private var sessionStreamToken: String = generateSessionToken()
@@ -196,8 +198,13 @@ object ObsidianPartyLinkManager {
                             socket.receive(pkt)
                             val raw = String(pkt.data, 0, pkt.length, Charsets.UTF_8)
                             parseBeaconPayload(raw)?.let { room ->
+                                val nowMs = System.currentTimeMillis()
+                                roomLastSeenEpochMs[room.hostId] = nowMs
                                 if (roomsMap.size >= 32 && !roomsMap.containsKey(room.hostId)) {
-                                    roomsMap.keys.firstOrNull()?.let { roomsMap.remove(it) }
+                                    roomsMap.keys.firstOrNull()?.let {
+                                        roomsMap.remove(it)
+                                        roomLastSeenEpochMs.remove(it)
+                                    }
                                 }
                                 roomsMap[room.hostId] = room
                                 _discoveredRooms.value = roomsMap.values.toList()
@@ -208,7 +215,22 @@ object ObsidianPartyLinkManager {
                                 }
                             }
                         } catch (_: java.net.SocketTimeoutException) {
-                            // Keep listening while scanning or joined
+                            // Prune stale unreachable peers and surface peer timeout gracefully if joined host stops responding
+                            val nowMs = System.currentTimeMillis()
+                            val staleIds = roomsMap.keys.filter { id ->
+                                peerSyncCoordinator.isPeerTimedOut(roomLastSeenEpochMs[id] ?: 0L, nowMs)
+                            }
+                            if (staleIds.isNotEmpty()) {
+                                staleIds.forEach { id ->
+                                    roomsMap.remove(id)
+                                    roomLastSeenEpochMs.remove(id)
+                                }
+                                _discoveredRooms.value = roomsMap.values.toList()
+                                val joined = _activeRoom.value
+                                if (_role.value == PartyLinkRole.GUEST && joined != null && joined.hostId in staleIds) {
+                                    _syncStatus.value = "Peer timeout — ${joined.hostName} unreachable"
+                                }
+                            }
                         }
                     }
                 }
@@ -218,14 +240,37 @@ object ObsidianPartyLinkManager {
         }
     }
 
+    private fun probePeerConnectivity(room: PartyLinkRoomInfo, timeoutMs: Int): Boolean {
+        if (!isSafeLanIpv4(room.hostIp)) return false
+        return runCatching {
+            java.net.Socket().use { sock ->
+                sock.connect(InetSocketAddress(room.hostIp, room.httpPort), timeoutMs)
+                true
+            }
+        }.getOrDefault(false)
+    }
+
     fun joinRoom(context: Context, room: PartyLinkRoomInfo) {
+        if (peerSyncCoordinator.isSyncInFlight(room.hostId)) return
         val appCtx = context.applicationContext
         _role.value = PartyLinkRole.GUEST
         _activeRoom.value = room
-        _syncStatus.value = "Joined ${room.hostName} • Syncing to ${room.trackTitle}"
+        roomLastSeenEpochMs[room.hostId] = System.currentTimeMillis()
+        _syncStatus.value = "Connecting to ${room.hostName}..."
         startDiscoveryAndGuestListener(appCtx)
         scope.launch {
-            synchronizeGuestToHostFrame(appCtx, room)
+            when (val res = peerSyncCoordinator.syncPeer(room.hostId) {
+                probePeerConnectivity(room, NodeMeshPeerSyncCoordinator.DEFAULT_CONNECT_TIMEOUT_MS.toInt())
+            }) {
+                is NodeMeshPeerSyncCoordinator.PeerSyncResult.Synced -> {
+                    _syncStatus.value = "Joined ${room.hostName} • Syncing to ${room.trackTitle}"
+                    synchronizeGuestToHostFrame(appCtx, room)
+                }
+                is NodeMeshPeerSyncCoordinator.PeerSyncResult.DuplicateIgnored -> Unit
+                is NodeMeshPeerSyncCoordinator.PeerSyncResult.Failed -> {
+                    _syncStatus.value = "Peer timeout — ${room.hostName} unreachable"
+                }
+            }
         }
     }
 
@@ -555,8 +600,10 @@ object ObsidianPartyLinkManager {
                         }
                         out.write(hdr.toByteArray())
                         FileInputStream(file).use { fis ->
-                            if (safeStart > 0L) skipFully(fis, safeStart)
-                            val buf = ByteArray(16384)
+                            if (safeStart > 0L) {
+                                runCatching { fis.channel.position(safeStart) }.onFailure { skipFully(fis, safeStart) }
+                            }
+                            val buf = ByteArray(64 * 1024)
                             while (true) {
                                 val r = fis.read(buf)
                                 if (r <= 0) break

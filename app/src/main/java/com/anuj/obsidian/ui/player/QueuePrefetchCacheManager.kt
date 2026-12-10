@@ -1,8 +1,11 @@
 package com.anuj.obsidian.ui.player
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.net.Uri
+import android.os.Build
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import coil.Coil
 import coil.request.ImageRequest
 import com.anuj.obsidian.data.model.DownloadedTrack
@@ -10,6 +13,8 @@ import com.anuj.obsidian.data.model.QueueEntry
 import com.anuj.obsidian.data.model.SearchResultItem
 import com.anuj.obsidian.data.remote.FlacStreamBufferManager
 import com.anuj.obsidian.data.remote.MusicApiService
+import com.anuj.obsidian.data.remote.unified.TempAudioCacheManager
+import com.anuj.obsidian.data.remote.unified.UnifiedTrackNormalizer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,13 +61,21 @@ class QueuePrefetchCacheManager(
     companion object {
         private const val TAG = "QueuePrefetchCache"
         const val PREFETCH_LOOKAHEAD_COUNT = 3
+        const val METERED_PREFETCH_LOOKAHEAD_COUNT = 1 // Cap mobile cellular lookahead to immediate next track only
         const val TOTAL_PRECACHE_WINDOW_COUNT = 4 // Current song (0) + Next 3 songs (1..3)
         private const val MAX_CACHE_BYTES = 400L * 1024L * 1024L // 400 MB cap for current + next 3 Hi-Res/FLAC tracks
         private const val MIN_VALID_AUDIO_BYTES = 32_768L
         private const val LRU_TOUCH_THROTTLE_MS = 10L * 60L * 1000L
+        private const val MAX_PREFETCH_FAIL_RETRIES = 2
+        private const val BASE_PREFETCH_RETRY_COOLDOWN_MS = 15_000L
         private val NON_ALNUM_REGEX = Regex("[^a-z0-9]")
         private val KNOWN_AUDIO_EXTENSIONS = arrayOf("flac", "m4a", "mp3", "ogg", "opus", "aac", "wav")
     }
+
+    private data class PrefetchFailureRecord(
+        val failCount: Int,
+        val retryAfterMs: Long
+    )
 
     private val cacheDir: File by lazy {
         File(context.cacheDir, "PrefetchAudioCache").apply { mkdirs() }
@@ -75,9 +88,25 @@ class QueuePrefetchCacheManager(
     private val cachedFilesByTrackKey = ConcurrentHashMap<String, File>()
     private val lastAccessTouchMsByKey = ConcurrentHashMap<String, Long>()
     private val knownMissingKeys = ConcurrentHashMap.newKeySet<String>()
+    private val failureBackoffByTrackId = ConcurrentHashMap<Long, PrefetchFailureRecord>()
     private val cacheMutex = Mutex()
     private var coordinatorJob: Job? = null
     var protectedPathsSupplier: (() -> Set<String>)? = null
+
+    @VisibleForTesting
+    internal var settleDelayMs: Long = 900L
+
+    @VisibleForTesting
+    internal var meteredNetworkOverrideForTesting: Boolean? = null
+
+    @VisibleForTesting
+    internal var dataSaverOverrideForTesting: Boolean? = null
+
+    @VisibleForTesting
+    internal var deviceTierOverrideForTesting: com.anuj.obsidian.ui.visualizer.DevicePerformanceTier? = null
+
+    @VisibleForTesting
+    internal var nowMsProvider: () -> Long = { System.currentTimeMillis() }
 
     private fun getTrackKey(track: DownloadedTrack): String {
         val cleanTitle = track.title.trim().lowercase().replace(NON_ALNUM_REGEX, "")
@@ -116,6 +145,11 @@ class QueuePrefetchCacheManager(
         }
 
         if (knownMissingKeys.contains(key)) {
+            findReusableTempMusicFile(track)?.let { tempMusicFile ->
+                cachedFilesByTrackKey[key] = tempMusicFile
+                knownMissingKeys.remove(key)
+                return tempMusicFile
+            }
             return null
         }
 
@@ -145,10 +179,38 @@ class QueuePrefetchCacheManager(
             knownMissingKeys.remove(key)
             return existing
         }
+
+        // Also reuse validated temporary audio already cached by UnifiedExtractionCoordinator (TempMusic)
+        findReusableTempMusicFile(track)?.let { tempMusicFile ->
+            cachedFilesByTrackKey[key] = tempMusicFile
+            knownMissingKeys.remove(key)
+            return tempMusicFile
+        }
+
         if (knownMissingKeys.size > 512) {
             knownMissingKeys.clear()
         }
         knownMissingKeys.add(key)
+        return null
+    }
+
+    private fun findReusableTempMusicFile(track: DownloadedTrack): File? {
+        val ytVid = UnifiedTrackNormalizer.extractYouTubeVideoId(track.localFilePath)
+            .ifBlank { UnifiedTrackNormalizer.extractYouTubeVideoId(track.id.toString()) }
+        val primaryKey = TempAudioCacheManager.buildCacheKey(
+            videoId = ytVid,
+            title = track.title,
+            artist = track.artist
+        )
+        TempAudioCacheManager.findReusableCachedFile(context, primaryKey, track.durationSeconds)?.let { return it }
+        if (ytVid.isNotBlank()) {
+            val titleKey = TempAudioCacheManager.buildCacheKey(
+                videoId = "",
+                title = track.title,
+                artist = track.artist
+            )
+            TempAudioCacheManager.findReusableCachedFile(context, titleKey, track.durationSeconds)?.let { return it }
+        }
         return null
     }
 
@@ -157,26 +219,88 @@ class QueuePrefetchCacheManager(
             ObsidianCacheDataSourceFactory.isTrackCachedInSimpleCache(context, track)
     }
 
+    private fun isDataSaverRestricted(): Boolean {
+        dataSaverOverrideForTesting?.let { return it }
+        return runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && cm != null) {
+                cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+    }
+
+    private fun isMeteredNetwork(): Boolean {
+        meteredNetworkOverrideForTesting?.let { return it }
+        return runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            cm?.isActiveNetworkMetered == true
+        }.getOrDefault(false)
+    }
+
+    private fun shouldSkipDueToFailureCooldown(trackId: Long, nowMs: Long = nowMsProvider()): Boolean {
+        val rec = failureBackoffByTrackId[trackId] ?: return false
+        return rec.failCount > MAX_PREFETCH_FAIL_RETRIES || nowMs < rec.retryAfterMs
+    }
+
+    private fun recordPrefetchFailure(trackId: Long, nowMs: Long = nowMsProvider()) {
+        val prev = failureBackoffByTrackId[trackId]
+        val nextCount = (prev?.failCount ?: 0) + 1
+        val cooldownMs = BASE_PREFETCH_RETRY_COOLDOWN_MS * (1L shl (nextCount - 1).coerceAtMost(3))
+        if (failureBackoffByTrackId.size > 256) {
+            failureBackoffByTrackId.clear()
+        }
+        failureBackoffByTrackId[trackId] = PrefetchFailureRecord(
+            failCount = nextCount,
+            retryAfterMs = nowMs + cooldownMs
+        )
+    }
+
+    private fun clearPrefetchFailure(trackId: Long) {
+        failureBackoffByTrackId.remove(trackId)
+    }
+
     /**
-     * Builds the ordered precache target list: [currentEntry (order 0)] + up to 3 upcoming entries (order 1..3),
-     * deduplicated by track id so repeating queues never schedule duplicate downloads.
+     * Builds the ordered precache target list: [currentEntry (order 0)] + up to [maxLookahead] upcoming
+     * entries (order 1..3), deduplicated by track id so repeating queues never schedule duplicate downloads.
+     *
+     * Prioritizes the immediate next track (order 1) BEFORE current track (order 0) when [prioritizeImmediateNext]
+     * is true so skipping to Next starts instantaneously without waiting behind an already-streaming current song.
      */
     fun buildPrecacheTargets(
         currentEntry: QueueEntry?,
-        upcomingEntries: List<QueueEntry>
+        upcomingEntries: List<QueueEntry>,
+        maxLookahead: Int = PREFETCH_LOOKAHEAD_COUNT,
+        prioritizeImmediateNext: Boolean = false
     ): List<Pair<Int, QueueEntry>> {
-        val targets = ArrayList<Pair<Int, QueueEntry>>(TOTAL_PRECACHE_WINDOW_COUNT)
-        val seenIds = HashSet<Long>(TOTAL_PRECACHE_WINDOW_COUNT)
-        if (currentEntry != null && seenIds.add(currentEntry.track.id)) {
-            targets.add(0 to currentEntry)
+        val cappedLookahead = maxLookahead.coerceIn(0, PREFETCH_LOOKAHEAD_COUNT)
+        val targets = ArrayList<Pair<Int, QueueEntry>>(cappedLookahead + 1)
+        val seenIds = HashSet<Long>(cappedLookahead + 2)
+        val currentPair = if (currentEntry != null && seenIds.add(currentEntry.track.id)) {
+            0 to currentEntry
+        } else {
+            null
         }
+        val upcomingPairs = ArrayList<Pair<Int, QueueEntry>>(cappedLookahead)
         var nextOrder = 1
         for (entry in upcomingEntries) {
-            if (nextOrder > PREFETCH_LOOKAHEAD_COUNT) break
+            if (nextOrder > cappedLookahead) break
             if (seenIds.add(entry.track.id)) {
-                targets.add(nextOrder to entry)
+                upcomingPairs.add(nextOrder to entry)
                 nextOrder++
             }
+        }
+        if (prioritizeImmediateNext && upcomingPairs.isNotEmpty()) {
+            // Immediate next track (slot 1) takes top priority, followed by current (slot 0), then slots 2 & 3.
+            targets.add(upcomingPairs[0])
+            if (currentPair != null) targets.add(currentPair)
+            for (i in 1 until upcomingPairs.size) {
+                targets.add(upcomingPairs[i])
+            }
+        } else {
+            if (currentPair != null) targets.add(currentPair)
+            targets.addAll(upcomingPairs)
         }
         return targets
     }
@@ -237,9 +361,34 @@ class QueuePrefetchCacheManager(
         )
     }
 
+    private fun resolveAdaptiveMaxCacheBytes(): Long {
+        val tier = deviceTierOverrideForTesting ?: runCatching {
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.getDeviceTier(context)
+        }.getOrDefault(com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.BALANCED)
+        return when (tier) {
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.POTATO -> 100L * 1024L * 1024L
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.LOW -> 200L * 1024L * 1024L
+            else -> MAX_CACHE_BYTES
+        }
+    }
+
+    private fun resolveEffectiveLookaheadCount(): Int {
+        if (isDataSaverRestricted()) return 0
+        val networkCap = if (isMeteredNetwork()) METERED_PREFETCH_LOOKAHEAD_COUNT else PREFETCH_LOOKAHEAD_COUNT
+        val tier = deviceTierOverrideForTesting ?: runCatching {
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.getDeviceTier(context)
+        }.getOrDefault(com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.BALANCED)
+        val deviceCap = when (tier) {
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.POTATO -> 1
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.LOW -> 2
+            else -> PREFETCH_LOOKAHEAD_COUNT
+        }
+        return minOf(networkCap, deviceCap)
+    }
+
     /**
      * Automatically schedules background pre-caching of the current song (if provided, order 0)
-     * plus the next [PREFETCH_LOOKAHEAD_COUNT] (3) upcoming tracks in the queue while playback stays smooth.
+     * plus up to [PREFETCH_LOOKAHEAD_COUNT] (3) upcoming tracks in the queue while playback stays smooth.
      */
     fun scheduleNextThreePrefetch(
         upcomingEntries: List<QueueEntry>,
@@ -250,14 +399,23 @@ class QueuePrefetchCacheManager(
         currentEntry: QueueEntry? = null,
         shouldPauseForPlaybackOrUi: () -> Boolean = { false }
     ) {
-        val orderedTargets = buildPrecacheTargets(currentEntry, upcomingEntries)
+        val dataSaverActive = isDataSaverRestricted()
+        val effectiveLookahead = resolveEffectiveLookaheadCount()
+        // Always prioritize immediate next track (slot 1) first so track transitions start instantaneously
+        // while still preserving current-song (slot 0) and next-3 (slots 1..3) coverage.
+        val orderedTargets = buildPrecacheTargets(
+            currentEntry = currentEntry,
+            upcomingEntries = upcomingEntries,
+            maxLookahead = effectiveLookahead,
+            prioritizeImmediateNext = true
+        )
         val targetTrackIds = HashSet<Long>(orderedTargets.size).apply {
             for (target in orderedTargets) {
                 add(target.second.track.id)
             }
         }
 
-        // Cancel any in-flight downloads for tracks no longer in the current + next 3 window
+        // Cancel any in-flight downloads for tracks no longer in the active prefetch window
         val iterator = activeJobs.entries.iterator()
         while (iterator.hasNext()) {
             val (trackId, job) = iterator.next()
@@ -267,7 +425,7 @@ class QueuePrefetchCacheManager(
             }
         }
 
-        // Prune status map to only the active current + next-3 window without blocking the calling thread on disk I/O
+        // Prune status map to only the active window without blocking the calling thread on disk I/O
         _prefetchStatusFlow.update { currentMap ->
             val updated = LinkedHashMap<Long, PrefetchTrackState>(orderedTargets.size)
             for ((order, entry) in orderedTargets) {
@@ -300,7 +458,10 @@ class QueuePrefetchCacheManager(
         coordinatorJob?.cancel()
         coordinatorJob = scope.launch(Dispatchers.IO) {
             // Brief settle window so track startup, initial ExoPlayer HTTP burst, and UI transitions stay 100% glitch-free
-            kotlinx.coroutines.delay(1800L)
+            val initialDelay = settleDelayMs.coerceAtLeast(0L)
+            if (initialDelay > 0L) {
+                kotlinx.coroutines.delay(initialDelay)
+            }
             ensureActive()
             if (!shouldContinue()) return@launch
 
@@ -309,6 +470,7 @@ class QueuePrefetchCacheManager(
             val firstUpcoming = orderedTargets.firstOrNull { it.first == 1 }?.second?.track
             if (firstUpcoming != null &&
                 !isOfflineMode &&
+                !dataSaverActive &&
                 !perfBudget.isReducedMotion &&
                 perfBudget.tier != com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.LOW &&
                 !com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.isListScrollingActive &&
@@ -317,7 +479,7 @@ class QueuePrefetchCacheManager(
                 prewarmArtwork(firstUpcoming)
             }
 
-            // Sequentially pre-cache current track (order 0) first, then next #1, #2, #3 in priority order
+            // Sequentially pre-cache in priority order (immediate next #1 first, then current #0, then #2, #3)
             for ((order, entry) in orderedTargets) {
                 ensureActive()
                 if (!shouldContinue()) return@launch
@@ -326,6 +488,7 @@ class QueuePrefetchCacheManager(
                 // 1. Check if already a local file on device storage
                 val localDiskFile = isDirectLocalDiskTrack(track)
                 if (localDiskFile != null) {
+                    clearPrefetchFailure(track.id)
                     updateTrackState(
                         trackId = track.id,
                         queueOrder = order,
@@ -336,9 +499,10 @@ class QueuePrefetchCacheManager(
                     continue
                 }
 
-                // 2. Check if already in PrefetchAudioCache or Media3 SimpleCache
+                // 2. Check if already in PrefetchAudioCache, TempMusic, or Media3 SimpleCache
                 val alreadyCached = getCachedFileForTrack(track)
                 if (alreadyCached != null) {
+                    clearPrefetchFailure(track.id)
                     updateTrackState(
                         trackId = track.id,
                         queueOrder = order,
@@ -353,6 +517,7 @@ class QueuePrefetchCacheManager(
                 }
                 val media3CacheKey = ObsidianCacheDataSourceFactory.buildTrackCacheKey(track)
                 if (ObsidianCacheDataSourceFactory.isTrackFullyCachedInSimpleCache(context, media3CacheKey)) {
+                    clearPrefetchFailure(track.id)
                     updateTrackState(
                         trackId = track.id,
                         queueOrder = order,
@@ -363,7 +528,18 @@ class QueuePrefetchCacheManager(
                     continue
                 }
 
-                if (isOfflineMode) continue
+                if (isOfflineMode || dataSaverActive) continue
+
+                // Skip tracks still inside exponential failure cooldown so failed prefetches recover cleanly without hammering
+                if (shouldSkipDueToFailureCooldown(track.id)) {
+                    updateTrackState(
+                        trackId = track.id,
+                        queueOrder = order,
+                        status = PrefetchStatus.FAILED,
+                        progress = 0f
+                    )
+                    continue
+                }
 
                 // Wait cleanly if ExoPlayer is currently buffering or UI is scrolling/animating so playback never cracks
                 var waitTicks = 0
@@ -463,6 +639,7 @@ class QueuePrefetchCacheManager(
                             ensureActive()
                             if (!shouldContinue()) return@launch
                             if (cachedInSimpleCache) {
+                                clearPrefetchFailure(track.id)
                                 updateTrackState(
                                     trackId = track.id,
                                     queueOrder = order,
@@ -521,6 +698,7 @@ class QueuePrefetchCacheManager(
                             lastAccessTouchMsByKey[key] = touchNow
                             cachedFilesByTrackKey[key] = readyFile
                             knownMissingKeys.remove(key)
+                            clearPrefetchFailure(track.id)
 
                             updateTrackState(
                                 trackId = track.id,
@@ -551,6 +729,7 @@ class QueuePrefetchCacheManager(
                             ensureActive()
                             if (!shouldContinue()) return@launch
                             if (fallbackUrl.isNotBlank()) {
+                                clearPrefetchFailure(track.id)
                                 updateTrackState(
                                     trackId = track.id,
                                     queueOrder = order,
@@ -559,6 +738,7 @@ class QueuePrefetchCacheManager(
                                     cachedFilePath = fallbackUrl
                                 )
                             } else {
+                                recordPrefetchFailure(track.id)
                                 updateTrackState(
                                     trackId = track.id,
                                     queueOrder = order,
@@ -571,6 +751,7 @@ class QueuePrefetchCacheManager(
                         throw ce
                     } catch (e: Exception) {
                         Log.w(TAG, "Pre-cache failed for '${track.title}': ${e.message}")
+                        recordPrefetchFailure(track.id)
                         if (shouldContinue()) {
                             updateTrackState(
                                 trackId = track.id,
@@ -675,9 +856,10 @@ class QueuePrefetchCacheManager(
                     addAll(extraProtected)
                 }
 
+                val maxCacheBytes = resolveAdaptiveMaxCacheBytes()
                 for (meta in candidates) {
                     totalBytes += meta.length
-                    if (totalBytes > MAX_CACHE_BYTES) {
+                    if (totalBytes > maxCacheBytes) {
                         val absPath = meta.file.absolutePath
                         if (absPath !in allProtected && meta.file.delete()) {
                             totalBytes -= meta.length

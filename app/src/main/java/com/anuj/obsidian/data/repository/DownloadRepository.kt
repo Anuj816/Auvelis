@@ -185,8 +185,17 @@ class DownloadRepository(
 
     private val activeDownloadJobs = ConcurrentHashMap<Long, Job>()
     private val recentDownloadRequests = ConcurrentHashMap<Long, DownloadRequestParams>()
+    private val inFlightRetryTaskIds = ConcurrentHashMap.newKeySet<Long>()
     private val downloadConcurrencyGate = DynamicDownloadConcurrencyGate {
-        settingsRepository.settings.value.downloadConcurrentThreads
+        val requested = settingsRepository.settings.value.downloadConcurrentThreads.coerceIn(1, 5)
+        val tier = runCatching {
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.getDeviceTier(context)
+        }.getOrDefault(com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.BALANCED)
+        when (tier) {
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.POTATO -> requested.coerceAtMost(2)
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.LOW -> requested.coerceAtMost(3)
+            else -> requested
+        }
     }
     private val downloadNotificationChannelId = "obsidian_download_channel"
 
@@ -564,20 +573,27 @@ class DownloadRepository(
                 var finalDestinationPath = ""
                 var finalDuration = durationSeconds
                 var lastExtractionError = ""
+                var lastErrorCategory = com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.NONE
+                var effectiveStreamUrl = streamUrl
 
                 for (attempt in 1..maxStreamAttempts) {
                     if (attempt > 1) {
                         runCatching { if (isolatedTempFile.exists()) isolatedTempFile.delete() }
+                        val retryBackoffMs = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.computeBackoffMs(
+                            attempt = attempt - 1,
+                            baseDelayMs = 600L,
+                            maxDelayMs = 4_000L
+                        )
                         downloadDao.updateTask(
                             task.copy(
                                 taskId = taskId,
                                 status = DownloadStatus.CONNECTING_PROVIDER,
                                 progress = 0.12f,
                                 speedKbps = 0f,
-                                errorMessage = "Auto-retrying stream ($attempt/$maxStreamAttempts)..."
+                                errorMessage = "Refreshing stream ($attempt/$maxStreamAttempts)..."
                             )
                         )
-                        delay(1200L)
+                        delay(retryBackoffMs)
                         if (settingsRepository.settings.value.downloadOverWifiOnly && !isWifiOrUnmeteredConnected()) {
                             throw WifiOnlyBlockedException("Wi-Fi Only downloads enabled — connect to Wi-Fi or disable in Settings")
                         }
@@ -596,7 +612,7 @@ class DownloadRepository(
                         title = title,
                         artist = artist,
                         album = album,
-                        streamUrl = streamUrl,
+                        streamUrl = effectiveStreamUrl,
                         durationSeconds = durationSeconds,
                         isrc = isrc,
                         providerSource = providerSource,
@@ -630,23 +646,12 @@ class DownloadRepository(
                             }
                             scope.safeLaunch("DownloadProgressUpdate", Dispatchers.IO) {
                                 if (!activeDownloadJobs.containsKey(taskId)) return@safeLaunch
-                                val current = downloadDao.getTaskById(taskId) ?: return@safeLaunch
-                                val canUpdateProgress = current.status == DownloadStatus.QUEUED ||
-                                    current.status == DownloadStatus.FETCHING_METADATA ||
-                                    current.status == DownloadStatus.CONNECTING_PROVIDER ||
-                                    current.status == DownloadStatus.DOWNLOADING_STREAM
-                                if (!canUpdateProgress) return@safeLaunch
-                                if (current.status == DownloadStatus.DOWNLOADING_STREAM && downloadedBytes < current.downloadedBytes) {
-                                    return@safeLaunch
-                                }
-                                downloadDao.updateTask(
-                                    current.copy(
-                                        status = DownloadStatus.DOWNLOADING_STREAM,
-                                        progress = maxOf(current.progress, currentProg),
-                                        speedKbps = speedKbps,
-                                        downloadedBytes = maxOf(current.downloadedBytes, downloadedBytes),
-                                        totalBytes = maxOf(current.totalBytes, effectiveTotal)
-                                    )
+                                downloadDao.updateDownloadProgressIfActive(
+                                    taskId = taskId,
+                                    progress = currentProg,
+                                    speedKbps = speedKbps,
+                                    downloadedBytes = downloadedBytes,
+                                    totalBytes = effectiveTotal
                                 )
                             }
                         }
@@ -659,8 +664,26 @@ class DownloadRepository(
                         if (downloadedTempFile.exists() && FlacStreamBufferManager.isValidAudioFile(downloadedTempFile)) {
                             break
                         }
-                    } else if (unifiedResult.errorMessage.isNotBlank()) {
-                        lastExtractionError = unifiedResult.errorMessage
+                    } else {
+                        val classified = unifiedResult.errorCategory.takeUnless {
+                            it == com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.NONE ||
+                                it == com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.UNKNOWN
+                        } ?: com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.classifyFromMessage(unifiedResult.errorMessage)
+                        lastErrorCategory = classified
+                        lastExtractionError = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.formatUserError(
+                            category = classified,
+                            rawDetail = unifiedResult.errorMessage
+                        )
+                        if (effectiveStreamUrl.isNotBlank() &&
+                            (classified == com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.HTTP_403 ||
+                                classified == com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.INVALID_MEDIA_URL)
+                        ) {
+                            com.anuj.obsidian.data.remote.unified.UnifiedTrackCandidateStore.invalidateStreamUrl(effectiveStreamUrl)
+                            effectiveStreamUrl = ""
+                        }
+                        if (!classified.isRetryable) {
+                            break
+                        }
                     }
                 }
 
@@ -1135,10 +1158,16 @@ class DownloadRepository(
                 }
             } catch (e: Throwable) {
                 val diskFull = isDiskFullError(e)
+                val errorCategory = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.classifyThrowable(e)
+                val sanitizedMessage = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.sanitizeDiagnosticMessage(e.message)
                 val friendlyError = when {
                     diskFull -> "Storage full (ENOSPC) — free up space and retry download"
                     e is SecurityException -> "Folder permission denied — re-pick your download folder in Settings"
-                    else -> e.message?.takeIf { it.isNotBlank() } ?: "Download failed"
+                    e is WifiOnlyBlockedException -> sanitizedMessage.ifBlank { "Wi-Fi Only downloads enabled" }
+                    errorCategory != com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.UNKNOWN &&
+                        errorCategory != com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.NONE ->
+                        com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.formatUserError(errorCategory, sanitizedMessage)
+                    else -> sanitizedMessage.ifBlank { "Download failed" }
                 }
                 if (!isTemp && e !is CancellationException) {
                     postDownloadNotification(taskId, title, if (diskFull) "Storage full — free up space" else artist, 0, failed = true)
@@ -1219,40 +1248,57 @@ class DownloadRepository(
     }
 
     suspend fun retryDownload(taskId: Long): Boolean = withContext(Dispatchers.IO) {
-        val task = downloadDao.getTaskById(taskId) ?: return@withContext false
-        val savedReq = recentDownloadRequests.remove(taskId)
-        cancelDownloadNotification(taskId)
-        downloadDao.deleteTaskById(taskId)
-        if (savedReq != null) {
-            startDownload(
-                title = savedReq.title,
-                artist = savedReq.artist,
-                album = savedReq.album,
-                albumArtUrl = savedReq.albumArtUrl,
-                quality = savedReq.quality,
-                lyrics = savedReq.lyrics,
-                isrc = savedReq.isrc,
-                streamUrl = savedReq.streamUrl,
-                durationSeconds = savedReq.durationSeconds,
-                isTemp = savedReq.isTemp,
-                releaseDate = savedReq.releaseDate,
-                genre = savedReq.genre,
-                trackNumber = savedReq.trackNumber,
-                providerSource = savedReq.providerSource,
-                sourceTrackId = savedReq.sourceTrackId
-            )
-        } else {
-            startDownload(
-                title = task.title,
-                artist = task.artist,
-                album = task.album,
-                albumArtUrl = task.albumArtUrl,
-                quality = task.quality,
-                isrc = task.isrc,
-                providerSource = task.provider
-            )
+        if (activeDownloadJobs[taskId]?.isActive == true) {
+            return@withContext false
         }
-        true
+        if (!inFlightRetryTaskIds.add(taskId)) {
+            return@withContext false
+        }
+        try {
+            val task = downloadDao.getTaskById(taskId) ?: return@withContext false
+            val savedReq = recentDownloadRequests.remove(taskId)
+            val prevCategory = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.classifyFromMessage(task.errorMessage)
+            cancelDownloadNotification(taskId)
+            downloadDao.deleteTaskById(taskId)
+            if (savedReq != null) {
+                val shouldInvalidateUrl = savedReq.streamUrl.isNotBlank() &&
+                    (prevCategory == com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.HTTP_403 ||
+                        prevCategory == com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.INVALID_MEDIA_URL)
+                if (shouldInvalidateUrl) {
+                    com.anuj.obsidian.data.remote.unified.UnifiedTrackCandidateStore.invalidateStreamUrl(savedReq.streamUrl)
+                }
+                startDownload(
+                    title = savedReq.title,
+                    artist = savedReq.artist,
+                    album = savedReq.album,
+                    albumArtUrl = savedReq.albumArtUrl,
+                    quality = savedReq.quality,
+                    lyrics = savedReq.lyrics,
+                    isrc = savedReq.isrc,
+                    streamUrl = if (shouldInvalidateUrl) "" else savedReq.streamUrl,
+                    durationSeconds = savedReq.durationSeconds,
+                    isTemp = savedReq.isTemp,
+                    releaseDate = savedReq.releaseDate,
+                    genre = savedReq.genre,
+                    trackNumber = savedReq.trackNumber,
+                    providerSource = savedReq.providerSource,
+                    sourceTrackId = savedReq.sourceTrackId
+                )
+            } else {
+                startDownload(
+                    title = task.title,
+                    artist = task.artist,
+                    album = task.album,
+                    albumArtUrl = task.albumArtUrl,
+                    quality = task.quality,
+                    isrc = task.isrc,
+                    providerSource = task.provider
+                )
+            }
+            true
+        } finally {
+            inFlightRetryTaskIds.remove(taskId)
+        }
     }
 
     suspend fun retryAllFailedDownloads(): Int = withContext(Dispatchers.IO) {

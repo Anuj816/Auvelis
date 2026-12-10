@@ -5,6 +5,7 @@ import com.anuj.obsidian.data.remote.MusicApiService.BROWSER_USER_AGENT
 import com.anuj.obsidian.data.remote.MusicApiService.apiClient
 import com.anuj.obsidian.data.remote.MusicApiService.generateSingerFingerprint
 import com.anuj.obsidian.data.remote.MusicApiService.isSafeFullLengthUrl
+import kotlinx.coroutines.CancellationException
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
@@ -34,7 +35,9 @@ internal object MusicApiProviderSearch {
             cleanQuery.contains("unplugged") ||
             cleanQuery.contains("live")
 
-        return items.withIndex().sortedByDescending { (originalIndex, item) ->
+        val scores = LongArray(items.size)
+        for (originalIndex in items.indices) {
+            val item = items[originalIndex]
             val titleLower = item.title.lowercase().trim()
             val artistLower = item.artist.lowercase().trim()
             val combinedLower = "$titleLower $artistLower"
@@ -65,7 +68,10 @@ internal object MusicApiProviderSearch {
                     }
                 }
                 if (queryTokens.isNotEmpty()) {
-                    val matchedTokens = queryTokens.count { token -> combinedLower.contains(token) }
+                    var matchedTokens = 0
+                    for (tIdx in queryTokens.indices) {
+                        if (combinedLower.contains(queryTokens[tIdx])) matchedTokens++
+                    }
                     val tokenRatio = matchedTokens.toDouble() / queryTokens.size.toDouble()
                     relevanceBonus += (tokenRatio * 220_000.0).toLong()
                 }
@@ -94,8 +100,12 @@ internal object MusicApiProviderSearch {
             }
 
             val positionTieBreaker = (items.size - originalIndex).coerceAtLeast(0).toLong()
-            normalizedPopularity + relevanceBonus + playableBonus - derivativePenalty + positionTieBreaker
-        }.map { it.value }
+            scores[originalIndex] = normalizedPopularity + relevanceBonus + playableBonus - derivativePenalty + positionTieBreaker
+        }
+
+        val order = Array(items.size) { it }
+        order.sortWith { a, b -> scores[b].compareTo(scores[a]) }
+        return List(order.size) { pos -> items[order[pos]] }
     }
 
     fun sanitizeSearchResults(
@@ -138,12 +148,12 @@ internal object MusicApiProviderSearch {
         return sanitizedResults
     }
 
-    fun fetchDeezerTracks(enc: String, providerLabel: String = "Deezer"): List<SearchResultItem> {
+    suspend fun fetchDeezerTracks(enc: String, providerLabel: String = "Deezer"): List<SearchResultItem> {
         val list = mutableListOf<SearchResultItem>()
         val deezerUrl = "https://api.deezer.com/search?q=$enc&order=RANKING&limit=40"
         try {
             val request = Request.Builder().url(deezerUrl).build()
-            apiClient.newCall(request).execute().use { response ->
+            apiClient.executeCancellable(request) { response ->
                 if (response.isSuccessful) {
                     val body = response.body?.string() ?: ""
                     if (body.isNotBlank() && body.contains("\"data\"")) {
@@ -206,6 +216,8 @@ internal object MusicApiProviderSearch {
                     )
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             ProviderNetworkDiagnostics.logProviderFailure(
                 provider = "Deezer",
@@ -220,7 +232,7 @@ internal object MusicApiProviderSearch {
         return list
     }
 
-    fun fetchItunesSearchTracks(enc: String, providerLabel: String = "Deezer"): List<SearchResultItem> {
+    suspend fun fetchItunesSearchTracks(enc: String, providerLabel: String = "Deezer"): List<SearchResultItem> {
         val list = mutableListOf<SearchResultItem>()
         val itunesUrl = "https://itunes.apple.com/search?term=$enc&entity=song&limit=30"
         try {
@@ -228,7 +240,7 @@ internal object MusicApiProviderSearch {
                 .url(itunesUrl)
                 .header("User-Agent", BROWSER_USER_AGENT)
                 .build()
-            apiClient.newCall(request).execute().use { response ->
+            apiClient.executeCancellable(request) { response ->
                 if (response.isSuccessful) {
                     val body = response.body?.string() ?: return emptyList()
                     val root = JSONObject(body)
@@ -284,6 +296,8 @@ internal object MusicApiProviderSearch {
                     )
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             ProviderNetworkDiagnostics.logProviderFailure(
                 provider = "Apple-iTunes",
@@ -307,7 +321,7 @@ internal object MusicApiProviderSearch {
         return names.joinToString(", ")
     }
 
-    fun fetchSaavnTracks(enc: String): List<SearchResultItem> {
+    suspend fun fetchSaavnTracks(enc: String): List<SearchResultItem> {
         val list = mutableListOf<SearchResultItem>()
         val officialEndpoints = listOf(
             "https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=web6dot0&cc=in&p=1&n=25&q=$enc",
@@ -320,7 +334,7 @@ internal object MusicApiProviderSearch {
                     .url(jioUrl)
                     .header("User-Agent", BROWSER_USER_AGENT)
                     .build()
-                apiClient.newCall(request).execute().use { response ->
+                apiClient.executeCancellable(request) { response ->
                     if (response.isSuccessful) {
                         val rawBody = response.body?.string()
                         if (rawBody != null) {
@@ -416,6 +430,8 @@ internal object MusicApiProviderSearch {
                         )
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ProviderNetworkDiagnostics.logProviderFailure(
                     provider = "JioSaavn-Official",
@@ -442,7 +458,7 @@ internal object MusicApiProviderSearch {
                     .header("User-Agent", BROWSER_USER_AGENT)
                     .header("Accept", "application/json")
                     .build()
-                apiClient.newCall(req).execute().use { resp ->
+                apiClient.executeCancellable(req) { resp ->
                     if (resp.isSuccessful) {
                         val body = resp.body?.string() ?: ""
                         if (body.contains("{")) {
@@ -534,6 +550,8 @@ internal object MusicApiProviderSearch {
                         )
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 ProviderNetworkDiagnostics.logProviderFailure(
                     provider = "JioSaavn-Mirror",
@@ -547,12 +565,12 @@ internal object MusicApiProviderSearch {
         return list
     }
 
-    fun fetchJamendoTracks(enc: String): List<SearchResultItem> {
+    suspend fun fetchJamendoTracks(enc: String): List<SearchResultItem> {
         val list = mutableListOf<SearchResultItem>()
         val jamendoUrl = "https://api.jamendo.com/v3.0/tracks/?client_id=56d30c95&format=json&limit=30&order=popularity_total&namesearch=$enc&audioformat=mp32"
         try {
             val request = Request.Builder().url(jamendoUrl).build()
-            apiClient.newCall(request).execute().use { response ->
+            apiClient.executeCancellable(request) { response ->
                 if (response.isSuccessful) {
                     val body = response.body?.string() ?: return emptyList()
                     val json = JSONObject(body)
@@ -604,6 +622,8 @@ internal object MusicApiProviderSearch {
                     )
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             ProviderNetworkDiagnostics.logProviderFailure(
                 provider = "Jamendo-SoundCloud",

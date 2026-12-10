@@ -6,6 +6,7 @@ import android.util.Log
 import com.anuj.obsidian.data.model.SearchResultItem
 import com.anuj.obsidian.data.remote.MusicApiService
 import com.anuj.obsidian.data.remote.ProviderNetworkDiagnostics
+import com.anuj.obsidian.data.remote.executeCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -156,7 +157,7 @@ object JioSaavnProvider {
                     .header("Accept", "application/json")
                     .build()
 
-                val results = client.newCall(request).execute().use { response ->
+                val results = client.executeCancellable(request) { response ->
                     if (!response.isSuccessful) {
                         ProviderNetworkDiagnostics.logProviderHttpStatus(
                             provider = "JioSaavn-Mirror",
@@ -165,9 +166,9 @@ object JioSaavnProvider {
                             statusCode = response.code,
                             responseSnippet = response.message
                         )
-                        return@use emptyList<SearchResultItem>()
+                        return@executeCancellable emptyList<SearchResultItem>()
                     }
-                    val body = response.body?.string() ?: return@use emptyList<SearchResultItem>()
+                    val body = response.body?.string() ?: return@executeCancellable emptyList<SearchResultItem>()
                     parseMirrorSearchResponse(body)
                 }
 

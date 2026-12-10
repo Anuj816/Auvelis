@@ -218,15 +218,23 @@ object LibraryIntegrityDoctorEngine {
         for ((sig, group) in groups) {
             if (group.size < 2) continue
             // Further verify duration proximity (within 18 seconds) so live vs studio extended mixes aren't falsely merged
-            val sortedByScore = group.sortedWith(
-                compareByDescending<DownloadedTrack> { computeFidelityScore(it) }
-                    .thenByDescending { it.fileSizeMb }
-                    .thenBy { it.id }
-            )
-            val master = sortedByScore.firstOrNull() ?: continue
+            val scores = IntArray(group.size) { idx -> computeFidelityScore(group[idx]) }
+            val order = Array(group.size) { it }
+            order.sortWith { a, b ->
+                val scoreCmp = scores[b].compareTo(scores[a])
+                if (scoreCmp != 0) return@sortWith scoreCmp
+                val sizeCmp = group[b].fileSizeMb.compareTo(group[a].fileSizeMb)
+                if (sizeCmp != 0) sizeCmp else group[a].id.compareTo(group[b].id)
+            }
+            val masterIdx = order[0]
+            val master = group[masterIdx]
             val masterDur = master.durationSeconds
-            val verifiedRedundant = sortedByScore.drop(1).filter { cand ->
-                masterDur <= 0 || cand.durationSeconds <= 0 || abs(masterDur - cand.durationSeconds) <= 18
+            val verifiedRedundant = ArrayList<DownloadedTrack>(order.size - 1)
+            for (k in 1 until order.size) {
+                val cand = group[order[k]]
+                if (masterDur <= 0 || cand.durationSeconds <= 0 || abs(masterDur - cand.durationSeconds) <= 18) {
+                    verifiedRedundant.add(cand)
+                }
             }
             if (verifiedRedundant.isEmpty()) continue
 
@@ -237,7 +245,7 @@ object LibraryIntegrityDoctorEngine {
                     canonicalTitle = master.title,
                     canonicalArtist = master.artist,
                     referenceMaster = master,
-                    referenceFidelityScore = computeFidelityScore(master),
+                    referenceFidelityScore = scores[masterIdx],
                     redundantCopies = verifiedRedundant,
                     reclaimableSizeMb = reclaimMb
                 )

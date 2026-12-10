@@ -3,12 +3,17 @@ package com.anuj.obsidian.data.remote
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceTier
 import com.anuj.obsidian.util.NetworkReachabilityObserver
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import okhttp3.Cache
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -139,5 +144,37 @@ object ObsidianHttpClient {
 
     fun newBuilder(): OkHttpClient.Builder = baseClient.newBuilder().apply {
         sharedHttpCache?.let { cache(it) }
+    }
+}
+
+/**
+ * Executes an OkHttp [Request] cooperatively with the calling coroutine's [Job].
+ * When the calling coroutine is cancelled or times out, `call.cancel()` immediately aborts
+ * the underlying socket so stale search queries, stream probes, or lyrics lookups release
+ * OkHttp dispatcher slots and IO threads instead of lingering until read timeout.
+ */
+internal suspend inline fun <T> OkHttpClient.executeCancellable(
+    request: Request,
+    block: (Response) -> T
+): T {
+    val job = currentCoroutineContext()[Job]
+    if (job != null && !job.isActive) {
+        throw CancellationException("Coroutine cancelled before HTTP execution")
+    }
+    val call = newCall(request)
+    val cancelHandle = job?.invokeOnCompletion { cause ->
+        if (cause != null) {
+            runCatching { call.cancel() }
+        }
+    }
+    return try {
+        call.execute().use(block)
+    } catch (e: IOException) {
+        if (job != null && !job.isActive) {
+            throw CancellationException("HTTP call cancelled", e)
+        }
+        throw e
+    } finally {
+        cancelHandle?.dispose()
     }
 }

@@ -41,6 +41,15 @@ internal object MusicApiChartsModule {
     private const val SUGGESTIONS_TTL_MS = 3 * 60 * 1000L
     private const val MAX_SUGGESTION_CACHE_ENTRIES = 32
 
+    // Public official YouTube Music Top Charts playlists (credential-free flat-playlist extraction)
+    internal const val YT_TOP_SONGS_GLOBAL_PLAYLIST = "https://www.youtube.com/playlist?list=PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i"
+    internal const val YT_TOP_SONGS_INDIA_PLAYLIST = "https://www.youtube.com/playlist?list=PL4fGSI1pDJn40WjZ6utkIuj2rNg-7iGsq"
+    internal const val YT_TOP_MUSIC_VIDEOS_VIRAL_PLAYLIST = "https://www.youtube.com/playlist?list=PL4fGSI1pDJn5kI81J1fYWK5eZRl1zJ5kM"
+
+    @VisibleForTesting
+    @Volatile
+    internal var ytDlpEngineOverrideForTesting: com.anuj.obsidian.data.remote.ytdlp.YtDlpEngine? = null
+
     private val discoveryRefreshCycle = AtomicInteger(0)
 
     private data class TimedTrackCache(
@@ -161,6 +170,63 @@ internal object MusicApiChartsModule {
         }
     }
 
+    /**
+     * Fetches live YouTube Top Chart tracks via embedded credential-free yt-dlp flat-playlist extraction,
+     * normalizes titles/artists, and registers each track's YouTube videoId in [UnifiedTrackCandidateStore]
+     * so tapping any trending song starts playback immediately with zero fallback search latency.
+     */
+    internal suspend fun fetchYouTubeTopChartTracks(
+        playlistUrl: String,
+        limit: Int = 25,
+        chartLabel: String = "YouTube Top Charts"
+    ): List<SearchResultItem> {
+        val engine = ytDlpEngineOverrideForTesting ?: run {
+            if (com.anuj.obsidian.ObsidianApplication.isInitialized) {
+                com.anuj.obsidian.data.remote.ytdlp.ChaquopyYtDlpEngine.getInstance(
+                    com.anuj.obsidian.ObsidianApplication.instance
+                )
+            } else null
+        } ?: return emptyList()
+
+        return com.anuj.obsidian.util.runCatchingCancellable {
+            val response = kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                engine.fetchPlaylistTracks(playlistUrl, limit = limit)
+            }
+            if (response == null || !response.ok || response.tracks.isEmpty()) {
+                return@runCatchingCancellable emptyList()
+            }
+            val total = response.tracks.size
+            val results = ArrayList<SearchResultItem>(total)
+            for ((index, ytTrack) in response.tracks.withIndex()) {
+                val (item, candidate) = com.anuj.obsidian.data.remote.unified.UnifiedTrackCandidateStore
+                    .toSearchResultItemAndCandidate(
+                        track = ytTrack,
+                        canResolveOnDemand = true
+                    )
+                val rankedItem = item.copy(
+                    provider = chartLabel,
+                    popularityScore = item.popularityScore.coerceAtLeast(((total - index).coerceAtLeast(1) * 50_000L)),
+                    isMetadataOnly = false
+                )
+                val norm = com.anuj.obsidian.data.remote.unified.UnifiedTrackNormalizer.normalizeItem(
+                    rankedItem,
+                    ytTrack.webpageUrl
+                )
+                com.anuj.obsidian.data.remote.unified.UnifiedTrackCandidateStore.registerRecord(
+                    com.anuj.obsidian.data.remote.unified.UnifiedTrackRecord(
+                        primaryItem = rankedItem,
+                        canonicalKey = norm.canonicalBucketKey,
+                        candidates = listOf(candidate)
+                    )
+                )
+                results.add(rankedItem)
+            }
+            results
+        }.onFailure { err ->
+            Log.d(TAG, "YouTube top chart fetch note ($chartLabel): ${err.message}")
+        }.getOrDefault(emptyList())
+    }
+
     suspend fun fetchRealTrending(
         chartUrl: String = "https://itunes.apple.com/us/rss/topsongs/limit=50/json",
         limit: Int = 50,
@@ -184,12 +250,12 @@ internal object MusicApiChartsModule {
                 }
                 if (countryCode != null) {
                     val appleV2Url = "https://rss.applemarketingtools.com/api/v2/$countryCode/music/most-played/25/songs.json"
-                    runCatching {
+                    com.anuj.obsidian.util.runCatchingCancellable {
                         val v2Req = Request.Builder()
                             .url(appleV2Url)
                             .cacheControl(chartCacheControl(forceRefresh))
                             .build()
-                        apiClient.newCall(v2Req).execute().use { resp ->
+                        apiClient.executeCancellable(v2Req) { resp ->
                             if (resp.isSuccessful) {
                                 val body = resp.body?.string()
                                 if (!body.isNullOrBlank()) {
@@ -239,7 +305,7 @@ internal object MusicApiChartsModule {
                         .url(chartUrl)
                         .cacheControl(chartCacheControl(forceRefresh))
                         .build()
-                    apiClient.newCall(request).execute().use { response ->
+                    apiClient.executeCancellable(request) { response ->
                         if (response.isSuccessful) {
                             val body = response.body?.string() ?: return@getOrFetchTrackEndpoint emptyList()
                             val root = JSONObject(body)
@@ -295,7 +361,7 @@ internal object MusicApiChartsModule {
         fullList.take(limit)
     }
 
-    private fun fetchDeezerLiveChartTracks(limit: Int = 25, forceRefresh: Boolean = false): List<SearchResultItem> {
+    private suspend fun fetchDeezerLiveChartTracks(limit: Int = 25, forceRefresh: Boolean = false): List<SearchResultItem> {
         val list = mutableListOf<SearchResultItem>()
         try {
             val url = "https://api.deezer.com/chart/0/tracks?limit=$limit"
@@ -303,7 +369,7 @@ internal object MusicApiChartsModule {
                 .url(url)
                 .cacheControl(chartCacheControl(forceRefresh))
                 .build()
-            apiClient.newCall(request).execute().use { response ->
+            apiClient.executeCancellable(request) { response ->
                 if (response.isSuccessful) {
                     val body = response.body?.string() ?: return emptyList()
                     val data = JSONObject(body).optJSONArray("data") ?: return emptyList()
@@ -356,7 +422,7 @@ internal object MusicApiChartsModule {
         return list
     }
 
-    private fun fetchJamendoFeedTracks(
+    private suspend fun fetchJamendoFeedTracks(
         order: String = "popularity_week",
         tag: String = "",
         limit: Int = 20,
@@ -370,7 +436,7 @@ internal object MusicApiChartsModule {
                 .url(jamendoUrl)
                 .cacheControl(chartCacheControl(forceRefresh))
                 .build()
-            apiClient.newCall(request).execute().use { response ->
+            apiClient.executeCancellable(request) { response ->
                 if (response.isSuccessful) {
                     val body = response.body?.string() ?: return emptyList()
                     val json = JSONObject(body)
@@ -412,6 +478,8 @@ internal object MusicApiChartsModule {
                     }
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.d(TAG, "fetchJamendoFeedTracks note: ${e.message}")
         }
@@ -442,6 +510,14 @@ internal object MusicApiChartsModule {
             val q2 = secondaryIndiaQueries[(cycle + 1).mod(secondaryIndiaQueries.size)]
 
             supervisorScope {
+                val ytIndiaTopDef = async {
+                    fetchYouTubeTopChartTracks(
+                        playlistUrl = YT_TOP_SONGS_INDIA_PLAYLIST,
+                        limit = 25,
+                        chartLabel = "YouTube Top India"
+                    )
+                }
+
                 val indiaRssDef = async {
                     com.anuj.obsidian.util.runCatchingCancellable {
                         val rssItems = fetchRealTrending(
@@ -501,10 +577,12 @@ internal object MusicApiChartsModule {
                     }
                 }
 
+                // Prioritize live YouTube Top India songs first, supplemented seamlessly by Apple/Saavn
+                addUnique(ytIndiaTopDef.await())
                 addUnique(indiaRssDef.await())
                 addUnique(saavnIndiaPrimaryDef.await())
 
-                // Only issue secondary query if primary + RSS produced fewer than 16 items
+                // Only issue secondary query if primary + YouTube + RSS produced fewer than 16 items
                 if (combined.size < 16) {
                     val secondary = com.anuj.obsidian.util.runCatchingCancellable {
                         val enc = URLEncoder.encode(q2, "UTF-8")
@@ -705,6 +783,23 @@ internal object MusicApiChartsModule {
             val secondaryQuery = queries[(cycle + 1).mod(queries.size)]
 
             supervisorScope {
+                // Primary live YouTube Music Top Charts feed (updated directly from YouTube Top lists)
+                val ytTopChartDef = async {
+                    when (chartId) {
+                        "global_top_50" -> fetchYouTubeTopChartTracks(
+                            playlistUrl = YT_TOP_SONGS_GLOBAL_PLAYLIST,
+                            limit = 25,
+                            chartLabel = "YouTube Top Global"
+                        )
+                        "viral_hits" -> fetchYouTubeTopChartTracks(
+                            playlistUrl = YT_TOP_MUSIC_VIDEOS_VIRAL_PLAYLIST,
+                            limit = 22,
+                            chartLabel = "YouTube Trending"
+                        )
+                        else -> emptyList()
+                    }
+                }
+
                 // Live daily internet chart feeds (Apple Music daily chart + Deezer daily global chart)
                 val liveChartPrimaryDef = async {
                     when (chartId) {
@@ -773,6 +868,7 @@ internal object MusicApiChartsModule {
                     }
                 }
 
+                addAllUnique(ytTopChartDef.await())
                 addAllUnique(liveChartPrimaryDef.await())
                 addAllUnique(deezerLiveChartDef.await())
                 addAllUnique(d1.await())
@@ -884,7 +980,7 @@ internal object MusicApiChartsModule {
                                 val req = Request.Builder()
                                     .url("https://itunes.apple.com/search?term=$enc&entity=song&limit=6")
                                     .build()
-                                apiClient.newCall(req).execute().use { resp ->
+                                apiClient.executeCancellable(req) { resp ->
                                     if (resp.isSuccessful) {
                                         val body = resp.body?.string() ?: ""
                                         val arr = JSONObject(body).optJSONArray("results")
@@ -914,7 +1010,7 @@ internal object MusicApiChartsModule {
                                 val req = Request.Builder()
                                     .url("https://api.deezer.com/search?q=$enc&limit=6")
                                     .build()
-                                apiClient.newCall(req).execute().use { resp ->
+                                apiClient.executeCancellable(req) { resp ->
                                     if (resp.isSuccessful) {
                                         val body = resp.body?.string() ?: ""
                                         val arr = JSONObject(body).optJSONArray("data")

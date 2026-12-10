@@ -11,6 +11,22 @@ import com.anuj.obsidian.data.remote.ytdlp.YtDlpTrackInfo
 object UnifiedTrackCandidateStore {
 
     private const val MAX_ENTRIES = 1000
+    private const val MAX_METADATA_CACHE_ENTRIES = 500
+    private const val METADATA_CACHE_TTL_MS = 10L * 60L * 1000L // 10 minutes (non-URL metadata only)
+
+    /**
+     * Safe, URL-free track metadata cached briefly in memory.
+     * NEVER stores signed or expiring CDN stream URLs.
+     */
+    data class CachedTrackMetadata(
+        val videoId: String,
+        val webpageUrl: String,
+        val title: String,
+        val artist: String,
+        val durationSeconds: Int,
+        val thumbnailUrl: String,
+        val cachedAtMs: Long
+    )
 
     private val lock = Any()
     private val recordsById = object : LinkedHashMap<String, UnifiedTrackRecord>(128, 0.75f, true) {
@@ -19,11 +35,17 @@ object UnifiedTrackCandidateStore {
         }
     }
     private val canonicalToId = LinkedHashMap<String, String>(128, 0.75f, true)
+    private val metadataByVideoId = object : LinkedHashMap<String, CachedTrackMetadata>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedTrackMetadata>?): Boolean {
+            return size > MAX_METADATA_CACHE_ENTRIES
+        }
+    }
 
     fun clear() {
         synchronized(lock) {
             recordsById.clear()
             canonicalToId.clear()
+            metadataByVideoId.clear()
         }
     }
 
@@ -57,6 +79,161 @@ object UnifiedTrackCandidateStore {
         val stored = getRecordForItem(item)?.candidates.orEmpty()
         if (stored.isNotEmpty()) return stored
         return buildDefaultCandidatesFromItem(item)
+    }
+
+    /**
+     * Purges a failed or expired temporary stream URL from all stored candidates so subsequent
+     * playback or download attempts never retry the exact same dead URL.
+     * Preserves canonical track metadata and non-URL provider handles (e.g. YouTube video IDs).
+     */
+    fun invalidateStreamUrl(failedUrl: String) {
+        val target = failedUrl.trim()
+        if (target.isBlank()) return
+        synchronized(lock) {
+            val iterator = recordsById.entries.iterator()
+            while (iterator.hasNext()) {
+                val entry = iterator.next()
+                val rec = entry.value
+                var modified = false
+                val updatedCandidates = rec.candidates.map { cand ->
+                    val filtered = cand.directStreamUrls.filterNot { it.trim() == target }
+                    if (filtered.size != cand.directStreamUrls.size) {
+                        modified = true
+                        cand.copy(directStreamUrls = filtered)
+                    } else {
+                        cand
+                    }
+                }
+                val primaryUrls = rec.primaryItem.streamUrl
+                    .split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() && it != target }
+                val updatedPrimary = if (rec.primaryItem.streamUrl.contains(target)) {
+                    modified = true
+                    rec.primaryItem.copy(streamUrl = primaryUrls.joinToString(","))
+                } else {
+                    rec.primaryItem
+                }
+                if (modified) {
+                    entry.setValue(rec.copy(primaryItem = updatedPrimary, candidates = updatedCandidates))
+                }
+            }
+        }
+    }
+
+    /**
+     * Persists a newly discovered YouTube candidate (canonical watch URL + videoId, NEVER signed media URLs)
+     * onto an existing or new canonical record so future playbacks, prefetches, and downloads skip
+     * redundant YouTube fallback searches.
+     */
+    fun registerResolvedYouTubeCandidate(
+        item: SearchResultItem,
+        videoId: String,
+        webpageUrl: String,
+        title: String = item.title,
+        artist: String = item.artist,
+        durationSeconds: Int = item.durationSeconds,
+        thumbnailUrl: String = item.coverUrl
+    ) {
+        val cleanVid = videoId.trim()
+        val cleanWatchUrl = webpageUrl.trim().ifBlank {
+            if (cleanVid.isNotBlank()) "https://www.youtube.com/watch?v=$cleanVid" else ""
+        }
+        if (cleanVid.isBlank() && cleanWatchUrl.isBlank()) return
+
+        val ytCandidate = ExtractionCandidate(
+            providerId = "yt-dlp",
+            providerLabel = "YouTube (yt-dlp)",
+            providerType = ExtractionProviderType.YT_DLP,
+            sourceTrackId = if (cleanVid.isNotBlank()) "yt_$cleanVid" else item.id,
+            sourceUrl = cleanWatchUrl,
+            youtubeVideoId = cleanVid,
+            directStreamUrls = emptyList(), // Never persist signed/expiring media URLs here
+            title = title.ifBlank { item.title },
+            artist = artist.ifBlank { item.artist },
+            album = item.album,
+            coverUrl = thumbnailUrl.ifBlank { item.coverUrl },
+            durationSeconds = durationSeconds.takeIf { it > 0 } ?: item.durationSeconds,
+            releaseYear = item.releaseYear,
+            bitrateKbps = 256,
+            codec = "m4a",
+            isLossless = false,
+            qualityScore = 82.0
+        )
+
+        synchronized(lock) {
+            val norm = UnifiedTrackNormalizer.normalizeItem(item)
+            val existing = recordsById[item.id]
+                ?: canonicalToId[norm.canonicalBucketKey]?.let { recordsById[it] }
+            if (existing != null) {
+                val mergedCandidates = (existing.candidates + ytCandidate)
+                    .distinctBy { "${it.providerId}|${it.youtubeVideoId}|${it.sourceUrl}|${it.directStreamUrls.firstOrNull().orEmpty()}" }
+                    .sortedByDescending { it.qualityScore }
+                val updated = existing.copy(candidates = mergedCandidates)
+                recordsById[updated.primaryItem.id] = updated
+                recordsById[item.id] = updated
+                if (norm.canonicalBucketKey.isNotBlank()) {
+                    canonicalToId[norm.canonicalBucketKey] = updated.primaryItem.id
+                }
+            } else {
+                val defaults = buildDefaultCandidatesFromItem(item)
+                registerRecord(
+                    UnifiedTrackRecord(
+                        primaryItem = item,
+                        canonicalKey = norm.canonicalBucketKey,
+                        candidates = defaults + ytCandidate
+                    )
+                )
+            }
+            if (cleanVid.isNotBlank()) {
+                metadataByVideoId[cleanVid] = CachedTrackMetadata(
+                    videoId = cleanVid,
+                    webpageUrl = cleanWatchUrl,
+                    title = title.ifBlank { item.title },
+                    artist = artist.ifBlank { item.artist },
+                    durationSeconds = durationSeconds.takeIf { it > 0 } ?: item.durationSeconds,
+                    thumbnailUrl = thumbnailUrl.ifBlank { item.coverUrl },
+                    cachedAtMs = System.currentTimeMillis()
+                )
+            }
+        }
+    }
+
+    fun getCachedMetadata(videoId: String, nowMs: Long = System.currentTimeMillis()): CachedTrackMetadata? {
+        val cleanVid = videoId.trim()
+        if (cleanVid.isBlank()) return null
+        synchronized(lock) {
+            val entry = metadataByVideoId[cleanVid] ?: return null
+            if ((nowMs - entry.cachedAtMs) > METADATA_CACHE_TTL_MS) {
+                metadataByVideoId.remove(cleanVid)
+                return null
+            }
+            return entry
+        }
+    }
+
+    fun putCachedMetadata(
+        videoId: String,
+        webpageUrl: String,
+        title: String,
+        artist: String,
+        durationSeconds: Int,
+        thumbnailUrl: String = "",
+        nowMs: Long = System.currentTimeMillis()
+    ) {
+        val cleanVid = videoId.trim()
+        if (cleanVid.isBlank()) return
+        synchronized(lock) {
+            metadataByVideoId[cleanVid] = CachedTrackMetadata(
+                videoId = cleanVid,
+                webpageUrl = webpageUrl.trim(),
+                title = title,
+                artist = artist,
+                durationSeconds = durationSeconds,
+                thumbnailUrl = thumbnailUrl,
+                cachedAtMs = nowMs
+            )
+        }
     }
 
     fun buildDefaultCandidatesFromItem(item: SearchResultItem): List<ExtractionCandidate> {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.util.Log
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -454,9 +455,10 @@ object AlacAudioDecoder {
                     val maxDecodeMs = 45_000L
                     val decodeStartMs = System.currentTimeMillis()
 
-                    FileOutputStream(tempWavFile).use { fos ->
+                    BufferedOutputStream(FileOutputStream(tempWavFile), 64 * 1024).use { fos ->
                         val headerPlaceholder = ByteArray(44)
                         fos.write(headerPlaceholder)
+                        var mediaCodecChunk = ByteArray(32 * 1024)
 
                         val timeoutUs = 10000L
                         while (!isEOS && (System.currentTimeMillis() - decodeStartMs) < maxDecodeMs && idleIterations < 600) {
@@ -497,11 +499,13 @@ object AlacAudioDecoder {
                                 if (outBuf != null && bufferInfo.size > 0 && bufferInfo.offset >= 0 &&
                                     bufferInfo.offset + bufferInfo.size <= outBuf.capacity()
                                 ) {
-                                    val chunk = ByteArray(bufferInfo.size)
+                                    if (mediaCodecChunk.size < bufferInfo.size) {
+                                        mediaCodecChunk = ByteArray(bufferInfo.size + 8192)
+                                    }
                                     outBuf.position(bufferInfo.offset)
-                                    outBuf.get(chunk)
-                                    fos.write(chunk)
-                                    mediaCodecDecodedBytes += chunk.size
+                                    outBuf.get(mediaCodecChunk, 0, bufferInfo.size)
+                                    fos.write(mediaCodecChunk, 0, bufferInfo.size)
+                                    mediaCodecDecodedBytes += bufferInfo.size
                                 }
                                 codec.releaseOutputBuffer(outIdx, false)
                                 if ((bufferInfo.flags and android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
@@ -598,7 +602,7 @@ object AlacAudioDecoder {
             var reusableFrameData = ByteArray(64 * 1024)
             var reusableOutBytes = ByteArray(65536 * finalChannels * bytesPerSample)
 
-            FileOutputStream(tempWavFile).use { fos ->
+            BufferedOutputStream(FileOutputStream(tempWavFile), 64 * 1024).use { fos ->
                 // Write placeholder WAV header (44 bytes)
                 val headerPlaceholder = ByteArray(44)
                 fos.write(headerPlaceholder)

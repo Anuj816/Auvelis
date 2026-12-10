@@ -204,6 +204,9 @@ interface YtDlpEngine {
 
     suspend fun searchYouTube(query: String, limit: Int = 18): YtDlpSearchResponse
 
+    suspend fun fetchPlaylistTracks(playlistUrl: String, limit: Int = 30): YtDlpSearchResponse =
+        YtDlpSearchResponse(ok = false, errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE)
+
     suspend fun extractInfo(
         url: String,
         audioQualityId: String = "hi_res_96"
@@ -399,17 +402,23 @@ class ChaquopyYtDlpEngine(
         return moduleRef.get() != null && current.isAvailable && current.healthCheckPassed
     }
 
-    override suspend fun ensureInitialized(): YtDlpEngineStatus = withContext(Dispatchers.IO) {
+    override suspend fun ensureInitialized(): YtDlpEngineStatus {
         val current = _status.value
         if (moduleRef.get() != null && current.isAvailable && current.healthCheckPassed) {
-            return@withContext current
+            return current
         }
-        runtimeGate.withExclusiveAccess {
-            val rechecked = _status.value
-            if (moduleRef.get() != null && rechecked.isAvailable && rechecked.healthCheckPassed) {
-                rechecked
-            } else {
-                initOrReloadUnderLock(forceReload = false)
+        return withContext(Dispatchers.IO) {
+            val fastRecheck = _status.value
+            if (moduleRef.get() != null && fastRecheck.isAvailable && fastRecheck.healthCheckPassed) {
+                return@withContext fastRecheck
+            }
+            runtimeGate.withExclusiveAccess {
+                val rechecked = _status.value
+                if (moduleRef.get() != null && rechecked.isAvailable && rechecked.healthCheckPassed) {
+                    rechecked
+                } else {
+                    initOrReloadUnderLock(forceReload = false)
+                }
             }
         }
     }
@@ -532,6 +541,51 @@ class ChaquopyYtDlpEngine(
                 ok = false,
                 errorKind = YtDlpErrorKind.fromCode(null, t.message),
                 errorMessage = t.message ?: "YouTube search failed"
+            )
+        }
+    }
+
+    override suspend fun fetchPlaylistTracks(playlistUrl: String, limit: Int): YtDlpSearchResponse = withContext(Dispatchers.IO) {
+        val cleanUrl = playlistUrl.trim()
+        if (cleanUrl.isBlank()) {
+            return@withContext YtDlpSearchResponse(ok = true, tracks = emptyList())
+        }
+        val engineStatus = ensureInitialized()
+        if (!engineStatus.isAvailable) {
+            return@withContext YtDlpSearchResponse(
+                ok = false,
+                errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE,
+                errorMessage = engineStatus.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage
+            )
+        }
+
+        val permit = runtimeGate.acquireReadPermit()
+        val mod = moduleRef.get()
+        if (!_status.value.isAvailable || mod == null) {
+            permit.release()
+            return@withContext YtDlpSearchResponse(
+                ok = false,
+                errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE,
+                errorMessage = _status.value.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage
+            )
+        }
+        try {
+            val rawJson = runCancellablePythonCall(heldReadPermit = permit) { cancelFlag ->
+                mod.callAttr(
+                    "fetch_playlist_tracks",
+                    cleanUrl,
+                    limit.coerceIn(1, 50),
+                    CancelSignalCallback(cancelFlag)
+                ).toString()
+            }
+            parseSearchResponse(rawJson)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            YtDlpSearchResponse(
+                ok = false,
+                errorKind = YtDlpErrorKind.fromCode(null, t.message),
+                errorMessage = t.message ?: "YouTube chart fetch failed"
             )
         }
     }
@@ -690,14 +744,20 @@ class ChaquopyYtDlpEngine(
         val ok = obj.optBoolean("ok", false)
         val errCode = obj.optString("error_code", "")
         val errMsg = obj.optString("error_message", "")
+        val failureStage = obj.optString("failure_stage", "")
+        val kind = if (ok) YtDlpErrorKind.NONE else YtDlpErrorKind.fromCode(errCode, errMsg)
+        val parsedStatus = obj.optInt("http_status", 0)
+        val resolvedStatus = if (parsedStatus > 0) parsedStatus else inferHttpStatusFromKind(kind)
         val tracks = parseTracksArray(obj.optJSONArray("tracks"))
         return YtDlpExtractResponse(
             ok = ok,
             isPlaylist = obj.optBoolean("is_playlist", false),
             playlistTitle = obj.optString("playlist_title", ""),
             tracks = tracks,
-            errorKind = if (ok) YtDlpErrorKind.NONE else YtDlpErrorKind.fromCode(errCode, errMsg),
-            errorMessage = errMsg
+            errorKind = kind,
+            errorMessage = errMsg,
+            failureStage = failureStage,
+            httpStatus = resolvedStatus
         )
     }
 
@@ -706,6 +766,10 @@ class ChaquopyYtDlpEngine(
         val ok = obj.optBoolean("ok", false)
         val errCode = obj.optString("error_code", "")
         val errMsg = obj.optString("error_message", "")
+        val failureStage = obj.optString("failure_stage", "")
+        val kind = if (ok) YtDlpErrorKind.NONE else YtDlpErrorKind.fromCode(errCode, errMsg)
+        val parsedStatus = obj.optInt("http_status", 0)
+        val resolvedStatus = if (parsedStatus > 0) parsedStatus else inferHttpStatusFromKind(kind)
         return YtDlpDownloadResult(
             ok = ok,
             filePath = obj.optString("file_path", ""),
@@ -719,9 +783,18 @@ class ChaquopyYtDlpEngine(
             thumbnailUrl = obj.optString("thumbnail_url", ""),
             abrKbps = obj.optInt("abr_kbps", 0),
             codec = obj.optString("codec", ""),
-            errorKind = if (ok) YtDlpErrorKind.NONE else YtDlpErrorKind.fromCode(errCode, errMsg),
-            errorMessage = errMsg
+            errorKind = kind,
+            errorMessage = errMsg,
+            failureStage = failureStage,
+            httpStatus = resolvedStatus
         )
+    }
+
+    private fun inferHttpStatusFromKind(kind: YtDlpErrorKind): Int = when (kind) {
+        YtDlpErrorKind.HTTP_403 -> 403
+        YtDlpErrorKind.HTTP_404 -> 404
+        YtDlpErrorKind.HTTP_429 -> 429
+        else -> 0
     }
 
     private fun parseTracksArray(arr: JSONArray?): List<YtDlpTrackInfo> {

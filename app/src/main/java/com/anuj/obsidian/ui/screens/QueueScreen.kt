@@ -977,6 +977,14 @@ fun QueueScreen(
                             viewModel.removeQueueEntriesByIds(entryIds)
                         }
                     },
+                    onPromoteUpcomingToPlayNext = { track ->
+                        if (isQueueLocked) {
+                            Toast.makeText(context, "Unlock queue first to edit Play Next", Toast.LENGTH_SHORT).show()
+                        } else {
+                            viewModel.playNextInQueue(track)
+                            Toast.makeText(context, "Moved \"${track.title}\" to Play Next", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     onClearAll = {
                         if (isQueueLocked) {
                             Toast.makeText(context, "Unlock queue first to clear tracks", Toast.LENGTH_SHORT).show()

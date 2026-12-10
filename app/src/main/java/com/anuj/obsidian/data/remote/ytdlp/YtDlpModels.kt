@@ -4,6 +4,51 @@ import androidx.compose.runtime.Immutable
 
 enum class YtDlpErrorKind(val code: String, val isRetryableWithFallback: Boolean, val userMessage: String) {
     NONE("none", false, ""),
+    HTTP_403(
+        "http_403",
+        true,
+        "Stream access denied (HTTP 403). Retrying with a fresh extraction or alternate provider."
+    ),
+    HTTP_404(
+        "http_404",
+        true,
+        "Audio resource not found (HTTP 404). Trying fresh extraction or alternate source."
+    ),
+    HTTP_429(
+        "http_429",
+        true,
+        "Rate limited by server (HTTP 429). Please wait and retry."
+    ),
+    CONNECTION_TIMEOUT(
+        "connection_timeout",
+        true,
+        "Connection timed out while contacting audio server."
+    ),
+    DNS_FAILURE(
+        "dns_failure",
+        true,
+        "DNS lookup failed. Check your network connection."
+    ),
+    EXTRACTION_FAILURE(
+        "extraction_failure",
+        true,
+        "Failed to extract playable audio metadata from source."
+    ),
+    INVALID_MEDIA_URL(
+        "invalid_media_url",
+        true,
+        "Extracted media URL is invalid or expired."
+    ),
+    UNSUPPORTED_FORMAT(
+        "unsupported_format",
+        true,
+        "No supported audio format available for this track."
+    ),
+    INSUFFICIENT_STORAGE(
+        "insufficient_storage",
+        false,
+        "Insufficient storage space available."
+    ),
     AUTH_REQUIRED(
         "auth_required",
         true,
@@ -65,6 +110,32 @@ enum class YtDlpErrorKind(val code: String, val isRetryableWithFallback: Boolean
         "yt-dlp could not extract this track."
     );
 
+    fun toDownloadErrorCategory(): com.anuj.obsidian.data.remote.unified.DownloadErrorCategory {
+        return when (this) {
+            NONE -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.NONE
+            HTTP_403 -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.HTTP_403
+            HTTP_404 -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.HTTP_404
+            HTTP_429 -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.HTTP_429
+            CONNECTION_TIMEOUT, NETWORK_ERROR -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.CONNECTION_TIMEOUT
+            DNS_FAILURE -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.DNS_FAILURE
+            INVALID_MEDIA_URL -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.INVALID_MEDIA_URL
+            UNSUPPORTED_FORMAT -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.UNSUPPORTED_FORMAT
+            INSUFFICIENT_STORAGE -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.INSUFFICIENT_STORAGE
+            CANCELLED -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.USER_CANCELLED
+            EXTRACTION_FAILURE,
+            AUTH_REQUIRED,
+            AGE_RESTRICTED,
+            PRIVATE_OR_UNAVAILABLE,
+            GEO_RESTRICTED,
+            DRM_PROTECTED,
+            LIVE_UNSUPPORTED,
+            JS_CHALLENGE_FAILED,
+            PO_TOKEN_REQUIRED,
+            RUNTIME_UNAVAILABLE -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.EXTRACTION_FAILURE
+            UNKNOWN -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.UNKNOWN
+        }
+    }
+
     companion object {
         fun fromCode(code: String?, rawMessage: String? = null): YtDlpErrorKind {
             val cleanCode = code?.trim()?.lowercase().orEmpty()
@@ -75,16 +146,25 @@ enum class YtDlpErrorKind(val code: String, val isRetryableWithFallback: Boolean
             return when {
                 lower.isBlank() -> UNKNOWN
                 "cancelled" in lower || "canceled" in lower -> CANCELLED
+                "enospc" in lower || "no space left" in lower || "disk full" in lower || "insufficient storage" in lower -> INSUFFICIENT_STORAGE
                 "age-restricted" in lower || "age restricted" in lower || "confirm your age" in lower -> AGE_RESTRICTED
-                "po token" in lower || "potoken" in lower || "gvs po" in lower || ("http error 403" in lower && "youtube" in lower) -> PO_TOKEN_REQUIRED
+                "po token" in lower || "potoken" in lower || "gvs po" in lower -> PO_TOKEN_REQUIRED
+                "http error 403" in lower || "403 forbidden" in lower || "http 403" in lower || "status 403" in lower -> HTTP_403
+                "http error 404" in lower || "404 not found" in lower || "http 404" in lower || "status 404" in lower -> HTTP_404
+                "http error 429" in lower || "429 too many" in lower || "too many requests" in lower || "status 429" in lower -> HTTP_429
                 "not a bot" in lower || "sign in" in lower || "login" in lower || "members-only" in lower -> AUTH_REQUIRED
                 "private" in lower || "unavailable" in lower || "removed" in lower -> PRIVATE_OR_UNAVAILABLE
                 "country" in lower || "geo" in lower -> GEO_RESTRICTED
                 "drm" in lower -> DRM_PROTECTED
                 "live" in lower || "premiere" in lower -> LIVE_UNSUPPORTED
                 "challenge" in lower || "signature" in lower || "nsig" in lower -> JS_CHALLENGE_FAILED
-                "timed out" in lower || "network" in lower || "connection" in lower || "429" in lower -> NETWORK_ERROR
+                "requested format is not available" in lower || "unsupported format" in lower -> UNSUPPORTED_FORMAT
+                "invalid url" in lower || "unsupported url" in lower || "410 gone" in lower || "expired" in lower -> INVALID_MEDIA_URL
+                "name resolution" in lower || "getaddrinfo" in lower || "unknownhost" in lower || "dns" in lower -> DNS_FAILURE
+                "timed out" in lower || "timeout" in lower -> CONNECTION_TIMEOUT
+                "network" in lower || "connection" in lower -> NETWORK_ERROR
                 "runtime" in lower || "python" in lower -> RUNTIME_UNAVAILABLE
+                "extract" in lower -> EXTRACTION_FAILURE
                 else -> UNKNOWN
             }
         }
@@ -142,7 +222,9 @@ data class YtDlpExtractResponse(
     val playlistTitle: String = "",
     val tracks: List<YtDlpTrackInfo> = emptyList(),
     val errorKind: YtDlpErrorKind = YtDlpErrorKind.NONE,
-    val errorMessage: String = ""
+    val errorMessage: String = "",
+    val failureStage: String = "",
+    val httpStatus: Int = 0
 )
 
 data class YtDlpDownloadProgress(
@@ -170,7 +252,9 @@ data class YtDlpDownloadResult(
     val abrKbps: Int = 0,
     val codec: String = "",
     val errorKind: YtDlpErrorKind = YtDlpErrorKind.NONE,
-    val errorMessage: String = ""
+    val errorMessage: String = "",
+    val failureStage: String = "",
+    val httpStatus: Int = 0
 )
 
 @Immutable

@@ -409,7 +409,12 @@ object MilkdropImporter {
         val errors = mutableListOf<String>()
 
         try {
-            ZipInputStream(inputStream).use { zis ->
+            val bufferedInput = if (inputStream is BufferedInputStream) {
+                inputStream
+            } else {
+                BufferedInputStream(inputStream, 64 * 1024)
+            }
+            ZipInputStream(bufferedInput).use { zis ->
                 while (true) {
                     currentCoroutineContext().ensureActive()
                     val entry = zis.nextEntry ?: break

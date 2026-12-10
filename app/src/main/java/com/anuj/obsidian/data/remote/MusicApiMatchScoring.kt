@@ -127,24 +127,46 @@ internal object MusicApiMatchScoring {
             return (0.85 + 0.12 * (minLen.toDouble() / maxLen.toDouble())).coerceAtMost(0.97)
         }
 
-        val reqTokens = normReq.split(" ").filter { it.length >= 2 }.toSet()
-        val candTokens = normCand.split(" ").filter { it.length >= 2 }.toSet()
+        val reqTokens = extractMinLenTokens(normReq)
+        val candTokens = extractMinLenTokens(normCand)
 
         if (reqTokens.isNotEmpty() && candTokens.isNotEmpty()) {
-            val intersection = reqTokens.intersect(candTokens)
-            if (intersection.size == reqTokens.size && reqTokens.size == candTokens.size) {
+            val intersectionCount = if (reqTokens.size <= candTokens.size) {
+                reqTokens.count { candTokens.contains(it) }
+            } else {
+                candTokens.count { reqTokens.contains(it) }
+            }
+            if (intersectionCount == reqTokens.size && reqTokens.size == candTokens.size) {
                 return 0.96
             }
-            if (intersection.size == reqTokens.size && reqTokens.size >= 2) {
+            if (intersectionCount == reqTokens.size && reqTokens.size >= 2) {
                 return 0.88
             }
-            if (intersection.isNotEmpty()) {
-                val ratio = (2.0 * intersection.size) / (reqTokens.size + candTokens.size)
+            if (intersectionCount > 0) {
+                val ratio = (2.0 * intersectionCount) / (reqTokens.size + candTokens.size)
                 if (ratio >= 0.55) return ratio.coerceIn(0.0, 1.0)
             }
         }
 
         return calculateSimilarityScore(normReq, normCand)
+    }
+
+    private fun extractMinLenTokens(normText: String): Set<String> {
+        val len = normText.length
+        if (len < 2) return emptySet()
+        var set: HashSet<String>? = null
+        var start = 0
+        while (start < len) {
+            while (start < len && normText[start] == ' ') start++
+            var end = start
+            while (end < len && normText[end] != ' ') end++
+            if (end - start >= 2) {
+                val target = set ?: HashSet<String>(8).also { set = it }
+                target.add(normText.substring(start, end))
+            }
+            start = end + 1
+        }
+        return set ?: emptySet()
     }
 
     private class PreparedArtist(

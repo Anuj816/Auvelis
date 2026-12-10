@@ -169,7 +169,7 @@ object AudioMetadataExtractor {
 
             if (decoded != null) {
                 try {
-                    FileOutputStream(tmpFile).use { out ->
+                    java.io.BufferedOutputStream(FileOutputStream(tmpFile), 32 * 1024).use { out ->
                         decoded.compress(Bitmap.CompressFormat.JPEG, 88, out)
                         out.flush()
                     }

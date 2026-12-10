@@ -4,12 +4,16 @@ import android.util.Base64
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -49,6 +53,9 @@ internal object MusicApiLyricsModule {
     private val apiClient: OkHttpClient
         get() = MusicApiService.apiClient
 
+    private suspend inline fun <T> executeCancellable(req: Request, block: (Response) -> T): T =
+        apiClient.executeCancellable(req, block)
+
     suspend fun fetchLyrics(
         title: String,
         artist: String,
@@ -71,30 +78,41 @@ internal object MusicApiLyricsModule {
                 ""
             }
 
-            val d1 = async { safeFetch("LRCLIB") { fetchLrclibSmart(cleanTitle, cleanArtist, album, durationSeconds) } }
-            val d2 = async { safeFetch("") { if (cleanTitle != title.trim() || cleanArtist != fullArtist) fetchLrclibSmart(title.trim(), fullArtist, album, durationSeconds) else "" } }
-            val d3 = async { safeFetch("NetEase") { fetchNeteaseLrc(cleanTitle, cleanArtist) } }
-            val d4 = async { safeFetch("") { if (cleanTitle != title.trim()) fetchNeteaseLrc(title.trim(), cleanArtist) else "" } }
-            val d5 = async { safeFetch("KuGou") { fetchKugouLrc(cleanTitle, cleanArtist, durationSeconds) } }
-            val d6 = async { safeFetch("QQMusic") { fetchQQMusicLrc(cleanTitle, cleanArtist) } }
-            val d7 = async { safeFetch("JioSaavn") { fetchJioSaavnLyrics(cleanTitle, cleanArtist, durationSeconds) } }
-            val d8 = async { safeFetch("Lyrist") { fetchLyristLyrics(cleanTitle, cleanArtist, durationSeconds) } }
-            val d9 = async { safeFetch("LyricsOvh") { fetchLyricsOvh(cleanTitle, cleanArtist, durationSeconds) } }
-            val d10 = async { safeFetch("ChartLyrics") { fetchChartLyrics(cleanTitle, cleanArtist, durationSeconds) } }
-
-            val results = listOf(
-                d1.await(), d2.await(), d3.await(), d4.await(), d5.await(),
-                d6.await(), d7.await(), d8.await(), d9.await(), d10.await()
+            val providers = listOf(
+                async { safeFetch("LRCLIB") { fetchLrclibSmart(cleanTitle, cleanArtist, album, durationSeconds) } },
+                async { safeFetch("") { if (cleanTitle != title.trim() || cleanArtist != fullArtist) fetchLrclibSmart(title.trim(), fullArtist, album, durationSeconds) else "" } },
+                async { safeFetch("NetEase") { fetchNeteaseLrc(cleanTitle, cleanArtist) } },
+                async { safeFetch("") { if (cleanTitle != title.trim()) fetchNeteaseLrc(title.trim(), cleanArtist) else "" } },
+                async { safeFetch("KuGou") { fetchKugouLrc(cleanTitle, cleanArtist, durationSeconds) } },
+                async { safeFetch("QQMusic") { fetchQQMusicLrc(cleanTitle, cleanArtist) } },
+                async { safeFetch("JioSaavn") { fetchJioSaavnLyrics(cleanTitle, cleanArtist, durationSeconds) } },
+                async { safeFetch("Lyrist") { fetchLyristLyrics(cleanTitle, cleanArtist, durationSeconds) } },
+                async { safeFetch("LyricsOvh") { fetchLyricsOvh(cleanTitle, cleanArtist, durationSeconds) } },
+                async { safeFetch("ChartLyrics") { fetchChartLyrics(cleanTitle, cleanArtist, durationSeconds) } }
             )
 
-            val synced = results.firstOrNull { it.isNotBlank() && isValidSyncedLrc(it) }
-            if (synced != null) return@supervisorScope cleanLrcText(synced)
+            // Await in priority order and immediately cancel remaining in-flight HTTP calls
+            // once a valid synced LRC arrives instead of blocking on slow fallback providers.
+            var firstTimestamped: String? = null
+            var firstFallback: String? = null
+            for (i in providers.indices) {
+                val res = providers[i].await()
+                if (res.isBlank()) continue
+                if (isValidSyncedLrc(res)) {
+                    for (j in (i + 1) until providers.size) {
+                        providers[j].cancel()
+                    }
+                    return@supervisorScope cleanLrcText(res)
+                }
+                if (firstTimestamped == null && res.contains("[") && res.contains("]") && res.length > 20) {
+                    firstTimestamped = res
+                } else if (firstFallback == null && res.length > 15) {
+                    firstFallback = res
+                }
+            }
 
-            val timestamped = results.firstOrNull { it.isNotBlank() && it.contains("[") && it.contains("]") && it.length > 20 }
-            if (timestamped != null) return@supervisorScope cleanLrcText(timestamped)
-
-            val fallback = results.firstOrNull { it.isNotBlank() && it.length > 15 }
-            if (fallback != null) return@supervisorScope cleanLrcText(fallback)
+            if (firstTimestamped != null) return@supervisorScope cleanLrcText(firstTimestamped)
+            if (firstFallback != null) return@supervisorScope cleanLrcText(firstFallback)
 
             ""
         }
@@ -165,15 +183,15 @@ internal object MusicApiLyricsModule {
                 val getUrl = "https://lrclib.net/api/get?artist_name=$encArtist&track_name=$encTitle" +
                     (if (album.isNotBlank()) "&album_name=" + URLEncoder.encode(album.trim(), StandardCharsets.UTF_8.toString()) else "")
                 val getReq = Request.Builder().url(getUrl).header("User-Agent", BROWSER_USER_AGENT).build()
-                val getResult = apiClient.newCall(getReq).execute().use { response ->
+                val getResult = executeCancellable(getReq) { response ->
                     if (response.isSuccessful) {
                         val body = response.body?.string() ?: ""
                         if (body.startsWith("{")) {
                             val json = JSONObject(body)
                             val synced = json.optString("syncedLyrics", "")
-                            if (synced.isNotBlank() && isValidSyncedLrc(synced)) return@use synced
+                            if (synced.isNotBlank() && isValidSyncedLrc(synced)) return@executeCancellable synced
                             val plain = json.optString("plainLyrics", "")
-                            if (plain.isNotBlank()) return@use convertPlainToTimed(plain, durationSeconds)
+                            if (plain.isNotBlank()) return@executeCancellable convertPlainToTimed(plain, durationSeconds)
                         }
                     }
                     ""
@@ -182,7 +200,7 @@ internal object MusicApiLyricsModule {
 
                 val searchFieldUrl = "https://lrclib.net/api/search?track_name=$encTitle&artist_name=$encArtist"
                 val searchFieldReq = Request.Builder().url(searchFieldUrl).header("User-Agent", BROWSER_USER_AGENT).build()
-                val fieldResult = apiClient.newCall(searchFieldReq).execute().use { response ->
+                val fieldResult = executeCancellable(searchFieldReq) { response ->
                     if (response.isSuccessful) {
                         val body = response.body?.string() ?: ""
                         if (body.startsWith("[")) {
@@ -209,8 +227,8 @@ internal object MusicApiLyricsModule {
                                     if (itemPlain.isNotBlank()) bestPlain = itemPlain
                                 }
                             }
-                            if (bestSynced.isNotBlank() && isValidSyncedLrc(bestSynced)) return@use bestSynced
-                            if (bestPlain.isNotBlank()) return@use convertPlainToTimed(bestPlain, durationSeconds)
+                            if (bestSynced.isNotBlank() && isValidSyncedLrc(bestSynced)) return@executeCancellable bestSynced
+                            if (bestPlain.isNotBlank()) return@executeCancellable convertPlainToTimed(bestPlain, durationSeconds)
                         }
                     }
                     ""
@@ -220,7 +238,7 @@ internal object MusicApiLyricsModule {
                 val encQuery = URLEncoder.encode("$cleanTitle $cleanArtist", StandardCharsets.UTF_8.toString())
                 val searchGeneralUrl = "https://lrclib.net/api/search?q=$encQuery"
                 val searchReq = Request.Builder().url(searchGeneralUrl).header("User-Agent", BROWSER_USER_AGENT).build()
-                apiClient.newCall(searchReq).execute().use { response ->
+                executeCancellable(searchReq) { response ->
                     if (response.isSuccessful) {
                         val body = response.body?.string() ?: ""
                         if (body.startsWith("[")) {
@@ -228,12 +246,12 @@ internal object MusicApiLyricsModule {
                             for (i in 0 until array.length().coerceAtMost(5)) {
                                 val item = array.optJSONObject(i) ?: continue
                                 val synced = item.optString("syncedLyrics", "")
-                                if (synced.isNotBlank() && isValidSyncedLrc(synced)) return@use synced
+                                if (synced.isNotBlank() && isValidSyncedLrc(synced)) return@executeCancellable synced
                             }
                             for (i in 0 until array.length().coerceAtMost(3)) {
                                 val item = array.optJSONObject(i) ?: continue
                                 val plain = item.optString("plainLyrics", "")
-                                if (plain.isNotBlank()) return@use convertPlainToTimed(plain, durationSeconds)
+                                if (plain.isNotBlank()) return@executeCancellable convertPlainToTimed(plain, durationSeconds)
                             }
                         }
                     }
@@ -257,7 +275,7 @@ internal object MusicApiLyricsModule {
                     (if (durationMs > 0) "&duration=$durationMs" else "")
                 val req = Request.Builder().url(searchUrl).header("User-Agent", BROWSER_USER_AGENT).build()
 
-                apiClient.newCall(req).execute().use { resp ->
+                executeCancellable(req) { resp ->
                     if (resp.isSuccessful) {
                         val body = resp.body?.string() ?: ""
                         if (body.contains("\"candidates\":[")) {
@@ -270,7 +288,7 @@ internal object MusicApiLyricsModule {
                                 if (id.isNotBlank() && accesskey.isNotBlank()) {
                                     val downloadUrl = "https://krcs.kugou.com/download?ver=1&client=mobi&fmt=lrc&charset=utf8&id=$id&accesskey=$accesskey"
                                     val dReq = Request.Builder().url(downloadUrl).header("User-Agent", BROWSER_USER_AGENT).build()
-                                    apiClient.newCall(dReq).execute().use { dResp ->
+                                    val downloaded = executeCancellable(dReq) { dResp ->
                                         if (dResp.isSuccessful) {
                                             val dBody = dResp.body?.string() ?: ""
                                             val dJson = JSONObject(dBody)
@@ -278,10 +296,12 @@ internal object MusicApiLyricsModule {
                                             if (b64Content.isNotBlank()) {
                                                 val decodedBytes = Base64.decode(b64Content, Base64.DEFAULT)
                                                 val lrcText = String(decodedBytes, StandardCharsets.UTF_8)
-                                                if (lrcText.contains("[")) return@use lrcText
+                                                if (lrcText.contains("[")) return@executeCancellable lrcText
                                             }
                                         }
+                                        ""
                                     }
+                                    if (downloaded.isNotBlank()) return@executeCancellable downloaded
                                 }
                             }
                         }
@@ -308,7 +328,7 @@ internal object MusicApiLyricsModule {
                     .header("Referer", "https://y.qq.com")
                     .build()
 
-                apiClient.newCall(req).execute().use { resp ->
+                executeCancellable(req) { resp ->
                     if (resp.isSuccessful) {
                         val body = resp.body?.string() ?: ""
                         if (body.startsWith("{")) {
@@ -323,7 +343,7 @@ internal object MusicApiLyricsModule {
                                         .header("User-Agent", BROWSER_USER_AGENT)
                                         .header("Referer", "https://y.qq.com")
                                         .build()
-                                    apiClient.newCall(lReq).execute().use { lResp ->
+                                    val fetched = executeCancellable(lReq) { lResp ->
                                         if (lResp.isSuccessful) {
                                             var lBody = lResp.body?.string() ?: ""
                                             if (lBody.startsWith("MusicJsonCallback(")) {
@@ -340,11 +360,13 @@ internal object MusicApiLyricsModule {
                                                             lyric
                                                         }
                                                     } else lyric
-                                                    if (decoded.contains("[")) return@use decoded
+                                                    if (decoded.contains("[")) return@executeCancellable decoded
                                                 }
                                             }
                                         }
+                                        ""
                                     }
+                                    if (fetched.isNotBlank()) return@executeCancellable fetched
                                 }
                             }
                         }
@@ -367,12 +389,12 @@ internal object MusicApiLyricsModule {
                 val encArtist = URLEncoder.encode(cleanArtist, StandardCharsets.UTF_8.toString())
                 val url = "https://api.lyrics.ovh/v1/$encArtist/$encTitle"
                 val req = Request.Builder().url(url).header("User-Agent", BROWSER_USER_AGENT).build()
-                apiClient.newCall(req).execute().use { resp ->
+                executeCancellable(req) { resp ->
                     if (resp.isSuccessful) {
                         val body = resp.body?.string() ?: ""
                         if (body.startsWith("{")) {
                             val lyrics = JSONObject(body).optString("lyrics", "")
-                            if (lyrics.isNotBlank()) return@use convertPlainToTimed(lyrics, durationSeconds)
+                            if (lyrics.isNotBlank()) return@executeCancellable convertPlainToTimed(lyrics, durationSeconds)
                         }
                     }
                     ""
@@ -393,7 +415,7 @@ internal object MusicApiLyricsModule {
                 val encArtist = URLEncoder.encode(cleanArtist, StandardCharsets.UTF_8.toString())
                 val url = "https://api.chartlyrics.com/apiv1.asmx/SearchLyricDirect?artist=$encArtist&song=$encTitle"
                 val req = Request.Builder().url(url).header("User-Agent", BROWSER_USER_AGENT).build()
-                apiClient.newCall(req).execute().use { resp ->
+                executeCancellable(req) { resp ->
                     if (resp.isSuccessful) {
                         val body = resp.body?.string() ?: ""
                         if (body.contains("<Lyric>") && body.contains("</Lyric>")) {
@@ -402,7 +424,7 @@ internal object MusicApiLyricsModule {
                             if (start in 0 until end) {
                                 val lyric = body.substring(start, end).trim()
                                 if (lyric.isNotBlank() && !lyric.equals("null", ignoreCase = true)) {
-                                    return@use convertPlainToTimed(lyric, durationSeconds)
+                                    return@executeCancellable convertPlainToTimed(lyric, durationSeconds)
                                 }
                             }
                         }
@@ -429,7 +451,7 @@ internal object MusicApiLyricsModule {
                     .header("Referer", "https://music.163.com")
                     .build()
 
-                apiClient.newCall(req).execute().use { resp ->
+                executeCancellable(req) { resp ->
                     if (resp.isSuccessful) {
                         val body = resp.body?.string() ?: ""
                         if (body.startsWith("{")) {
@@ -444,17 +466,17 @@ internal object MusicApiLyricsModule {
                                             .header("User-Agent", BROWSER_USER_AGENT)
                                             .header("Referer", "https://music.163.com")
                                             .build()
-                                        val lrcResult = apiClient.newCall(lyricReq).execute().use { lResp ->
+                                        val lrcResult = executeCancellable(lyricReq) { lResp ->
                                             if (lResp.isSuccessful) {
                                                 val lBody = lResp.body?.string() ?: ""
                                                 if (lBody.startsWith("{")) {
                                                     val lrcContent = JSONObject(lBody).optJSONObject("lrc")?.optString("lyric", "") ?: ""
-                                                    if (lrcContent.isNotBlank() && isValidSyncedLrc(lrcContent)) return@use lrcContent
+                                                    if (lrcContent.isNotBlank() && isValidSyncedLrc(lrcContent)) return@executeCancellable lrcContent
                                                 }
                                             }
                                             ""
                                         }
-                                        if (lrcResult.isNotBlank()) return@use lrcResult
+                                        if (lrcResult.isNotBlank()) return@executeCancellable lrcResult
                                     }
                                 }
                             }
@@ -477,7 +499,7 @@ internal object MusicApiLyricsModule {
                 val encQuery = URLEncoder.encode("$cleanTitle $cleanArtist", StandardCharsets.UTF_8.toString())
                 val jioSearch = "https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&p=1&n=5&q=$encQuery"
                 val req = Request.Builder().url(jioSearch).header("User-Agent", BROWSER_USER_AGENT).build()
-                apiClient.newCall(req).execute().use { resp ->
+                executeCancellable(req) { resp ->
                     if (resp.isSuccessful) {
                         val rawBody = resp.body?.string() ?: ""
                         val startIdx = rawBody.indexOf('{')
@@ -492,7 +514,7 @@ internal object MusicApiLyricsModule {
                                     if (hasLyrics && songId.isNotBlank()) {
                                         val lyricsUrl = "https://www.jiosaavn.com/api.php?__call=lyrics.getLyrics&ctx=web6dot0&_format=json&_marker=0&lyrics_id=$songId"
                                         val lyricReq = Request.Builder().url(lyricsUrl).header("User-Agent", BROWSER_USER_AGENT).build()
-                                        val lyricResult = apiClient.newCall(lyricReq).execute().use { lResp ->
+                                        val lyricResult = executeCancellable(lyricReq) { lResp ->
                                             if (lResp.isSuccessful) {
                                                 val lRaw = lResp.body?.string() ?: ""
                                                 val lStart = lRaw.indexOf('{')
@@ -509,13 +531,13 @@ internal object MusicApiLyricsModule {
                                                         .replace("&gt;", ">")
                                                         .replace("&nbsp;", " ")
                                                     if (lyrics.isNotBlank() && lyrics.length > 20) {
-                                                        return@use convertPlainToTimed(lyrics, durationSeconds)
+                                                        return@executeCancellable convertPlainToTimed(lyrics, durationSeconds)
                                                     }
                                                 }
                                             }
                                             ""
                                         }
-                                        if (lyricResult.isNotBlank()) return@use lyricResult
+                                        if (lyricResult.isNotBlank()) return@executeCancellable lyricResult
                                     }
                                 }
                             }
@@ -539,13 +561,13 @@ internal object MusicApiLyricsModule {
                 val encArtist = URLEncoder.encode(cleanArtist, StandardCharsets.UTF_8.toString())
                 val lyristUrl = "https://lyrist.vercel.app/api/$encTitle/$encArtist"
                 val req = Request.Builder().url(lyristUrl).header("User-Agent", BROWSER_USER_AGENT).build()
-                val res1 = apiClient.newCall(req).execute().use { response ->
+                val res1 = executeCancellable(req) { response ->
                     if (response.isSuccessful) {
                         val body = response.body?.string() ?: ""
                         if (body.startsWith("{")) {
                             val lyrics = JSONObject(body).optString("lyrics", "")
                             if (lyrics.isNotBlank() && lyrics.length > 20) {
-                                return@use convertPlainToTimed(lyrics, durationSeconds)
+                                return@executeCancellable convertPlainToTimed(lyrics, durationSeconds)
                             }
                         }
                     }
@@ -555,13 +577,13 @@ internal object MusicApiLyricsModule {
 
                 val titleOnlyUrl = "https://lyrist.vercel.app/api/$encTitle"
                 val req2 = Request.Builder().url(titleOnlyUrl).header("User-Agent", BROWSER_USER_AGENT).build()
-                apiClient.newCall(req2).execute().use { response ->
+                executeCancellable(req2) { response ->
                     if (response.isSuccessful) {
                         val body = response.body?.string() ?: ""
                         if (body.startsWith("{")) {
                             val lyrics = JSONObject(body).optString("lyrics", "")
                             if (lyrics.isNotBlank() && lyrics.length > 20) {
-                                return@use convertPlainToTimed(lyrics, durationSeconds)
+                                return@executeCancellable convertPlainToTimed(lyrics, durationSeconds)
                             }
                         }
                     }

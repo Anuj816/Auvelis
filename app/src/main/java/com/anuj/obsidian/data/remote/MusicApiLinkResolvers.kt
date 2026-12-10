@@ -51,7 +51,7 @@ internal object MusicApiLinkResolvers {
                     .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
                     .build()
                 try {
-                    apiClient.newCall(embedReq).execute().use { resp ->
+                    apiClient.executeCancellable(embedReq) { resp ->
                         if (resp.isSuccessful) {
                             val html = resp.body?.string() ?: ""
                             val scriptStart = html.indexOf("<script id=\"__NEXT_DATA__\"")
@@ -90,7 +90,7 @@ internal object MusicApiLinkResolvers {
                 .header("User-Agent", BROWSER_USER_AGENT)
                 .build()
 
-            apiClient.newCall(request).execute().use { response ->
+            apiClient.executeCancellable(request) { response ->
                 if (response.isSuccessful) {
                     val body = response.body?.string() ?: return@withContext null
                     val json = JSONObject(body)
@@ -131,7 +131,7 @@ internal object MusicApiLinkResolvers {
                 .header("User-Agent", BROWSER_USER_AGENT)
                 .build()
 
-            apiClient.newCall(embedReq).execute().use { resp ->
+            apiClient.executeCancellable(embedReq) { resp ->
                 if (resp.isSuccessful) {
                     val html = resp.body?.string() ?: return@withContext emptyList()
                     val scriptStart = html.indexOf("<script id=\"__NEXT_DATA__\"")
@@ -348,7 +348,7 @@ internal object MusicApiLinkResolvers {
         enriched
     }
 
-    private fun fetchVerifiedCatalogMetadata(item: SearchResultItem): SearchResultItem {
+    private suspend fun fetchVerifiedCatalogMetadata(item: SearchResultItem): SearchResultItem {
         val cleanTitle = MusicApiMatchScoring.cleanSearchTitleForMatch(item.title)
         val hasArtist = !MusicApiMatchScoring.isPlaceholderArtist(item.artist)
         val primaryArtist = if (hasArtist) splitArtistsList(item.artist).firstOrNull().orEmpty() else ""
@@ -365,7 +365,7 @@ internal object MusicApiLinkResolvers {
                 .url("https://api.deezer.com/search?q=$encQ&limit=6")
                 .header("User-Agent", BROWSER_USER_AGENT)
                 .build()
-            apiClient.newCall(req).execute().use { resp ->
+            apiClient.executeCancellable(req) { resp ->
                 if (resp.isSuccessful) {
                     val dataArr = JSONObject(resp.body?.string() ?: "{}").optJSONArray("data")
                     if (dataArr != null) {
@@ -373,13 +373,14 @@ internal object MusicApiLinkResolvers {
                         var bestScore = -1.0
                         for (i in 0 until dataArr.length()) {
                             val cand = dataArr.optJSONObject(i) ?: continue
-                            val cTitle = MusicApiMatchScoring.cleanHtmlEntities(cand.optString("title", ""))
-                            val cArtist = MusicApiMatchScoring.cleanHtmlEntities(cand.optJSONObject("artist")?.optString("name", "") ?: "")
                             val cDur = cand.optInt("duration", 0)
-                            val tScore = calculateTrackTitleMatchScore(cleanTitle, cTitle)
-                            val aScore = if (hasArtist) matchArtistsWithSingerId(item.artist, "", cArtist, "") else 0.85
-                            if (tScore < 0.72 || (hasArtist && aScore < 0.62)) continue
                             if (item.durationSeconds > 30 && cDur > 30 && kotlin.math.abs(item.durationSeconds - cDur) > 35) continue
+                            val cTitle = MusicApiMatchScoring.cleanHtmlEntities(cand.optString("title", ""))
+                            val tScore = calculateTrackTitleMatchScore(cleanTitle, cTitle)
+                            if (tScore < 0.72) continue
+                            val cArtist = MusicApiMatchScoring.cleanHtmlEntities(cand.optJSONObject("artist")?.optString("name", "") ?: "")
+                            val aScore = if (hasArtist) matchArtistsWithSingerId(item.artist, "", cArtist, "") else 0.85
+                            if (hasArtist && aScore < 0.62) continue
                             val score = (tScore * 0.55) + (aScore * 0.45)
                             if (score > bestScore) {
                                 bestScore = score
@@ -423,7 +424,7 @@ internal object MusicApiLinkResolvers {
                 .url("https://itunes.apple.com/search?term=$encTerm&entity=song&limit=6")
                 .header("User-Agent", BROWSER_USER_AGENT)
                 .build()
-            apiClient.newCall(req).execute().use { resp ->
+            apiClient.executeCancellable(req) { resp ->
                 if (resp.isSuccessful) {
                     val resultsArr = JSONObject(resp.body?.string() ?: "{}").optJSONArray("results")
                     if (resultsArr != null) {
@@ -431,13 +432,14 @@ internal object MusicApiLinkResolvers {
                         var bestScore = -1.0
                         for (i in 0 until resultsArr.length()) {
                             val cand = resultsArr.optJSONObject(i) ?: continue
-                            val cTitle = MusicApiMatchScoring.cleanHtmlEntities(cand.optString("trackName", ""))
-                            val cArtist = MusicApiMatchScoring.cleanHtmlEntities(cand.optString("artistName", ""))
                             val cDur = cand.optInt("trackTimeMillis", 0) / 1000
-                            val tScore = calculateTrackTitleMatchScore(cleanTitle, cTitle)
-                            val aScore = if (hasArtist) matchArtistsWithSingerId(item.artist, "", cArtist, "") else 0.85
-                            if (tScore < 0.72 || (hasArtist && aScore < 0.62)) continue
                             if (item.durationSeconds > 30 && cDur > 30 && kotlin.math.abs(item.durationSeconds - cDur) > 35) continue
+                            val cTitle = MusicApiMatchScoring.cleanHtmlEntities(cand.optString("trackName", ""))
+                            val tScore = calculateTrackTitleMatchScore(cleanTitle, cTitle)
+                            if (tScore < 0.72) continue
+                            val cArtist = MusicApiMatchScoring.cleanHtmlEntities(cand.optString("artistName", ""))
+                            val aScore = if (hasArtist) matchArtistsWithSingerId(item.artist, "", cArtist, "") else 0.85
+                            if (hasArtist && aScore < 0.62) continue
                             val score = (tScore * 0.55) + (aScore * 0.45)
                             if (score > bestScore) {
                                 bestScore = score
@@ -482,7 +484,7 @@ internal object MusicApiLinkResolvers {
                 val trackId = trackMatch.groupValues[1]
                 val trackUrl = "https://api.deezer.com/track/$trackId"
                 val request = Request.Builder().url(trackUrl).header("User-Agent", BROWSER_USER_AGENT).build()
-                apiClient.newCall(request).execute().use { resp ->
+                apiClient.executeCancellable(request) { resp ->
                     if (resp.isSuccessful) {
                         val body = resp.body?.string() ?: return@withContext emptyList()
                         val item = JSONObject(body)
@@ -528,7 +530,7 @@ internal object MusicApiLinkResolvers {
                 val albumId = albumMatch.groupValues[1]
                 val albumTracksUrl = "https://api.deezer.com/album/$albumId/tracks?limit=100"
                 val request = Request.Builder().url(albumTracksUrl).header("User-Agent", BROWSER_USER_AGENT).build()
-                apiClient.newCall(request).execute().use { resp ->
+                apiClient.executeCancellable(request) { resp ->
                     if (resp.isSuccessful) {
                         val body = resp.body?.string() ?: return@withContext emptyList()
                         val root = JSONObject(body)
@@ -581,7 +583,7 @@ internal object MusicApiLinkResolvers {
             val enc = URLEncoder.encode(url, StandardCharsets.UTF_8.toString())
             val oEmbedUrl = "https://www.youtube.com/oembed?url=$enc&format=json"
             val req = Request.Builder().url(oEmbedUrl).header("User-Agent", BROWSER_USER_AGENT).build()
-            apiClient.newCall(req).execute().use { resp ->
+            apiClient.executeCancellable(req) { resp ->
                 if (resp.isSuccessful) {
                     val body = resp.body?.string() ?: return@withContext null
                     val json = JSONObject(body)
@@ -619,7 +621,7 @@ internal object MusicApiLinkResolvers {
             val enc = URLEncoder.encode(url, StandardCharsets.UTF_8.toString())
             val oEmbedUrl = "https://soundcloud.com/oembed?url=$enc&format=json"
             val req = Request.Builder().url(oEmbedUrl).header("User-Agent", BROWSER_USER_AGENT).build()
-            apiClient.newCall(req).execute().use { resp ->
+            apiClient.executeCancellable(req) { resp ->
                 if (resp.isSuccessful) {
                     val body = resp.body?.string() ?: return@withContext null
                     val json = JSONObject(body)
@@ -818,7 +820,7 @@ internal object MusicApiLinkResolvers {
             val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
             val tidalSearchUrl = "https://api.deezer.com/search?q=$enc&limit=5"
             val request = Request.Builder().url(tidalSearchUrl).header("User-Agent", BROWSER_USER_AGENT).build()
-            apiClient.newCall(request).execute().use { response ->
+            apiClient.executeCancellable(request) { response ->
                 if (response.isSuccessful) {
                     val body = response.body?.string() ?: return@withContext null
                     val json = JSONObject(body)

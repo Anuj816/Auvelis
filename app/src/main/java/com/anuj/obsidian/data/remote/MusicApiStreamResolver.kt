@@ -68,7 +68,7 @@ internal object MusicApiStreamResolver {
                 val encClean = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
                 val jamendoUrl = "https://api.jamendo.com/v3.0/tracks/?client_id=56d30c95&format=json&limit=8&search=$encClean&audioformat=mp32"
                 val request = Request.Builder().url(jamendoUrl).build()
-                apiClient.newCall(request).execute().use { response ->
+                apiClient.executeCancellable(request) { response ->
                     if (response.isSuccessful) {
                         val body = response.body?.string()
                         if (body != null) {
@@ -79,17 +79,18 @@ internal object MusicApiStreamResolver {
                                 var bestScore = -1.0
                                 for (i in 0 until resultsArray.length()) {
                                     val item = resultsArray.optJSONObject(i) ?: continue
-                                    val itemTitle = MusicApiMatchScoring.cleanHtmlEntities(item.optString("name", ""))
-                                    val itemArtist = MusicApiMatchScoring.cleanHtmlEntities(item.optString("artist_name", ""))
-                                    val itemDuration = item.optInt("duration", 0)
                                     val stream = item.optString("audio", "")
                                     if (stream.isBlank() || !isSafeFullLengthUrl(stream)) continue
-
-                                    val titleSim = calculateTrackTitleMatchScore(cleanTitle, itemTitle)
-                                    val singerSim = if (artistKnown) matchArtistsWithSingerId(cleanArtist, artistId, itemArtist, "") else 0.75
-                                    if (titleSim < 0.72) continue
-                                    if (artistKnown && singerSim < 0.65) continue
+                                    val itemDuration = item.optInt("duration", 0)
                                     if (durationSeconds > 30 && itemDuration > 30 && kotlin.math.abs(durationSeconds - itemDuration) > 40) continue
+
+                                    val itemTitle = MusicApiMatchScoring.cleanHtmlEntities(item.optString("name", ""))
+                                    val titleSim = calculateTrackTitleMatchScore(cleanTitle, itemTitle)
+                                    if (titleSim < 0.72) continue
+
+                                    val itemArtist = MusicApiMatchScoring.cleanHtmlEntities(item.optString("artist_name", ""))
+                                    val singerSim = if (artistKnown) matchArtistsWithSingerId(cleanArtist, artistId, itemArtist, "") else 0.75
+                                    if (artistKnown && singerSim < 0.65) continue
 
                                     val score = (titleSim * 0.50) + (singerSim * 0.50)
                                     if (score > bestScore) {
@@ -151,7 +152,7 @@ internal object MusicApiStreamResolver {
                                     .url(jioUrl)
                                     .header("User-Agent", BROWSER_USER_AGENT)
                                     .build()
-                                apiClient.newCall(request).execute().use { response ->
+                                apiClient.executeCancellable(request) { response ->
                                     if (response.isSuccessful) {
                                         val rawBody = response.body?.string()
                                         if (rawBody != null && rawBody.contains("{")) {
@@ -167,26 +168,34 @@ internal object MusicApiStreamResolver {
                                                     for (i in 0 until results.length()) {
                                                         val item = results.optJSONObject(i) ?: continue
                                                         val moreInfo = item.optJSONObject("more_info")
-                                                        val itemTitle = MusicApiMatchScoring.cleanHtmlEntities(item.optString("song", item.optString("title", item.optString("name", ""))))
-                                                        val musicField = MusicApiMatchScoring.cleanHtmlEntities(item.optString("music", moreInfo?.optString("music", "") ?: ""))
-                                                        val artistMapNames = MusicApiProviderSearch.extractSaavnArtistMapNames(moreInfo)
-                                                        val primaryArtistsField = MusicApiMatchScoring.cleanHtmlEntities(
-                                                            item.optString("primary_artists", item.optString("singers", ""))
-                                                                .ifBlank { artistMapNames.ifBlank { item.optString("subtitle", "") } }
-                                                        )
-                                                        val itemSubtitle = listOf(primaryArtistsField, musicField).filter { it.isNotBlank() }.joinToString(", ")
-                                                        val candSingerId = item.optString("primary_artists_id", item.optString("singers_id", ""))
                                                         val itemDuration = item.optString("duration", "0").toIntOrNull()
                                                             ?: moreInfo?.optString("duration", "0")?.toIntOrNull()
                                                             ?: item.optInt("duration", 0)
-
-                                                        val titleSim = calculateTrackTitleMatchScore(cleanTitle, itemTitle)
-                                                        val singerSim = if (artistKnown) matchArtistsWithSingerId(cleanArtist, artistId, itemSubtitle, candSingerId) else 0.70
                                                         val durDiff = if (durationSeconds > 30 && itemDuration > 30) kotlin.math.abs(durationSeconds - itemDuration) else -1
-
-                                                        if (titleSim < 0.60) continue
-                                                        if (artistKnown && singerSim < 0.58) continue
                                                         if (durDiff > 45 && durationSeconds > 30 && itemDuration > 30) continue
+
+                                                        val itemTitle = MusicApiMatchScoring.cleanHtmlEntities(item.optString("song", item.optString("title", item.optString("name", ""))))
+                                                        val titleSim = calculateTrackTitleMatchScore(cleanTitle, itemTitle)
+                                                        if (titleSim < 0.60) continue
+
+                                                        val singerSim = if (artistKnown) {
+                                                            val musicField = MusicApiMatchScoring.cleanHtmlEntities(item.optString("music", moreInfo?.optString("music", "") ?: ""))
+                                                            val artistMapNames = MusicApiProviderSearch.extractSaavnArtistMapNames(moreInfo)
+                                                            val primaryArtistsField = MusicApiMatchScoring.cleanHtmlEntities(
+                                                                item.optString("primary_artists", item.optString("singers", ""))
+                                                                    .ifBlank { artistMapNames.ifBlank { item.optString("subtitle", "") } }
+                                                            )
+                                                            val itemSubtitle = when {
+                                                                primaryArtistsField.isNotBlank() && musicField.isNotBlank() -> "$primaryArtistsField, $musicField"
+                                                                primaryArtistsField.isNotBlank() -> primaryArtistsField
+                                                                else -> musicField
+                                                            }
+                                                            val candSingerId = item.optString("primary_artists_id", item.optString("singers_id", ""))
+                                                            matchArtistsWithSingerId(cleanArtist, artistId, itemSubtitle, candSingerId)
+                                                        } else {
+                                                            0.70
+                                                        }
+                                                        if (artistKnown && singerSim < 0.58) continue
 
                                                         val durSim = if (durDiff >= 0) {
                                                             (1.0 - (durDiff.toDouble() / 60.0)).coerceIn(0.0, 1.0)
@@ -278,7 +287,7 @@ internal object MusicApiStreamResolver {
             val jamendoUrl = "https://api.jamendo.com/v3.0/tracks/?client_id=56d30c95&format=json&limit=8&search=$encClean&audioformat=mp32"
             try {
                 val request = Request.Builder().url(jamendoUrl).build()
-                apiClient.newCall(request).execute().use { response ->
+                apiClient.executeCancellable(request) { response ->
                     if (response.isSuccessful) {
                         val body = response.body?.string()
                         if (body != null) {
@@ -289,17 +298,18 @@ internal object MusicApiStreamResolver {
                                 var bestScore = -1.0
                                 for (i in 0 until resultsArray.length()) {
                                     val item = resultsArray.optJSONObject(i) ?: continue
-                                    val itemTitle = MusicApiMatchScoring.cleanHtmlEntities(item.optString("name", ""))
-                                    val itemArtist = MusicApiMatchScoring.cleanHtmlEntities(item.optString("artist_name", ""))
-                                    val itemDuration = item.optInt("duration", 0)
                                     val stream = item.optString("audio", "")
                                     if (stream.isBlank() || !isSafeFullLengthUrl(stream)) continue
-
-                                    val titleSim = calculateTrackTitleMatchScore(cleanTitle, itemTitle)
-                                    val singerSim = if (artistKnown) matchArtistsWithSingerId(cleanArtist, artistId, itemArtist, "") else 0.70
-                                    if (titleSim < 0.72) continue
-                                    if (artistKnown && singerSim < 0.65) continue
+                                    val itemDuration = item.optInt("duration", 0)
                                     if (durationSeconds > 30 && itemDuration > 30 && kotlin.math.abs(durationSeconds - itemDuration) > 40) continue
+
+                                    val itemTitle = MusicApiMatchScoring.cleanHtmlEntities(item.optString("name", ""))
+                                    val titleSim = calculateTrackTitleMatchScore(cleanTitle, itemTitle)
+                                    if (titleSim < 0.72) continue
+
+                                    val itemArtist = MusicApiMatchScoring.cleanHtmlEntities(item.optString("artist_name", ""))
+                                    val singerSim = if (artistKnown) matchArtistsWithSingerId(cleanArtist, artistId, itemArtist, "") else 0.70
+                                    if (artistKnown && singerSim < 0.65) continue
 
                                     val score = (titleSim * 0.50) + (singerSim * 0.50)
                                     if (score > bestScore) {
@@ -388,7 +398,7 @@ internal object MusicApiStreamResolver {
         fallback
     }
 
-    private fun isStreamUrlReachable(url: String): Boolean {
+    private suspend fun isStreamUrlReachable(url: String): Boolean {
         if (url.isBlank() || !url.startsWith("http")) return false
         return try {
             val req = Request.Builder()
@@ -396,7 +406,7 @@ internal object MusicApiStreamResolver {
                 .header("Range", "bytes=0-1023")
                 .header("User-Agent", BROWSER_USER_AGENT)
                 .build()
-            apiClient.newCall(req).execute().use { resp ->
+            apiClient.executeCancellable(req) { resp ->
                 if (!resp.isSuccessful && resp.code != 206) {
                     ProviderNetworkDiagnostics.logProviderHttpStatus(
                         provider = ProviderNetworkDiagnostics.identifyProviderFromUrl(url),
@@ -407,6 +417,8 @@ internal object MusicApiStreamResolver {
                 }
                 resp.isSuccessful || resp.code == 206
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             ProviderNetworkDiagnostics.logProviderFailure(
                 provider = ProviderNetworkDiagnostics.identifyProviderFromUrl(url),
@@ -454,7 +466,7 @@ internal object MusicApiStreamResolver {
                         .url(mUrl)
                         .header("User-Agent", BROWSER_USER_AGENT)
                         .build()
-                    apiClient.newCall(req).execute().use { resp ->
+                    apiClient.executeCancellable(req) { resp ->
                         if (resp.isSuccessful) {
                             val body = resp.body?.string() ?: ""
                             if (body.contains("downloadUrl") || body.contains("results")) {
@@ -464,21 +476,27 @@ internal object MusicApiStreamResolver {
                                 if (resultsArr != null && resultsArr.length() > 0) {
                                     for (i in 0 until resultsArr.length()) {
                                         val item = resultsArr.optJSONObject(i) ?: continue
-                                        val candTitle = MusicApiMatchScoring.cleanHtmlEntities(item.optString("name", item.optString("title", "")))
-                                        val primaryArtistsArr = item.optJSONObject("artists")?.optJSONArray("primary")
-                                        val candArtistList = if (primaryArtistsArr != null && primaryArtistsArr.length() > 0) {
-                                            (0 until primaryArtistsArr.length())
-                                                .mapNotNull { idx -> primaryArtistsArr.optJSONObject(idx)?.optString("name", "")?.takeIf { it.isNotBlank() } }
-                                                .joinToString(", ")
-                                        } else {
-                                            MusicApiMatchScoring.cleanHtmlEntities(item.optString("primaryArtists", item.optString("singers", "")))
-                                        }
                                         val candDuration = item.optInt("duration", 0)
-                                        val tSim = calculateTrackTitleMatchScore(cleanTitle, candTitle)
-                                        val aSim = if (artistKnown) matchArtistsWithSingerId(rawCleanArtist, "", candArtistList, "") else 0.70
-                                        if (tSim < 0.60) continue
-                                        if (artistKnown && aSim < 0.58) continue
                                         if (durationSeconds > 30 && candDuration > 30 && kotlin.math.abs(durationSeconds - candDuration) > 45) continue
+
+                                        val candTitle = MusicApiMatchScoring.cleanHtmlEntities(item.optString("name", item.optString("title", "")))
+                                        val tSim = calculateTrackTitleMatchScore(cleanTitle, candTitle)
+                                        if (tSim < 0.60) continue
+
+                                        val aSim = if (artistKnown) {
+                                            val primaryArtistsArr = item.optJSONObject("artists")?.optJSONArray("primary")
+                                            val candArtistList = if (primaryArtistsArr != null && primaryArtistsArr.length() > 0) {
+                                                (0 until primaryArtistsArr.length())
+                                                    .mapNotNull { idx -> primaryArtistsArr.optJSONObject(idx)?.optString("name", "")?.takeIf { it.isNotBlank() } }
+                                                    .joinToString(", ")
+                                            } else {
+                                                MusicApiMatchScoring.cleanHtmlEntities(item.optString("primaryArtists", item.optString("singers", "")))
+                                            }
+                                            matchArtistsWithSingerId(rawCleanArtist, "", candArtistList, "")
+                                        } else {
+                                            0.70
+                                        }
+                                        if (artistKnown && aSim < 0.58) continue
 
                                         val score = (tSim * 0.52) + (aSim * 0.48)
                                         if (score > bestScore && score >= 0.64) {

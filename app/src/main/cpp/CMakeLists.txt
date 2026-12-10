@@ -16,8 +16,8 @@ set(CMAKE_DEBUG_POSTFIX "" CACHE STRING "" FORCE)
 
 # Ensure assertions never abort in debug builds and preserve IEEE NaN/Inf safety for projectm-eval equations
 add_compile_definitions(NDEBUG)
-set(OBSIDIAN_PERF_FLAGS "-O2 -fno-math-errno -fno-trapping-math -fomit-frame-pointer -ffunction-sections -fdata-sections -fvisibility=hidden")
-set(OBSIDIAN_DEBUG_FLAGS "-O1 -g0 -fno-math-errno -fno-trapping-math -fomit-frame-pointer -ffunction-sections -fdata-sections -fvisibility=hidden")
+set(OBSIDIAN_PERF_FLAGS "-Os -fno-math-errno -fno-trapping-math -fomit-frame-pointer -ffunction-sections -fdata-sections -fvisibility=hidden")
+set(OBSIDIAN_DEBUG_FLAGS "-Os -g0 -fno-math-errno -fno-trapping-math -fomit-frame-pointer -ffunction-sections -fdata-sections -fvisibility=hidden")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${OBSIDIAN_PERF_FLAGS}")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${OBSIDIAN_PERF_FLAGS} -fvisibility-inlines-hidden")
 set(CMAKE_C_FLAGS_DEBUG "${OBSIDIAN_DEBUG_FLAGS}")

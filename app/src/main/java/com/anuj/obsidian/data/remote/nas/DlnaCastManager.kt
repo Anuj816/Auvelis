@@ -378,18 +378,24 @@ object DlnaCastManager {
             streamForGet?.use { input ->
                 out.write(headers.toByteArray(Charsets.US_ASCII))
                 if (rangeStart > 0L) {
-                    var skipped = 0L
-                    while (skipped < rangeStart) {
-                        val s = input.skip(rangeStart - skipped)
-                        if (s <= 0) {
-                            if (input.read() == -1) break
-                            skipped++
-                        } else {
-                            skipped += s
+                    val soughtDirectly = input is FileInputStream && runCatching {
+                        input.channel.position(rangeStart)
+                        true
+                    }.getOrDefault(false)
+                    if (!soughtDirectly) {
+                        var skipped = 0L
+                        while (skipped < rangeStart) {
+                            val s = input.skip(rangeStart - skipped)
+                            if (s <= 0) {
+                                if (input.read() == -1) break
+                                skipped++
+                            } else {
+                                skipped += s
+                            }
                         }
                     }
                 }
-                val buf = ByteArray(32768)
+                val buf = ByteArray(64 * 1024)
                 var remaining = if (contentLength >= 0L) contentLength else Long.MAX_VALUE
                 while (remaining > 0L) {
                     val toRead = minOf(buf.size.toLong(), remaining).toInt()

@@ -9,6 +9,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -27,6 +28,15 @@ object FlacStreamBufferManager {
         WAV("wav", "audio/wav"),
         UNKNOWN("flac", "audio/flac")
     }
+
+    data class StreamDownloadAttemptResult(
+        val success: Boolean,
+        val file: File? = null,
+        val httpCode: Int = 0,
+        val errorCategory: com.anuj.obsidian.data.remote.unified.DownloadErrorCategory =
+            com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.NONE,
+        val diagnosticMessage: String = ""
+    )
 
     private val httpClient: OkHttpClient by lazy {
         ObsidianHttpClient.newBuilder()
@@ -163,6 +173,208 @@ object FlacStreamBufferManager {
         }
     }
 
+    /**
+     * Downloads a single extracted media URL while strictly preserving required per-format
+     * HTTP headers (e.g., User-Agent, Referer, Origin, Accept) returned by the extractor,
+     * classifying HTTP/network/storage/format failures accurately, and redacting signed URLs in logs.
+     */
+    suspend fun downloadUrlWithHeaders(
+        targetUrl: String,
+        outputFile: File,
+        httpHeaders: Map<String, String> = emptyMap(),
+        client: OkHttpClient = httpClient,
+        onProgress: (downloadedBytes: Long, totalBytes: Long, speedKbps: Float) -> Unit = { _, _, _ -> }
+    ): StreamDownloadAttemptResult = withContext(Dispatchers.IO) {
+        coroutineContext.ensureActive()
+        val trimmed = targetUrl.trim()
+        if (trimmed.isBlank() || (!trimmed.startsWith("https://", ignoreCase = true) && !trimmed.startsWith("http://", ignoreCase = true))) {
+            return@withContext StreamDownloadAttemptResult(
+                success = false,
+                errorCategory = com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.INVALID_MEDIA_URL,
+                diagnosticMessage = "Invalid media URL scheme"
+            )
+        }
+        val safeLogUrl = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.redactUrlForLog(trimmed)
+        outputFile.parentFile?.mkdirs()
+        val tmpFile = File(outputFile.parentFile, "${outputFile.name}.hdr.tmp")
+        try {
+            if (tmpFile.exists()) tmpFile.delete()
+            var downloadedBytes = 0L
+            var knownTotalBytes = 0L
+            val startTimeNs = System.nanoTime()
+            var lastProgressEmitNs = 0L
+            var lastHttpCode = 0
+
+            val maxResumeAttempts = 2 // Attempt 0 = initial transfer; Attempt 1 = optional HTTP Range resume on mid-stream IO drop
+            var attempt = 0
+            while (attempt < maxResumeAttempts) {
+                coroutineContext.ensureActive()
+                val resumeOffset = if (attempt > 0 && tmpFile.exists() && tmpFile.length() >= 65_536L) {
+                    tmpFile.length()
+                } else {
+                    if (tmpFile.exists()) tmpFile.delete()
+                    downloadedBytes = 0L
+                    0L
+                }
+
+                val reqBuilder = Request.Builder().url(trimmed)
+                var hasUserAgent = false
+                var hasAccept = false
+                for ((k, v) in httpHeaders) {
+                    val key = k.trim()
+                    val value = v.trim()
+                    if (key.isBlank() || value.isBlank()) continue
+                    if (key.equals("Range", ignoreCase = true) && resumeOffset > 0L) continue
+                    if (key.equals("User-Agent", ignoreCase = true)) hasUserAgent = true
+                    if (key.equals("Accept", ignoreCase = true)) hasAccept = true
+                    reqBuilder.header(key, value)
+                }
+                if (!hasUserAgent) {
+                    reqBuilder.header(
+                        "User-Agent",
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                    )
+                }
+                if (!hasAccept) {
+                    reqBuilder.header("Accept", "*/*")
+                }
+                if (resumeOffset > 0L) {
+                    reqBuilder.header("Range", "bytes=$resumeOffset-")
+                }
+
+                val call = client.newCall(reqBuilder.build())
+                val cancelHandle = coroutineContext[kotlinx.coroutines.Job]?.invokeOnCompletion { cause ->
+                    if (cause != null) {
+                        runCatching { call.cancel() }
+                    }
+                }
+                try {
+                    val completedCleanly = call.execute().use { response ->
+                        lastHttpCode = response.code
+                        if (!response.isSuccessful) {
+                            val cat = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.classifyHttpStatus(response.code)
+                            Log.w(TAG, "HTTP ${response.code} (${cat.code}) for $safeLogUrl")
+                            return@withContext StreamDownloadAttemptResult(
+                                success = false,
+                                httpCode = response.code,
+                                errorCategory = cat,
+                                diagnosticMessage = "HTTP Error ${response.code}: ${response.message.ifBlank { cat.shortBannerLabel }}"
+                            )
+                        }
+                        val body = response.body ?: return@withContext StreamDownloadAttemptResult(
+                            success = false,
+                            httpCode = response.code,
+                            errorCategory = com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.EXTRACTION_FAILURE,
+                            diagnosticMessage = "Empty audio response body"
+                        )
+                        val isPartialAppend = resumeOffset > 0L && response.code == 206
+                        val contentLen = body.contentLength().coerceAtLeast(0L)
+                        if (isPartialAppend) {
+                            downloadedBytes = resumeOffset
+                            if (contentLen > 0L) {
+                                knownTotalBytes = maxOf(knownTotalBytes, resumeOffset + contentLen)
+                            }
+                        } else {
+                            downloadedBytes = 0L
+                            knownTotalBytes = contentLen
+                        }
+
+                        body.byteStream().use { input ->
+                            BufferedOutputStream(FileOutputStream(tmpFile, isPartialAppend), 64 * 1024).use { output ->
+                                val buf = ByteArray(64 * 1024)
+                                var read: Int
+                                while (input.read(buf).also { read = it } != -1) {
+                                    coroutineContext.ensureActive()
+                                    output.write(buf, 0, read)
+                                    downloadedBytes += read
+                                    val nowNs = System.nanoTime()
+                                    if (nowNs - lastProgressEmitNs >= 100_000_000L) {
+                                        lastProgressEmitNs = nowNs
+                                        val elapsedSec = ((nowNs - startTimeNs) / 1_000_000_000f).coerceAtLeast(0.1f)
+                                        val speedKbps = (downloadedBytes / 1024f) / elapsedSec
+                                        onProgress(downloadedBytes, knownTotalBytes.coerceAtLeast(downloadedBytes), speedKbps)
+                                    }
+                                }
+                                output.flush()
+                            }
+                        }
+                        true
+                    }
+                    if (completedCleanly) break
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (ioEx: java.io.IOException) {
+                    coroutineContext.ensureActive()
+                    val cat = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.classifyThrowable(ioEx)
+                    val canResume = attempt == 0 &&
+                        cat != com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.INSUFFICIENT_STORAGE &&
+                        tmpFile.exists() &&
+                        tmpFile.length() >= 65_536L
+                    if (canResume) {
+                        Log.i(TAG, "Mid-stream interruption at ${tmpFile.length()} bytes for $safeLogUrl; attempting Range resume")
+                        attempt++
+                        continue
+                    }
+                    throw ioEx
+                } finally {
+                    cancelHandle?.dispose()
+                }
+                attempt++
+            }
+
+            if (downloadedBytes > 0L) {
+                val elapsedSec = ((System.nanoTime() - startTimeNs) / 1_000_000_000f).coerceAtLeast(0.1f)
+                val speedKbps = (downloadedBytes / 1024f) / elapsedSec
+                onProgress(downloadedBytes, knownTotalBytes.coerceAtLeast(downloadedBytes), speedKbps)
+            }
+
+            if (!tmpFile.exists() || !isValidAudioFile(tmpFile)) {
+                Log.w(TAG, "Stream validation failed (unsupported/corrupt container) for $safeLogUrl")
+                return@withContext StreamDownloadAttemptResult(
+                    success = false,
+                    httpCode = lastHttpCode,
+                    errorCategory = com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.UNSUPPORTED_FORMAT,
+                    diagnosticMessage = "Downloaded audio stream failed container validation"
+                )
+            }
+            if (outputFile.exists()) outputFile.delete()
+            val moved = tmpFile.renameTo(outputFile) || run {
+                tmpFile.copyTo(outputFile, overwrite = true)
+                tmpFile.delete()
+                true
+            }
+            if (moved && outputFile.exists() && isValidAudioFile(outputFile)) {
+                StreamDownloadAttemptResult(
+                    success = true,
+                    file = outputFile,
+                    httpCode = lastHttpCode,
+                    errorCategory = com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.NONE
+                )
+            } else {
+                StreamDownloadAttemptResult(
+                    success = false,
+                    httpCode = lastHttpCode,
+                    errorCategory = com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.INSUFFICIENT_STORAGE,
+                    diagnosticMessage = "Unable to commit validated audio stream to temporary file"
+                )
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            coroutineContext.ensureActive()
+            val cat = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.classifyThrowable(t)
+            val safeDiag = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.sanitizeDiagnosticMessage(t.message)
+            Log.w(TAG, "Header-preserving transfer failed (${cat.code}) for $safeLogUrl: $safeDiag")
+            StreamDownloadAttemptResult(
+                success = false,
+                errorCategory = cat,
+                diagnosticMessage = safeDiag.ifBlank { cat.userMessage }
+            )
+        } finally {
+            if (tmpFile.exists()) runCatching { tmpFile.delete() }
+        }
+    }
+
     suspend fun streamAndRecoverFullAudio(
         item: SearchResultItem,
         outputFile: File,
@@ -217,7 +429,8 @@ object FlacStreamBufferManager {
                         val success = try {
                             call.execute().use { response ->
                                 if (!response.isSuccessful) {
-                                    Log.w(TAG, "HTTP ${response.code} for candidate URL: $targetUrl")
+                                    val safeUrl = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.redactUrlForLog(targetUrl)
+                                    Log.w(TAG, "HTTP ${response.code} for candidate URL: $safeUrl")
                                     return@use false
                                 }
 
@@ -225,23 +438,28 @@ object FlacStreamBufferManager {
                                 val totalBytes = body.contentLength().coerceAtLeast(3_000_000L)
                                 var downloadedBytes = 0L
                                 var bytesSincePace = 0L
-                                val startTime = System.currentTimeMillis()
+                                val startTimeNs = System.nanoTime()
+                                var lastProgressEmitNs = 0L
 
                                 body.byteStream().use { input ->
-                                    FileOutputStream(tmpFile).use { output ->
-                                        val buffer = ByteArray(if (isBackgroundPrefetch) 32 * 1024 else 16 * 1024)
+                                    BufferedOutputStream(FileOutputStream(tmpFile), 64 * 1024).use { output ->
+                                        val buffer = ByteArray(if (isBackgroundPrefetch) 32 * 1024 else 64 * 1024)
                                         var read: Int
                                         while (input.read(buffer).also { read = it } != -1) {
                                             coroutineContext.ensureActive()
                                             output.write(buffer, 0, read)
                                             downloadedBytes += read
                                             bytesSincePace += read
-                                            val elapsedSec = ((System.currentTimeMillis() - startTime) / 1000f).coerceAtLeast(0.1f)
-                                            val speedKbps = (downloadedBytes / 1024f) / elapsedSec
-                                            val progress = if (totalBytes > 0) {
-                                                (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 0.99f)
-                                            } else 0.5f
-                                            onProgress(progress, speedKbps, downloadedBytes, totalBytes)
+                                            val nowNs = System.nanoTime()
+                                            if (nowNs - lastProgressEmitNs >= 100_000_000L) {
+                                                lastProgressEmitNs = nowNs
+                                                val elapsedSec = ((nowNs - startTimeNs) / 1_000_000_000f).coerceAtLeast(0.1f)
+                                                val speedKbps = (downloadedBytes / 1024f) / elapsedSec
+                                                val progress = if (totalBytes > 0) {
+                                                    (downloadedBytes.toFloat() / totalBytes).coerceIn(0f, 0.99f)
+                                                } else 0.5f
+                                                onProgress(progress, speedKbps, downloadedBytes, totalBytes)
+                                            }
 
                                             // Playback-first cooperative pacing: yield network/flash I/O back to active playback & UI scrolling
                                             if (isBackgroundPrefetch && bytesSincePace >= 131_072L) {
@@ -287,7 +505,9 @@ object FlacStreamBufferManager {
                         throw e
                     } catch (innerEx: Exception) {
                         coroutineContext.ensureActive()
-                        Log.w(TAG, "Candidate stream download error for $targetUrl: ${innerEx.message}")
+                        val safeUrl = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.redactUrlForLog(targetUrl)
+                        val safeErr = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.sanitizeDiagnosticMessage(innerEx.message)
+                        Log.w(TAG, "Candidate stream download error for $safeUrl: $safeErr")
                     } finally {
                         if (tmpFile.exists()) tmpFile.delete()
                     }
@@ -377,9 +597,9 @@ object FlacStreamBufferManager {
         header.put("data".toByteArray(Charsets.US_ASCII))
         header.putInt(dataBytes)
 
-        FileOutputStream(destinationFile).use { out ->
+        BufferedOutputStream(FileOutputStream(destinationFile), 32 * 1024).use { out ->
             out.write(header.array())
-            val frameBuf = ByteArray(4096)
+            val frameBuf = ByteArray(16 * 1024)
             var remaining = dataBytes
             var written = 0L
             while (remaining > 0) {

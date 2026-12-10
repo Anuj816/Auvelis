@@ -18,15 +18,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.VerticalAlignTop
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -73,6 +85,13 @@ internal fun ObsidianQueueSongRow(
     onClick: () -> Unit,
     onRemove: (() -> Unit)?,
     onLongClick: (() -> Unit)? = null,
+    onMoveToTop: (() -> Unit)? = null,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
+    onMoveToPlayNext: (() -> Unit)? = null,
+    onToggleFavorite: (() -> Unit)? = null,
+    onEditTags: (() -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
     inSelectionMode: Boolean = false,
     isSelected: Boolean = false,
     dragHandleModifier: Modifier = Modifier,
@@ -377,10 +396,188 @@ internal fun ObsidianQueueSongRow(
                     )
                 }
             } else {
+                val hasCustomizeActions = onMoveToTop != null ||
+                    onMoveUp != null ||
+                    onMoveDown != null ||
+                    onMoveToPlayNext != null ||
+                    onToggleFavorite != null ||
+                    onEditTags != null ||
+                    onShare != null
+                if (hasCustomizeActions) {
+                    var showRowMenu by remember(track.id) { mutableStateOf(false) }
+                    Box {
+                        IconButton(
+                            onClick = {
+                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                showRowMenu = true
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("queue_row_customize_btn_${track.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "Customize ${track.title}",
+                                tint = Color.White.copy(alpha = 0.62f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showRowMenu,
+                            onDismissRequest = { showRowMenu = false },
+                            modifier = Modifier.background(Color(0xFF1A1C22))
+                        ) {
+                            if (onMoveToPlayNext != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Move to Play Next", color = Color.White) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                            contentDescription = null,
+                                            tint = accentColor
+                                        )
+                                    },
+                                    onClick = {
+                                        showRowMenu = false
+                                        haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                        onMoveToPlayNext()
+                                    }
+                                )
+                            }
+                            if (onMoveToTop != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Move to Top", color = Color.White) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.VerticalAlignTop,
+                                            contentDescription = null,
+                                            tint = accentColor
+                                        )
+                                    },
+                                    onClick = {
+                                        showRowMenu = false
+                                        haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                        onMoveToTop()
+                                    }
+                                )
+                            }
+                            if (onMoveUp != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Move Up", color = Color.White) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.KeyboardArrowUp,
+                                            contentDescription = null,
+                                            tint = Color.White.copy(alpha = 0.85f)
+                                        )
+                                    },
+                                    onClick = {
+                                        showRowMenu = false
+                                        haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                        onMoveUp()
+                                    }
+                                )
+                            }
+                            if (onMoveDown != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Move Down", color = Color.White) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.KeyboardArrowDown,
+                                            contentDescription = null,
+                                            tint = Color.White.copy(alpha = 0.85f)
+                                        )
+                                    },
+                                    onClick = {
+                                        showRowMenu = false
+                                        haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                        onMoveDown()
+                                    }
+                                )
+                            }
+                            if (onEditTags != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Edit Tags & Artwork", color = Color.White) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Edit,
+                                            contentDescription = null,
+                                            tint = accentColor
+                                        )
+                                    },
+                                    onClick = {
+                                        showRowMenu = false
+                                        haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                        onEditTags()
+                                    }
+                                )
+                            }
+                            if (onToggleFavorite != null) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (track.isFavorite) "Remove from Favorites" else "Add to Favorites",
+                                            color = Color.White
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (track.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                                            contentDescription = null,
+                                            tint = if (track.isFavorite) Color(0xFFFFD54F) else Color.White.copy(alpha = 0.85f)
+                                        )
+                                    },
+                                    onClick = {
+                                        showRowMenu = false
+                                        haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                        onToggleFavorite()
+                                    }
+                                )
+                            }
+                            if (onShare != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Share Song", color = Color.White) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Share,
+                                            contentDescription = null,
+                                            tint = Color.White.copy(alpha = 0.85f)
+                                        )
+                                    },
+                                    onClick = {
+                                        showRowMenu = false
+                                        haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                        onShare()
+                                    }
+                                )
+                            }
+                            if (onRemove != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Remove from Queue", color = Color(0xFFFF8A80)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFF8A80)
+                                        )
+                                    },
+                                    onClick = {
+                                        showRowMenu = false
+                                        haptic.safePerform(HapticFeedbackType.LongPress)
+                                        onRemove()
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (onRemove != null) {
                     IconButton(
                         onClick = onRemove,
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("queue_row_remove_btn_${track.id}")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -395,7 +592,8 @@ internal fun ObsidianQueueSongRow(
                     Box(
                         modifier = Modifier
                             .size(48.dp)
-                            .then(dragHandleModifier),
+                            .then(dragHandleModifier)
+                            .testTag("queue_row_drag_handle_${track.id}"),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

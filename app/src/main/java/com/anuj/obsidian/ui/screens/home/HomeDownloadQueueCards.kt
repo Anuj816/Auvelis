@@ -258,7 +258,9 @@ data class BatchNodeSyncSummary(
     val aggregateProgress: Float,
     val aggregateSpeedKbps: Float,
     val statusHeadline: String,
-    val isPulsing: Boolean
+    val isPulsing: Boolean,
+    val failedCount: Int = 0,
+    val isPartialSuccess: Boolean = false
 )
 
 internal fun computeBatchNodeSyncSummary(tasks: List<DownloadTask>): BatchNodeSyncSummary {
@@ -272,7 +274,9 @@ internal fun computeBatchNodeSyncSummary(tasks: List<DownloadTask>): BatchNodeSy
             aggregateProgress = 0f,
             aggregateSpeedKbps = 0f,
             statusHeadline = "DECENTRALIZED NODE MESH • IDLE",
-            isPulsing = false
+            isPulsing = false,
+            failedCount = 0,
+            isPartialSuccess = false
         )
     }
 
@@ -285,6 +289,7 @@ internal fun computeBatchNodeSyncSummary(tasks: List<DownloadTask>): BatchNodeSy
     var speedSumKbps = 0f
     var progressSum = 0f
     var nonCancelledCount = 0
+    var firstFailureCategory = com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.UNKNOWN
     val distinctNodes = HashSet<String>(tasks.size.coerceAtLeast(4))
 
     for (task in tasks) {
@@ -335,6 +340,10 @@ internal fun computeBatchNodeSyncSummary(tasks: List<DownloadTask>): BatchNodeSy
                 failedCount++
                 nonCancelledCount++
                 progressSum += task.progress.coerceIn(0f, 1f)
+                if (firstFailureCategory == com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.UNKNOWN) {
+                    firstFailureCategory = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier
+                        .classifyFromMessage(task.errorMessage)
+                }
             }
             DownloadStatus.CANCELLED -> Unit
         }
@@ -361,6 +370,9 @@ internal fun computeBatchNodeSyncSummary(tasks: List<DownloadTask>): BatchNodeSy
         phase == DecentralizedNodeSyncPhase.SYNCING_STREAM ||
         phase == DecentralizedNodeSyncPhase.FINALIZING_METADATA
 
+    val isPartialSuccess = failedCount > 0 && completedCount > 0
+    val failureLabel = firstFailureCategory.shortBannerLabel
+
     val statusHeadline = when (phase) {
         DecentralizedNodeSyncPhase.HANDSHAKING_NODES ->
             "NODE MESH • HANDSHAKING $connectedNodeCount DECENTRALIZED ${if (connectedNodeCount == 1) "NODE" else "NODES"}"
@@ -371,7 +383,11 @@ internal fun computeBatchNodeSyncSummary(tasks: List<DownloadTask>): BatchNodeSy
         DecentralizedNodeSyncPhase.ALL_NODES_SYNCED ->
             "NODE MESH • $completedCount/$effectiveTotal DECENTRALIZED STREAMS SYNCED"
         DecentralizedNodeSyncPhase.DEGRADED_NODE_RETRY ->
-            "NODE MESH • PEER TIMEOUT ($failedCount FAILED • $completedCount SYNCED)"
+            if (isPartialSuccess) {
+                "NODE MESH • PARTIAL SYNC • $failureLabel ($failedCount FAILED • $completedCount SYNCED)"
+            } else {
+                "NODE MESH • $failureLabel ($failedCount FAILED • 0 SYNCED)"
+            }
         DecentralizedNodeSyncPhase.IDLE ->
             "NODE MESH • IDLE"
     }
@@ -385,7 +401,9 @@ internal fun computeBatchNodeSyncSummary(tasks: List<DownloadTask>): BatchNodeSy
         aggregateProgress = aggregateProgress,
         aggregateSpeedKbps = speedSumKbps,
         statusHeadline = statusHeadline,
-        isPulsing = isPulsing
+        isPulsing = isPulsing,
+        failedCount = failedCount,
+        isPartialSuccess = isPartialSuccess
     )
 }
 

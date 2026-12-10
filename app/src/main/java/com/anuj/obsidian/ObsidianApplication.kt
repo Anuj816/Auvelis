@@ -88,6 +88,15 @@ class ObsidianApplication : Application(), ImageLoaderFactory {
             com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.getDeviceTier(this)
         )
 
+        // Immediately pre-warm SharedPreferences XML and SQLite Room handle off the Main thread
+        // in parallel with Activity launch so first-frame ViewModel reads hit warm in-memory caches.
+        applicationScope.launch {
+            runCatching {
+                getSharedPreferences("obsidian_prefs", MODE_PRIVATE)
+                container.database
+            }
+        }
+
         applicationScope.launch {
             com.anuj.obsidian.util.runCatchingCancellable {
                 // Initialize shared OkHttp disk cache BEFORE building Coil / API clients so baseClient
@@ -142,13 +151,12 @@ class ObsidianApplication : Application(), ImageLoaderFactory {
                         )
                     }
                 }
-                // Seed starter smart playlists if table is empty
+                // Seed starter smart playlists in a single Room transaction if table is empty
                 val smartDao = container.database.smartPlaylistDao()
-                if (smartDao.getAllSmartPlaylistsDirect().isEmpty()) {
-                    for (preset in com.anuj.obsidian.data.repository.SmartPlaylistEngine.starterPresets()) {
-                        smartDao.insertSmartPlaylist(preset)
-                        kotlinx.coroutines.yield()
-                    }
+                if (smartDao.countSmartPlaylists() == 0) {
+                    smartDao.insertSmartPlaylists(
+                        com.anuj.obsidian.data.repository.SmartPlaylistEngine.starterPresets()
+                    )
                 }
             }.onFailure {
                 ObsidianCrashLogger.logException(it, "ObsidianApplication.onCreate.backgroundInit")
@@ -268,6 +276,7 @@ class ObsidianApplication : Application(), ImageLoaderFactory {
                     com.anuj.obsidian.audio.lyrics.SyncedLyricsParser.trimMemoryCache(evictAll = true)
                     com.anuj.obsidian.data.remote.MusicApiChartsModule.trimMemoryCache()
                     com.anuj.obsidian.data.remote.SpotiFlacModule.trimMemoryCache()
+                    com.anuj.obsidian.data.remote.MusicApiService.trimUnifiedSearchCache()
                     com.anuj.obsidian.data.remote.unified.UnifiedTrackCandidateStore.clear()
                     com.anuj.obsidian.data.repository.LibraryIntegrityDoctorEngine.invalidateCache()
                     coil.Coil.imageLoader(this).memoryCache?.clear()
@@ -279,6 +288,7 @@ class ObsidianApplication : Application(), ImageLoaderFactory {
                     com.anuj.obsidian.util.AudioWaveformExtractor.trimMemoryCache(evictAll = false)
                     com.anuj.obsidian.audio.lyrics.SyncedLyricsParser.trimMemoryCache(evictAll = false)
                     com.anuj.obsidian.data.remote.SpotiFlacModule.trimMemoryCache()
+                    com.anuj.obsidian.data.remote.MusicApiService.trimUnifiedSearchCache()
                     coil.Coil.imageLoader(this).memoryCache?.trimMemory(level)
                 }
             }
@@ -299,6 +309,7 @@ class ObsidianApplication : Application(), ImageLoaderFactory {
             com.anuj.obsidian.audio.lyrics.SyncedLyricsParser.trimMemoryCache(evictAll = true)
             com.anuj.obsidian.data.remote.MusicApiChartsModule.trimMemoryCache()
             com.anuj.obsidian.data.remote.SpotiFlacModule.trimMemoryCache()
+            com.anuj.obsidian.data.remote.MusicApiService.trimUnifiedSearchCache()
             com.anuj.obsidian.data.remote.unified.UnifiedTrackCandidateStore.clear()
             com.anuj.obsidian.data.repository.LibraryIntegrityDoctorEngine.invalidateCache()
             coil.Coil.imageLoader(this).memoryCache?.clear()

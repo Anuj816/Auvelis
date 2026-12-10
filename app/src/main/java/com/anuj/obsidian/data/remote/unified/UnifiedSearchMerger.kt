@@ -37,10 +37,10 @@ object UnifiedSearchMerger {
         fun isrcIndexKey(meta: UnifiedTrackNormalizer.NormalizedTrackMeta): String {
             if (meta.realIsrc.isBlank()) return ""
             val lowerIsrc = meta.realIsrc.lowercase(java.util.Locale.ROOT)
-            return if (meta.editionQualifiers.isEmpty()) {
-                lowerIsrc
-            } else {
-                "$lowerIsrc|${meta.editionQualifiers.sorted().joinToString("+")}"
+            return when (meta.editionQualifiers.size) {
+                0 -> lowerIsrc
+                1 -> "$lowerIsrc|${meta.editionQualifiers.first()}"
+                else -> "$lowerIsrc|${meta.editionQualifiers.sorted().joinToString("+")}"
             }
         }
 

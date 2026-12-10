@@ -46,6 +46,10 @@ object UnifiedTrackNormalizer {
         "lo_fi" to Regex("""\blo[\s-]?fi\b""", RegexOption.IGNORE_CASE),
         "8d" to Regex("""\b8d\b|\b16d\b""", RegexOption.IGNORE_CASE)
     )
+    private val EDITION_QUALIFIER_ANY_REGEX = Regex(
+        """\b(?:remix|rework|bootleg|flip|edm\s+mix|live|concert|tour\s+version|acoustic|unplugged|instrumental|karaoke|cover|tribute|slowed|chopped|reverb|nightcore|sped\s*up|speed\s*up|fast\s+version|acapella|a\s+cappella|radio\s+edit|extended|club\s+mix|remaster(?:ed)?|orchestral|symphonic|demo|lo[\s-]?fi|8d|16d)\b""",
+        RegexOption.IGNORE_CASE
+    )
 
     data class NormalizedTrackMeta(
         val displayTitle: String,
@@ -128,9 +132,11 @@ object UnifiedTrackNormalizer {
             val set = result ?: LinkedHashSet<String>(4).also { result = it }
             set.add(key)
         }
-        for ((key, regex) in EDITION_QUALIFIER_PATTERNS) {
-            if (regex.containsMatchIn(title)) {
-                addQualifier(key)
+        if (EDITION_QUALIFIER_ANY_REGEX.containsMatchIn(title)) {
+            for ((key, regex) in EDITION_QUALIFIER_PATTERNS) {
+                if (regex.containsMatchIn(title)) {
+                    addQualifier(key)
+                }
             }
         }
         val lower = title.lowercase(Locale.ROOT)
@@ -189,10 +195,15 @@ object UnifiedTrackNormalizer {
             displayTitle.lowercase(Locale.ROOT).replace(NON_ALNUM_REGEX, " ").replace(MULTI_SPACE_REGEX, " ").trim()
         }
         val primaryArtist = normalizePrimaryArtist(displayArtist)
-        val qualifiers = extractVersionQualifiers("$displayTitle ${item.title}", item.isExplicit)
+        val qualifierSource = if (displayTitle == item.title) displayTitle else "$displayTitle ${item.title}"
+        val qualifiers = extractVersionQualifiers(qualifierSource, item.isExplicit)
         val realIsrc = item.isrc.trim().takeIf { isAuthenticIsrc(it) }.orEmpty()
         val videoId = extractYouTubeVideoId(candidateUrl).ifBlank { extractYouTubeVideoId(item.id) }
-        val editionKey = qualifiers.sorted().joinToString("+")
+        val editionKey = when (qualifiers.size) {
+            0 -> ""
+            1 -> qualifiers.first()
+            else -> qualifiers.sorted().joinToString("+")
+        }
         val bucketKey = "${coreTitle}__${primaryArtist}__$editionKey"
         return NormalizedTrackMeta(
             displayTitle = displayTitle,

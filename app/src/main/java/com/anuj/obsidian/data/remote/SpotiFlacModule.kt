@@ -28,6 +28,11 @@ object SpotiFlacModule {
     private val DEEZER_ALBUM_REGEX = Regex("""album[/:]([0-9]+)""")
     private val DEEZER_PLAYLIST_REGEX = Regex("""playlist[/:]([0-9]+)""")
     private val DEEZER_ARTIST_REGEX = Regex("""artist[/:]([0-9]+)""")
+    private val METADATA_PROVIDER_IDS = listOf(
+        "deezer", "spotify-web", "tidal-web", "qobuz-web",
+        "amazon", "apple-music", "ytmusic-spotiflac",
+        "bugs-music", "melon-music", "genie-music"
+    )
 
     private data class CachedSearchEntry(
         val items: List<SearchResultItem>,
@@ -455,11 +460,9 @@ object SpotiFlacModule {
 
         val jioEnabled = "jiosaavn" in enabledIds
         val soundCloudEnabled = "soundcloud" in enabledIds
-        val metadataProviderIds = listOf(
-            "deezer", "spotify-web", "tidal-web", "qobuz-web",
-            "amazon", "apple-music", "ytmusic-spotiflac",
-            "bugs-music", "melon-music", "genie-music"
-        ).filter { it in enabledIds && (!excludeYouTubeMetadataFallback || it != "ytmusic-spotiflac") }
+        val metadataProviderIds = METADATA_PROVIDER_IDS.filter {
+            it in enabledIds && (!excludeYouTubeMetadataFallback || it != "ytmusic-spotiflac")
+        }
 
         val activeMetadataLabel = when {
             "deezer" in metadataProviderIds -> "Deezer"
@@ -596,8 +599,8 @@ object SpotiFlacModule {
                         val candidateUrls = LinkedHashSet<String>()
                         val matchedSaavn = saavnTracks.firstOrNull { sItem ->
                             val titleScore = MusicApiService.calculateTrackTitleMatchScore(dItem.title, sItem.title)
-                            val artistScore = MusicApiService.matchArtistsWithSingerId(dItem.artist, dItem.artistId, sItem.artist, sItem.artistId)
-                            titleScore >= 0.68 && artistScore >= 0.60
+                            titleScore >= 0.68 &&
+                                MusicApiService.matchArtistsWithSingerId(dItem.artist, dItem.artistId, sItem.artist, sItem.artistId) >= 0.60
                         }
                         matchedSaavn?.streamUrl
                             ?.split(",")
@@ -727,7 +730,7 @@ object SpotiFlacModule {
                 val trackId = trackMatch.groupValues[1]
                 val trackUrl = "https://api.deezer.com/track/$trackId"
                 val request = Request.Builder().url(trackUrl).header("User-Agent", USER_AGENT).build()
-                MusicApiService.apiClient.newCall(request).execute().use { resp ->
+                MusicApiService.apiClient.executeCancellable(request) { resp ->
                     if (resp.isSuccessful) {
                         val body = resp.body?.string() ?: return@withContext emptyList()
                         val item = JSONObject(body)
@@ -773,7 +776,7 @@ object SpotiFlacModule {
                 val albumId = albumMatch.groupValues[1]
                 val albumUrl = "https://api.deezer.com/album/$albumId"
                 val request = Request.Builder().url(albumUrl).header("User-Agent", USER_AGENT).build()
-                MusicApiService.apiClient.newCall(request).execute().use { resp ->
+                MusicApiService.apiClient.executeCancellable(request) { resp ->
                     if (resp.isSuccessful) {
                         val body = resp.body?.string() ?: return@withContext emptyList()
                         val root = JSONObject(body)
@@ -820,7 +823,7 @@ object SpotiFlacModule {
                 val playlistId = playlistMatch.groupValues[1]
                 val playlistUrl = "https://api.deezer.com/playlist/$playlistId"
                 val request = Request.Builder().url(playlistUrl).header("User-Agent", USER_AGENT).build()
-                MusicApiService.apiClient.newCall(request).execute().use { resp ->
+                MusicApiService.apiClient.executeCancellable(request) { resp ->
                     if (resp.isSuccessful) {
                         val body = resp.body?.string() ?: return@withContext emptyList()
                         val root = JSONObject(body)
@@ -865,7 +868,7 @@ object SpotiFlacModule {
                 val artistId = artistMatch.groupValues[1]
                 val artistTracksUrl = "https://api.deezer.com/artist/$artistId/top?limit=50"
                 val request = Request.Builder().url(artistTracksUrl).header("User-Agent", USER_AGENT).build()
-                MusicApiService.apiClient.newCall(request).execute().use { resp ->
+                MusicApiService.apiClient.executeCancellable(request) { resp ->
                     if (resp.isSuccessful) {
                         val body = resp.body?.string() ?: return@withContext emptyList()
                         val root = JSONObject(body)

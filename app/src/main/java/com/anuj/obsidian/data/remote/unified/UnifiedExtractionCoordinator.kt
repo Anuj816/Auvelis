@@ -38,7 +38,8 @@ object UnifiedExtractionCoordinator {
 
         data class Failure(
             val errorKind: YtDlpErrorKind,
-            val message: String
+            val message: String,
+            val errorCategory: DownloadErrorCategory = errorKind.toDownloadErrorCategory()
         ) : PlaybackResolution()
     }
 
@@ -47,8 +48,31 @@ object UnifiedExtractionCoordinator {
         val downloadedFile: File? = null,
         val resolvedProviderLabel: String = "",
         val errorKind: YtDlpErrorKind = YtDlpErrorKind.NONE,
-        val errorMessage: String = ""
+        val errorMessage: String = "",
+        val errorCategory: DownloadErrorCategory = errorKind.toDownloadErrorCategory()
     )
+
+    data class ExtractionProfileSnapshot(
+        val trackTitle: String,
+        val cacheLookupMs: Long = 0L,
+        val candidateLookupMs: Long = 0L,
+        val fallbackSearchMs: Long = 0L,
+        val runtimeInitMs: Long = 0L,
+        val extractionAndDownloadMs: Long = 0L,
+        val totalMs: Long = 0L,
+        val fromCache: Boolean = false,
+        val reusedCandidate: Boolean = false,
+        val providerLabel: String = "",
+        val recoveryAttempts: Int = 0
+    )
+
+    @Volatile
+    var lastPlaybackProfile: ExtractionProfileSnapshot? = null
+        private set
+
+    private const val MAX_FRESH_EXTRACTION_ATTEMPTS = 2
+    private const val MAX_HTTP_404_FRESH_ATTEMPTS = 1
+    private const val MAX_FORMATS_PER_EXTRACTION = 2
 
     private const val URL_EXPIRY_SAFETY_MARGIN_SECONDS = 120L
 
@@ -119,6 +143,313 @@ object UnifiedExtractionCoordinator {
         }
     }
 
+    internal data class YtDlpRecoveryOutcome(
+        val success: Boolean,
+        val file: File? = null,
+        val ext: String = "",
+        val durationSeconds: Int = 0,
+        val errorKind: YtDlpErrorKind = YtDlpErrorKind.NONE,
+        val errorCategory: DownloadErrorCategory = DownloadErrorCategory.NONE,
+        val errorMessage: String = "",
+        val failureStage: String = "",
+        val httpStatus: Int = 0,
+        val recoveryAttempts: Int = 0
+    )
+
+    private fun isNonRetryableAccessOrUnavailableError(
+        errorKind: YtDlpErrorKind,
+        category: DownloadErrorCategory,
+        failureStage: String
+    ): Boolean {
+        if (errorKind == YtDlpErrorKind.PRIVATE_OR_UNAVAILABLE ||
+            errorKind == YtDlpErrorKind.PO_TOKEN_REQUIRED ||
+            errorKind == YtDlpErrorKind.AUTH_REQUIRED ||
+            errorKind == YtDlpErrorKind.AGE_RESTRICTED ||
+            errorKind == YtDlpErrorKind.GEO_RESTRICTED ||
+            errorKind == YtDlpErrorKind.DRM_PROTECTED ||
+            errorKind == YtDlpErrorKind.LIVE_UNSUPPORTED ||
+            errorKind == YtDlpErrorKind.INSUFFICIENT_STORAGE ||
+            errorKind == YtDlpErrorKind.CANCELLED ||
+            category == DownloadErrorCategory.USER_CANCELLED ||
+            category == DownloadErrorCategory.INSUFFICIENT_STORAGE
+        ) {
+            return true
+        }
+        // Canonical watch URL 404 during metadata lookup means the video resource itself is gone -> fail fast to next candidate/provider.
+        if ((errorKind == YtDlpErrorKind.HTTP_404 || category == DownloadErrorCategory.HTTP_404) &&
+            failureStage.equals("metadata", ignoreCase = true)
+        ) {
+            return true
+        }
+        return false
+    }
+
+    private fun shouldAttemptFreshExtractionRecovery(
+        errorKind: YtDlpErrorKind,
+        category: DownloadErrorCategory,
+        failureStage: String = ""
+    ): Boolean {
+        if (isNonRetryableAccessOrUnavailableError(errorKind, category, failureStage)) {
+            return false
+        }
+        return category == DownloadErrorCategory.HTTP_403 ||
+            category == DownloadErrorCategory.HTTP_404 ||
+            category == DownloadErrorCategory.INVALID_MEDIA_URL ||
+            category == DownloadErrorCategory.UNSUPPORTED_FORMAT ||
+            category == DownloadErrorCategory.CONNECTION_TIMEOUT ||
+            category == DownloadErrorCategory.HTTP_429 ||
+            errorKind == YtDlpErrorKind.HTTP_403 ||
+            errorKind == YtDlpErrorKind.HTTP_404 ||
+            errorKind == YtDlpErrorKind.JS_CHALLENGE_FAILED
+    }
+
+    /**
+     * Resilient bounded `yt-dlp` transfer with automatic HTTP 403 recovery:
+     * 1. Attempts primary `ytDlpEngine.downloadAudio(...)` (fast path when healthy).
+     * 2. On HTTP 403 / stale URL / transient failure, invalidates any failed temporary URL so
+     *    the exact same failed URL is NEVER retried, waits with bounded exponential backoff,
+     *    performs fresh `ytDlpEngine.extractInfo(...)`, and transfers newly generated candidate
+     *    format URLs while preserving all required `http_headers`.
+     * 3. Validates the resulting audio container before committing.
+     * 4. Immediately propagates [CancellationException] and stops early on [DownloadErrorCategory.INSUFFICIENT_STORAGE].
+     */
+    internal suspend fun executeYtDlpDownloadWith403Recovery(
+        ytUrl: String,
+        outputDir: File,
+        stem: String,
+        audioQualityId: String,
+        preferredExt: String,
+        expectedDurationSec: Int,
+        ytDlpEngine: YtDlpEngine,
+        candidateStore: UnifiedTrackCandidateStore,
+        failedUrls: MutableSet<String>,
+        urlTransferFn: suspend (
+            url: String,
+            headers: Map<String, String>,
+            destFile: File,
+            onProgress: (Long, Long, Float) -> Unit
+        ) -> FlacStreamBufferManager.StreamDownloadAttemptResult = { url, headers, dest, prog ->
+            FlacStreamBufferManager.downloadUrlWithHeaders(
+                targetUrl = url,
+                outputFile = dest,
+                httpHeaders = headers,
+                onProgress = prog
+            )
+        },
+        backoffDelayFn: suspend (Long) -> Unit = { ms -> kotlinx.coroutines.delay(ms) },
+        onProgress: (downloadedBytes: Long, totalBytes: Long, speedKbps: Float) -> Unit = { _, _, _ -> }
+    ): YtDlpRecoveryOutcome {
+        currentCoroutineContext().ensureActive()
+        val primary = ytDlpEngine.downloadAudio(
+            url = ytUrl,
+            outputDir = outputDir,
+            fileStem = stem,
+            audioQualityId = audioQualityId,
+            preferredExt = preferredExt,
+            onProgress = { prog ->
+                val speedKbps = (prog.speedBytesPerSec * 8f) / 1000f
+                val total = prog.totalBytes.takeIf { it > 0L } ?: prog.downloadedBytes
+                onProgress(prog.downloadedBytes, total, speedKbps.coerceAtLeast(0f))
+            }
+        )
+        val primaryFile = primary.filePath.takeIf { it.isNotBlank() }?.let { File(it) }
+        val primaryDuration = primary.durationSeconds.takeIf { it > 0 } ?: expectedDurationSec
+        if (primary.ok &&
+            primaryFile != null &&
+            TempAudioCacheManager.validateCachedAudioFile(primaryFile, primaryDuration)
+        ) {
+            return YtDlpRecoveryOutcome(
+                success = true,
+                file = primaryFile,
+                ext = primary.ext.ifBlank { preferredExt.lowercase() },
+                durationSeconds = primaryDuration
+            )
+        }
+
+        val initialKind = if (primary.errorKind != YtDlpErrorKind.NONE) {
+            primary.errorKind
+        } else {
+            YtDlpErrorKind.fromCode(null, primary.errorMessage)
+        }
+        val initialCategory = when {
+            initialKind == YtDlpErrorKind.CANCELLED -> DownloadErrorCategory.USER_CANCELLED
+            initialKind != YtDlpErrorKind.UNKNOWN && initialKind != YtDlpErrorKind.NONE -> initialKind.toDownloadErrorCategory()
+            else -> DownloadErrorClassifier.classifyFromMessage(primary.errorMessage)
+        }
+        val initialFailureStage = primary.failureStage.trim()
+        val initialHttpStatus = primary.httpStatus
+        val initialSanitizedMsg = DownloadErrorClassifier.sanitizeDiagnosticMessage(primary.errorMessage)
+            .ifBlank { DownloadErrorClassifier.formatUserError(initialCategory, primary.errorMessage) }
+
+        if (initialCategory == DownloadErrorCategory.USER_CANCELLED) {
+            throw CancellationException("Download cancelled")
+        }
+        if (!shouldAttemptFreshExtractionRecovery(initialKind, initialCategory, initialFailureStage)) {
+            return YtDlpRecoveryOutcome(
+                success = false,
+                errorKind = initialKind,
+                errorCategory = initialCategory,
+                errorMessage = initialSanitizedMsg,
+                failureStage = initialFailureStage,
+                httpStatus = initialHttpStatus,
+                recoveryAttempts = 0
+            )
+        }
+
+        val maxAttemptsForError = if (initialKind == YtDlpErrorKind.HTTP_404 || initialCategory == DownloadErrorCategory.HTTP_404) {
+            MAX_HTTP_404_FRESH_ATTEMPTS
+        } else {
+            MAX_FRESH_EXTRACTION_ATTEMPTS
+        }
+
+        var lastKind = initialKind
+        var lastCategory = initialCategory
+        var lastMessage = initialSanitizedMsg
+        var lastStage = initialFailureStage
+        var lastHttpStatus = initialHttpStatus
+        var recoveryAttempts = 0
+
+        for (attempt in 1..maxAttemptsForError) {
+            currentCoroutineContext().ensureActive()
+            recoveryAttempts = attempt
+            val delayMs = DownloadErrorClassifier.computeBackoffMs(attempt)
+            Log.i(
+                TAG,
+                "yt-dlp recovery attempt $attempt/$maxAttemptsForError after ${lastCategory.code} (stage=${lastStage.ifBlank { "download" }}, http=$lastHttpStatus, backoff=${delayMs}ms)"
+            )
+            backoffDelayFn(delayMs)
+            currentCoroutineContext().ensureActive()
+
+            val freshExtract = try {
+                ytDlpEngine.extractInfo(ytUrl, audioQualityId)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                val cat = DownloadErrorClassifier.classifyThrowable(t)
+                lastCategory = cat
+                lastKind = YtDlpErrorKind.fromCode(cat.code, t.message)
+                lastMessage = DownloadErrorClassifier.formatUserError(cat, t.message)
+                lastStage = "metadata"
+                if (!cat.isRetryable) break
+                continue
+            }
+
+            if (!freshExtract.ok || freshExtract.tracks.isEmpty()) {
+                val errKind = if (freshExtract.errorKind != YtDlpErrorKind.NONE) {
+                    freshExtract.errorKind
+                } else {
+                    YtDlpErrorKind.fromCode(null, freshExtract.errorMessage)
+                }
+                val errCat = if (errKind != YtDlpErrorKind.UNKNOWN && errKind != YtDlpErrorKind.NONE) {
+                    errKind.toDownloadErrorCategory()
+                } else {
+                    DownloadErrorClassifier.classifyFromMessage(freshExtract.errorMessage)
+                }
+                if (errCat == DownloadErrorCategory.USER_CANCELLED) {
+                    throw CancellationException("Fresh extraction cancelled")
+                }
+                val errStage = freshExtract.failureStage.ifBlank { "metadata" }
+                lastKind = errKind
+                lastCategory = errCat
+                lastStage = errStage
+                lastHttpStatus = freshExtract.httpStatus
+                lastMessage = DownloadErrorClassifier.formatUserError(errCat, freshExtract.errorMessage)
+                if (!errCat.isRetryable || isNonRetryableAccessOrUnavailableError(errKind, errCat, errStage)) break
+                continue
+            }
+
+            val freshTrack = freshExtract.tracks.first()
+            if (freshTrack.videoId.isNotBlank()) {
+                candidateStore.putCachedMetadata(
+                    videoId = freshTrack.videoId,
+                    webpageUrl = freshTrack.webpageUrl.ifBlank { ytUrl },
+                    title = freshTrack.title,
+                    artist = freshTrack.artist,
+                    durationSeconds = freshTrack.durationSeconds,
+                    thumbnailUrl = freshTrack.thumbnailUrl
+                )
+            }
+            val candidateFormats = freshTrack.formats
+                .filter { fmt ->
+                    val u = fmt.url.trim()
+                    u.isNotBlank() &&
+                        u !in failedUrls &&
+                        !isStreamUrlExpired(u)
+                }
+                .take(MAX_FORMATS_PER_EXTRACTION)
+
+            if (candidateFormats.isEmpty()) {
+                if (lastCategory != DownloadErrorCategory.HTTP_403 && lastCategory != DownloadErrorCategory.HTTP_404) {
+                    lastCategory = DownloadErrorCategory.INVALID_MEDIA_URL
+                    lastKind = YtDlpErrorKind.INVALID_MEDIA_URL
+                    lastMessage = DownloadErrorCategory.INVALID_MEDIA_URL.userMessage
+                }
+                continue
+            }
+
+            for (fmt in candidateFormats) {
+                currentCoroutineContext().ensureActive()
+                val freshUrl = fmt.url.trim()
+                val fmtExt = fmt.ext.lowercase().ifBlank { preferredExt.lowercase().ifBlank { "m4a" } }
+                val destFile = File(outputDir, "${stem}_rec_${attempt}.${fmtExt}")
+                val transfer = urlTransferFn(freshUrl, fmt.httpHeaders, destFile, onProgress)
+                val effectiveDur = freshTrack.durationSeconds.takeIf { it > 0 } ?: expectedDurationSec
+                if (transfer.success &&
+                    transfer.file != null &&
+                    TempAudioCacheManager.validateCachedAudioFile(transfer.file, effectiveDur)
+                ) {
+                    return YtDlpRecoveryOutcome(
+                        success = true,
+                        file = transfer.file,
+                        ext = fmtExt,
+                        durationSeconds = effectiveDur,
+                        recoveryAttempts = recoveryAttempts
+                    )
+                }
+
+                runCatching { if (destFile.exists()) destFile.delete() }
+                if (transfer.errorCategory == DownloadErrorCategory.USER_CANCELLED) {
+                    throw CancellationException("Recovered stream transfer cancelled")
+                }
+                if (transfer.errorCategory == DownloadErrorCategory.HTTP_403 ||
+                    transfer.errorCategory == DownloadErrorCategory.HTTP_404 ||
+                    transfer.errorCategory == DownloadErrorCategory.INVALID_MEDIA_URL ||
+                    transfer.errorCategory == DownloadErrorCategory.UNSUPPORTED_FORMAT
+                ) {
+                    failedUrls.add(freshUrl)
+                    candidateStore.invalidateStreamUrl(freshUrl)
+                }
+                lastCategory = transfer.errorCategory.takeIf { it != DownloadErrorCategory.NONE }
+                    ?: DownloadErrorCategory.EXTRACTION_FAILURE
+                lastKind = YtDlpErrorKind.fromCode(lastCategory.code, transfer.diagnosticMessage)
+                lastMessage = DownloadErrorClassifier.formatUserError(lastCategory, transfer.diagnosticMessage)
+                lastStage = "download"
+                lastHttpStatus = transfer.httpCode
+                if (lastCategory == DownloadErrorCategory.INSUFFICIENT_STORAGE) {
+                    return YtDlpRecoveryOutcome(
+                        success = false,
+                        errorKind = YtDlpErrorKind.INSUFFICIENT_STORAGE,
+                        errorCategory = DownloadErrorCategory.INSUFFICIENT_STORAGE,
+                        errorMessage = DownloadErrorCategory.INSUFFICIENT_STORAGE.userMessage,
+                        failureStage = "download",
+                        httpStatus = transfer.httpCode,
+                        recoveryAttempts = recoveryAttempts
+                    )
+                }
+            }
+        }
+
+        return YtDlpRecoveryOutcome(
+            success = false,
+            errorKind = lastKind,
+            errorCategory = lastCategory,
+            errorMessage = lastMessage,
+            failureStage = lastStage,
+            httpStatus = lastHttpStatus,
+            recoveryAttempts = recoveryAttempts
+        )
+    }
+
     suspend fun resolveForPlayback(
         context: Context,
         item: SearchResultItem,
@@ -126,34 +457,66 @@ object UnifiedExtractionCoordinator {
         audioQualityId: String = "hi_res_96",
         candidateStore: UnifiedTrackCandidateStore = UnifiedTrackCandidateStore,
         enabledIdsOverride: Set<String>? = null,
-        catalogStreamOverride: (suspend (SearchResultItem) -> String)? = null
+        catalogStreamOverride: (suspend (SearchResultItem) -> String)? = null,
+        urlTransferOverride: (suspend (String, Map<String, String>, File, (Long, Long, Float) -> Unit) -> FlacStreamBufferManager.StreamDownloadAttemptResult)? = null,
+        backoffDelayOverride: (suspend (Long) -> Unit)? = null
     ): PlaybackResolution = withContext(Dispatchers.IO) {
+        val totalStartNs = System.nanoTime()
         currentCoroutineContext().ensureActive()
         val enabledIds = enabledIdsOverride ?: MusicApiService.getEnabledExtensionIds()
         val catalogStreamEnabled = "jiosaavn" in enabledIds || "soundcloud" in enabledIds
         val ytDlpEnabled = "ytmusic-spotiflac" in enabledIds || "yt-dlp" in enabledIds
 
+        val candStartNs = System.nanoTime()
         val candidates = candidateStore.getCandidatesForItem(item)
-        val ytCandidate = candidates.firstOrNull {
+        val ytCandidates = candidates.filter {
             it.providerType == ExtractionProviderType.YT_DLP ||
                 it.youtubeVideoId.isNotBlank() ||
                 UnifiedTrackNormalizer.isYouTubeUrl(it.sourceUrl)
         }
+        val ytCandidate = ytCandidates.firstOrNull()
         val directCatalogCandidate = candidates.firstOrNull {
             it.providerType == ExtractionProviderType.CATALOG_DIRECT && it.directStreamUrls.isNotEmpty()
         }
+        val candidateLookupMs = (System.nanoTime() - candStartNs) / 1_000_000L
 
-        // 1. Reuse existing valid TempMusic file immediately if present
+        // 1. Reuse existing valid TempMusic file immediately if present (check videoId key AND canonical title/artist key)
+        val cacheStartNs = System.nanoTime()
         val initialCacheKey = TempAudioCacheManager.buildCacheKey(
             videoId = ytCandidate?.youtubeVideoId.orEmpty(),
             title = item.title,
             artist = item.artist,
             qualityId = audioQualityId
         )
-        TempAudioCacheManager.findReusableCachedFile(context, initialCacheKey, item.durationSeconds)?.let { cached ->
-            Log.i(TAG, "resolveForPlayback('${item.title}'): reusing TempMusic cache ${cached.name}")
+        val fallbackMetaCacheKey = if (!ytCandidate?.youtubeVideoId.isNullOrBlank()) {
+            TempAudioCacheManager.buildCacheKey(
+                videoId = "",
+                title = item.title,
+                artist = item.artist,
+                qualityId = audioQualityId
+            )
+        } else {
+            ""
+        }
+        val reusedCachedFile = TempAudioCacheManager.findReusableCachedFile(context, initialCacheKey, item.durationSeconds)
+            ?: fallbackMetaCacheKey.takeIf { it.isNotBlank() }?.let {
+                TempAudioCacheManager.findReusableCachedFile(context, it, item.durationSeconds)
+            }
+        val cacheLookupMs = (System.nanoTime() - cacheStartNs) / 1_000_000L
+        if (reusedCachedFile != null) {
+            val totalMs = (System.nanoTime() - totalStartNs) / 1_000_000L
+            lastPlaybackProfile = ExtractionProfileSnapshot(
+                trackTitle = item.title,
+                cacheLookupMs = cacheLookupMs,
+                candidateLookupMs = candidateLookupMs,
+                totalMs = totalMs,
+                fromCache = true,
+                reusedCandidate = ytCandidate != null,
+                providerLabel = item.provider.ifBlank { "Cached Audio" }
+            )
+            Log.i(TAG, "resolveForPlayback('${item.title}'): TempMusic cache HIT ${reusedCachedFile.name} (${totalMs}ms)")
             return@withContext PlaybackResolution.Success(
-                playableUriOrUrl = cached.toURI().toString(),
+                playableUriOrUrl = reusedCachedFile.toURI().toString(),
                 providerLabel = item.provider.ifBlank { "Cached Audio" },
                 durationSeconds = item.durationSeconds,
                 fromCache = true
@@ -166,16 +529,40 @@ object UnifiedExtractionCoordinator {
             item.id.startsWith("ytm_", true)
 
         var lastErrorKind = YtDlpErrorKind.UNKNOWN
+        var lastErrorCategory = DownloadErrorCategory.UNKNOWN
         var lastErrorMessage = ""
+        var fallbackSearchMs = 0L
+        var extractionAndDownloadMs = 0L
+        var reusedCandidate = ytCandidates.isNotEmpty()
+        var totalRecoveryAttempts = 0
+        val failedUrls = LinkedHashSet<String>()
+
+        fun recordProfile(providerLabel: String, fromCache: Boolean = false) {
+            val totalMs = (System.nanoTime() - totalStartNs) / 1_000_000L
+            lastPlaybackProfile = ExtractionProfileSnapshot(
+                trackTitle = item.title,
+                cacheLookupMs = cacheLookupMs,
+                candidateLookupMs = candidateLookupMs,
+                fallbackSearchMs = fallbackSearchMs,
+                extractionAndDownloadMs = extractionAndDownloadMs,
+                totalMs = totalMs,
+                fromCache = fromCache,
+                reusedCandidate = reusedCandidate,
+                providerLabel = providerLabel,
+                recoveryAttempts = totalRecoveryAttempts
+            )
+        }
 
         suspend fun tryCatalogPlayback(): PlaybackResolution.Success? {
             currentCoroutineContext().ensureActive()
             if (catalogStreamOverride != null) {
                 val overridden = catalogStreamOverride.invoke(item).trim()
                 if (overridden.isNotBlank() && isUsablePlaybackStreamUrl(overridden)) {
+                    val label = directCatalogCandidate?.providerLabel?.ifBlank { "Catalog Stream" } ?: "Catalog Stream"
+                    recordProfile(providerLabel = label)
                     return PlaybackResolution.Success(
                         playableUriOrUrl = overridden,
-                        providerLabel = directCatalogCandidate?.providerLabel?.ifBlank { "Catalog Stream" } ?: "Catalog Stream",
+                        providerLabel = label,
                         durationSeconds = item.durationSeconds
                     )
                 }
@@ -188,22 +575,25 @@ object UnifiedExtractionCoordinator {
                 .distinct()
 
             if (directUrls.isNotEmpty()) {
-                val chosen = withTimeoutOrNull(8500L) {
+                val chosen = withTimeoutOrNull(4500L) {
                     MusicApiService.selectFirstWorkingStreamUrl(
                         item.copy(streamUrl = directUrls.joinToString(","), isMetadataOnly = false)
                     )
                 }.orEmpty()
                 if (isUsablePlaybackStreamUrl(chosen)) {
+                    val label = directCatalogCandidate?.providerLabel?.ifBlank { item.provider } ?: item.provider
+                    recordProfile(providerLabel = label)
                     return PlaybackResolution.Success(
                         playableUriOrUrl = chosen,
-                        providerLabel = directCatalogCandidate?.providerLabel?.ifBlank { item.provider } ?: item.provider,
+                        providerLabel = label,
                         durationSeconds = item.durationSeconds
                     )
                 }
             }
 
             if (catalogStreamEnabled) {
-                val resolved = withTimeoutOrNull(9500L) {
+                val catStartNs = System.nanoTime()
+                val resolved = withTimeoutOrNull(7500L) {
                     MusicApiService.resolveFullLengthStreamUrl(
                         title = item.title,
                         artist = item.artist,
@@ -215,21 +605,21 @@ object UnifiedExtractionCoordinator {
                         providerSource = item.provider
                     )
                 }.orEmpty()
+                val catElapsedMs = (System.nanoTime() - catStartNs) / 1_000_000L
                 val firstValid = resolved.split(",")
                     .map { it.trim() }
                     .firstOrNull { isUsablePlaybackStreamUrl(it) }
                     .orEmpty()
                 if (firstValid.isNotBlank()) {
-                    val working = withTimeoutOrNull(6500L) {
-                        MusicApiService.selectFirstWorkingStreamUrl(
-                            item.copy(streamUrl = firstValid, isMetadataOnly = false)
-                        )
-                    }?.takeIf { isUsablePlaybackStreamUrl(it) } ?: firstValid
+                    ProviderPerformanceTracker.recordSuccess(ProviderPerformanceTracker.PROVIDER_CATALOG, catElapsedMs)
+                    recordProfile(providerLabel = "Catalog Stream")
                     return PlaybackResolution.Success(
-                        playableUriOrUrl = working,
+                        playableUriOrUrl = firstValid,
                         providerLabel = "Catalog Stream",
                         durationSeconds = item.durationSeconds
                     )
+                } else {
+                    ProviderPerformanceTracker.recordFailure(ProviderPerformanceTracker.PROVIDER_CATALOG, catElapsedMs)
                 }
             }
             return null
@@ -239,88 +629,148 @@ object UnifiedExtractionCoordinator {
             if (!ytDlpEnabled) return null
             currentCoroutineContext().ensureActive()
 
-            val targetUrlAndId = resolveTargetYouTubeUrlAndId(item, ytCandidate, ytDlpEngine)
-            if (targetUrlAndId == null) {
+            val searchStartNs = System.nanoTime()
+            val targetsToTry = resolveTargetYouTubeCandidates(
+                item = item,
+                ytCandidates = ytCandidates,
+                ytDlpEngine = ytDlpEngine,
+                candidateStore = candidateStore
+            )
+            val searchElapsedMs = (System.nanoTime() - searchStartNs) / 1_000_000L
+            if (ytCandidates.isEmpty()) {
+                fallbackSearchMs += searchElapsedMs
+            }
+
+            if (targetsToTry.isEmpty()) {
                 lastErrorKind = YtDlpErrorKind.PRIVATE_OR_UNAVAILABLE
+                lastErrorCategory = DownloadErrorCategory.EXTRACTION_FAILURE
                 lastErrorMessage = "No matching YouTube source found for '${item.title}'."
                 return null
             }
-            val (ytUrl, ytVideoId) = targetUrlAndId
-            val ytCacheKey = TempAudioCacheManager.buildCacheKey(
-                videoId = ytVideoId,
-                title = item.title,
-                artist = item.artist,
-                qualityId = audioQualityId
-            )
 
-            // Deduplicate concurrent playback download requests for the same track/quality
-            return TempAudioCacheManager.withSingleFlight(ytCacheKey) {
+            for ((ytUrl, ytVideoId) in targetsToTry) {
                 currentCoroutineContext().ensureActive()
-                TempAudioCacheManager.findReusableCachedFile(context, ytCacheKey, item.durationSeconds)?.let { cached ->
-                    return@withSingleFlight PlaybackResolution.Success(
-                        playableUriOrUrl = cached.toURI().toString(),
-                        providerLabel = "YouTube (yt-dlp)",
-                        durationSeconds = item.durationSeconds,
-                        fromCache = true
-                    )
-                }
+                val ytCacheKey = TempAudioCacheManager.buildCacheKey(
+                    videoId = ytVideoId,
+                    title = item.title,
+                    artist = item.artist,
+                    qualityId = audioQualityId
+                )
 
-                val stagingDir = TempAudioCacheManager.getPlaybackStageDir(context)
-                val stem = "play_${ytCacheKey}_${System.currentTimeMillis()}"
-                var committedFile: File? = null
-                TempAudioCacheManager.acquireActiveStageStem(stem)
-                try {
-                    val dlResult = ytDlpEngine.downloadAudio(
-                        url = ytUrl,
-                        outputDir = stagingDir,
-                        fileStem = stem,
-                        audioQualityId = audioQualityId,
-                        preferredExt = "M4A"
-                    )
-                    val downloaded = dlResult.filePath.takeIf { it.isNotBlank() }?.let { File(it) }
-                    val effectiveExpectedDuration = dlResult.durationSeconds.takeIf { it > 0 } ?: item.durationSeconds
-                    if (dlResult.ok &&
-                        downloaded != null &&
-                        TempAudioCacheManager.validateCachedAudioFile(downloaded, effectiveExpectedDuration)
-                    ) {
-                        val cachedFile = TempAudioCacheManager.commitToCache(
-                            context = context,
-                            sourceFile = downloaded,
-                            cacheKey = ytCacheKey,
-                            preferredExt = dlResult.ext.ifBlank { "m4a" },
-                            expectedDurationSec = effectiveExpectedDuration,
-                            alreadyValidated = true,
-                            moveSource = true
+                // Deduplicate concurrent playback download requests for the same track/quality
+                val resolved = TempAudioCacheManager.withSingleFlight(ytCacheKey) {
+                    currentCoroutineContext().ensureActive()
+                    TempAudioCacheManager.findReusableCachedFile(context, ytCacheKey, item.durationSeconds)?.let { cached ->
+                        recordProfile(providerLabel = "YouTube (yt-dlp)", fromCache = true)
+                        return@withSingleFlight PlaybackResolution.Success(
+                            playableUriOrUrl = cached.toURI().toString(),
+                            providerLabel = "YouTube (yt-dlp)",
+                            durationSeconds = item.durationSeconds,
+                            fromCache = true
                         )
-                        if (cachedFile != null) {
-                            committedFile = cachedFile
-                            return@withSingleFlight PlaybackResolution.Success(
-                                playableUriOrUrl = cachedFile.toURI().toString(),
-                                providerLabel = "YouTube (yt-dlp)",
-                                durationSeconds = effectiveExpectedDuration
+                    }
+
+                    val stagingDir = TempAudioCacheManager.getPlaybackStageDir(context)
+                    val stem = "play_${ytCacheKey}_${System.currentTimeMillis()}"
+                    var committedFile: File? = null
+                    TempAudioCacheManager.acquireActiveStageStem(stem)
+                    val dlStartNs = System.nanoTime()
+                    try {
+                        val outcome = executeYtDlpDownloadWith403Recovery(
+                            ytUrl = ytUrl,
+                            outputDir = stagingDir,
+                            stem = stem,
+                            audioQualityId = audioQualityId,
+                            preferredExt = "M4A",
+                            expectedDurationSec = item.durationSeconds,
+                            ytDlpEngine = ytDlpEngine,
+                            candidateStore = candidateStore,
+                            failedUrls = failedUrls,
+                            urlTransferFn = urlTransferOverride ?: { u, h, f, p ->
+                                FlacStreamBufferManager.downloadUrlWithHeaders(u, f, h, onProgress = p)
+                            },
+                            backoffDelayFn = backoffDelayOverride ?: { ms -> kotlinx.coroutines.delay(ms) }
+                        )
+                        extractionAndDownloadMs += (System.nanoTime() - dlStartNs) / 1_000_000L
+                        totalRecoveryAttempts += outcome.recoveryAttempts
+                        val downloaded = outcome.file
+                        val effectiveExpectedDuration = outcome.durationSeconds.takeIf { it > 0 } ?: item.durationSeconds
+                        if (outcome.success &&
+                            downloaded != null &&
+                            TempAudioCacheManager.validateCachedAudioFile(downloaded, effectiveExpectedDuration)
+                        ) {
+                            val cachedFile = TempAudioCacheManager.commitToCache(
+                                context = context,
+                                sourceFile = downloaded,
+                                cacheKey = ytCacheKey,
+                                preferredExt = outcome.ext.ifBlank { "m4a" },
+                                expectedDurationSec = effectiveExpectedDuration,
+                                alreadyValidated = true,
+                                moveSource = true
                             )
+                            if (cachedFile != null) {
+                                committedFile = cachedFile
+                                ProviderPerformanceTracker.recordSuccess(
+                                    ProviderPerformanceTracker.PROVIDER_YT_DLP,
+                                    (System.nanoTime() - dlStartNs) / 1_000_000L
+                                )
+                                recordProfile(providerLabel = "YouTube (yt-dlp)", fromCache = false)
+                                return@withSingleFlight PlaybackResolution.Success(
+                                    playableUriOrUrl = cachedFile.toURI().toString(),
+                                    providerLabel = "YouTube (yt-dlp)",
+                                    durationSeconds = effectiveExpectedDuration
+                                )
+                            } else {
+                                lastErrorKind = YtDlpErrorKind.UNSUPPORTED_FORMAT
+                                lastErrorCategory = DownloadErrorCategory.UNSUPPORTED_FORMAT
+                                lastErrorMessage = DownloadErrorCategory.UNSUPPORTED_FORMAT.userMessage
+                                ProviderPerformanceTracker.recordFailure(
+                                    ProviderPerformanceTracker.PROVIDER_YT_DLP,
+                                    (System.nanoTime() - dlStartNs) / 1_000_000L
+                                )
+                                return@withSingleFlight null
+                            }
                         } else {
-                            lastErrorKind = YtDlpErrorKind.UNKNOWN
-                            lastErrorMessage = "Downloaded audio failed cache validation."
+                            lastErrorKind = outcome.errorKind
+                            lastErrorCategory = outcome.errorCategory
+                            lastErrorMessage = outcome.errorMessage.ifBlank { outcome.errorKind.userMessage }
+                            ProviderPerformanceTracker.recordFailure(
+                                ProviderPerformanceTracker.PROVIDER_YT_DLP,
+                                (System.nanoTime() - dlStartNs) / 1_000_000L
+                            )
                             return@withSingleFlight null
                         }
-                    } else {
-                        lastErrorKind = dlResult.errorKind
-                        lastErrorMessage = dlResult.errorMessage.ifBlank { dlResult.errorKind.userMessage }
-                        return@withSingleFlight null
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } finally {
+                        TempAudioCacheManager.releaseActiveStageStem(stem)
+                        cleanupStemArtifacts(stagingDir, stem, keepFile = committedFile)
                     }
-                } catch (ce: CancellationException) {
-                    throw ce
-                } finally {
-                    TempAudioCacheManager.releaseActiveStageStem(stem)
-                    // Always remove staging/partial files matching this stem; never delete committed TempMusic file
-                    cleanupStemArtifacts(stagingDir, stem, keepFile = committedFile)
+                }
+                if (resolved != null) return resolved
+                if (lastErrorCategory == DownloadErrorCategory.INSUFFICIENT_STORAGE) {
+                    return null
                 }
             }
+            return null
         }
 
-        // Order depends on origin & availability, always attempting bidirectional fallback cleanly
-        if (itemOriginatedFromYt && ytDlpEnabled) {
+        // Order depends on origin, direct playable URL presence, and historical provider health/speed,
+        // always preserving full bidirectional fallback cleanly.
+        val hasDirectCatalogUrl = (directCatalogCandidate != null && directCatalogCandidate.directStreamUrls.any { isUsablePlaybackStreamUrl(it) }) ||
+            item.streamUrl.split(",").any { u ->
+                val t = u.trim()
+                t.isNotBlank() && !UnifiedTrackNormalizer.isYouTubeUrl(t) && isUsablePlaybackStreamUrl(t)
+            }
+        val preferYtByHealth = !hasDirectCatalogUrl &&
+            ytDlpEnabled &&
+            ytCandidates.isNotEmpty() &&
+            !ProviderPerformanceTracker.shouldPreferProvider(
+                ProviderPerformanceTracker.PROVIDER_CATALOG,
+                ProviderPerformanceTracker.PROVIDER_YT_DLP
+            )
+
+        if ((itemOriginatedFromYt || preferYtByHealth) && ytDlpEnabled) {
             tryYtDlpPlayback()?.let { return@withContext it }
             tryCatalogPlayback()?.let { return@withContext it }
         } else {
@@ -332,10 +782,15 @@ object UnifiedExtractionCoordinator {
             if (!catalogStreamEnabled && !ytDlpEnabled) {
                 "No active streaming provider enabled in Extensions"
             } else {
-                "No playable stream available from active providers"
+                DownloadErrorClassifier.formatUserError(lastErrorCategory)
             }
         }
-        PlaybackResolution.Failure(errorKind = lastErrorKind, message = finalMsg)
+        recordProfile(providerLabel = "Failed")
+        PlaybackResolution.Failure(
+            errorKind = lastErrorKind,
+            message = finalMsg,
+            errorCategory = lastErrorCategory
+        )
     }
 
     suspend fun downloadTrackUsingUnifiedProviders(
@@ -356,6 +811,8 @@ object UnifiedExtractionCoordinator {
         candidateStore: UnifiedTrackCandidateStore = UnifiedTrackCandidateStore,
         enabledIdsOverride: Set<String>? = null,
         catalogDownloadOverride: (suspend (File) -> File?)? = null,
+        urlTransferOverride: (suspend (String, Map<String, String>, File, (Long, Long, Float) -> Unit) -> FlacStreamBufferManager.StreamDownloadAttemptResult)? = null,
+        backoffDelayOverride: (suspend (Long) -> Unit)? = null,
         onProgress: (downloadedBytes: Long, totalBytes: Long, speedKbps: Float) -> Unit
     ): DownloadResolutionResult = withContext(Dispatchers.IO) {
         val enabledIds = enabledIdsOverride ?: MusicApiService.getEnabledExtensionIds()
@@ -398,7 +855,9 @@ object UnifiedExtractionCoordinator {
             sourceTrackId.startsWith("ytm_", true)
 
         var lastErrorKind = YtDlpErrorKind.UNKNOWN
+        var lastErrorCategory = DownloadErrorCategory.UNKNOWN
         var lastErrorMsg = ""
+        val failedUrls = LinkedHashSet<String>()
 
         suspend fun tryCatalogDownload(): DownloadResolutionResult? {
             currentCoroutineContext().ensureActive()
@@ -413,7 +872,7 @@ object UnifiedExtractionCoordinator {
                 }
                 return null
             }
-            var urlsToTry = allDirectUrls
+            var urlsToTry = allDirectUrls.filter { it !in failedUrls }
             if (urlsToTry.isEmpty() && catalogStreamEnabled) {
                 val resolved = withTimeoutOrNull(12_000L) {
                     MusicApiService.resolveFullLengthStreamUrl(
@@ -428,7 +887,7 @@ object UnifiedExtractionCoordinator {
                 }.orEmpty()
                 urlsToTry = resolved.split(",")
                     .map { it.trim() }
-                    .filter { isUsablePlaybackStreamUrl(it) }
+                    .filter { isUsablePlaybackStreamUrl(it) && it !in failedUrls }
                     .distinct()
             }
             if (urlsToTry.isEmpty()) return null
@@ -450,6 +909,11 @@ object UnifiedExtractionCoordinator {
                     resolvedProviderLabel = providerSource.ifBlank { "Catalog Stream" }
                 )
             }
+            // Invalidate failed direct URLs so subsequent retries never reuse them
+            urlsToTry.forEach { badUrl ->
+                failedUrls.add(badUrl)
+                candidateStore.invalidateStreamUrl(badUrl)
+            }
             return null
         }
 
@@ -457,71 +921,100 @@ object UnifiedExtractionCoordinator {
             if (!ytDlpEnabled) return null
             currentCoroutineContext().ensureActive()
 
-            val ytHintCandidate = if (explicitYtInStream.isNotBlank()) {
-                val vid = UnifiedTrackNormalizer.extractYouTubeVideoId(explicitYtInStream)
-                ExtractionCandidate(
-                    providerId = "yt-dlp",
-                    providerLabel = "YouTube (yt-dlp)",
-                    providerType = ExtractionProviderType.YT_DLP,
-                    sourceTrackId = sourceTrackId,
-                    sourceUrl = explicitYtInStream,
-                    youtubeVideoId = vid,
-                    title = title,
-                    artist = artist,
-                    durationSeconds = durationSeconds
-                )
-            } else {
-                ytCandidate
+            val ytCandidates = candidates.filter {
+                it.providerType == ExtractionProviderType.YT_DLP ||
+                    it.youtubeVideoId.isNotBlank() ||
+                    UnifiedTrackNormalizer.isYouTubeUrl(it.sourceUrl)
+            }
+            val hintList = buildList {
+                if (explicitYtInStream.isNotBlank()) {
+                    val vid = UnifiedTrackNormalizer.extractYouTubeVideoId(explicitYtInStream)
+                    add(
+                        ExtractionCandidate(
+                            providerId = "yt-dlp",
+                            providerLabel = "YouTube (yt-dlp)",
+                            providerType = ExtractionProviderType.YT_DLP,
+                            sourceTrackId = sourceTrackId,
+                            sourceUrl = explicitYtInStream,
+                            youtubeVideoId = vid,
+                            title = title,
+                            artist = artist,
+                            durationSeconds = durationSeconds
+                        )
+                    )
+                }
+                addAll(ytCandidates)
             }
 
-            val resolvedTarget = resolveTargetYouTubeUrlAndId(probeItem, ytHintCandidate, ytDlpEngine)
-            if (resolvedTarget == null) {
+            val resolvedTargets = resolveTargetYouTubeCandidates(
+                item = probeItem,
+                ytCandidates = hintList,
+                ytDlpEngine = ytDlpEngine,
+                candidateStore = candidateStore
+            )
+            if (resolvedTargets.isEmpty()) {
                 lastErrorKind = YtDlpErrorKind.PRIVATE_OR_UNAVAILABLE
+                lastErrorCategory = DownloadErrorCategory.EXTRACTION_FAILURE
                 lastErrorMsg = "Could not locate a public YouTube audio source for '$title'."
                 return null
             }
-            val (ytUrl, _) = resolvedTarget
+
             val outDir = destinationTempFile.parentFile ?: context.cacheDir
             val stem = destinationTempFile.nameWithoutExtension
-            var keepOutputFile: File? = null
-            TempAudioCacheManager.acquireActiveStageStem(stem)
-            try {
-                val ytResult = ytDlpEngine.downloadAudio(
-                    url = ytUrl,
-                    outputDir = outDir,
-                    fileStem = stem,
-                    audioQualityId = audioQualityId,
-                    preferredExt = preferredFormat,
-                    onProgress = { prog ->
-                        val speedKbps = (prog.speedBytesPerSec * 8f) / 1000f
-                        val total = prog.totalBytes.takeIf { it > 0L } ?: estimatedTotalBytes
-                        onProgress(prog.downloadedBytes, total, speedKbps.coerceAtLeast(0f))
-                    }
-                )
-                val resultFile = ytResult.filePath.takeIf { it.isNotBlank() }?.let { File(it) }
-                val effectiveDuration = ytResult.durationSeconds.takeIf { it > 0 } ?: durationSeconds
-                if (ytResult.ok &&
-                    resultFile != null &&
-                    TempAudioCacheManager.validateCachedAudioFile(resultFile, effectiveDuration)
-                ) {
-                    keepOutputFile = resultFile
-                    return DownloadResolutionResult(
-                        success = true,
-                        downloadedFile = resultFile,
-                        resolvedProviderLabel = "YouTube (yt-dlp)"
+            for ((idx, target) in resolvedTargets.withIndex()) {
+                currentCoroutineContext().ensureActive()
+                val (ytUrl, _) = target
+                val attemptStem = if (idx == 0) stem else "${stem}_alt$idx"
+                var keepOutputFile: File? = null
+                TempAudioCacheManager.acquireActiveStageStem(attemptStem)
+                try {
+                    val outcome = executeYtDlpDownloadWith403Recovery(
+                        ytUrl = ytUrl,
+                        outputDir = outDir,
+                        stem = attemptStem,
+                        audioQualityId = audioQualityId,
+                        preferredExt = preferredFormat,
+                        expectedDurationSec = durationSeconds,
+                        ytDlpEngine = ytDlpEngine,
+                        candidateStore = candidateStore,
+                        failedUrls = failedUrls,
+                        urlTransferFn = urlTransferOverride ?: { u, h, f, p ->
+                            FlacStreamBufferManager.downloadUrlWithHeaders(u, f, h, onProgress = p)
+                        },
+                        backoffDelayFn = backoffDelayOverride ?: { ms -> kotlinx.coroutines.delay(ms) },
+                        onProgress = { dlBytes, totBytes, speed ->
+                            val total = totBytes.takeIf { it > 0L } ?: estimatedTotalBytes
+                            onProgress(dlBytes, total, speed)
+                        }
                     )
-                } else {
-                    lastErrorKind = ytResult.errorKind
-                    lastErrorMsg = ytResult.errorMessage.ifBlank { ytResult.errorKind.userMessage }
-                    return null
+                    val resultFile = outcome.file
+                    val effectiveDuration = outcome.durationSeconds.takeIf { it > 0 } ?: durationSeconds
+                    if (outcome.success &&
+                        resultFile != null &&
+                        TempAudioCacheManager.validateCachedAudioFile(resultFile, effectiveDuration)
+                    ) {
+                        keepOutputFile = resultFile
+                        return DownloadResolutionResult(
+                            success = true,
+                            downloadedFile = resultFile,
+                            resolvedProviderLabel = "YouTube (yt-dlp)"
+                        )
+                    } else {
+                        lastErrorKind = outcome.errorKind
+                        lastErrorCategory = outcome.errorCategory
+                        lastErrorMsg = outcome.errorMessage.ifBlank { outcome.errorKind.userMessage }
+                        if (lastErrorCategory == DownloadErrorCategory.INSUFFICIENT_STORAGE) {
+                            return null
+                        }
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } finally {
+                    TempAudioCacheManager.releaseActiveStageStem(attemptStem)
+                    cleanupStemArtifacts(outDir, attemptStem, keepFile = keepOutputFile)
                 }
-            } catch (ce: CancellationException) {
-                throw ce
-            } finally {
-                TempAudioCacheManager.releaseActiveStageStem(stem)
-                // Clean up partial/temp files matching this download stem without ever deleting a valid completed result
-                cleanupStemArtifacts(outDir, stem, keepFile = keepOutputFile)
             }
+            return null
         }
 
         if (originatedFromYt && explicitDirectUrls.isEmpty()) {
@@ -535,30 +1028,56 @@ object UnifiedExtractionCoordinator {
         DownloadResolutionResult(
             success = false,
             errorKind = lastErrorKind,
-            errorMessage = lastErrorMsg.ifBlank { "Unable to fetch or validate complete audio stream." }
+            errorCategory = lastErrorCategory,
+            errorMessage = lastErrorMsg.ifBlank { DownloadErrorClassifier.formatUserError(lastErrorCategory) }
         )
     }
 
-    internal suspend fun resolveTargetYouTubeUrlAndId(
+    internal suspend fun resolveTargetYouTubeCandidates(
         item: SearchResultItem,
-        ytCandidate: ExtractionCandidate?,
-        ytDlpEngine: YtDlpEngine
-    ): Pair<String, String>? {
-        val candidateVideoId = ytCandidate?.youtubeVideoId?.takeIf { it.isNotBlank() }
-            ?: UnifiedTrackNormalizer.extractYouTubeVideoId(ytCandidate?.sourceUrl.orEmpty())
-            .ifBlank { UnifiedTrackNormalizer.extractYouTubeVideoId(item.id) }
-            .ifBlank { UnifiedTrackNormalizer.extractYouTubeVideoId(item.streamUrl) }
-        val candidateUrl = ytCandidate?.sourceUrl?.takeIf { UnifiedTrackNormalizer.isYouTubeUrl(it) }
-            ?: if (candidateVideoId.isNotBlank()) "https://www.youtube.com/watch?v=$candidateVideoId" else ""
+        ytCandidates: List<ExtractionCandidate>,
+        ytDlpEngine: YtDlpEngine,
+        candidateStore: UnifiedTrackCandidateStore = UnifiedTrackCandidateStore
+    ): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>(3)
+        val seen = LinkedHashSet<String>()
 
-        if (candidateUrl.isNotBlank()) {
-            return candidateUrl to candidateVideoId
+        fun addCandidate(url: String, vid: String) {
+            val cleanUrl = url.trim()
+            val cleanVid = vid.trim()
+            if (cleanUrl.isBlank()) return
+            val key = cleanVid.ifBlank { cleanUrl }
+            if (seen.add(key)) {
+                out.add(cleanUrl to cleanVid)
+            }
+        }
+
+        for (cand in ytCandidates) {
+            val vid = cand.youtubeVideoId.takeIf { it.isNotBlank() }
+                ?: UnifiedTrackNormalizer.extractYouTubeVideoId(cand.sourceUrl)
+            val url = cand.sourceUrl.takeIf { UnifiedTrackNormalizer.isYouTubeUrl(it) }
+                ?: if (vid.isNotBlank()) "https://www.youtube.com/watch?v=$vid" else ""
+            if (url.isNotBlank()) {
+                addCandidate(url, vid)
+            }
+        }
+
+        if (out.isEmpty()) {
+            val itemVid = UnifiedTrackNormalizer.extractYouTubeVideoId(item.id)
+                .ifBlank { UnifiedTrackNormalizer.extractYouTubeVideoId(item.streamUrl) }
+            if (itemVid.isNotBlank()) {
+                addCandidate("https://www.youtube.com/watch?v=$itemVid", itemVid)
+            }
+        }
+
+        if (out.isNotEmpty()) {
+            return out.take(3)
         }
 
         // Catalog track with no known YouTube URL yet -> query YouTube cleanly via yt-dlp
         val artistQuery = if (!MusicApiMatchScoring.isPlaceholderArtist(item.artist)) item.artist else ""
         val searchQuery = "$artistQuery ${item.title}".trim()
-        if (searchQuery.isBlank()) return null
+        if (searchQuery.isBlank()) return emptyList()
 
         val searchResp = try {
             ytDlpEngine.searchYouTube(searchQuery, limit = 6)
@@ -566,32 +1085,72 @@ object UnifiedExtractionCoordinator {
             throw ce
         } catch (t: Throwable) {
             Log.w(TAG, "yt-dlp fallback search error: ${t.message}")
-            return null
+            return emptyList()
         }
-        if (!searchResp.ok || searchResp.tracks.isEmpty()) return null
+        if (!searchResp.ok || searchResp.tracks.isEmpty()) return emptyList()
 
-        val bestMatch = selectBestYouTubeMatchForCatalogItem(item, searchResp.tracks) ?: return null
-        val url = bestMatch.webpageUrl.ifBlank {
-            if (bestMatch.videoId.isNotBlank()) "https://www.youtube.com/watch?v=${bestMatch.videoId}" else ""
+        val rankedMatches = rankYouTubeMatchesForCatalogItem(item, searchResp.tracks)
+        for (match in rankedMatches.take(2)) {
+            val url = match.webpageUrl.ifBlank {
+                if (match.videoId.isNotBlank()) "https://www.youtube.com/watch?v=${match.videoId}" else ""
+            }
+            if (url.isNotBlank()) {
+                addCandidate(url, match.videoId)
+                // Persist resolved YouTube candidate so future plays/downloads/prefetches reuse it with 0 fallback search
+                candidateStore.registerResolvedYouTubeCandidate(
+                    item = item,
+                    videoId = match.videoId,
+                    webpageUrl = url,
+                    title = match.title.ifBlank { item.title },
+                    artist = match.artist.ifBlank { item.artist },
+                    durationSeconds = match.durationSeconds,
+                    thumbnailUrl = match.thumbnailUrl
+                )
+            }
         }
-        return if (url.isNotBlank()) url to bestMatch.videoId else null
+        return out
     }
 
-    internal fun selectBestYouTubeMatchForCatalogItem(
+    internal suspend fun resolveTargetYouTubeUrlAndId(
+        item: SearchResultItem,
+        ytCandidate: ExtractionCandidate?,
+        ytDlpEngine: YtDlpEngine,
+        candidateStore: UnifiedTrackCandidateStore = UnifiedTrackCandidateStore
+    ): Pair<String, String>? {
+        val list = if (ytCandidate != null) listOf(ytCandidate) else emptyList()
+        return resolveTargetYouTubeCandidates(item, list, ytDlpEngine, candidateStore).firstOrNull()
+    }
+
+    internal fun rankYouTubeMatchesForCatalogItem(
         item: SearchResultItem,
         ytTracks: List<YtDlpTrackInfo>
-    ): YtDlpTrackInfo? {
+    ): List<YtDlpTrackInfo> {
         val targetMeta = UnifiedTrackNormalizer.normalizeItem(item)
-        var best: YtDlpTrackInfo? = null
-        var bestScore = -1.0
+        val wantsOriginal = targetMeta.editionQualifiers.isEmpty()
+        val scored = ArrayList<Pair<Double, YtDlpTrackInfo>>(ytTracks.size)
         for (track in ytTracks) {
             if (track.isLive || track.isUpcoming) continue
+            val rawChannel = track.artist.ifBlank { track.channel }
             val (ytTitle, ytArtist) = UnifiedTrackNormalizer.cleanYouTubeTitleAndArtist(
                 track.title,
-                track.artist.ifBlank { track.channel }
+                rawChannel
             )
             val ytQualifiers = UnifiedTrackNormalizer.extractVersionQualifiers("$ytTitle ${track.title}")
             if (targetMeta.editionQualifiers != ytQualifiers) continue
+
+            // Guard against derivative uploaders (karaoke/tribute/cover/8D/slowed channels) when original is requested
+            if (wantsOriginal) {
+                val chanLower = rawChannel.lowercase()
+                if (chanLower.contains("karaoke") ||
+                    chanLower.contains("tribute") ||
+                    chanLower.contains("8d audio") ||
+                    chanLower.contains("ringtone") ||
+                    chanLower.contains("nightcore") ||
+                    chanLower.contains("slowed")
+                ) {
+                    continue
+                }
+            }
 
             val ytCoreTitle = UnifiedTrackNormalizer.normalizeCoreTitle(ytTitle)
             val titleScore = MusicApiMatchScoring.calculateTrackTitleMatchScore(targetMeta.coreTitle, ytCoreTitle)
@@ -609,13 +1168,23 @@ object UnifiedExtractionCoordinator {
                 (diff / 40.0).coerceAtMost(0.35)
             } else 0.0
 
-            val score = (titleScore * 0.55) + (artistScore * 0.45) - durPenalty
-            if (score > bestScore) {
-                bestScore = score
-                best = track
-            }
+            // Prefer official studio uploads ("- Topic", "VEVO", official artist channels) over reuploads
+            val officialBonus = if (rawChannel.endsWith("- Topic", ignoreCase = true) ||
+                rawChannel.contains("VEVO", ignoreCase = true)
+            ) 0.08 else 0.0
+
+            val score = (titleScore * 0.55) + (artistScore * 0.45) + officialBonus - durPenalty
+            scored.add(score to track)
         }
-        return best
+        scored.sortByDescending { it.first }
+        return scored.map { it.second }
+    }
+
+    internal fun selectBestYouTubeMatchForCatalogItem(
+        item: SearchResultItem,
+        ytTracks: List<YtDlpTrackInfo>
+    ): YtDlpTrackInfo? {
+        return rankYouTubeMatchesForCatalogItem(item, ytTracks).firstOrNull()
     }
 
     internal fun validateAudioFileCompleteness(file: File, expectedDurationSec: Int): Boolean {

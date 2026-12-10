@@ -226,9 +226,10 @@ object TempAudioCacheManager {
         if (!file.exists() || !file.isFile) return false
         if (isTempOrPartialArtifact(file.name)) return false
         if (file.length() < MIN_VALID_AUDIO_BYTES) return false
-        if (looksLikeTextErrorPayload(file)) return false
-
         val detectedByMagic = FlacStreamBufferManager.detectAudioContainerByMagicBytes(file)
+        if (detectedByMagic == FlacStreamBufferManager.AudioContainerType.UNKNOWN && looksLikeTextErrorPayload(file)) {
+            return false
+        }
         val probe = probeAudioMetadata(file)
 
         if (probe.probed) {
@@ -390,15 +391,53 @@ object TempAudioCacheManager {
         }
     }
 
+    /**
+     * Resolves device-adaptive temporary audio cache limits based on hardware tier (RAM/CPU/Power Saver)
+     * and available flash storage so low-RAM / low-storage devices stay lean while flagship devices
+     * maximize instant replay cache hits.
+     */
+    fun resolveAdaptiveCacheLimits(context: Context): Pair<Long, Int> {
+        val tier = runCatching {
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.getDeviceTier(context)
+        }.getOrDefault(com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.BALANCED)
+        val availBytes = runCatching {
+            val dir = getTempMusicDir(context)
+            android.os.StatFs(dir.absolutePath).availableBytes
+        }.getOrDefault(2L * 1024L * 1024L * 1024L)
+
+        if (availBytes < 512L * 1024L * 1024L) {
+            return (64L * 1024L * 1024L) to 12
+        }
+        return when (tier) {
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.POTATO -> (80L * 1024L * 1024L) to 16
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.LOW -> (140L * 1024L * 1024L) to 24
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.BALANCED -> MAX_CACHE_BYTES to MAX_CACHE_FILES
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.HIGH -> {
+                if (availBytes >= 2L * 1024L * 1024L * 1024L) {
+                    (320L * 1024L * 1024L) to 50
+                } else {
+                    MAX_CACHE_BYTES to MAX_CACHE_FILES
+                }
+            }
+        }
+    }
+
     fun pruneIfNeeded(
         context: Context,
-        maxBytes: Long = MAX_CACHE_BYTES,
-        maxFiles: Int = MAX_CACHE_FILES,
+        maxBytes: Long = -1L,
+        maxFiles: Int = -1,
         stalePartialAgeMs: Long = DEFAULT_STALE_ARTIFACT_AGE_MS,
         nowMs: Long = System.currentTimeMillis()
     ) {
         val dir = getTempMusicDir(context)
         if (!dir.exists()) return
+        val (adaptiveBytes, adaptiveFiles) = if (maxBytes <= 0L || maxFiles <= 0) {
+            resolveAdaptiveCacheLimits(context)
+        } else {
+            maxBytes to maxFiles
+        }
+        val effectiveMaxBytes = if (maxBytes > 0L) maxBytes else adaptiveBytes
+        val effectiveMaxFiles = if (maxFiles > 0) maxFiles else adaptiveFiles
         val minPartialAgeMs = stalePartialAgeMs.coerceAtLeast(1L)
         val files = dir.listFiles()
             ?.filter { it.isFile }
@@ -427,7 +466,7 @@ object TempAudioCacheManager {
 
         var totalBytes = files.sumOf { it.length() }
         var idx = 0
-        while (idx < files.size && (totalBytes > maxBytes || files.size > maxFiles)) {
+        while (idx < files.size && (totalBytes > effectiveMaxBytes || files.size > effectiveMaxFiles)) {
             val candidate = files[idx]
             val candidateAge = nowMs - candidate.lastModified()
             val isFreshPartial = isTempOrPartialArtifact(candidate.name) && candidateAge < minPartialAgeMs

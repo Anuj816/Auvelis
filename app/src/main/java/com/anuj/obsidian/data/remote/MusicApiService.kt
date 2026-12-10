@@ -507,10 +507,33 @@ object MusicApiService {
         )
     }
 
+    private data class CachedUnifiedSearchEntry(
+        val items: List<SearchResultItem>,
+        val fetchedAtMs: Long
+    )
+
+    private const val UNIFIED_SEARCH_CACHE_TTL_MS = 90_000L
+    private const val MAX_UNIFIED_SEARCH_CACHE_ENTRIES = 32
+    private val unifiedSearchCacheLock = Any()
+    private val unifiedSearchCache = object : LinkedHashMap<String, CachedUnifiedSearchEntry>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedUnifiedSearchEntry>?): Boolean {
+            return size > MAX_UNIFIED_SEARCH_CACHE_ENTRIES
+        }
+    }
+    private val inFlightUnifiedSearches =
+        java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<List<SearchResultItem>>>()
+
+    fun trimUnifiedSearchCache() {
+        synchronized(unifiedSearchCacheLock) {
+            unifiedSearchCache.clear()
+        }
+    }
+
     /**
      * Unified multi-source concurrent search executing Auvelis catalog/stream providers AND
      * credential-free `yt-dlp` YouTube search simultaneously with independent error isolation,
-     * metadata normalization, intelligent duplicate merging, and candidate retention.
+     * TTL caching, single-flight deduplication, metadata normalization, intelligent duplicate
+     * merging, and candidate retention.
      */
     suspend fun searchUnifiedTracks(
         rawQuery: String,
@@ -549,65 +572,131 @@ object MusicApiService {
             return@withContext normalizeItemsPlayability(sanitized, enabledIds)
         }
 
-        val hasCatalogProvider = enabledIds.any {
-            it != "ytmusic-spotiflac" && it != "yt-dlp"
-        }
-        val ytEnabled = "ytmusic-spotiflac" in enabledIds || "yt-dlp" in enabledIds
-        val activeYtEngine = if (ytEnabled) {
-            ytDlpEngineOverride ?: run {
-                if (com.anuj.obsidian.ObsidianApplication.isInitialized) {
-                    com.anuj.obsidian.data.remote.ytdlp.ChaquopyYtDlpEngine.getInstance(
-                        com.anuj.obsidian.ObsidianApplication.instance
-                    )
-                } else null
+        val useCache = ytDlpEngineOverride == null && catalogSearchOverride == null
+        val cacheKey = if (useCache) {
+            "${query.lowercase()}|${enabledIds.sorted().joinToString(",")}"
+        } else ""
+
+        if (useCache) {
+            val nowMs = System.currentTimeMillis()
+            synchronized(unifiedSearchCacheLock) {
+                val cached = unifiedSearchCache[cacheKey]
+                if (cached != null && (nowMs - cached.fetchedAtMs) < UNIFIED_SEARCH_CACHE_TTL_MS) {
+                    return@withContext cached.items
+                }
             }
+            inFlightUnifiedSearches[cacheKey]?.let { existing ->
+                return@withContext com.anuj.obsidian.util.runCatchingCancellable { existing.await() }.getOrDefault(emptyList())
+            }
+        }
+
+        val ownDeferred = if (useCache) {
+            val freshDef = kotlinx.coroutines.CompletableDeferred<List<SearchResultItem>>()
+            val prior = inFlightUnifiedSearches.putIfAbsent(cacheKey, freshDef)
+            if (prior != null) {
+                return@withContext com.anuj.obsidian.util.runCatchingCancellable { prior.await() }.getOrDefault(emptyList())
+            }
+            freshDef
         } else null
 
-        val (catalogItems, ytTracks) = supervisorScope {
-            val catalogDef = async {
-                if (!hasCatalogProvider && catalogSearchOverride == null) {
-                    emptyList()
-                } else {
-                    com.anuj.obsidian.util.runCatchingCancellable {
-                        withTimeoutOrNull(10_500L) {
-                            catalogSearchOverride?.invoke(query) ?: SpotiFlacModule.searchLossless(
-                                query = query,
-                                enabledIdsOverride = enabledIds,
-                                excludeYouTubeMetadataFallback = ytEnabled
-                            )
-                        }.orEmpty()
-                    }.onFailure { err ->
-                        Log.w(TAG, "searchUnifiedTracks catalog branch note: ${err.message}")
-                    }.getOrDefault(emptyList())
+        try {
+            val hasCatalogProvider = enabledIds.any {
+                it != "ytmusic-spotiflac" && it != "yt-dlp"
+            }
+            val ytEnabled = "ytmusic-spotiflac" in enabledIds || "yt-dlp" in enabledIds
+            val activeYtEngine = if (ytEnabled) {
+                ytDlpEngineOverride ?: run {
+                    if (com.anuj.obsidian.ObsidianApplication.isInitialized) {
+                        com.anuj.obsidian.data.remote.ytdlp.ChaquopyYtDlpEngine.getInstance(
+                            com.anuj.obsidian.ObsidianApplication.instance
+                        )
+                    } else null
                 }
+            } else null
+
+            // Adapt slow-branch timeout slightly when historical telemetry shows yt-dlp is struggling
+            val ytSnap = com.anuj.obsidian.data.remote.unified.ProviderPerformanceTracker
+                .getSnapshot(com.anuj.obsidian.data.remote.unified.ProviderPerformanceTracker.PROVIDER_YT_DLP)
+            val ytTimeoutMs = if (hasCatalogProvider && ytSnap.consecutiveFailures >= 2) 7_000L else 10_500L
+
+            val (catalogItems, ytTracks) = supervisorScope {
+                val catalogDef = async {
+                    if (!hasCatalogProvider && catalogSearchOverride == null) {
+                        emptyList()
+                    } else {
+                        val t0 = System.nanoTime()
+                        com.anuj.obsidian.util.runCatchingCancellable {
+                            withTimeoutOrNull(9_500L) {
+                                catalogSearchOverride?.invoke(query) ?: SpotiFlacModule.searchLossless(
+                                    query = query,
+                                    enabledIdsOverride = enabledIds,
+                                    excludeYouTubeMetadataFallback = ytEnabled
+                                )
+                            }.orEmpty()
+                        }.onSuccess { items ->
+                            val dtMs = (System.nanoTime() - t0) / 1_000_000L
+                            if (items.isNotEmpty()) {
+                                com.anuj.obsidian.data.remote.unified.ProviderPerformanceTracker.recordSuccess(
+                                    com.anuj.obsidian.data.remote.unified.ProviderPerformanceTracker.PROVIDER_CATALOG,
+                                    dtMs
+                                )
+                            }
+                        }.onFailure { err ->
+                            Log.w(TAG, "searchUnifiedTracks catalog branch note: ${err.message}")
+                        }.getOrDefault(emptyList())
+                    }
+                }
+
+                val ytDef = async {
+                    if (!ytEnabled || activeYtEngine == null) {
+                        emptyList()
+                    } else {
+                        val t0 = System.nanoTime()
+                        com.anuj.obsidian.util.runCatchingCancellable {
+                            withTimeoutOrNull(ytTimeoutMs) {
+                                val resp = activeYtEngine.searchYouTube(query, limit = 18)
+                                if (resp.ok) resp.tracks else emptyList()
+                            }.orEmpty()
+                        }.onSuccess { tracks ->
+                            val dtMs = (System.nanoTime() - t0) / 1_000_000L
+                            if (tracks.isNotEmpty()) {
+                                com.anuj.obsidian.data.remote.unified.ProviderPerformanceTracker.recordSuccess(
+                                    com.anuj.obsidian.data.remote.unified.ProviderPerformanceTracker.PROVIDER_YT_DLP,
+                                    dtMs
+                                )
+                            }
+                        }.onFailure { err ->
+                            Log.w(TAG, "searchUnifiedTracks yt-dlp branch note: ${err.message}")
+                        }.getOrDefault(emptyList())
+                    }
+                }
+
+                catalogDef.await() to ytDef.await()
             }
 
-            val ytDef = async {
-                if (!ytEnabled || activeYtEngine == null) {
-                    emptyList()
-                } else {
-                    com.anuj.obsidian.util.runCatchingCancellable {
-                        withTimeoutOrNull(12_000L) {
-                            val resp = activeYtEngine.searchYouTube(query, limit = 18)
-                            if (resp.ok) resp.tracks else emptyList()
-                        }.orEmpty()
-                    }.onFailure { err ->
-                        Log.w(TAG, "searchUnifiedTracks yt-dlp branch note: ${err.message}")
-                    }.getOrDefault(emptyList())
+            val allowMeta = !canResolveStreamsOnDemand(enabledIds)
+            val sanitizedCatalog = MusicApiProviderSearch.sanitizeSearchResults(catalogItems, allowMetadataOnly = allowMeta)
+            val merged = com.anuj.obsidian.data.remote.unified.UnifiedSearchMerger.mergeResults(
+                query = query,
+                catalogItems = sanitizedCatalog,
+                ytTracks = ytTracks,
+                enabledIds = enabledIds
+            )
+            if (useCache && merged.isNotEmpty()) {
+                synchronized(unifiedSearchCacheLock) {
+                    unifiedSearchCache[cacheKey] = CachedUnifiedSearchEntry(merged, System.currentTimeMillis())
                 }
             }
-
-            catalogDef.await() to ytDef.await()
+            ownDeferred?.complete(merged)
+            merged
+        } catch (t: Throwable) {
+            ownDeferred?.completeExceptionally(t)
+            throw t
+        } finally {
+            if (ownDeferred != null) {
+                inFlightUnifiedSearches.remove(cacheKey, ownDeferred)
+            }
         }
-
-        val allowMeta = !canResolveStreamsOnDemand(enabledIds)
-        val sanitizedCatalog = MusicApiProviderSearch.sanitizeSearchResults(catalogItems, allowMetadataOnly = allowMeta)
-        com.anuj.obsidian.data.remote.unified.UnifiedSearchMerger.mergeResults(
-            query = query,
-            catalogItems = sanitizedCatalog,
-            ytTracks = ytTracks,
-            enabledIds = enabledIds
-        )
     }
 
     fun rankSearchResultsByPopularity(
@@ -615,16 +704,16 @@ object MusicApiService {
         items: List<SearchResultItem>
     ): List<SearchResultItem> = MusicApiProviderSearch.rankSearchResultsByPopularity(query, items)
 
-    fun fetchDeezerTracks(enc: String, providerLabel: String = "Deezer"): List<SearchResultItem> =
+    suspend fun fetchDeezerTracks(enc: String, providerLabel: String = "Deezer"): List<SearchResultItem> =
         MusicApiProviderSearch.fetchDeezerTracks(enc, providerLabel)
 
-    fun fetchItunesSearchTracks(enc: String, providerLabel: String = "Deezer"): List<SearchResultItem> =
+    suspend fun fetchItunesSearchTracks(enc: String, providerLabel: String = "Deezer"): List<SearchResultItem> =
         MusicApiProviderSearch.fetchItunesSearchTracks(enc, providerLabel)
 
-    fun fetchSaavnTracks(enc: String): List<SearchResultItem> =
+    suspend fun fetchSaavnTracks(enc: String): List<SearchResultItem> =
         MusicApiProviderSearch.fetchSaavnTracks(enc)
 
-    internal fun fetchJamendoTracks(enc: String): List<SearchResultItem> =
+    internal suspend fun fetchJamendoTracks(enc: String): List<SearchResultItem> =
         MusicApiProviderSearch.fetchJamendoTracks(enc)
 
     suspend fun fetchLyrics(
