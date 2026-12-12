@@ -387,25 +387,41 @@ class ObsidianDualDeckEngine(
             .setEnableAudioFloatOutput(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
 
-        val player = ExoPlayer.Builder(context, renderersFactory)
-            .setLooper(android.os.Looper.getMainLooper())
-            .setMediaSourceFactory(mediaSourceFactory)
-            .setLoadControl(buildSecondaryDeckLoadControl(secondaryCfg))
-            .setPriorityTaskManager(com.anuj.obsidian.ui.player.ObsidianCacheDataSourceFactory.priorityTaskManager)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
-            .setHandleAudioBecomingNoisy(true)
-            .setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)
-            .setSeekBackIncrementMs(10_000L)
-            .setSeekForwardIncrementMs(10_000L)
-            .setMaxSeekToPreviousPositionMs(3_000L)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .setUsage(C.USAGE_MEDIA)
-                    .build(),
-                false // Never steal focus from primary deck during dual-deck AutoMix
-            )
-            .build()
+        val secondaryLease = com.anuj.obsidian.ui.player.ObsidianCacheDataSourceFactory.acquireConsumerLease(
+            com.anuj.obsidian.ui.player.ObsidianCacheDataSourceFactory.CacheConsumerKind.PLAYER
+        )
+        var builtPlayer: ExoPlayer? = null
+        val player = try {
+            val created = ExoPlayer.Builder(context, renderersFactory)
+                .setLooper(android.os.Looper.getMainLooper())
+                .setMediaSourceFactory(mediaSourceFactory)
+                .setLoadControl(buildSecondaryDeckLoadControl(secondaryCfg))
+                .setPriorityTaskManager(com.anuj.obsidian.ui.player.ObsidianCacheDataSourceFactory.priorityTaskManager)
+                .setWakeMode(C.WAKE_MODE_NETWORK)
+                .setHandleAudioBecomingNoisy(true)
+                .setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)
+                .setSeekBackIncrementMs(10_000L)
+                .setSeekForwardIncrementMs(10_000L)
+                .setMaxSeekToPreviousPositionMs(3_000L)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                        .setUsage(C.USAGE_MEDIA)
+                        .build(),
+                    false // Never steal focus from primary deck during dual-deck AutoMix
+                )
+                .build()
+            builtPlayer = created
+            com.anuj.obsidian.ui.player.ObsidianCacheDataSourceFactory.bindPlayerLease(created, secondaryLease)
+            created
+        } catch (t: Throwable) {
+            builtPlayer?.let { p ->
+                runCatching { p.release() }
+                com.anuj.obsidian.ui.player.ObsidianCacheDataSourceFactory.unregisterActivePlayer(p)
+            }
+            secondaryLease.close()
+            throw t
+        }
 
         // Always keep dual-deck secondary deck on clean PCM AudioTrack to prevent OEM offload crackling
         player.trackSelectionParameters = player.trackSelectionParameters
@@ -555,14 +571,18 @@ class ObsidianDualDeckEngine(
         unregisterDeckProcessor(sec)
         if (sec != null) {
             runOnMain {
-                runCatching {
-                    sec.pause()
-                    sec.stop()
-                    sec.clearMediaItems()
-                    sec.volume = 0f
-                    sec.release()
-                }.onFailure {
-                    Log.w(TAG, "Error releasing secondary dual deck: ${it.message}")
+                try {
+                    runCatching {
+                        sec.pause()
+                        sec.stop()
+                        sec.clearMediaItems()
+                        sec.volume = 0f
+                        sec.release()
+                    }.onFailure {
+                        Log.w(TAG, "Error releasing secondary dual deck: ${it.message}")
+                    }
+                } finally {
+                    com.anuj.obsidian.ui.player.ObsidianCacheDataSourceFactory.unregisterActivePlayer(sec)
                 }
             }
         }

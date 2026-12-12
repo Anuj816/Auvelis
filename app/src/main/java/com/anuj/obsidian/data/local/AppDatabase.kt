@@ -73,41 +73,300 @@ abstract class AppDatabase : RoomDatabase() {
             return false
         }
 
+        private val SQLITE_HEADER_MAGIC = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+
+        @androidx.annotation.VisibleForTesting
+        @Volatile
+        internal var failStageVerificationForTesting: Boolean = false
+
+        private fun startsWithSqliteMagic(file: java.io.File): Boolean {
+            if (!file.exists() || !file.isFile || file.length() < SQLITE_HEADER_MAGIC.size) return false
+            return runCatching {
+                val head = ByteArray(SQLITE_HEADER_MAGIC.size)
+                java.io.FileInputStream(file).use { input ->
+                    var offset = 0
+                    while (offset < head.size) {
+                        val read = input.read(head, offset, head.size - offset)
+                        if (read <= 0) break
+                        offset += read
+                    }
+                    offset == head.size && head.contentEquals(SQLITE_HEADER_MAGIC)
+                }
+            }.getOrDefault(false)
+        }
+
+        private fun sha256OfFile(file: java.io.File): ByteArray {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val buffer = ByteArray(64 * 1024)
+            java.io.FileInputStream(file).use { input ->
+                var read = input.read(buffer)
+                while (read >= 0) {
+                    if (read > 0) digest.update(buffer, 0, read)
+                    read = input.read(buffer)
+                }
+            }
+            return digest.digest()
+        }
+
+        private fun stagedHashesMatch(a: java.io.File, b: java.io.File): Boolean {
+            if (!a.exists() || !b.exists() || a.length() != b.length()) return false
+            return runCatching { sha256OfFile(a).contentEquals(sha256OfFile(b)) }.getOrDefault(false)
+        }
+
+        private fun copyFileVerifiedWithSync(src: java.io.File, dst: java.io.File): ByteArray {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val srcDigest = java.security.MessageDigest.getInstance("SHA-256")
+            val buffer = ByteArray(64 * 1024)
+            java.io.FileInputStream(src).use { input ->
+                java.io.FileOutputStream(dst, false).use { output ->
+                    var read = input.read(buffer)
+                    while (read >= 0) {
+                        if (read > 0) {
+                            srcDigest.update(buffer, 0, read)
+                            output.write(buffer, 0, read)
+                        }
+                        read = input.read(buffer)
+                    }
+                    output.flush()
+                    output.fd.sync()
+                }
+            }
+            if (!dst.exists() || dst.length() != src.length()) {
+                throw java.io.IOException("Migrated DB size mismatch for ${dst.name}")
+            }
+            java.io.FileInputStream(dst).use { checkIn ->
+                var read = checkIn.read(buffer)
+                while (read >= 0) {
+                    if (read > 0) digest.update(buffer, 0, read)
+                    read = checkIn.read(buffer)
+                }
+            }
+            val expectedHash = srcDigest.digest()
+            val actualHash = digest.digest()
+            if (!expectedHash.contentEquals(actualHash)) {
+                throw java.io.IOException("Migrated DB checksum mismatch for ${dst.name}")
+            }
+            return actualHash
+        }
+
+        private fun verifySqliteDatabaseIntegrity(
+            sourceBaseFile: java.io.File,
+            suffixes: List<String>
+        ): Boolean {
+            if (!sourceBaseFile.exists() || !sourceBaseFile.isFile || sourceBaseFile.length() <= 0L) {
+                android.util.Log.w("AppDatabase", "SQLite verification failed: missing or empty main database ${sourceBaseFile.name}")
+                return false
+            }
+            if (!startsWithSqliteMagic(sourceBaseFile)) {
+                android.util.Log.w("AppDatabase", "SQLite verification failed: invalid SQLite header in ${sourceBaseFile.name}")
+                return false
+            }
+            val verifyDir = java.io.File(sourceBaseFile.parentFile, ".obsidian_db_verify_${System.nanoTime()}")
+            return try {
+                if (!verifyDir.mkdirs()) return false
+                val verifyDbFile = java.io.File(verifyDir, "verify_target.db")
+                for (suffix in suffixes) {
+                    val src = java.io.File("${sourceBaseFile.absolutePath}$suffix")
+                    if (src.exists() && src.isFile) {
+                        copyFileVerifiedWithSync(src, java.io.File("${verifyDbFile.absolutePath}$suffix"))
+                    }
+                }
+                val db = android.database.sqlite.SQLiteDatabase.openDatabase(
+                    verifyDbFile.absolutePath,
+                    null,
+                    android.database.sqlite.SQLiteDatabase.OPEN_READWRITE
+                )
+                try {
+                    db.rawQuery("PRAGMA quick_check", null).use { cursor ->
+                        if (!cursor.moveToFirst()) return false
+                        val result = cursor.getString(0)?.trim().orEmpty()
+                        if (!result.equals("ok", ignoreCase = true)) {
+                            android.util.Log.e("AppDatabase", "SQLite PRAGMA quick_check failed: $result")
+                            return false
+                        }
+                    }
+                    db.rawQuery("SELECT count(*) FROM sqlite_master", null).use { cursor ->
+                        cursor.moveToFirst()
+                    }
+                    true
+                } finally {
+                    runCatching { db.close() }
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("AppDatabase", "SQLite verification failed: ${e.message}")
+                false
+            } finally {
+                runCatching { verifyDir.deleteRecursively() }
+            }
+        }
+
+        private fun cleanupArtifacts(basePath: String, suffixes: List<String>, artifactExt: String) {
+            for (suffix in suffixes) {
+                val f = java.io.File("${basePath}$suffix$artifactExt")
+                if (f.exists()) runCatching { f.delete() }
+            }
+        }
+
         /**
          * One-time, crash-safe migration from [LEGACY_DATABASE_NAME] to [DATABASE_NAME].
-         * Copies main DB + SQLite sidecars (`-wal`, `-shm`, `-journal`) first and only switches
-         * to [DATABASE_NAME] once every present file is verified, removing legacy copies afterward.
-         * If any step fails, cleans up partial new files and opens [LEGACY_DATABASE_NAME] intact.
+         * Uses staged temporary copies + fsync + SHA-256 verification + ephemeral SQLite
+         * `PRAGMA quick_check` validation before atomic promotion with rollback backup.
+         * If [LEGACY_DATABASE_NAME] still exists alongside a partial/unverified [DATABASE_NAME]
+         * (e.g., from an interrupted copy), recovers safely from [LEGACY_DATABASE_NAME].
+         * Legacy files are removed ONLY after the promoted canonical DB is verified.
          */
         internal fun resolveDatabaseNameWithSafeMigration(context: Context): String {
             val canonicalFile = context.getDatabasePath(DATABASE_NAME)
-            if (canonicalFile.exists() && canonicalFile.length() > 0L) {
-                return DATABASE_NAME
-            }
             val legacyFile = context.getDatabasePath(LEGACY_DATABASE_NAME)
-            if (!legacyFile.exists() || legacyFile.length() <= 0L) {
+            val suffixes = listOf("", "-wal", "-shm", "-journal")
+            val stageExt = ".migrating_tmp"
+            val rollbackExt = ".rollback_bak"
+
+            // Clean up any leftover staging artifacts from an earlier crash.
+            cleanupArtifacts(canonicalFile.absolutePath, suffixes, stageExt)
+
+            val hasLegacy = legacyFile.exists() && legacyFile.isFile && legacyFile.length() > 0L
+            val hasLegacySidecars = suffixes.filter { it.isNotEmpty() }.any { suffix ->
+                val f = java.io.File("${legacyFile.absolutePath}$suffix")
+                f.exists() && f.isFile
+            }
+            val hasCanonical = canonicalFile.exists() && canonicalFile.isFile && canonicalFile.length() > 0L
+            val hasCanonicalSidecars = suffixes.filter { it.isNotEmpty() }.any { suffix ->
+                val f = java.io.File("${canonicalFile.absolutePath}$suffix")
+                f.exists() && f.isFile
+            }
+
+            if (!hasLegacy) {
+                if (hasLegacySidecars) {
+                    android.util.Log.w(
+                        "AppDatabase",
+                        "Found legacy SQLite sidecars without an intact $LEGACY_DATABASE_NAME main file; preserving sidecars."
+                    )
+                    com.anuj.obsidian.ObsidianCrashLogger.logWarning(
+                        "AppDatabase",
+                        "Orphan legacy SQLite sidecar files detected without main database"
+                    )
+                }
+                if (hasCanonical || !hasCanonicalSidecars) {
+                    cleanupArtifacts(canonicalFile.absolutePath, suffixes, rollbackExt)
+                }
                 return DATABASE_NAME
             }
 
-            val suffixes = listOf("", "-wal", "-shm", "-journal")
-            val copiedTargets = mutableListOf<java.io.File>()
+            // If canonical DB (or stray canonical sidecars) already exists while legacy DB is still present,
+            // verify that ALL present artifacts (main + sidecars) match legacy hashes AND pass SQLite integrity.
+            // Never trust unverified/partial canonical copies or delete legacy DB before full verification.
+            if (hasCanonical || hasCanonicalSidecars) {
+                val allPresentArtifactsMatch = hasCanonical && suffixes.all { suffix ->
+                    val src = java.io.File("${legacyFile.absolutePath}$suffix")
+                    val dst = java.io.File("${canonicalFile.absolutePath}$suffix")
+                    if (src.exists() && src.isFile) {
+                        stagedHashesMatch(src, dst)
+                    } else {
+                        !dst.exists()
+                    }
+                }
+                val canonicalValid = allPresentArtifactsMatch &&
+                    startsWithSqliteMagic(canonicalFile) &&
+                    verifySqliteDatabaseIntegrity(canonicalFile, suffixes)
+                if (canonicalValid) {
+                    cleanupArtifacts(canonicalFile.absolutePath, suffixes, rollbackExt)
+                    for (suffix in suffixes) {
+                        val src = java.io.File("${legacyFile.absolutePath}$suffix")
+                        if (src.exists()) runCatching { src.delete() }
+                    }
+                    return DATABASE_NAME
+                } else {
+                    android.util.Log.w(
+                        "AppDatabase",
+                        "Detected incomplete/corrupt canonical DB alongside intact legacy DB; discarding partial canonical files and restoring from $LEGACY_DATABASE_NAME."
+                    )
+                    cleanupArtifacts(canonicalFile.absolutePath, suffixes, "")
+                }
+            }
+
             return try {
                 canonicalFile.parentFile?.mkdirs()
+                val stagedFiles = mutableListOf<Pair<String, java.io.File>>()
                 for (suffix in suffixes) {
                     val src = java.io.File("${legacyFile.absolutePath}$suffix")
                     if (src.exists() && src.isFile) {
-                        val dst = java.io.File("${canonicalFile.absolutePath}$suffix")
-                        src.copyTo(dst, overwrite = true)
-                        if (dst.length() != src.length()) {
-                            throw java.io.IOException("Migrated DB size mismatch for ${dst.name}")
-                        }
-                        copiedTargets.add(dst)
+                        val staged = java.io.File("${canonicalFile.absolutePath}$suffix$stageExt")
+                        copyFileVerifiedWithSync(src, staged)
+                        stagedFiles.add(suffix to staged)
                     }
                 }
-                if (!canonicalFile.exists() || canonicalFile.length() <= 0L) {
-                    throw java.io.IOException("Canonical DB file missing after migration copy")
+                if (stagedFiles.none { it.first == "" }) {
+                    throw java.io.IOException("Staged canonical DB file missing")
                 }
-                // Remove legacy files only after canonical DB + sidecars are durably copied and verified.
+
+                if (failStageVerificationForTesting) {
+                    throw java.io.IOException("Injected verification failure for migration rollback test")
+                }
+
+                // Always validate SQLite header and PRAGMA quick_check on staged main + sidecars,
+                // including small malformed files (never bypass integrity checks by file size).
+                val stagedMain = stagedFiles.first { it.first == "" }.second
+                if (!startsWithSqliteMagic(stagedMain)) {
+                    throw java.io.IOException("Legacy database failed SQLite header check (${stagedMain.length()} bytes)")
+                }
+                val sidecarVerifyDir = java.io.File(canonicalFile.parentFile, ".obsidian_stage_verify_${System.nanoTime()}")
+                val verified = try {
+                    sidecarVerifyDir.mkdirs()
+                    val tempMain = java.io.File(sidecarVerifyDir, DATABASE_NAME)
+                    for ((suffix, staged) in stagedFiles) {
+                        copyFileVerifiedWithSync(staged, java.io.File("${tempMain.absolutePath}$suffix"))
+                    }
+                    verifySqliteDatabaseIntegrity(tempMain, suffixes)
+                } finally {
+                    runCatching { sidecarVerifyDir.deleteRecursively() }
+                }
+                if (!verified) {
+                    throw java.io.IOException("Staged SQLite database failed integrity quick_check")
+                }
+
+                // Clear any stale rollback files, then move any existing canonical/sidecar files to rollback backup
+                cleanupArtifacts(canonicalFile.absolutePath, suffixes, rollbackExt)
+                val movedToRollback = mutableListOf<Pair<java.io.File, java.io.File>>()
+                for (suffix in suffixes) {
+                    val dst = java.io.File("${canonicalFile.absolutePath}$suffix")
+                    if (dst.exists()) {
+                        val bak = java.io.File("${canonicalFile.absolutePath}$suffix$rollbackExt")
+                        if (!dst.renameTo(bak)) {
+                            throw java.io.IOException("Unable to back up existing canonical file ${dst.name}")
+                        }
+                        movedToRollback.add(bak to dst)
+                    }
+                }
+
+                // Atomically promote staged files to canonical destinations
+                val promoted = mutableListOf<java.io.File>()
+                try {
+                    for ((suffix, staged) in stagedFiles) {
+                        val dst = java.io.File("${canonicalFile.absolutePath}$suffix")
+                        if (!staged.renameTo(dst)) {
+                            copyFileVerifiedWithSync(staged, dst)
+                            runCatching { staged.delete() }
+                        }
+                        promoted.add(dst)
+                    }
+                    if (!canonicalFile.exists() || canonicalFile.length() <= 0L) {
+                        throw java.io.IOException("Canonical DB file missing after atomic promotion")
+                    }
+                    if (!verifySqliteDatabaseIntegrity(canonicalFile, suffixes)) {
+                        throw java.io.IOException("Promoted canonical DB failed SQLite integrity check")
+                    }
+                } catch (promoteErr: Exception) {
+                    // Roll back promoted files and restore previous canonical state if any
+                    for (p in promoted) runCatching { if (p.exists()) p.delete() }
+                    for ((bak, orig) in movedToRollback) {
+                        runCatching { if (bak.exists()) bak.renameTo(orig) }
+                    }
+                    throw promoteErr
+                }
+
+                // Cleanup rollback backups and legacy DB ONLY after canonical DB is verified in place
+                cleanupArtifacts(canonicalFile.absolutePath, suffixes, rollbackExt)
                 for (suffix in suffixes) {
                     val src = java.io.File("${legacyFile.absolutePath}$suffix")
                     if (src.exists()) {
@@ -117,10 +376,8 @@ abstract class AppDatabase : RoomDatabase() {
                 android.util.Log.i("AppDatabase", "Migrated Room database from $LEGACY_DATABASE_NAME to $DATABASE_NAME")
                 DATABASE_NAME
             } catch (e: Exception) {
-                // Roll back partial canonical files and continue using legacy DB without losing user data.
-                for (dst in copiedTargets) {
-                    runCatching { if (dst.exists()) dst.delete() }
-                }
+                cleanupArtifacts(canonicalFile.absolutePath, suffixes, stageExt)
+                cleanupArtifacts(canonicalFile.absolutePath, suffixes, rollbackExt)
                 android.util.Log.w("AppDatabase", "Could not migrate $LEGACY_DATABASE_NAME; continuing with legacy DB: ${e.message}")
                 com.anuj.obsidian.ObsidianCrashLogger.logException(e, "AppDatabase.resolveDatabaseNameWithSafeMigration")
                 LEGACY_DATABASE_NAME
@@ -155,6 +412,64 @@ abstract class AppDatabase : RoomDatabase() {
                 android.util.Log.e("AppDatabase", "Failed to quarantine corrupt database artifacts: ${e.message}", e)
                 com.anuj.obsidian.ObsidianCrashLogger.logException(e, "AppDatabase.quarantineCorruptDatabaseAndPrefs")
                 null
+            }
+        }
+
+        /**
+         * Safely checkpoints any pending SQLite WAL frames and closes the active Room database
+         * instance prior to crash-recovery backup or destructive database deletion.
+         *
+         * Returns `true` ONLY when WAL checkpoint (with busy == 0) and database close both succeed.
+         * Preserves [INSTANCE] when quiescence fails so active connections are never orphaned.
+         */
+        internal fun quiesceAndCloseForReset(): Boolean {
+            synchronized(this) {
+                val current = INSTANCE ?: return true
+                if (current.isOpen) {
+                    val checkpointedCleanly = try {
+                        val db = current.openHelper.writableDatabase
+                        db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+                            if (!cursor.moveToFirst()) {
+                                false
+                            } else {
+                                val busy = cursor.getInt(0)
+                                busy == 0
+                            }
+                        }
+                    } catch (err: Throwable) {
+                        if (err is VirtualMachineError || err is LinkageError) throw err
+                        com.anuj.obsidian.ObsidianCrashLogger.logException(err, "AppDatabase.quiesceAndCloseForReset.checkpoint")
+                        com.anuj.obsidian.ObsidianCrashLogger.logWarning(
+                            "AppDatabase",
+                            "WAL checkpoint prior to reset quiesce failed: ${err.message}"
+                        )
+                        false
+                    }
+                    if (!checkpointedCleanly) {
+                        com.anuj.obsidian.ObsidianCrashLogger.logWarning(
+                            "AppDatabase",
+                            "Aborting database quiesce: WAL checkpoint incomplete or busy"
+                        )
+                        return false
+                    }
+                }
+                val closedCleanly = try {
+                    current.close()
+                    !current.isOpen
+                } catch (err: Throwable) {
+                    if (err is VirtualMachineError || err is LinkageError) throw err
+                    com.anuj.obsidian.ObsidianCrashLogger.logException(err, "AppDatabase.quiesceAndCloseForReset.close")
+                    com.anuj.obsidian.ObsidianCrashLogger.logWarning(
+                        "AppDatabase",
+                        "Database close during reset quiesce failed: ${err.message}"
+                    )
+                    false
+                }
+                if (!closedCleanly) {
+                    return false
+                }
+                INSTANCE = null
+                return true
             }
         }
 
@@ -503,6 +818,7 @@ abstract class AppDatabase : RoomDatabase() {
             override fun onOpen(db: SupportSQLiteDatabase) {
                 super.onOpen(db)
                 runCatching {
+                    db.execSQL("PRAGMA busy_timeout=5000")
                     db.execSQL("PRAGMA synchronous=NORMAL")
                     db.execSQL("PRAGMA temp_store=MEMORY")
                     db.execSQL("PRAGMA cache_size=-4000")

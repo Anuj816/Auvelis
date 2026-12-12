@@ -55,21 +55,21 @@ class ObsidianRepository(
     val playlistRepository = PlaylistRepository(playlistDao)
 
     fun pagedLibraryTracksFlow(chunkSize: Int = 250): Flow<List<DownloadedTrack>> = kotlinx.coroutines.flow.flow {
-        val allAccumulated = mutableListOf<DownloadedTrack>()
-        val initialChunk = trackDao.getTracksPaged(chunkSize, 0)
-        allAccumulated.addAll(initialChunk)
-        var lastEmitted: List<DownloadedTrack> = allAccumulated.toList()
+        val safeChunkSize = chunkSize.coerceAtLeast(1)
+        val allAccumulated = ArrayList<DownloadedTrack>(safeChunkSize)
+        var page = trackDao.getFirstTrackPage(safeChunkSize)
+        allAccumulated.addAll(page)
+        var lastEmitted: List<DownloadedTrack> = if (page.isEmpty()) emptyList() else ArrayList(allAccumulated)
         emit(lastEmitted)
 
-        var offset = chunkSize
-        while (initialChunk.size == chunkSize) {
-            val nextChunk = trackDao.getTracksPaged(chunkSize, offset)
-            if (nextChunk.isEmpty()) break
-            allAccumulated.addAll(nextChunk)
-            lastEmitted = allAccumulated.toList()
+        while (page.size >= safeChunkSize) {
+            val last = page[page.lastIndex]
+            page = trackDao.getTracksAfterCursor(last.dateAddedTimestamp, last.id, safeChunkSize)
+            if (page.isEmpty()) break
+            allAccumulated.addAll(page)
+            lastEmitted = ArrayList(allAccumulated)
             emit(lastEmitted)
-            if (nextChunk.size < chunkSize) break
-            offset += chunkSize
+            if (page.size < safeChunkSize) break
             kotlinx.coroutines.yield()
         }
 

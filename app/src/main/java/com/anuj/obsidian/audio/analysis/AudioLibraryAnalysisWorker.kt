@@ -25,6 +25,7 @@ class AudioLibraryAnalysisWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        if (isStopped) return Result.retry()
         return try {
             // Never run heavy MediaCodec PCM decoding while song extraction/tag sync or active audio playback is running
             val isExtractingNow = runCatching {
@@ -34,7 +35,7 @@ class AudioLibraryAnalysisWorker(
                 com.anuj.obsidian.ObsidianApplication.playerManager.isPlaying()
             }.getOrDefault(false)
             if (isExtractingNow || isPlayingNow) {
-                return Result.success()
+                return if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
             }
 
             val db = AppDatabase.getDatabase(
@@ -43,14 +44,21 @@ class AudioLibraryAnalysisWorker(
             )
             val dao = db.trackDao()
             val pending = dao.getTracksNeedingAnalysis(limit = 12)
+            var deferredMidBatch = false
 
             for (track in pending) {
-                if (isStopped) break
+                if (isStopped) {
+                    deferredMidBatch = true
+                    break
+                }
                 val busyNow = runCatching {
                     com.anuj.obsidian.ObsidianApplication.getRepositoryOrNull()?.libraryExtractionStatus?.value?.isExtracting == true ||
                         com.anuj.obsidian.ObsidianApplication.getPlayerManagerOrNull()?.isPlaying() == true
                 }.getOrDefault(false)
-                if (busyNow) break
+                if (busyNow) {
+                    deferredMidBatch = true
+                    break
+                }
 
                 try {
                     val metrics = AudioAnalysisScanner.analyzeFile(applicationContext, track)
@@ -70,16 +78,21 @@ class AudioLibraryAnalysisWorker(
                 kotlinx.coroutines.delay(250L)
                 yield()
             }
-            Result.success()
+            if (deferredMidBatch) {
+                if (isStopped || runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
+            } else {
+                Result.success()
+            }
         } catch (e: Throwable) {
             if (e is kotlinx.coroutines.CancellationException || e is VirtualMachineError || e is LinkageError) throw e
             ObsidianCrashLogger.logException(e, "AudioLibraryAnalysisWorker.doWork")
-            Result.success()
+            if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
         }
     }
 
     companion object {
         const val WORK_NAME = "obsidian_audio_library_analysis"
+        internal const val MAX_RETRY_ATTEMPTS = 4
 
         fun enqueue(context: Context, expedited: Boolean = false) {
             runCatching {

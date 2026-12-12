@@ -968,7 +968,11 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
             showToast("No library tracks currently match '${entity.name}'")
             return
         }
-        val first = (if (shuffle) matched.randomOrNull() else matched.firstOrNull()) ?: return
+        val first = (if (shuffle) {
+            com.anuj.obsidian.ui.player.SmartShuffleAlgorithms.pickRandomUniform(matched)
+        } else {
+            matched.firstOrNull()
+        }) ?: return
         playTrackFromList(
             track = first,
             list = matched,

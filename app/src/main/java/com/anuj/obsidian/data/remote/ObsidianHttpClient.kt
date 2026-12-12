@@ -104,20 +104,18 @@ object ObsidianHttpClient {
         }
     }
 
-    private fun isLocalOrLanHost(host: String): Boolean {
-        val h = host.lowercase()
-        if (h == "localhost" || h == "127.0.0.1" || h == "::1" || h.endsWith(".local")) return true
-        if (h.startsWith("10.") || h.startsWith("192.168.")) return true
-        if (h.startsWith("172.")) {
-            val secondOctet = h.removePrefix("172.").substringBefore('.').toIntOrNull()
-            if (secondOctet != null && secondOctet in 16..31) return true
-        }
-        return false
-    }
+    private fun isLocalOrLanHost(host: String): Boolean =
+        com.anuj.obsidian.data.model.TrackSourceResolver.isLiteralPrivateOrLocalHost(host)
+
+    class PublicCleartextBlockedException(host: String) :
+        IOException("Cleartext HTTP blocked for public host '$host'; HTTPS is required.")
 
     private val offlineFastFailInterceptor = Interceptor { chain ->
         val request = chain.request()
         val host = request.url.host
+        if (request.url.scheme.equals("http", ignoreCase = true) && !isLocalOrLanHost(host)) {
+            throw PublicCleartextBlockedException(host)
+        }
         if (!isLocalOrLanHost(host) && (isAppOfflineMode || !NetworkReachabilityObserver.isNetworkAvailable)) {
             throw OfflineFastFailException(host)
         }

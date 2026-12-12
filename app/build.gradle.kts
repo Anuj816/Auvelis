@@ -27,36 +27,37 @@ android {
   compileSdk = 35
   ndkVersion = "28.2.13676358"
 
-  val isReleaseBuild = gradle.startParameter.taskNames.any {
-    it.contains("Release", ignoreCase = true) || it.contains("Bundle", ignoreCase = true)
+  // Chaquopy strictly requires ndk.abiFilters in defaultConfig (or productFlavors) and ignores buildTypes[].ndk.abiFilters.
+  // Keep debugSymbolLevel variant-scoped in buildTypes.release.ndk below, and restrict defaultConfig.ndk.abiFilters
+  // to debug ABIs only when Gradle was invoked exclusively for Debug/UnitTest tasks so generic `assemble`/`build`
+  // invocations always configure release ABIs (`arm64-v8a`, `armeabi-v7a`) accurately.
+  val taskNames = gradle.startParameter.taskNames
+  val isDebugOnlyInvocation = taskNames.isNotEmpty() && taskNames.all { task ->
+    (task.contains("Debug", ignoreCase = true) || task.contains("UnitTest", ignoreCase = true)) &&
+      !task.contains("Release", ignoreCase = true) &&
+      !task.contains("Bundle", ignoreCase = true)
   }
+  val includeX86_64Release = project.findProperty("includeX86_64Release")?.toString()?.toBoolean() == true
 
   defaultConfig {
     applicationId = "com.anuj.auvelis"
     minSdk = 24
     targetSdk = 35
-    versionCode = 10
-    versionName = "2.7.5"
+    versionCode = 11
+    versionName = "2.7.6"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("String", "BUNDLED_YTDLP_VERSION", "\"$bundledYtDlpVersion\"")
     buildConfigField("String", "BUNDLED_YTDLP_EJS_VERSION", "\"$bundledYtDlpEjsVersion\"")
 
     ndk {
-      if (isReleaseBuild) {
-        debugSymbolLevel = "SYMBOL_TABLE"
-      }
-      // Chaquopy strictly requires ndk.abiFilters on every variant (incompatible with AGP splits.abi).
       // Play Store per-ABI delivery is handled by `bundle { abi { enableSplit = true } }` below.
       // Release targets ARM64 + legacy ARMv7 Android devices (opt-in `-PincludeX86_64Release=true` adds x86_64).
-      val includeX86_64Release = project.findProperty("includeX86_64Release")?.toString()?.toBoolean() == true
-      abiFilters += if (isReleaseBuild) {
-        if (includeX86_64Release) {
-          listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-        } else {
-          listOf("arm64-v8a", "armeabi-v7a")
-        }
-      } else {
+      abiFilters += if (isDebugOnlyInvocation) {
         listOf("arm64-v8a", "x86_64")
+      } else if (includeX86_64Release) {
+        listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+      } else {
+        listOf("arm64-v8a", "armeabi-v7a")
       }
     }
 
@@ -176,6 +177,9 @@ android {
       if (hasReleaseSigning) {
         signingConfig = signingConfigs.getByName("release")
       }
+      ndk {
+        debugSymbolLevel = "SYMBOL_TABLE"
+      }
     }
     debug {
       signingConfig = signingConfigs.getByName("debug")
@@ -193,7 +197,7 @@ android {
   }
 
   lint {
-    checkReleaseBuilds = false
+    checkReleaseBuilds = true
   }
 
   testOptions { unitTests { isIncludeAndroidResources = true } }

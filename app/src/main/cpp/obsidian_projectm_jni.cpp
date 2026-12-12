@@ -20,6 +20,7 @@
 
 static std::atomic<projectm_handle> pm_instance{nullptr};
 static EGLContext g_owner_context = EGL_NO_CONTEXT;
+static EGLSurface g_last_checked_surface = EGL_NO_SURFACE;
 static int g_window_width = 128;
 static int g_window_height = 128;
 static int g_max_gl_dim = 0;
@@ -171,6 +172,7 @@ static void destroy_instance_locked(bool allow_cross_context_reclaim = false) {
         }
     }
     g_owner_context = EGL_NO_CONTEXT;
+    g_last_checked_surface = EGL_NO_SURFACE;
     g_max_gl_dim = 0;
     g_last_preset_path.clear();
     g_last_preset_data.clear();
@@ -255,6 +257,7 @@ static bool create_or_recreate_instance_locked(int width, int height) {
     }
 
     g_owner_context = current_ctx;
+    g_last_checked_surface = current_surf;
     resolve_surface_dimensions_locked(width, height, g_window_width, g_window_height);
 
     projectm_set_window_size(new_instance, static_cast<size_t>(g_window_width), static_cast<size_t>(g_window_height));
@@ -367,6 +370,8 @@ Java_com_anuj_obsidian_ui_visualizer_ProjectMNative_nativeResize(JNIEnv* /*env*/
     }
 
     resolve_surface_dimensions_locked(width, height, g_window_width, g_window_height);
+    g_last_checked_surface = current_surf;
+    g_render_frame_counter = 0;
 
     if (g_pending_destroy.load(std::memory_order_acquire)) {
         if (g_owner_context == EGL_NO_CONTEXT || current_ctx == g_owner_context) {
@@ -476,20 +481,26 @@ Java_com_anuj_obsidian_ui_visualizer_ProjectMNative_nativeRender(JNIEnv* /*env*/
     try {
         // Keep viewport locked to the full physical EGL surface so tall screens (e.g. 1080x2412,
         // 1440x3200) never leave an unrendered black band behind the status bar or top header.
-        EGLDisplay dpy = eglGetCurrentDisplay();
-        if (dpy != EGL_NO_DISPLAY) {
-            EGLint surf_w = 0;
-            EGLint surf_h = 0;
-            if (eglQuerySurface(dpy, current_surf, EGL_WIDTH, &surf_w) == EGL_TRUE &&
-                eglQuerySurface(dpy, current_surf, EGL_HEIGHT, &surf_h) == EGL_TRUE &&
-                surf_w >= 64 && surf_h >= 64) {
-                const int max_dim = query_max_gl_dim_locked();
-                const int clamped_w = std::clamp(static_cast<int>(surf_w), 64, max_dim);
-                const int clamped_h = std::clamp(static_cast<int>(surf_h), 64, max_dim);
-                if (clamped_w != g_window_width || clamped_h != g_window_height) {
-                    g_window_width = clamped_w;
-                    g_window_height = clamped_h;
-                    projectm_set_window_size(instance, static_cast<size_t>(g_window_width), static_cast<size_t>(g_window_height));
+        // Only query EGL surface bounds when surface changes, during the initial 4 settle frames,
+        // or every 30 frames (~0.5s) instead of invoking eglQuerySurface 120 times per second.
+        const uint32_t frame_idx = g_render_frame_counter++;
+        if (current_surf != g_last_checked_surface || frame_idx < 4u || (frame_idx % 30u) == 0u) {
+            g_last_checked_surface = current_surf;
+            EGLDisplay dpy = eglGetCurrentDisplay();
+            if (dpy != EGL_NO_DISPLAY) {
+                EGLint surf_w = 0;
+                EGLint surf_h = 0;
+                if (eglQuerySurface(dpy, current_surf, EGL_WIDTH, &surf_w) == EGL_TRUE &&
+                    eglQuerySurface(dpy, current_surf, EGL_HEIGHT, &surf_h) == EGL_TRUE &&
+                    surf_w >= 64 && surf_h >= 64) {
+                    const int max_dim = query_max_gl_dim_locked();
+                    const int clamped_w = std::clamp(static_cast<int>(surf_w), 64, max_dim);
+                    const int clamped_h = std::clamp(static_cast<int>(surf_h), 64, max_dim);
+                    if (clamped_w != g_window_width || clamped_h != g_window_height) {
+                        g_window_width = clamped_w;
+                        g_window_height = clamped_h;
+                        projectm_set_window_size(instance, static_cast<size_t>(g_window_width), static_cast<size_t>(g_window_height));
+                    }
                 }
             }
         }
@@ -501,7 +512,6 @@ Java_com_anuj_obsidian_ui_visualizer_ProjectMNative_nativeRender(JNIEnv* /*env*/
 
         // Poll glGetError() immediately for the first 4 frames after init/preset switch and every
         // 30 frames (~0.5s) thereafter to avoid forcing synchronous CPU-GPU pipeline stalls at 60 FPS.
-        const uint32_t frame_idx = g_render_frame_counter++;
         if (frame_idx < 4u || (frame_idx % 30u) == 0u) {
             bool saw_oom = false;
             for (int err_i = 0; err_i < 16; ++err_i) {

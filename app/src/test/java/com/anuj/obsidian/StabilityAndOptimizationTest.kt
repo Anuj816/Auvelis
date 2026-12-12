@@ -493,7 +493,12 @@ class StabilityAndOptimizationTest {
     @Test
     fun `crash loop manager tracks consecutive startup crashes and recovers non-destructively`() {
         val app = ApplicationProvider.getApplicationContext<Context>()
-        CrashLoopManager.markHealthyLaunch(app)
+        CrashLoopManager.restartWithoutWiping(app)
+        CrashLoopManager.markHealthyLaunch(
+            context = app,
+            elapsedSinceStartMs = CrashLoopManager.STARTUP_CRASH_WINDOW_MS,
+            criticalStartupCompleted = true
+        )
         val initial = CrashLoopManager.readState(app)
         assertFalse(initial.isCrashLoopActive)
         assertEquals(0, initial.consecutiveStartupCrashes)

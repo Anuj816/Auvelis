@@ -1,28 +1,94 @@
 package com.anuj.obsidian.ui.player
 
 import android.content.Context
+import androidx.annotation.OptIn
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
 import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.data.remote.unified.DownloadErrorCategory
+import com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier
 import com.anuj.obsidian.util.AlacAudioDecoder
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 /**
  * Classifies Media3 [PlaybackException] events and provides deterministic recovery decisions
- * for ALAC software fallback, AudioTrack `-6 DEAD_OBJECT` recreation, HTTP 404 stream recovery,
- * exponential network retry backoff, and user-facing diagnostics.
+ * for ALAC software fallback, AudioTrack `-6 DEAD_OBJECT` recreation, HTTP 403/404/429 stream
+ * recovery, exponential network retry backoff, and user-facing diagnostics.
  */
 object PlayerErrorRecoveryCoordinator {
 
     const val MAX_AUDIO_TRACK_RECOVERIES = 2
     const val MAX_NETWORK_RETRIES = 3
     const val MAX_CONSECUTIVE_TRACK_FAILURES = 2
+    const val MAX_SOURCE_RECOVERIES_PER_TRACK = 2
 
-    fun isPotentialAlacTrack(context: Context, track: DownloadedTrack?): Boolean {
+    private val HTTP_CODE_REGEX = Regex("""\b(401|403|404|408|410|415|416|429|500|502|503|504)\b""")
+
+    fun isPotentialAlacTrack(
+        context: Context,
+        track: DownloadedTrack?,
+        cachedOrStreamUrl: String? = null
+    ): Boolean {
         if (track == null) return false
-        return track.format.equals("ALAC", ignoreCase = true) ||
-            track.localFilePath.contains(".alac", ignoreCase = true) ||
-            track.localFilePath.contains(".m4a", ignoreCase = true) ||
-            track.localFilePath.contains(".caf", ignoreCase = true) ||
-            AlacAudioDecoder.isAlacFile(context, track.localFilePath)
+        if (track.format.equals("ALAC", ignoreCase = true)) return true
+        if (AlacAudioDecoder.isDefinitelyNonAlacFormat(track.format)) return false
+        val resolvedCandidate = resolveReadableAlacSourcePath(
+            context = context,
+            track = track,
+            preferredPath = track.localFilePath,
+            cachedOrStreamUrl = cachedOrStreamUrl
+        ) ?: return false
+        // Remote HTTP(S) AAC/M4A streams should never be intercepted by local ALAC WAV decode.
+        if (resolvedCandidate.startsWith("http://", ignoreCase = true) ||
+            resolvedCandidate.startsWith("https://", ignoreCase = true)
+        ) {
+            return false
+        }
+        val basePath = resolvedCandidate.substringBefore('?').substringBefore('#')
+        if (basePath.endsWith(".alac", ignoreCase = true) ||
+            basePath.endsWith(".caf", ignoreCase = true)
+        ) {
+            return true
+        }
+        // Only inspect actual local MP4/M4A/content containers using ALAC FourCC/MediaExtractor check.
+        return AlacAudioDecoder.isAlacFile(context, resolvedCandidate)
+    }
+
+    fun resolveReadableAlacSourcePath(
+        context: Context,
+        track: DownloadedTrack,
+        preferredPath: String = track.localFilePath.trim(),
+        cachedOrStreamUrl: String? = null
+    ): String? {
+        val rawPath = preferredPath.trim()
+        if (rawPath.isNotBlank()) {
+            if (rawPath.startsWith("content://") || rawPath.startsWith("file://")) {
+                return rawPath
+            }
+            if (rawPath.startsWith("/")) {
+                val f = java.io.File(rawPath)
+                if (f.exists() && f.canRead() && f.length() > 0L) {
+                    return rawPath
+                }
+            } else if (rawPath.startsWith("http://", ignoreCase = true) ||
+                rawPath.startsWith("https://", ignoreCase = true)
+            ) {
+                return rawPath
+            }
+        }
+        if (track.id > 0L) {
+            val mediaUri = android.content.ContentUris.withAppendedId(
+                android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                track.id
+            )
+            val canOpen = runCatching {
+                context.contentResolver.openFileDescriptor(mediaUri, "r")?.use { true } ?: false
+            }.getOrDefault(false)
+            if (canOpen) return mediaUri.toString()
+        }
+        return cachedOrStreamUrl?.trim()?.takeIf { it.isNotEmpty() } ?: rawPath.takeIf { it.isNotEmpty() }
     }
 
     fun isAudioTrackWriteFailure(error: PlaybackException): Boolean {
@@ -35,24 +101,112 @@ object PlayerErrorRecoveryCoordinator {
             error.message?.contains("DEAD_OBJECT", ignoreCase = true) == true
     }
 
+    @OptIn(UnstableApi::class)
+    fun extractHttpStatusCode(error: PlaybackException): Int? {
+        var cursor: Throwable? = error
+        var depth = 0
+        while (cursor != null && depth < 10) {
+            if (cursor is HttpDataSource.InvalidResponseCodeException) {
+                return cursor.responseCode
+            }
+            cursor = cursor.cause
+            depth++
+        }
+        val combined = "${error.message.orEmpty()} ${error.cause?.message.orEmpty()}"
+        return HTTP_CODE_REGEX.find(combined)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    }
+
+    fun classifyPlaybackError(error: PlaybackException): DownloadErrorCategory {
+        val status = extractHttpStatusCode(error)
+        if (status != null) {
+            return when (status) {
+                401 -> DownloadErrorCategory.HTTP_403
+                else -> DownloadErrorClassifier.classifyHttpStatus(status)
+            }
+        }
+        var cursor: Throwable? = error.cause
+        var depth = 0
+        while (cursor != null && depth < 10) {
+            if (cursor is UnknownHostException) return DownloadErrorCategory.DNS_FAILURE
+            if (cursor is SocketTimeoutException) return DownloadErrorCategory.CONNECTION_TIMEOUT
+            cursor = cursor.cause
+            depth++
+        }
+        return when (error.errorCode) {
+            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> DownloadErrorCategory.INVALID_MEDIA_URL
+            PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE -> DownloadErrorCategory.INVALID_MEDIA_URL
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> DownloadErrorCategory.CONNECTION_TIMEOUT
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED -> DownloadErrorCategory.CONNECTION_TIMEOUT
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+            PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES -> DownloadErrorCategory.UNSUPPORTED_FORMAT
+            else -> {
+                val byMsg = DownloadErrorClassifier.classifyFromMessage(
+                    "${error.message.orEmpty()} ${error.cause?.message.orEmpty()}"
+                )
+                if (byMsg != DownloadErrorCategory.UNKNOWN && byMsg != DownloadErrorCategory.NONE) {
+                    byMsg
+                } else {
+                    DownloadErrorCategory.EXTRACTION_FAILURE
+                }
+            }
+        }
+    }
+
     fun isHttp404Error(error: PlaybackException): Boolean {
+        val status = extractHttpStatusCode(error)
+        if (status == 404) return true
         return error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
             error.message?.contains("404") == true ||
             error.cause?.message?.contains("404") == true
     }
 
+    @OptIn(UnstableApi::class)
+    fun isCleartextPolicyError(error: PlaybackException): Boolean {
+        if (error.errorCode == PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED) return true
+        var cursor: Throwable? = error.cause
+        var depth = 0
+        while (cursor != null && depth < 10) {
+            if (cursor is HttpDataSource.CleartextNotPermittedException) return true
+            cursor = cursor.cause
+            depth++
+        }
+        return false
+    }
+
     fun isRecoverableStreamSourceError(error: PlaybackException): Boolean {
+        if (isCleartextPolicyError(error)) return false
         if (isHttp404Error(error)) return true
-        if (error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
-            error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED
-        ) {
+        val status = extractHttpStatusCode(error)
+        if (status != null && status in setOf(401, 403, 404, 410, 415, 416, 429, 500, 502, 503, 504)) {
             return true
         }
-        val msg = "${error.message.orEmpty()} ${error.cause?.message.orEmpty()}"
-        return msg.contains("403") || msg.contains("410") || msg.contains("416") || msg.contains("429")
+        return when (error.errorCode) {
+            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
+            PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
+            PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE,
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+            PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES -> true
+            else -> {
+                val msg = "${error.message.orEmpty()} ${error.cause?.message.orEmpty()}".lowercase()
+                msg.contains("403") || msg.contains("404") || msg.contains("410") ||
+                    msg.contains("416") || msg.contains("429") || msg.contains("expired") ||
+                    msg.contains("unexpected end of stream") || msg.contains("response code")
+            }
+        }
     }
 
     fun isTransientNetworkError(error: PlaybackException): Boolean {
+        if (isCleartextPolicyError(error)) return false
         return error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
             error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
             error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
@@ -64,13 +218,21 @@ object PlayerErrorRecoveryCoordinator {
     }
 
     fun toUserFriendlyMessage(error: PlaybackException): String {
-        return when (error.errorCode) {
-            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ->
+        val status = extractHttpStatusCode(error)
+        return when {
+            isCleartextPolicyError(error) ->
+                "Cleartext HTTP playback is only allowed on private local networks (use HTTPS for public servers)"
+            status == 429 -> "Provider rate limited (HTTP 429) — please try again shortly"
+            error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ->
                 "Stream rejected by server (HTTP 403/404)"
-            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
-            PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
-            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ->
+            error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
+            error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED ||
+            error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ->
                 "Unsupported audio stream format"
+            classifyPlaybackError(error) == DownloadErrorCategory.DNS_FAILURE ->
+                "Unable to reach audio server (DNS error)"
+            classifyPlaybackError(error) == DownloadErrorCategory.CONNECTION_TIMEOUT ->
+                "Audio stream timed out"
             else ->
                 "Playback error (${error.errorCodeName})"
         }

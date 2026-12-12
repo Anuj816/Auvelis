@@ -123,8 +123,16 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             if (crashState.isCrashLoopActive) {
+                val resetScope = rememberCoroutineScope()
+                var isResetInProgress by remember { androidx.compose.runtime.mutableStateOf(false) }
+                var resetFeedbackMessage by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+                var isResetError by remember { androidx.compose.runtime.mutableStateOf(false) }
+
                 CrashLoopScreen(
                     errorText = crashState.crashMessage,
+                    isResetInProgress = isResetInProgress,
+                    resetFeedbackMessage = resetFeedbackMessage,
+                    isResetError = isResetError,
                     onRestartWithoutWiping = {
                         CrashLoopManager.restartWithoutWiping(this)
                         val startIntent = CrashLoopManager.buildRelaunchIntent(this)
@@ -138,20 +146,63 @@ class MainActivity : ComponentActivity() {
                         finish()
                     },
                     onReset = {
-                        runCatching {
-                            CrashLoopManager.backupAndResetAppData(this)
-                        }.onFailure { err ->
-                            ObsidianCrashLogger.logException(err, "MainActivity.CrashLoopReset")
-                        }
-                        val startIntent = CrashLoopManager.buildRelaunchIntent(this)
-                        if (startIntent != null) {
-                            runCatching { startActivity(startIntent) }
-                                .onFailure { err ->
-                                    ObsidianCrashLogger.logException(err, "MainActivity.CrashLoopResetLaunch")
-                                    Toast.makeText(this, "Unable to relaunch cleanly. Reopen Auvelis manually.", Toast.LENGTH_LONG).show()
+                        if (!isResetInProgress) {
+                            isResetInProgress = true
+                            resetFeedbackMessage = "Verifying backup before resetting cache..."
+                            isResetError = false
+                            resetScope.launch {
+                                val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    runCatching {
+                                        CrashLoopManager.backupAndResetAppData(this@MainActivity)
+                                    }.getOrElse { err ->
+                                        ObsidianCrashLogger.logException(err, "MainActivity.CrashLoopReset")
+                                        CrashResetResult(
+                                            success = false,
+                                            errorMessage = err.message ?: "Unexpected reset error"
+                                        )
+                                    }
                                 }
+                                isResetInProgress = false
+                                if (result.success) {
+                                    resetFeedbackMessage = "Verified backup saved. Relaunching Auvelis..."
+                                    isResetError = false
+                                    val startIntent = CrashLoopManager.buildRelaunchIntent(this@MainActivity)
+                                    if (startIntent != null) {
+                                        runCatching { startActivity(startIntent) }
+                                            .onFailure { err ->
+                                                ObsidianCrashLogger.logException(err, "MainActivity.CrashLoopResetLaunch")
+                                                Toast.makeText(this@MainActivity, "Reset complete, please reopen Auvelis manually.", Toast.LENGTH_LONG).show()
+                                            }
+                                    }
+                                    finish()
+                                } else {
+                                    isResetError = true
+                                    val reason = result.errorMessage ?: "verification failed"
+                                    val preservationNote = when {
+                                        result.originalsIntact && result.backupVerified ->
+                                            "Original database and verified backup were both preserved."
+                                        result.originalsIntact ->
+                                            "Original database and settings remain untouched."
+                                        result.backupVerified ->
+                                            "Reset partially failed after saving verified backup (${result.backupDir?.name ?: "backup"})."
+                                        else ->
+                                            "Reset state could not be verified."
+                                    }
+                                    resetFeedbackMessage = "Reset did not complete ($reason). $preservationNote"
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        if (result.originalsIntact) {
+                                            "Reset aborted — original data preserved."
+                                        } else if (result.backupVerified) {
+                                            "Partial reset — verified backup preserved."
+                                        } else {
+                                            "Reset failed — check storage state."
+                                        },
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
                         }
-                        finish()
                     }
                 )
             } else {

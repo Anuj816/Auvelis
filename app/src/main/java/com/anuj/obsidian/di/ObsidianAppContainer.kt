@@ -18,6 +18,10 @@ interface ObsidianAppContainer {
     val database: AppDatabase
     val repository: ObsidianRepository
     val playerManager: AudioPlayerManager
+    val initializedPlayerManagerOrNull: AudioPlayerManager?
+        get() = null
+    val initializedRepositoryOrNull: ObsidianRepository?
+        get() = null
     val mediaItemFactory: ObsidianMediaItemFactory
     val offloadController: AudioOffloadController
     val errorRecoveryCoordinator: PlayerErrorRecoveryCoordinator
@@ -32,7 +36,7 @@ class DefaultObsidianAppContainer(
         AppDatabase.getDatabase(context, applicationScope)
     }
 
-    override val repository: ObsidianRepository by lazy {
+    private val repositoryLazy = lazy {
         ObsidianRepository(
             context = context,
             trackDao = database.trackDao(),
@@ -47,9 +51,21 @@ class DefaultObsidianAppContainer(
         )
     }
 
-    override val playerManager: AudioPlayerManager by lazy {
+    override val repository: ObsidianRepository
+        get() = repositoryLazy.value
+
+    override val initializedRepositoryOrNull: ObsidianRepository?
+        get() = if (repositoryLazy.isInitialized()) repositoryLazy.value else null
+
+    private val playerManagerLazy = lazy {
         AudioPlayerManager(context, applicationScope)
     }
+
+    override val playerManager: AudioPlayerManager
+        get() = playerManagerLazy.value
+
+    override val initializedPlayerManagerOrNull: AudioPlayerManager?
+        get() = if (playerManagerLazy.isInitialized()) playerManagerLazy.value else null
 
     override val mediaItemFactory: ObsidianMediaItemFactory
         get() = ObsidianMediaItemFactory

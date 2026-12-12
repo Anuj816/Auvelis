@@ -43,7 +43,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import okhttp3.Request
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -52,9 +51,11 @@ import java.util.concurrent.atomic.AtomicLong
 internal object ObsidianExoPlayerFactory {
 
     fun buildMediaSourceFactory(context: Context): DefaultMediaSourceFactory {
+        // Resolve the shared SimpleCache lazily under atomic DATA_SOURCE consumer leases inside
+        // ObsidianCacheDataSourceFactory rather than acquiring an unleased SimpleCache here.
         val dataSourceFactory = ObsidianCacheDataSourceFactory(
             context = context,
-            simpleCache = AudioPlayerManager.getSimpleCache(context),
+            simpleCache = null,
             cachePriority = C.PRIORITY_PLAYBACK
         )
 
@@ -136,49 +137,67 @@ internal object ObsidianExoPlayerFactory {
             .setEnableAudioFloatOutput(true)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
 
-        val mediaSourceFactory = buildMediaSourceFactory(context)
-
-        val player = ExoPlayer.Builder(context, renderersFactory)
-            .setLooper(android.os.Looper.getMainLooper())
-            .setMediaSourceFactory(mediaSourceFactory)
-            .setLoadControl(loadControl)
-            .setPriorityTaskManager(ObsidianCacheDataSourceFactory.priorityTaskManager)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
-            .setAudioAttributes(musicAudioAttributes, true)
-            .setHandleAudioBecomingNoisy(!headsetFadeOutOnDisconnect)
-            .setSeekParameters(SeekParameters.CLOSEST_SYNC)
-            .setSeekBackIncrementMs(10_000L)
-            .setSeekForwardIncrementMs(10_000L)
-            .setMaxSeekToPreviousPositionMs(3_000L)
-            .build()
-
-        dualDeckEngine.registerDeckProcessor(player, primaryPcmProcessor)
-        com.anuj.obsidian.audio.gapless.GaplessPlaybackCoordinator.configurePlayerForGapless(player)
-        player.addListener(playerListener)
-        player.addAnalyticsListener(analyticsListener)
-
-        // Configure initial offload policy BEFORE any MediaItem prepares to avoid mid-song AudioTrack resets.
-        // Always use ultra-stable PCM AudioTrack when Dual-Deck engine is active.
-        val initialOffloadEligible = !dualDeckEngine.isActive && AudioOffloadController.evaluateCurrentEligibility(
-            isVolumeNormalizationEnabled = isVolumeNormalizationEnabled,
-            playbackSpeed = playbackSpeed,
-            playbackPitch = playbackPitch
+        // Acquire PLAYER lease atomically BEFORE initializing SimpleCache or building ExoPlayer so a
+        // concurrent cache reset can never observe an idle cache during player construction.
+        val playerLease = ObsidianCacheDataSourceFactory.acquireConsumerLease(
+            ObsidianCacheDataSourceFactory.CacheConsumerKind.PLAYER
         )
-        val initialOffloadPrefs = AudioOffloadController.buildOffloadPreferences(initialOffloadEligible)
-        onInitialStateReady(player.playWhenReady, player.playbackState, initialOffloadEligible)
-        player.trackSelectionParameters = player.trackSelectionParameters
-            .buildUpon()
-            .setAudioOffloadPreferences(initialOffloadPrefs)
-            .build()
-        player.skipSilenceEnabled = skipSilenceEnabled
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-            val preferredUsb = com.anuj.obsidian.audio.usb.UsbDacOutputManager.getPreferredUsbAudioDevice()
-            if (preferredUsb != null) {
-                runCatching { player.setPreferredAudioDevice(preferredUsb) }
-            }
-        }
+        var builtPlayer: ExoPlayer? = null
+        try {
+            AudioPlayerManager.getSimpleCache(context)
+            val mediaSourceFactory = buildMediaSourceFactory(context)
 
-        return player
+            val player = ExoPlayer.Builder(context, renderersFactory)
+                .setLooper(android.os.Looper.getMainLooper())
+                .setMediaSourceFactory(mediaSourceFactory)
+                .setLoadControl(loadControl)
+                .setPriorityTaskManager(ObsidianCacheDataSourceFactory.priorityTaskManager)
+                .setWakeMode(C.WAKE_MODE_NETWORK)
+                .setAudioAttributes(musicAudioAttributes, true)
+                .setHandleAudioBecomingNoisy(!headsetFadeOutOnDisconnect)
+                .setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                .setSeekBackIncrementMs(10_000L)
+                .setSeekForwardIncrementMs(10_000L)
+                .setMaxSeekToPreviousPositionMs(3_000L)
+                .build()
+            builtPlayer = player
+
+            ObsidianCacheDataSourceFactory.bindPlayerLease(player, playerLease)
+            dualDeckEngine.registerDeckProcessor(player, primaryPcmProcessor)
+            com.anuj.obsidian.audio.gapless.GaplessPlaybackCoordinator.configurePlayerForGapless(player)
+            player.addListener(playerListener)
+            player.addAnalyticsListener(analyticsListener)
+
+            // Configure initial offload policy BEFORE any MediaItem prepares to avoid mid-song AudioTrack resets.
+            // Always use ultra-stable PCM AudioTrack when Dual-Deck engine is active.
+            val initialOffloadEligible = !dualDeckEngine.isActive && AudioOffloadController.evaluateCurrentEligibility(
+                isVolumeNormalizationEnabled = isVolumeNormalizationEnabled,
+                playbackSpeed = playbackSpeed,
+                playbackPitch = playbackPitch
+            )
+            val initialOffloadPrefs = AudioOffloadController.buildOffloadPreferences(initialOffloadEligible)
+            onInitialStateReady(player.playWhenReady, player.playbackState, initialOffloadEligible)
+            player.trackSelectionParameters = player.trackSelectionParameters
+                .buildUpon()
+                .setAudioOffloadPreferences(initialOffloadPrefs)
+                .build()
+            player.skipSilenceEnabled = skipSilenceEnabled
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                val preferredUsb = com.anuj.obsidian.audio.usb.UsbDacOutputManager.getPreferredUsbAudioDevice()
+                if (preferredUsb != null) {
+                    runCatching { player.setPreferredAudioDevice(preferredUsb) }
+                }
+            }
+
+            return player
+        } catch (t: Throwable) {
+            builtPlayer?.let { p ->
+                runCatching { p.release() }
+                ObsidianCacheDataSourceFactory.unregisterActivePlayer(p)
+            }
+            playerLease.close()
+            throw t
+        }
     }
 }
 
@@ -189,8 +208,11 @@ internal class PlaybackErrorRecoveryHandler(
     private val activePlaybackRequestId: AtomicLong,
     private val resolvedStreamUrls: ConcurrentHashMap<String, String>,
     private val getStreamCacheKey: (DownloadedTrack) -> String,
+    private val queuePrefetchManager: QueuePrefetchCacheManager,
+    private val isOfflineModeProvider: () -> Boolean,
     private val currentPlayingTrackProvider: () -> DownloadedTrack?,
     private val setCurrentPlayingTrack: (DownloadedTrack) -> Unit,
+    private val setCurrentLoadingType: (PlaybackLoadingType) -> Unit,
     private val isReleasedProvider: () -> Boolean,
     private val withPlayer: (ExoPlayer.() -> Unit) -> Unit,
     private val buildMediaItem: (DownloadedTrack, Uri) -> androidx.media3.common.MediaItem,
@@ -210,6 +232,92 @@ internal class PlaybackErrorRecoveryHandler(
     @Volatile var networkRetryCount: Int = 0
     @Volatile var consecutiveFailures: Int = 0
 
+    private val failedSourcesByTrackId = ConcurrentHashMap<Long, MutableSet<String>>()
+    private val sourceRecoveryAttemptsByTrackId = ConcurrentHashMap<Long, Int>()
+
+    fun resetForTrackSuccess(trackId: Long) {
+        networkRetryCount = 0
+        consecutiveFailures = 0
+        failedSourcesByTrackId.remove(trackId)
+        sourceRecoveryAttemptsByTrackId.remove(trackId)
+        if (audioTrackRecoveryTrackId == trackId) {
+            audioTrackRecoveryCount = 0
+        }
+    }
+
+    private fun isTempCacheFilePath(pathOrUri: String): Boolean {
+        val raw = pathOrUri.trim()
+        if (raw.isBlank()) return false
+        return raw.contains("/TempMusic/") ||
+            raw.contains("/ytdlp_playback_stage/") ||
+            raw.contains("/PrefetchAudioCache/") ||
+            raw.contains("/StreamMasterBuffer/") ||
+            raw.contains("recovered_stream_") ||
+            raw.contains("alac_dec_")
+    }
+
+    private fun toSearchResultItem(track: DownloadedTrack, failingUrl: String): com.anuj.obsidian.data.model.SearchResultItem {
+        val ytVid = com.anuj.obsidian.data.remote.unified.UnifiedTrackNormalizer.extractYouTubeVideoId(failingUrl)
+            .ifBlank { com.anuj.obsidian.data.remote.unified.UnifiedTrackNormalizer.extractYouTubeVideoId(track.localFilePath) }
+        val inferredId = when {
+            ytVid.isNotBlank() -> "yt_$ytVid"
+            track.providerSource.contains("YouTube", true) -> "yt_${track.id}"
+            else -> "trk_${track.id}"
+        }
+        return com.anuj.obsidian.data.model.SearchResultItem(
+            id = inferredId,
+            title = track.title,
+            artist = track.artist,
+            album = track.album,
+            durationSeconds = track.durationSeconds.coerceAtLeast(0),
+            coverUrl = track.albumArtUrl,
+            provider = track.providerSource.ifBlank { "Auto" },
+            isrc = track.isrc,
+            releaseYear = track.releaseDate,
+            streamUrl = ""
+        )
+    }
+
+    private fun updateRecoveryLoadingUi(loadingType: PlaybackLoadingType) {
+        synchronized(playerLock) {
+            setCurrentLoadingType(loadingType)
+        }
+        emitAuthoritativeState()
+        onLoadingStateChanged(loadingType)
+    }
+
+    private fun emitTerminalPlaybackFailure(
+        error: PlaybackException,
+        errorRequestId: Long
+    ) {
+        networkRetryCount = 0
+        cancelBufferingWatchdog()
+        synchronized(playerLock) {
+            stopPlayingFlagsForUnrecoverableError()
+        }
+        emitAuthoritativeState()
+        val friendlyMessage = PlayerErrorRecoveryCoordinator.toUserFriendlyMessage(error)
+        onLoadingStateChanged(PlaybackLoadingType.NONE)
+        onErrorMessage(friendlyMessage)
+        onError()
+
+        scope.safeLaunch("UnrecoverableErrorAutoSkip", Dispatchers.Main) {
+            consecutiveFailures++
+            if (consecutiveFailures <= PlayerErrorRecoveryCoordinator.MAX_CONSECUTIVE_TRACK_FAILURES &&
+                activePlaybackRequestId.get() == errorRequestId
+            ) {
+                delay(500)
+                if (activePlaybackRequestId.get() == errorRequestId) {
+                    skipToNextInternal()
+                }
+            } else {
+                Log.e(TAG, "Consecutive failures limit reached, pausing.")
+                consecutiveFailures = 0
+                pausePlayer()
+            }
+        }
+    }
+
     fun handlePlayerError(error: PlaybackException) {
         Log.e(TAG, "Player Error: ${error.errorCodeName} (Code: ${error.errorCode})", error)
         ObsidianCrashLogger.logPlaybackError(error)
@@ -217,21 +325,32 @@ internal class PlaybackErrorRecoveryHandler(
         AudioAnalysisEngine.onPlaybackStateChanged(AudioPlaybackState.ERROR)
 
         val errTrack = currentPlayingTrackProvider()
+        val errorRequestId = activePlaybackRequestId.get()
+
+        val cachedOrStream = errTrack?.let {
+            resolvedStreamUrls[getStreamCacheKey(it)]
+                ?: if (it.id != 0L) resolvedStreamUrls["id_${it.id}"] else null
+        }
+
         if (errTrack != null && attemptedAlacFallbackTrackId != errTrack.id &&
-            PlayerErrorRecoveryCoordinator.isPotentialAlacTrack(context, errTrack)
+            PlayerErrorRecoveryCoordinator.isPotentialAlacTrack(context, errTrack, cachedOrStream)
         ) {
             attemptedAlacFallbackTrackId = errTrack.id
-            val errorRequestId = activePlaybackRequestId.get()
             Log.w(
                 TAG,
-                "Playback error on potential ALAC/M4A track ${errTrack.id}. Attempting ALAC to WAV software fallback decode..."
+                "Playback error on potential ALAC track ${errTrack.id}. Attempting ALAC to WAV software fallback decode..."
             )
+            updateRecoveryLoadingUi(PlaybackLoadingType.RECOVERING_STREAM)
             scope.safeLaunch("AudioPlayerManagerAlacFallback", Dispatchers.IO) {
-                val wav = AlacAudioDecoder.decodeAlacToWav(context, errTrack.localFilePath)
+                val alacSource = PlayerErrorRecoveryCoordinator.resolveReadableAlacSourcePath(
+                    context = context,
+                    track = errTrack,
+                    preferredPath = errTrack.localFilePath,
+                    cachedOrStreamUrl = cachedOrStream
+                ) ?: errTrack.localFilePath
+                val wav = AlacAudioDecoder.decodeAlacToWav(context, alacSource)
                 if (activePlaybackRequestId.get() != errorRequestId) {
-                    if (wav != null && wav.exists()) {
-                        wav.delete()
-                    }
+                    if (wav != null && wav.exists()) wav.delete()
                     return@safeLaunch
                 }
                 if (wav != null && wav.exists() && wav.length() > 44) {
@@ -245,16 +364,14 @@ internal class PlaybackErrorRecoveryHandler(
                         }
                     }
                 } else {
-                    if (wav != null && wav.exists()) {
-                        wav.delete()
-                    }
+                    if (wav != null && wav.exists()) wav.delete()
                     withContext(Dispatchers.Main) {
                         if (activePlaybackRequestId.get() != errorRequestId) return@withContext
                         Log.e(
                             TAG,
-                            "ALAC fallback WAV conversion failed or invalid for track ${errTrack.id}. Proceeding to standard error handling."
+                            "ALAC fallback WAV conversion failed or invalid for track ${errTrack.id}."
                         )
-                        onError()
+                        emitTerminalPlaybackFailure(error, errorRequestId)
                     }
                 }
             }
@@ -276,7 +393,6 @@ internal class PlaybackErrorRecoveryHandler(
                 var currentPos = 0L
                 withPlayer { currentPos = currentPosition }
                 val curTrack = errTrack ?: currentPlayingTrackProvider()
-                val errorRequestId = activePlaybackRequestId.get()
 
                 scope.safeLaunch("AudioTrackReset", Dispatchers.Main) {
                     synchronized(playerLock) {
@@ -288,7 +404,6 @@ internal class PlaybackErrorRecoveryHandler(
                         }
                         if (cachedOrRawPath.isNotBlank()) {
                             withPlayer {
-                                // Prefer atomic replace + prepare over stop()+clearMediaItems() to preserve AudioTrack & minimize stutter
                                 val uriToUse = if (cachedOrRawPath.startsWith("http://") ||
                                     cachedOrRawPath.startsWith("https://") ||
                                     cachedOrRawPath.startsWith("content://") ||
@@ -315,125 +430,203 @@ internal class PlaybackErrorRecoveryHandler(
             )
         }
 
-        val failingUrl = errTrack?.localFilePath?.ifBlank {
-            resolvedStreamUrls[getStreamCacheKey(errTrack)] ?: resolvedStreamUrls["id_${errTrack.id}"] ?: ""
-        }.orEmpty()
+        val cacheKey = errTrack?.let { getStreamCacheKey(it) }.orEmpty()
+        val cachedResolved = if (errTrack != null) {
+            resolvedStreamUrls[cacheKey] ?: if (errTrack.id != 0L) resolvedStreamUrls["id_${errTrack.id}"] else null
+        } else null
+        val failingUrl = (cachedResolved?.takeIf { it.isNotBlank() } ?: errTrack?.localFilePath).orEmpty()
+        val isRecoverableTarget = errTrack != null &&
+            (failingUrl.startsWith("http", ignoreCase = true) ||
+                errTrack.localFilePath.isBlank() ||
+                isTempCacheFilePath(failingUrl))
+
+        val errorCategory = PlayerErrorRecoveryCoordinator.classifyPlaybackError(error)
+        val attemptsSoFar = errTrack?.let { sourceRecoveryAttemptsByTrackId[it.id] ?: 0 } ?: 0
+
         if (errTrack != null &&
+            isRecoverableTarget &&
+            !isOfflineModeProvider() &&
             PlayerErrorRecoveryCoordinator.isRecoverableStreamSourceError(error) &&
-            (failingUrl.startsWith("http", ignoreCase = true) || errTrack.localFilePath.isBlank())
+            attemptsSoFar < PlayerErrorRecoveryCoordinator.MAX_SOURCE_RECOVERIES_PER_TRACK
         ) {
+            val recoveryAttempt = attemptsSoFar + 1
+            sourceRecoveryAttemptsByTrackId[errTrack.id] = recoveryAttempt
+
             var currentPos = 0L
             withPlayer { currentPos = currentPosition }
             Log.w(
                 TAG,
-                "Recoverable stream error for track ${errTrack.id} at pos $currentPos ms (url=$failingUrl). Checking alternate bitrate candidates before buffer recovery..."
+                "Recoverable playback error (${errorCategory.code}) for '${errTrack.title}' attempt $recoveryAttempt/${PlayerErrorRecoveryCoordinator.MAX_SOURCE_RECOVERIES_PER_TRACK} at ${currentPos}ms. Refreshing source internally..."
             )
-            val errorRequestId = activePlaybackRequestId.get()
-            scope.safeLaunch("AudioPlayerManagerStreamRecovery", Dispatchers.IO) {
-                // 1. Try fast bitrate fallback URLs (e.g. _160.mp4 / _96.mp4 when _320.mp4 returns HTTP 404)
-                val fallbackCandidates = JioSaavnProvider
-                    .getFallbackCandidateUrls(failingUrl)
-                    .filter { it != failingUrl && MusicApiService.isSafeFullLengthUrl(it) }
-                for (altUrl in fallbackCandidates) {
-                    val reachable = runCatching {
-                        val req = Request.Builder()
-                            .url(altUrl)
-                            .header("Range", "bytes=0-1023")
-                            .header("User-Agent", MusicApiService.BROWSER_USER_AGENT)
-                            .build()
-                        MusicApiService.apiClient.newCall(req).execute().use { resp ->
-                            resp.isSuccessful || resp.code == 206
-                        }
-                    }.getOrDefault(false)
-                    if (reachable) {
-                        if (activePlaybackRequestId.get() != errorRequestId) return@safeLaunch
-                        Log.i(TAG, "Switching '${errTrack.title}' to verified alternate bitrate stream: $altUrl")
-                        val cacheKey = getStreamCacheKey(errTrack)
-                        resolvedStreamUrls[cacheKey] = altUrl
-                        if (errTrack.id != 0L) {
-                            resolvedStreamUrls["id_${errTrack.id}"] = altUrl
-                        }
-                        val updatedTrack = errTrack.copy(localFilePath = altUrl)
-                        withContext(Dispatchers.Main) {
-                            if (activePlaybackRequestId.get() != errorRequestId) return@withContext
-                            setCurrentPlayingTrack(updatedTrack)
-                            val item = buildMediaItem(updatedTrack, Uri.parse(altUrl))
-                            withPlayer {
-                                setMediaItem(item)
-                                prepare()
-                                val clampedSeek = clampSeekTargetMs(currentPos, this.duration, updatedTrack.durationSeconds)
-                                if (clampedSeek > 0L) {
-                                    seekTo(clampedSeek)
-                                }
-                                play()
-                            }
-                            emitAuthoritativeState()
-                        }
-                        return@safeLaunch
-                    }
-                }
+            updateRecoveryLoadingUi(PlaybackLoadingType.RECOVERING_STREAM)
 
-                runCatching {
-                    context.cacheDir.listFiles { f ->
-                        f.name.startsWith("recovered_stream_${errTrack.id}_") && f.name.endsWith(".flac")
-                    }?.forEach { stale -> runCatching { stale.delete() } }
-                }
-                val recoveredFile = File(
-                    context.cacheDir,
-                    "recovered_stream_${errTrack.id}_${System.nanoTime()}.flac"
+            val failedSet = failedSourcesByTrackId.computeIfAbsent(errTrack.id) {
+                java.util.Collections.synchronizedSet(HashSet())
+            }
+            if (failingUrl.isNotBlank()) failedSet.add(failingUrl)
+            if (!cachedResolved.isNullOrBlank()) failedSet.add(cachedResolved)
+            if (errTrack.localFilePath.isNotBlank() &&
+                (errTrack.localFilePath.startsWith("http", true) || isTempCacheFilePath(errTrack.localFilePath))
+            ) {
+                failedSet.add(errTrack.localFilePath)
+            }
+
+            scope.safeLaunch("AudioPlayerManagerStreamRecovery", Dispatchers.IO) {
+                // Report playback failure against active provider without interrupting UX
+                val failedProviderId = com.anuj.obsidian.data.remote.unified.ProviderPerformanceTracker
+                    .inferProviderId(errTrack.providerSource.ifBlank { failingUrl })
+                com.anuj.obsidian.data.remote.unified.ProviderPerformanceTracker.recordPlaybackFailure(
+                    providerId = failedProviderId,
+                    category = errorCategory
                 )
-                val resultFile = try {
-                    FlacStreamBufferManager.streamAndRecoverFullAudio(
-                        client = MusicApiService.client,
-                        streamUrl = failingUrl,
-                        destinationFile = recoveredFile,
-                        trackTitle = errTrack.title,
-                        trackArtist = errTrack.artist,
-                        trackAlbum = errTrack.album,
-                        durationSeconds = errTrack.durationSeconds
+
+                // Immediately invalidate failing URL & temporary cached files so dead sources are never reused
+                if (cacheKey.isNotBlank()) resolvedStreamUrls.remove(cacheKey)
+                if (errTrack.id != 0L) resolvedStreamUrls.remove("id_${errTrack.id}")
+                if (failingUrl.isNotBlank()) {
+                    com.anuj.obsidian.data.remote.unified.UnifiedExtractionCoordinator.invalidateFailedPlaybackSource(
+                        context = context,
+                        failingUriOrPath = failingUrl
                     )
-                } catch (e: Exception) {
-                    Log.w(TAG, "Stream recovery failed for '${errTrack.title}': ${e.message}")
-                    null
                 }
-                if (activePlaybackRequestId.get() == errorRequestId && resultFile != null && resultFile.exists() && resultFile.length() > 0) {
-                    val cacheKey = getStreamCacheKey(errTrack)
-                    resolvedStreamUrls[cacheKey] = resultFile.absolutePath
-                    if (errTrack.id != 0L) {
-                        resolvedStreamUrls["id_${errTrack.id}"] = resultFile.absolutePath
+                if (!cachedResolved.isNullOrBlank() && cachedResolved != failingUrl) {
+                    com.anuj.obsidian.data.remote.unified.UnifiedExtractionCoordinator.invalidateFailedPlaybackSource(
+                        context = context,
+                        failingUriOrPath = cachedResolved
+                    )
+                }
+                queuePrefetchManager.invalidateTrackCache(errTrack)
+
+                if (errorCategory == com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.HTTP_429 ||
+                    errorCategory == com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.CONNECTION_TIMEOUT
+                ) {
+                    val backoffMs = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier
+                        .computeBackoffMs(recoveryAttempt, baseDelayMs = 450L, maxDelayMs = 2_000L)
+                    delay(backoffMs)
+                }
+                if (activePlaybackRequestId.get() != errorRequestId) return@safeLaunch
+
+                suspend fun applyRecoveredUriAndPlay(recoveredUriOrUrl: String, updatedProviderLabel: String? = null) {
+                    if (activePlaybackRequestId.get() != errorRequestId) return
+                    if (cacheKey.isNotBlank()) resolvedStreamUrls[cacheKey] = recoveredUriOrUrl
+                    if (errTrack.id != 0L) resolvedStreamUrls["id_${errTrack.id}"] = recoveredUriOrUrl
+                    val updatedTrack = errTrack.copy(
+                        localFilePath = recoveredUriOrUrl,
+                        providerSource = updatedProviderLabel?.ifBlank { errTrack.providerSource } ?: errTrack.providerSource
+                    )
+                    val targetUri = if (recoveredUriOrUrl.startsWith("http://", true) ||
+                        recoveredUriOrUrl.startsWith("https://", true) ||
+                        recoveredUriOrUrl.startsWith("content://", true) ||
+                        recoveredUriOrUrl.startsWith("file://", true)
+                    ) {
+                        Uri.parse(recoveredUriOrUrl)
+                    } else {
+                        Uri.fromFile(File(recoveredUriOrUrl))
                     }
                     withContext(Dispatchers.Main) {
                         if (activePlaybackRequestId.get() != errorRequestId) return@withContext
-                        val item = buildMediaItem(errTrack, Uri.fromFile(resultFile))
+                        setCurrentPlayingTrack(updatedTrack)
+                        val item = buildMediaItem(updatedTrack, targetUri)
                         withPlayer {
                             setMediaItem(item)
                             prepare()
-                            val clampedSeek = clampSeekTargetMs(currentPos, this.duration, errTrack.durationSeconds)
+                            val clampedSeek = clampSeekTargetMs(currentPos, this.duration, updatedTrack.durationSeconds)
                             if (clampedSeek > 0L) {
                                 seekTo(clampedSeek)
                             }
                             play()
                         }
+                        emitAuthoritativeState()
                     }
-                } else if (activePlaybackRequestId.get() == errorRequestId) {
-                    val cacheKey = getStreamCacheKey(errTrack)
-                    resolvedStreamUrls.remove(cacheKey)
-                    if (errTrack.id != 0L) {
-                        resolvedStreamUrls.remove("id_${errTrack.id}")
-                    }
-                    withContext(Dispatchers.Main) {
-                        onError()
-                        consecutiveFailures++
-                        if (consecutiveFailures <= PlayerErrorRecoveryCoordinator.MAX_CONSECUTIVE_TRACK_FAILURES &&
-                            activePlaybackRequestId.get() == errorRequestId
-                        ) {
-                            delay(350)
-                            if (activePlaybackRequestId.get() == errorRequestId) {
-                                skipToNextInternal()
-                            }
+                }
+
+                // 1. Try verified alternate bitrate URLs (excluding already-failed and expired URLs)
+                if (failingUrl.startsWith("http", ignoreCase = true)) {
+                    val fallbackCandidates = JioSaavnProvider
+                        .getFallbackCandidateUrls(failingUrl)
+                        .filter {
+                            it !in failedSet &&
+                                com.anuj.obsidian.data.remote.unified.UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(it)
+                        }
+                    for (altUrl in fallbackCandidates) {
+                        if (activePlaybackRequestId.get() != errorRequestId) return@safeLaunch
+                        val probe = com.anuj.obsidian.data.remote.MusicApiStreamResolver.probeStreamUrlReachable(altUrl)
+                        if (probe.reachable) {
+                            Log.i(TAG, "Switching '${errTrack.title}' to verified alternate bitrate stream")
+                            applyRecoveredUriAndPlay(altUrl)
+                            return@safeLaunch
                         } else {
-                            consecutiveFailures = 0
-                            pausePlayer()
+                            failedSet.add(altUrl)
+                            com.anuj.obsidian.data.remote.unified.UnifiedTrackCandidateStore.invalidateStreamUrl(altUrl)
+                        }
+                    }
+                }
+
+                // 2. Full candidate/provider re-extraction (excluding all previously failed URLs/files)
+                val excludedSnapshot = synchronized(failedSet) { failedSet.toSet() }
+                val searchItem = toSearchResultItem(errTrack, failingUrl)
+                val reExtracted = com.anuj.obsidian.data.remote.unified.UnifiedExtractionCoordinator.resolveForPlayback(
+                    context = context,
+                    item = searchItem,
+                    excludedUrls = excludedSnapshot
+                )
+                if (activePlaybackRequestId.get() != errorRequestId) return@safeLaunch
+
+                if (reExtracted is com.anuj.obsidian.data.remote.unified.UnifiedExtractionCoordinator.PlaybackResolution.Success &&
+                    reExtracted.playableUriOrUrl.isNotBlank() &&
+                    reExtracted.playableUriOrUrl !in failedSet
+                ) {
+                    Log.i(
+                        TAG,
+                        "Recovered '${errTrack.title}' via ${reExtracted.providerLabel} (fromCache=${reExtracted.fromCache})"
+                    )
+                    applyRecoveredUriAndPlay(reExtracted.playableUriOrUrl, reExtracted.providerLabel)
+                    return@safeLaunch
+                }
+
+                // 3. Only try full-stream recovery buffer if the URL wasn't already rejected with HTTP 401/403/404/410/429
+                val isHttpRejected = errorCategory == com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.HTTP_403 ||
+                    errorCategory == com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.HTTP_404 ||
+                    errorCategory == com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.HTTP_429 ||
+                    errorCategory == com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.INVALID_MEDIA_URL
+                if (failingUrl.startsWith("http", ignoreCase = true) && !isHttpRejected) {
+                    runCatching {
+                        context.cacheDir.listFiles { f ->
+                            f.name.startsWith("recovered_stream_${errTrack.id}_") && f.name.endsWith(".flac")
+                        }?.forEach { stale -> runCatching { stale.delete() } }
+                    }
+                    val recoveredFile = File(
+                        context.cacheDir,
+                        "recovered_stream_${errTrack.id}_${System.nanoTime()}.flac"
+                    )
+                    val resultFile = try {
+                        FlacStreamBufferManager.streamAndRecoverFullAudio(
+                            client = MusicApiService.client,
+                            streamUrl = failingUrl,
+                            destinationFile = recoveredFile,
+                            trackTitle = errTrack.title,
+                            trackArtist = errTrack.artist,
+                            trackAlbum = errTrack.album,
+                            durationSeconds = errTrack.durationSeconds
+                        )
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Stream buffer recovery failed for '${errTrack.title}': ${e.message}")
+                        null
+                    }
+                    if (activePlaybackRequestId.get() != errorRequestId) {
+                        if (resultFile != null && resultFile.exists()) runCatching { resultFile.delete() }
+                        return@safeLaunch
+                    }
+                    if (resultFile != null && resultFile.exists() && resultFile.length() > 0L) {
+                        applyRecoveredUriAndPlay(resultFile.absolutePath)
+                        return@safeLaunch
+                    }
+                }
+
+                if (activePlaybackRequestId.get() == errorRequestId) {
+                    withContext(Dispatchers.Main) {
+                        if (activePlaybackRequestId.get() == errorRequestId) {
+                            emitTerminalPlaybackFailure(error, errorRequestId)
                         }
                     }
                 }
@@ -451,10 +644,9 @@ internal class PlaybackErrorRecoveryHandler(
                 TAG,
                 "Transient network exception detected. Retrying playback ($networkRetryCount/${PlayerErrorRecoveryCoordinator.MAX_NETWORK_RETRIES}) from position $currentPos ms..."
             )
+            updateRecoveryLoadingUi(PlaybackLoadingType.RECOVERING_STREAM)
 
-            val errorRequestId = activePlaybackRequestId.get()
             val errorTrackId = currentPlayingTrackProvider()?.id
-
             scope.safeLaunch("AudioPlayerManagerRetry", Dispatchers.Main) {
                 delay(PlayerErrorRecoveryCoordinator.computeRetryBackoffMs(networkRetryCount))
                 synchronized(playerLock) {
@@ -470,31 +662,7 @@ internal class PlaybackErrorRecoveryHandler(
                 }
             }
         } else {
-            networkRetryCount = 0
-            cancelBufferingWatchdog()
-            synchronized(playerLock) {
-                stopPlayingFlagsForUnrecoverableError()
-            }
-            emitAuthoritativeState()
-            val friendlyMessage = PlayerErrorRecoveryCoordinator.toUserFriendlyMessage(error)
-            onLoadingStateChanged(PlaybackLoadingType.NONE)
-            onErrorMessage(friendlyMessage)
-            onError()
-
-            val errorReqId = activePlaybackRequestId.get()
-            scope.safeLaunch("UnrecoverableErrorAutoSkip", Dispatchers.Main) {
-                consecutiveFailures++
-                if (consecutiveFailures <= PlayerErrorRecoveryCoordinator.MAX_CONSECUTIVE_TRACK_FAILURES) {
-                    delay(500)
-                    if (activePlaybackRequestId.get() == errorReqId) {
-                        skipToNextInternal()
-                    }
-                } else {
-                    Log.e(TAG, "Consecutive failures limit reached, pausing.")
-                    consecutiveFailures = 0
-                    pausePlayer()
-                }
-            }
+            emitTerminalPlaybackFailure(error, errorRequestId)
         }
     }
 

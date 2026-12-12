@@ -90,7 +90,9 @@ import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.ObsidianShapes
+import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
+import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlin.math.roundToInt
 
@@ -115,6 +117,8 @@ internal fun InlineQueueCompactNowPlayingHeader(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val appColors = ObsidianTheme.colors
+    val colorScheme = MaterialTheme.colorScheme
     val perfBudget = DevicePerformanceManager.currentBudget
     val playbackArtRevision by ArtworkAvailabilityCache.playbackArtworkRevision.collectAsStateWithLifecycle()
 
@@ -131,8 +135,8 @@ internal fun InlineQueueCompactNowPlayingHeader(
                     shape = ObsidianHeaderArtShape
                     clip = true
                 }
-                .background(Color.White.copy(alpha = 0.10f))
-                .border(1.dp, Color.White.copy(alpha = 0.22f), ObsidianHeaderArtShape)
+                .background(appColors.surfaceElevated)
+                .border(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.65f), ObsidianHeaderArtShape)
                 .pressSpring(scaleDown = 0.92f, shape = ObsidianHeaderArtShape)
                 .clickable {
                     haptic.safePerform(HapticFeedbackType.TextHandleMove)
@@ -191,7 +195,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = currentTrack.artist,
-                color = Color.White.copy(alpha = 0.68f),
+                color = appColors.textSecondary,
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -206,13 +210,13 @@ internal fun InlineQueueCompactNowPlayingHeader(
             animationSpec = ObsidianMotion.HeroSwitchSpring,
             label = "fav_star_scale"
         )
+        val favBorderColor = remember(currentTrack.isFavorite, accentColor, colorScheme.outlineVariant) {
+            if (currentTrack.isFavorite) accentColor.copy(alpha = 0.65f) else colorScheme.outlineVariant.copy(alpha = 0.55f)
+        }
         Surface(
             shape = CircleShape,
-            color = Color.White.copy(alpha = if (currentTrack.isFavorite) 0.22f else 0.10f),
-            border = BorderStroke(
-                width = 1.dp,
-                color = if (currentTrack.isFavorite) accentColor.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f)
-            ),
+            color = if (currentTrack.isFavorite) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+            border = obsidianOutlineBorder(color = favBorderColor, width = 1.dp),
             modifier = Modifier
                 .size(48.dp)
                 .graphicsLayer {
@@ -232,7 +236,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                 Icon(
                     imageVector = if (currentTrack.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
                     contentDescription = "Favorite",
-                    tint = if (currentTrack.isFavorite) Color(0xFFFFD54F) else Color.White.copy(alpha = 0.88f),
+                    tint = if (currentTrack.isFavorite) appColors.goldAccent else colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -243,8 +247,8 @@ internal fun InlineQueueCompactNowPlayingHeader(
         Box {
             Surface(
                 shape = CircleShape,
-                color = Color.White.copy(alpha = 0.10f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                color = colorScheme.surfaceContainerHigh,
+                border = obsidianOutlineBorder(color = colorScheme.outlineVariant.copy(alpha = 0.55f), width = 1.dp),
                 modifier = Modifier
                     .size(48.dp)
                     .graphicsLayer {
@@ -261,7 +265,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = "More Options",
-                        tint = Color.White.copy(alpha = 0.88f),
+                        tint = colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -270,10 +274,10 @@ internal fun InlineQueueCompactNowPlayingHeader(
             DropdownMenu(
                 expanded = showHeaderMenu,
                 onDismissRequest = { onShowHeaderMenuChange(false) },
-                modifier = Modifier.background(Color(0xFF1A1C22))
+                modifier = Modifier.background(appColors.surfaceElevated)
             ) {
                 DropdownMenuItem(
-                    text = { Text("AudioMix Crossfade Settings", color = Color.White) },
+                    text = { Text("AudioMix Crossfade Settings", color = appColors.textPrimary) },
                     leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null, tint = accentColor) },
                     onClick = {
                         onShowHeaderMenuChange(false)
@@ -281,7 +285,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text("Share Song", color = Color.White) },
+                    text = { Text("Share Song", color = appColors.textPrimary) },
                     leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, tint = accentColor) },
                     onClick = {
                         onShowHeaderMenuChange(false)
@@ -293,8 +297,8 @@ internal fun InlineQueueCompactNowPlayingHeader(
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text("Track Info & Tags", color = Color.White) },
-                    leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, tint = Color.White) },
+                    text = { Text("Track Info & Tags", color = appColors.textPrimary) },
+                    leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, tint = appColors.textSecondary) },
                     onClick = {
                         onShowHeaderMenuChange(false)
                         onOpenTagInspector(currentTrack)
@@ -302,7 +306,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                 )
                 if (onAddSongsClick != null) {
                     DropdownMenuItem(
-                        text = { Text("Add Songs to Queue", color = Color.White) },
+                        text = { Text("Add Songs to Queue", color = appColors.textPrimary) },
                         leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, tint = accentColor) },
                         onClick = {
                             onShowHeaderMenuChange(false)
@@ -317,8 +321,8 @@ internal fun InlineQueueCompactNowPlayingHeader(
             Spacer(modifier = Modifier.width(6.dp))
             Surface(
                 shape = CircleShape,
-                color = accentColor.copy(alpha = 0.28f),
-                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.65f)),
+                color = colorScheme.primaryContainer,
+                border = obsidianOutlineBorder(color = accentColor.copy(alpha = 0.60f), width = 1.dp),
                 modifier = Modifier
                     .size(48.dp)
                     .graphicsLayer {
@@ -335,7 +339,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                     Icon(
                         imageVector = Icons.Default.KeyboardArrowDown,
                         contentDescription = "Close Inline Queue",
-                        tint = Color.White,
+                        tint = colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -466,6 +470,8 @@ internal fun InlineQueueContinueHeader(
     onClearAll: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val appColors = ObsidianTheme.colors
+    val colorScheme = MaterialTheme.colorScheme
 
     Row(
         modifier = Modifier
@@ -481,7 +487,8 @@ internal fun InlineQueueContinueHeader(
             ) {
                 Text(
                     text = if (isShuffle) "Shuffled Queue" else "Continue Playing",
-                    color = Color.White,
+                    color = appColors.textPrimary,
+                    fontFamily = ObsidianTheme.displayFont,
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -502,12 +509,12 @@ internal fun InlineQueueContinueHeader(
                 if (modeChipText != null) {
                     Surface(
                         shape = ObsidianShapes.Dp8,
-                        color = accentColor.copy(alpha = 0.24f),
-                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.50f))
+                        color = colorScheme.primaryContainer,
+                        border = obsidianOutlineBorder(color = accentColor.copy(alpha = 0.45f), width = 0.75.dp)
                     ) {
                         Text(
                             text = modeChipText,
-                            color = Color.White,
+                            color = colorScheme.onPrimaryContainer,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -572,13 +579,13 @@ internal fun InlineQueueContinueHeader(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
                         contentDescription = "Add Songs",
-                        tint = Color.White.copy(alpha = 0.80f),
+                        tint = appColors.textSecondary,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(3.dp))
                     Text(
                         text = "Add",
-                        color = Color.White.copy(alpha = 0.80f),
+                        color = appColors.textSecondary,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -598,7 +605,7 @@ internal fun InlineQueueContinueHeader(
                     Icon(
                         imageVector = Icons.Default.Checklist,
                         contentDescription = if (isSelectionMode) "Exit queue selection" else "Select songs in queue",
-                        tint = if (isSelectionMode) accentColor else Color.White.copy(alpha = 0.78f),
+                        tint = if (isSelectionMode) accentColor else appColors.textSecondary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -617,7 +624,7 @@ internal fun InlineQueueContinueHeader(
                 ) {
                     Text(
                         text = "Clear",
-                        color = Color.White.copy(alpha = 0.72f),
+                        color = appColors.textSecondary,
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -655,7 +662,7 @@ internal fun InlineQueueSubtitleLeaf(
     }
     Text(
         text = subtitleText,
-        color = Color.White.copy(alpha = 0.68f),
+        color = ObsidianTheme.colors.textSecondary,
         fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
@@ -671,6 +678,7 @@ internal fun InlineQueueUndoBanner(
     onDismissQueueUndo: (() -> Unit)?
 ) {
     val haptic = LocalHapticFeedback.current
+    val appColors = ObsidianTheme.colors
     AnimatedVisibility(
         visible = !queueUndoLabel.isNullOrBlank() && onUndoQueueAction != null
     ) {
@@ -682,7 +690,8 @@ internal fun InlineQueueUndoBanner(
                 .padding(horizontal = 10.dp, vertical = 4.dp)
                 .obsidianMaterialSurface(
                     shape = ObsidianShapes.Dp14,
-                    containerColor = Color(0xFF1A1E29),
+                    containerColor = appColors.surfaceElevated,
+                    borderColor = appColors.surfaceBorder.copy(alpha = 0.65f),
                     elevated = true,
                     accentTint = accentColor,
                     accentBlend = 0.08f
@@ -697,7 +706,7 @@ internal fun InlineQueueUndoBanner(
             ) {
                 Text(
                     text = queueUndoLabel.orEmpty(),
-                    color = Color.White.copy(alpha = 0.90f),
+                    color = appColors.textPrimary,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -726,7 +735,7 @@ internal fun InlineQueueUndoBanner(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Dismiss Undo",
-                            tint = Color.White.copy(alpha = 0.65f),
+                            tint = appColors.textSecondary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -864,10 +873,12 @@ fun ObsidianAudioMixDialog(
 ) {
     var localEnabled by remember(enabled) { mutableStateOf(enabled) }
     var localDuration by remember(durationSec) { mutableFloatStateOf(durationSec.coerceIn(1f, 12f)) }
+    val appColors = ObsidianTheme.colors
+    val colorScheme = MaterialTheme.colorScheme
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF16181F),
+        containerColor = appColors.surfaceCard,
         shape = ObsidianShapes.Dp22,
         title = {
             Row(
@@ -882,7 +893,8 @@ fun ObsidianAudioMixDialog(
                 )
                 Text(
                     text = "Auvelis AudioMix",
-                    color = Color.White,
+                    color = appColors.textPrimary,
+                    fontFamily = ObsidianTheme.displayFont,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -892,7 +904,7 @@ fun ObsidianAudioMixDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = "Dual-Deck beat-aware crossfade and ReplayGain loudness matching between songs.",
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = appColors.textSecondary,
                     fontSize = 13.sp
                 )
                 Row(
@@ -902,7 +914,7 @@ fun ObsidianAudioMixDialog(
                 ) {
                     Text(
                         text = "Enable AudioMix",
-                        color = Color.White,
+                        color = appColors.textPrimary,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -913,7 +925,7 @@ fun ObsidianAudioMixDialog(
                             onUpdate(it, localDuration)
                         },
                         activeColor = accentColor,
-                        uncheckedTrackColor = Color.White.copy(alpha = 0.18f)
+                        uncheckedTrackColor = appColors.surfaceBorder
                     )
                 }
 
@@ -925,12 +937,13 @@ fun ObsidianAudioMixDialog(
                     ) {
                         Text(
                             text = "Mix Transition Window",
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = appColors.textSecondary,
                             fontSize = 13.sp
                         )
                         Text(
                             text = "${safeDuration.roundToInt()}s",
                             color = accentColor,
+                            fontFamily = ObsidianTheme.monoFont,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -945,7 +958,7 @@ fun ObsidianAudioMixDialog(
                         steps = 10,
                         enabled = localEnabled,
                         colors = SliderDefaults.colors(
-                            thumbColor = Color.White,
+                            thumbColor = accentColor,
                             activeTrackColor = accentColor
                         )
                     )
@@ -957,7 +970,7 @@ fun ObsidianAudioMixDialog(
                 onClick = onDismiss,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = accentColor,
-                    contentColor = Color.Black
+                    contentColor = appColors.onPrimary
                 ),
                 shape = ObsidianShapes.Dp12
             ) {
@@ -979,7 +992,8 @@ internal fun QueueHeaderTitleMarqueeLeaf(
     }
     Text(
         text = title,
-        color = Color.White,
+        color = ObsidianTheme.colors.textPrimary,
+        fontFamily = ObsidianTheme.displayFont,
         fontSize = 15.5.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,

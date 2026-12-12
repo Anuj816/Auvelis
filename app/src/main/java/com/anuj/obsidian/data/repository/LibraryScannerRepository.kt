@@ -50,7 +50,9 @@ data class FolderSyncResult(
     val addedCount: Int = 0,
     val updatedCount: Int = 0,
     val removedCount: Int = 0,
-    val totalTracksInFolder: Int = 0
+    val totalTracksInFolder: Int = 0,
+    val isComplete: Boolean = true,
+    val errorMessage: String? = null
 ) {
     val hasChanges: Boolean get() = addedCount > 0 || updatedCount > 0 || removedCount > 0
 }
@@ -130,36 +132,38 @@ class LibraryScannerRepository(
 
     suspend fun deduplicateDatabaseTracks() = withContext(Dispatchers.IO) {
         try {
-            val seenPaths = HashSet<String>()
-            val toDeleteIds = ArrayList<Long>()
-            val toDeleteOrphans = ArrayList<DownloadedTrack>()
+            if (trackDao.hasDuplicateTrackPaths()) {
+                val seenPaths = HashSet<String>()
+                val toDeleteIds = ArrayList<Long>()
+                val toDeleteOrphans = ArrayList<DownloadedTrack>()
 
-            trackDao.forEachTrackPage(500) { page ->
-                for (track in page) {
-                    val basePath = track.localFilePath.trim().lowercase()
-                    val pathKey = if (track.isVirtualCueTrack) {
-                        "$basePath#cue#${track.cueStartOffsetMs}#${track.trackNumber}"
-                    } else {
-                        basePath
-                    }
+                trackDao.forEachTrackPage(500) { page ->
+                    for (track in page) {
+                        val basePath = track.localFilePath.trim().lowercase()
+                        val pathKey = if (track.isVirtualCueTrack) {
+                            "$basePath#cue#${track.cueStartOffsetMs}#${track.trackNumber}"
+                        } else {
+                            basePath
+                        }
 
-                    if (pathKey.isNotBlank()) {
-                        if (!seenPaths.add(pathKey)) {
-                            if (track.id > 0L) {
-                                toDeleteIds.add(track.id)
-                            } else {
-                                toDeleteOrphans.add(track)
+                        if (pathKey.isNotBlank()) {
+                            if (!seenPaths.add(pathKey)) {
+                                if (track.id > 0L) {
+                                    toDeleteIds.add(track.id)
+                                } else {
+                                    toDeleteOrphans.add(track)
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            if (toDeleteIds.isNotEmpty()) {
-                trackDao.deleteTracksByIdsChunked(toDeleteIds)
-            }
-            if (toDeleteOrphans.isNotEmpty()) {
-                trackDao.deleteTracks(toDeleteOrphans)
+                if (toDeleteIds.isNotEmpty()) {
+                    trackDao.deleteTracksByIdsChunked(toDeleteIds)
+                }
+                if (toDeleteOrphans.isNotEmpty()) {
+                    trackDao.deleteTracks(toDeleteOrphans)
+                }
             }
             trackDao.sanitizeUnknownSampleRates()
             trackDao.sanitizeUnknownBitDepths()
@@ -688,18 +692,38 @@ class LibraryScannerRepository(
             var totalSeenInTree = 0
             var folderDisplayName = displayNameOverride?.takeIf { it.isNotBlank() } ?: "Selected Storage Folder"
             var traversalCompleted = false
+            var hasProviderErrors = false
+            var hitFolderLimit = false
+            var hasPersistenceErrors = false
+            var firstErrorMessage: String? = null
             val seenDocUris = HashSet<String>(128)
+
+            fun recordError(msg: String) {
+                if (firstErrorMessage == null) {
+                    firstErrorMessage = msg
+                }
+            }
 
             try {
                 try {
                     val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     context.contentResolver.takePersistableUriPermission(treeUri, takeFlags)
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
+                    rethrowIfFatal(e)
                     ObsidianCrashLogger.logException(e, "LibraryScannerRepository.scanDirectoryTree - takePermission")
                 }
 
                 val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
-                    ?: return@withContext FolderSyncResult(treeUriStr, folderDisplayName)
+                if (rootDoc == null || !rootDoc.exists() || !rootDoc.isDirectory) {
+                    val msg = "Selected storage folder is unavailable or permission was revoked"
+                    Log.w("LibraryScannerRepo", "$msg ($treeUriStr)")
+                    return@withContext FolderSyncResult(
+                        folderPathOrUri = treeUriStr,
+                        folderName = folderDisplayName,
+                        isComplete = false,
+                        errorMessage = msg
+                    )
+                }
                 if (displayNameOverride.isNullOrBlank()) {
                     folderDisplayName = rootDoc.name ?: "Selected Storage Folder"
                 }
@@ -772,20 +796,32 @@ class LibraryScannerRepository(
                         val folderCueDocs = mutableListOf<Pair<String, String>>()
 
                         try {
-                            resolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
-                                val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-                                val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
-                                val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-                                val sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
-                                val modifiedCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
-                                if (idCol == -1 || nameCol == -1) return@use
+                            val cursor = resolver.query(childrenUri, projection, null, null, null)
+                            if (cursor == null) {
+                                hasProviderErrors = true
+                                recordError("Document provider returned null cursor")
+                                Log.w("LibraryScannerRepo", "SAF query returned null cursor for $childrenUri")
+                                continue
+                            }
+                            cursor.use { c ->
+                                val idCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                                val mimeCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                                val nameCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                                val sizeCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+                                val modifiedCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                                if (idCol == -1 || nameCol == -1) {
+                                    hasProviderErrors = true
+                                    recordError("Document provider missing required columns")
+                                    Log.w("LibraryScannerRepo", "SAF cursor missing required columns (idCol=$idCol, nameCol=$nameCol) for $childrenUri")
+                                    return@use
+                                }
 
-                                while (cursor.moveToNext()) {
+                                while (c.moveToNext()) {
                                     currentCoroutineContext().ensureActive()
-                                    val docId = if (!cursor.isNull(idCol)) cursor.getString(idCol) else null
+                                    val docId = if (!c.isNull(idCol)) c.getString(idCol) else null
                                     if (docId.isNullOrBlank()) continue
-                                    val mimeType = if (mimeCol != -1 && !cursor.isNull(mimeCol)) cursor.getString(mimeCol) else ""
-                                    val name = if (!cursor.isNull(nameCol)) cursor.getString(nameCol) ?: "" else ""
+                                    val mimeType = if (mimeCol != -1 && !c.isNull(mimeCol)) c.getString(mimeCol) else ""
+                                    val name = if (!c.isNull(nameCol)) c.getString(nameCol) ?: "" else ""
 
                                     if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
                                         if (visitedDocIds.add(docId)) {
@@ -793,28 +829,37 @@ class LibraryScannerRepository(
                                         }
                                     } else if (name.endsWith(".cue", ignoreCase = true)) {
                                         folderCueDocs.add(docId to name)
-                                    } else if (AudioMetadataExtractor.isSupportedAudio(name)) {
-                                        val sizeBytes = if (sizeCol != -1 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol) else 0L
-                                        val lastModifiedMs = if (modifiedCol != -1 && !cursor.isNull(modifiedCol)) cursor.getLong(modifiedCol) else 0L
-                                        folderAudioDocs.add(SafAudioDoc(docId, name, sizeBytes, lastModifiedMs))
+                                    } else if (AudioMetadataExtractor.isSupportedAudio(name) ||
+                                        AudioMetadataExtractor.isSupportedAudioMime(mimeType)
+                                    ) {
+                                        val sizeBytes = if (sizeCol != -1 && !c.isNull(sizeCol)) c.getLong(sizeCol) else 0L
+                                        val lastModifiedMs = if (modifiedCol != -1 && !c.isNull(modifiedCol)) c.getLong(modifiedCol) else 0L
+                                        folderAudioDocs.add(SafAudioDoc(docId, name, sizeBytes, lastModifiedMs, mimeType))
                                     }
                                 }
                             }
                         } catch (e: Throwable) {
-                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            rethrowIfFatal(e)
+                            hasProviderErrors = true
+                            recordError(e.message ?: "Failed querying storage folder")
                             ObsidianCrashLogger.logException(e, "LibraryScannerRepository.scanDirectoryTree - queryDir")
                             continue
                         }
 
                         val scanNowMs = System.currentTimeMillis()
-                        for ((docId, name, sizeBytes, lastModifiedMs) in folderAudioDocs) {
+                        for ((docId, name, sizeBytes, lastModifiedMs, mimeType) in folderAudioDocs) {
                             currentCoroutineContext().ensureActive()
                             try {
                                 val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
                                 val uriStr = uri.toString()
                                 seenDocUris.add(uriStr)
                                 val sizeMb = if (sizeBytes > 0L) sizeBytes / (1024f * 1024f) else 5f
-                                val ext = name.substringAfterLast(".", "FLAC").lowercase()
+                                val rawExt = name.substringAfterLast(".", "").lowercase()
+                                val ext = if (rawExt in AudioMetadataExtractor.ALL_SUPPORTED_EXTENSIONS) {
+                                    rawExt
+                                } else {
+                                    AudioMetadataExtractor.inferExtensionFromAudioMime(mimeType) ?: "flac"
+                                }
                                 val isLossless = ext in LOSSLESS_EXTENSIONS
                                 val (quickTitle, quickArtist) = parseQuickFilenameTitleArtist(name)
                                 val realDateMs = resolveTrackDateAddedMs(
@@ -856,26 +901,34 @@ class LibraryScannerRepository(
                                 if (matchingCue != null) {
                                     val cueUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, matchingCue.first)
                                     try {
-                                        resolver.openInputStream(cueUri)?.use { cueStream ->
-                                            val virtualTracks = com.anuj.obsidian.data.cue.CueVirtualTrackManager.generateVirtualTracksFromStream(
-                                                inputStream = cueStream,
-                                                cueSourceUri = cueUri.toString(),
-                                                baseAudioTrack = baseTrack,
-                                                context = context
-                                            )
-                                            if (virtualTracks.size > 1) {
-                                                for (vt in virtualTracks) {
-                                                    val cueKey = "${vt.localFilePath}#cue#${vt.cueStartOffsetMs}#${vt.trackNumber}"
-                                                    if (existingCueKeys.add(cueKey)) {
-                                                        newTracksBatch.add(vt)
+                                        val cueStream = resolver.openInputStream(cueUri)
+                                        if (cueStream == null) {
+                                            hasProviderErrors = true
+                                            recordError("Unable to open CUE sheet ${matchingCue.second}")
+                                        } else {
+                                            cueStream.use { stream ->
+                                                val virtualTracks = com.anuj.obsidian.data.cue.CueVirtualTrackManager.generateVirtualTracksFromStream(
+                                                    inputStream = stream,
+                                                    cueSourceUri = cueUri.toString(),
+                                                    baseAudioTrack = baseTrack,
+                                                    context = context
+                                                )
+                                                if (virtualTracks.size > 1) {
+                                                    for (vt in virtualTracks) {
+                                                        val cueKey = "${vt.localFilePath}#cue#${vt.cueStartOffsetMs}#${vt.trackNumber}"
+                                                        if (existingCueKeys.add(cueKey)) {
+                                                            newTracksBatch.add(vt)
+                                                        }
+                                                        totalSeenInTree++
                                                     }
-                                                    totalSeenInTree++
+                                                    addedVirtualCue = true
                                                 }
-                                                addedVirtualCue = true
                                             }
                                         }
                                     } catch (e: Throwable) {
-                                        if (e is kotlinx.coroutines.CancellationException) throw e
+                                        rethrowIfFatal(e)
+                                        hasProviderErrors = true
+                                        recordError(e.message ?: "Failed reading CUE sheet ${matchingCue.second}")
                                         ObsidianCrashLogger.logException(e, "LibraryScannerRepository.scanDirectoryTree - cue")
                                     }
                                 }
@@ -891,12 +944,10 @@ class LibraryScannerRepository(
                                             )
                                             repairedOrChangedBatch.add(updated)
                                             existingByPath[uriStr] = updated
-                                            updatedCount++
                                         } else if (realDateMs > 0L && abs(existingTrack.dateAddedTimestamp - realDateMs) > 2_000L) {
                                             val repaired = existingTrack.copy(dateAddedTimestamp = realDateMs)
                                             repairedOrChangedBatch.add(repaired)
                                             existingByPath[uriStr] = repaired
-                                            updatedCount++
                                         }
                                         totalSeenInTree++
                                     } else {
@@ -907,11 +958,17 @@ class LibraryScannerRepository(
                                 }
 
                                 if (newTracksBatch.size >= DB_INSERT_BATCH_SIZE) {
-                                    com.anuj.obsidian.util.runCatchingCancellable { trackDao.insertTracks(newTracksBatch.toList()) }.onFailure { err ->
+                                    val batchToInsert = newTracksBatch.toList()
+                                    newTracksBatch.clear()
+                                    com.anuj.obsidian.util.runCatchingCancellable {
+                                        trackDao.insertTracks(batchToInsert)
+                                    }.onSuccess {
+                                        addedCount += batchToInsert.size
+                                    }.onFailure { err ->
+                                        hasPersistenceErrors = true
+                                        recordError(err.message ?: "Database insert failed")
                                         ObsidianCrashLogger.logException(err, "LibraryScannerRepository.scanDirectoryTree.insertBatch")
                                     }
-                                    addedCount += newTracksBatch.size
-                                    newTracksBatch.clear()
                                     _extractionStatus.value = LibraryExtractionStatus(
                                         isExtracting = true,
                                         phase = phaseLabel,
@@ -922,14 +979,24 @@ class LibraryScannerRepository(
                                     awaitSmoothPacing(baseDelayMs = 20L)
                                 }
                             } catch (e: Throwable) {
-                                if (e is kotlinx.coroutines.CancellationException) throw e
+                                rethrowIfFatal(e)
+                                hasProviderErrors = true
+                                recordError(e.message ?: "Failed processing document $name")
                                 ObsidianCrashLogger.logException(e, "LibraryScannerRepository.scanDirectoryTree - doc")
                             }
                         }
                     }
+
+                    if (queue.isNotEmpty()) {
+                        hitFolderLimit = true
+                        recordError("Folder limit ($MAX_SAF_FOLDERS) reached; some subfolders were not scanned")
+                        Log.w("LibraryScannerRepo", "SAF folder limit reached ($MAX_SAF_FOLDERS) for $treeUriStr; skipping pruning")
+                    }
                     traversalCompleted = true
                 } catch (e: Throwable) {
-                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    rethrowIfFatal(e)
+                    hasProviderErrors = true
+                    recordError(e.message ?: "Folder traversal failed")
                     ObsidianCrashLogger.logException(e, "LibraryScannerRepository.scanDirectoryTree - traverse")
                     Log.e("LibraryScannerRepo", "Traversal error", e)
                 }
@@ -937,7 +1004,13 @@ class LibraryScannerRepository(
                 if (repairedOrChangedBatch.isNotEmpty()) {
                     for (chunk in repairedOrChangedBatch.chunked(DB_INSERT_BATCH_SIZE)) {
                         currentCoroutineContext().ensureActive()
-                        com.anuj.obsidian.util.runCatchingCancellable { trackDao.updateTracks(chunk) }.onFailure { err ->
+                        com.anuj.obsidian.util.runCatchingCancellable {
+                            trackDao.updateTracks(chunk)
+                        }.onSuccess {
+                            updatedCount += chunk.size
+                        }.onFailure { err ->
+                            hasPersistenceErrors = true
+                            recordError(err.message ?: "Database update failed")
                             ObsidianCrashLogger.logException(err, "LibraryScannerRepository.scanDirectoryTree.repairTimestamps")
                         }
                     }
@@ -945,12 +1018,25 @@ class LibraryScannerRepository(
                 }
 
                 if (newTracksBatch.isNotEmpty()) {
-                    trackDao.insertTracks(newTracksBatch)
-                    addedCount += newTracksBatch.size
+                    val finalBatch = newTracksBatch.toList()
                     newTracksBatch.clear()
+                    com.anuj.obsidian.util.runCatchingCancellable {
+                        trackDao.insertTracks(finalBatch)
+                    }.onSuccess {
+                        addedCount += finalBatch.size
+                    }.onFailure { err ->
+                        hasPersistenceErrors = true
+                        recordError(err.message ?: "Database final insert failed")
+                        ObsidianCrashLogger.logException(err, "LibraryScannerRepository.scanDirectoryTree.insertFinalBatch")
+                    }
                 }
 
-                if (pruneMissing && traversalCompleted && visitedFolders < MAX_SAF_FOLDERS) {
+                val scanCompletedCleanly = traversalCompleted &&
+                    !hasProviderErrors &&
+                    !hitFolderLimit &&
+                    !hasPersistenceErrors
+
+                if (pruneMissing && scanCompletedCleanly) {
                     val staleIds = ArrayList<Long>()
                     val staleOrphans = ArrayList<DownloadedTrack>()
                     for (existing in existingInFolder) {
@@ -966,13 +1052,34 @@ class LibraryScannerRepository(
                         }
                     }
                     if (staleIds.isNotEmpty()) {
-                        trackDao.deleteTracksByIdsChunked(staleIds)
-                        removedCount += staleIds.size
+                        com.anuj.obsidian.util.runCatchingCancellable {
+                            trackDao.deleteTracksByIdsChunked(staleIds)
+                        }.onSuccess {
+                            removedCount += staleIds.size
+                        }.onFailure { err ->
+                            hasPersistenceErrors = true
+                            recordError(err.message ?: "Failed pruning deleted tracks")
+                            ObsidianCrashLogger.logException(err, "LibraryScannerRepository.scanDirectoryTree.deleteIds")
+                        }
                     }
                     if (staleOrphans.isNotEmpty()) {
-                        trackDao.deleteTracks(staleOrphans)
-                        removedCount += staleOrphans.size
+                        com.anuj.obsidian.util.runCatchingCancellable {
+                            trackDao.deleteTracks(staleOrphans)
+                        }.onSuccess {
+                            removedCount += staleOrphans.size
+                        }.onFailure { err ->
+                            hasPersistenceErrors = true
+                            recordError(err.message ?: "Failed pruning orphan tracks")
+                            ObsidianCrashLogger.logException(err, "LibraryScannerRepository.scanDirectoryTree.deleteOrphans")
+                        }
                     }
+                } else if (pruneMissing && !scanCompletedCleanly) {
+                    Log.w(
+                        "LibraryScannerRepo",
+                        "Skipping SAF pruning for $treeUriStr due to incomplete scan " +
+                            "(completed=$traversalCompleted, providerErrors=$hasProviderErrors, " +
+                            "limit=$hitFolderLimit, dbErrors=$hasPersistenceErrors)"
+                    )
                 }
 
                 if (addedCount > 0 || updatedCount > 0) {
@@ -980,7 +1087,9 @@ class LibraryScannerRepository(
                     deduplicateDatabaseTracks()
                 }
             } catch (e: Throwable) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
+                rethrowIfFatal(e)
+                hasProviderErrors = true
+                recordError(e.message ?: "Directory tree scan failed")
                 ObsidianCrashLogger.logException(e, "LibraryScannerRepository.scanDirectoryTree")
                 Log.e("LibraryScannerRepo", "Directory tree scan error", e)
             } finally {
@@ -989,13 +1098,19 @@ class LibraryScannerRepository(
                     _extractionStatus.value = LibraryExtractionStatus()
                 }
             }
+            val finalComplete = traversalCompleted &&
+                !hasProviderErrors &&
+                !hitFolderLimit &&
+                !hasPersistenceErrors
             FolderSyncResult(
                 folderPathOrUri = treeUriStr,
                 folderName = folderDisplayName,
                 addedCount = addedCount,
                 updatedCount = updatedCount,
                 removedCount = removedCount,
-                totalTracksInFolder = totalSeenInTree
+                totalTracksInFolder = totalSeenInTree,
+                isComplete = finalComplete,
+                errorMessage = if (finalComplete) null else firstErrorMessage
             )
         }
     }
@@ -1041,7 +1156,15 @@ class LibraryScannerRepository(
         scanMediaStore(context)
     }
 
-    suspend fun scanMediaStore(context: Context): Int = withContext(Dispatchers.IO) {
+    suspend fun scanMediaStore(context: Context): Int = scanMediaStoreDetailed(context).addedCount
+
+    private data class MediaStoreScanOutcome(
+        val addedCount: Int = 0,
+        val isComplete: Boolean = true,
+        val errorMessage: String? = null
+    )
+
+    private suspend fun scanMediaStoreDetailed(context: Context): MediaStoreScanOutcome = withContext(Dispatchers.IO) {
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             android.Manifest.permission.READ_MEDIA_AUDIO
         } else {
@@ -1049,7 +1172,11 @@ class LibraryScannerRepository(
         }
         if (ContextCompat.checkSelfPermission(context, permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             Log.w("LibraryScannerRepo", "scanMediaStore skipped: Storage permission not granted.")
-            return@withContext 0
+            return@withContext MediaStoreScanOutcome(
+                addedCount = 0,
+                isComplete = false,
+                errorMessage = "Audio storage permission not granted"
+            )
         }
 
         val linkedRaw = settingsRepository.settings.value.linkedMusicFolders
@@ -1065,7 +1192,7 @@ class LibraryScannerRepository(
             }
             // User explicitly linked only non-primary SAF trees (e.g. external SD card); SAF scanner handles them.
             if (filesystemPrefixes.isEmpty()) {
-                return@withContext 0
+                return@withContext MediaStoreScanOutcome(addedCount = 0, isComplete = true)
             }
         }
         val slashPrefixes = if (filesystemPrefixes.isNotEmpty()) {
@@ -1073,11 +1200,13 @@ class LibraryScannerRepository(
         } else emptyList()
 
         if (!isMediaStoreScanning.compareAndSet(false, true)) {
-            return@withContext 0
+            return@withContext MediaStoreScanOutcome(addedCount = 0, isComplete = true)
         }
 
         scanMutex.withLock {
         var addedCount = 0
+        var scanComplete = true
+        var errorMsg: String? = null
         try {
             val projection = arrayOf(
                 MediaStore.Audio.Media._ID,
@@ -1103,145 +1232,159 @@ class LibraryScannerRepository(
             val scanNowMs = System.currentTimeMillis()
             val scanContext = currentCoroutineContext()
             withBackgroundThreadPriority {
-                context.contentResolver.query(
+                val cursor = context.contentResolver.query(
                     MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
                     projection,
                     selection,
                     null,
                     "${MediaStore.Audio.Media.DATE_ADDED} DESC"
-                )?.use { cursor ->
-                    val idColumn = cursor.getColumnIndex(MediaStore.Audio.Media._ID)
-                    val titleColumn = cursor.getColumnIndex(MediaStore.Audio.Media.TITLE)
-                    val artistColumn = cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST)
-                    val albumColumn = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM)
-                    val durationColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DURATION)
-                    val sizeColumn = cursor.getColumnIndex(MediaStore.Audio.Media.SIZE)
-                    val dataColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
-                    val albumIdColumn = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID)
-                    val yearColumn = cursor.getColumnIndex(MediaStore.Audio.Media.YEAR)
-                    val addedColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DATE_ADDED)
-                    val modifiedColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DATE_MODIFIED)
-                    if (idColumn == -1) return@use
+                )
+                if (cursor == null) {
+                    scanComplete = false
+                    errorMsg = "MediaStore query returned null cursor"
+                    Log.w("LibraryScannerRepo", "scanMediaStore: MediaStore query returned null cursor")
+                } else {
+                    cursor.use { c ->
+                        val idColumn = c.getColumnIndex(MediaStore.Audio.Media._ID)
+                        val titleColumn = c.getColumnIndex(MediaStore.Audio.Media.TITLE)
+                        val artistColumn = c.getColumnIndex(MediaStore.Audio.Media.ARTIST)
+                        val albumColumn = c.getColumnIndex(MediaStore.Audio.Media.ALBUM)
+                        val durationColumn = c.getColumnIndex(MediaStore.Audio.Media.DURATION)
+                        val sizeColumn = c.getColumnIndex(MediaStore.Audio.Media.SIZE)
+                        val dataColumn = c.getColumnIndex(MediaStore.Audio.Media.DATA)
+                        val albumIdColumn = c.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID)
+                        val yearColumn = c.getColumnIndex(MediaStore.Audio.Media.YEAR)
+                        val addedColumn = c.getColumnIndex(MediaStore.Audio.Media.DATE_ADDED)
+                        val modifiedColumn = c.getColumnIndex(MediaStore.Audio.Media.DATE_MODIFIED)
+                        if (idColumn == -1) {
+                            scanComplete = false
+                            errorMsg = "MediaStore cursor missing _ID column"
+                            Log.w("LibraryScannerRepo", "scanMediaStore: MediaStore cursor missing _ID column")
+                            return@use
+                        }
 
-                    while (cursor.moveToNext()) {
-                        scanContext.ensureActive()
-                        try {
-                            val dataPathCheck = if (dataColumn != -1 && !cursor.isNull(dataColumn)) cursor.getString(dataColumn) else ""
-                            if (filesystemPrefixes.isNotEmpty()) {
-                                if (dataPathCheck.isNullOrBlank() ||
-                                    !matchesAnyDirectoryPrefix(dataPathCheck, filesystemPrefixes, slashPrefixes)
+                        while (c.moveToNext()) {
+                            scanContext.ensureActive()
+                            try {
+                                val dataPathCheck = if (dataColumn != -1 && !c.isNull(dataColumn)) c.getString(dataColumn) else ""
+                                if (filesystemPrefixes.isNotEmpty()) {
+                                    if (dataPathCheck.isNullOrBlank() ||
+                                        !matchesAnyDirectoryPrefix(dataPathCheck, filesystemPrefixes, slashPrefixes)
+                                    ) {
+                                        continue
+                                    }
+                                }
+
+                                if (c.isNull(idColumn)) continue
+                                val id = c.getLong(idColumn)
+                                val directExisting = if (!dataPathCheck.isNullOrBlank()) existingByPath[dataPathCheck] else null
+                                val contentUri = if (directExisting == null) {
+                                    android.content.ContentUris.withAppendedId(
+                                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                                        id
+                                    ).toString()
+                                } else {
+                                    ""
+                                }
+
+                                val dataPath = if (!dataPathCheck.isNullOrBlank()) dataPathCheck else contentUri
+                                val sizeBytes = if (sizeColumn != -1 && !c.isNull(sizeColumn)) c.getLong(sizeColumn) else 0L
+                                val sizeMb = (sizeBytes / (1024f * 1024f)).coerceAtLeast(0f)
+                                val rawDateAdded = if (addedColumn != -1 && !c.isNull(addedColumn)) {
+                                    c.getLong(addedColumn)
+                                } else 0L
+                                val rawDateModified = if (modifiedColumn != -1 && !c.isNull(modifiedColumn)) {
+                                    c.getLong(modifiedColumn)
+                                } else 0L
+                                val dateModifiedMs = normalizeEpochMs(rawDateModified, scanNowMs + MAX_FUTURE_CLOCK_SKEW_MS)
+
+                                val existing = directExisting ?: existingByPath[contentUri]
+                                val fileFallbackMs = if (
+                                    rawDateAdded <= 0L &&
+                                    rawDateModified <= 0L &&
+                                    !dataPath.startsWith("content://") &&
+                                    (existing == null || existing.dateAddedTimestamp <= 0L)
                                 ) {
+                                    runCatching { File(dataPath).lastModified() }.getOrDefault(0L)
+                                } else 0L
+                                val realDateAddedMs = resolveTrackDateAddedMs(
+                                    mediaStoreDateAddedRaw = rawDateAdded,
+                                    mediaStoreDateModifiedRaw = rawDateModified,
+                                    fileLastModifiedMs = fileFallbackMs,
+                                    fallbackNowMs = 0L,
+                                    referenceNowMs = scanNowMs
+                                )
+                                val resolvedDateAddedMs = if (realDateAddedMs > 0L) realDateAddedMs else scanNowMs
+
+                                if (existing != null) {
+                                    val fileChanged = hasFileChanged(existing, sizeBytes, dateModifiedMs)
+                                    val timestampNeedsRepair = realDateAddedMs > 0L &&
+                                        abs(existing.dateAddedTimestamp - realDateAddedMs) > 2_000L
+                                    if (fileChanged) {
+                                        val durationMs = if (durationColumn != -1 && !c.isNull(durationColumn)) c.getLong(durationColumn) else 0L
+                                        val durationSec = (durationMs / 1000L).toInt().coerceAtLeast(0)
+                                        val updated = existing.copy(
+                                            fileSizeMb = sizeMb,
+                                            durationSeconds = if (durationSec > 0) durationSec else existing.durationSeconds,
+                                            tagsLoaded = false,
+                                            dateAddedTimestamp = resolvedDateAddedMs
+                                        )
+                                        modifiedTracks.add(updated)
+                                        existingByPath[dataPath] = updated
+                                    } else if (timestampNeedsRepair) {
+                                        val repaired = existing.copy(dateAddedTimestamp = realDateAddedMs)
+                                        modifiedTracks.add(repaired)
+                                        existingByPath[dataPath] = repaired
+                                    }
                                     continue
                                 }
-                            }
 
-                            if (cursor.isNull(idColumn)) continue
-                            val id = cursor.getLong(idColumn)
-                            val directExisting = if (!dataPathCheck.isNullOrBlank()) existingByPath[dataPathCheck] else null
-                            val contentUri = if (directExisting == null) {
-                                android.content.ContentUris.withAppendedId(
-                                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                                    id
-                                ).toString()
-                            } else {
-                                ""
-                            }
+                                val rawTitle = if (titleColumn != -1 && !c.isNull(titleColumn)) c.getString(titleColumn) ?: "Track $id" else "Track $id"
+                                val rawArtist = if (artistColumn != -1 && !c.isNull(artistColumn)) c.getString(artistColumn) ?: "Unknown Artist" else "Unknown Artist"
+                                val rawAlbum = if (albumColumn != -1 && !c.isNull(albumColumn)) c.getString(albumColumn) ?: "Unknown Album" else "Unknown Album"
+                                val durationMs = if (durationColumn != -1 && !c.isNull(durationColumn)) c.getLong(durationColumn) else 0L
+                                val durationSec = (durationMs / 1000L).toInt().coerceAtLeast(0)
+                                val ext = dataPath.substringAfterLast(".", "FLAC").lowercase()
 
-                            val dataPath = if (!dataPathCheck.isNullOrBlank()) dataPathCheck else contentUri
-                            val sizeBytes = if (sizeColumn != -1 && !cursor.isNull(sizeColumn)) cursor.getLong(sizeColumn) else 0L
-                            val sizeMb = (sizeBytes / (1024f * 1024f)).coerceAtLeast(0f)
-                            val rawDateAdded = if (addedColumn != -1 && !cursor.isNull(addedColumn)) {
-                                cursor.getLong(addedColumn)
-                            } else 0L
-                            val rawDateModified = if (modifiedColumn != -1 && !cursor.isNull(modifiedColumn)) {
-                                cursor.getLong(modifiedColumn)
-                            } else 0L
-                            val dateModifiedMs = normalizeEpochMs(rawDateModified, scanNowMs + MAX_FUTURE_CLOCK_SKEW_MS)
-
-                            val existing = directExisting ?: existingByPath[contentUri]
-                            val fileFallbackMs = if (
-                                rawDateAdded <= 0L &&
-                                rawDateModified <= 0L &&
-                                !dataPath.startsWith("content://") &&
-                                (existing == null || existing.dateAddedTimestamp <= 0L)
-                            ) {
-                                runCatching { File(dataPath).lastModified() }.getOrDefault(0L)
-                            } else 0L
-                            val realDateAddedMs = resolveTrackDateAddedMs(
-                                mediaStoreDateAddedRaw = rawDateAdded,
-                                mediaStoreDateModifiedRaw = rawDateModified,
-                                fileLastModifiedMs = fileFallbackMs,
-                                fallbackNowMs = 0L,
-                                referenceNowMs = scanNowMs
-                            )
-                            val resolvedDateAddedMs = if (realDateAddedMs > 0L) realDateAddedMs else scanNowMs
-
-                            if (existing != null) {
-                                val fileChanged = hasFileChanged(existing, sizeBytes, dateModifiedMs)
-                                val timestampNeedsRepair = realDateAddedMs > 0L &&
-                                    abs(existing.dateAddedTimestamp - realDateAddedMs) > 2_000L
-                                if (fileChanged) {
-                                    val durationMs = if (durationColumn != -1 && !cursor.isNull(durationColumn)) cursor.getLong(durationColumn) else 0L
-                                    val durationSec = (durationMs / 1000L).toInt().coerceAtLeast(0)
-                                    val updated = existing.copy(
-                                        fileSizeMb = sizeMb,
-                                        durationSeconds = if (durationSec > 0) durationSec else existing.durationSeconds,
-                                        tagsLoaded = false,
-                                        dateAddedTimestamp = resolvedDateAddedMs
-                                    )
-                                    modifiedTracks.add(updated)
-                                    existingByPath[dataPath] = updated
-                                } else if (timestampNeedsRepair) {
-                                    val repaired = existing.copy(dateAddedTimestamp = realDateAddedMs)
-                                    modifiedTracks.add(repaired)
-                                    existingByPath[dataPath] = repaired
+                                val albumId = if (albumIdColumn != -1 && !c.isNull(albumIdColumn)) c.getLong(albumIdColumn) else -1L
+                                val albumArtUrl = if (albumId > 0L) {
+                                    "content://media/external/audio/albumart/$albumId"
+                                } else {
+                                    ""
                                 }
-                                continue
+
+                                val year = if (yearColumn != -1 && !c.isNull(yearColumn)) c.getString(yearColumn) ?: "2024" else "2024"
+
+                                val newTrack = DownloadedTrack(
+                                    id = 0L,
+                                    tagsLoaded = false,
+                                    title = rawTitle,
+                                    artist = rawArtist,
+                                    album = rawAlbum,
+                                    durationSeconds = durationSec,
+                                    format = ext.uppercase(),
+                                    bitDepth = if (ext.equals("flac", true) || ext.equals("alac", true) || ext.equals("wav", true)) "16-bit" else "",
+                                    sampleRate = "44.1 kHz",
+                                    bitrateKbps = 0,
+                                    albumArtUrl = albumArtUrl,
+                                    localFilePath = dataPath,
+                                    fileSizeMb = sizeMb,
+                                    lyrics = "",
+                                    isrc = "",
+                                    releaseDate = year,
+                                    genre = "Audio",
+                                    providerSource = "MediaStore",
+                                    isFavorite = false,
+                                    dateAddedTimestamp = resolvedDateAddedMs
+                                )
+                                existingByPath[dataPath] = newTrack
+                                discoveredTracks.add(newTrack)
+                            } catch (rowErr: Throwable) {
+                                rethrowIfFatal(rowErr)
+                                scanComplete = false
+                                if (errorMsg == null) errorMsg = rowErr.message ?: "Error reading MediaStore row"
+                                ObsidianCrashLogger.logException(rowErr, "LibraryScannerRepository.scanMediaStore.row")
                             }
-
-                            val rawTitle = if (titleColumn != -1 && !cursor.isNull(titleColumn)) cursor.getString(titleColumn) ?: "Track $id" else "Track $id"
-                            val rawArtist = if (artistColumn != -1 && !cursor.isNull(artistColumn)) cursor.getString(artistColumn) ?: "Unknown Artist" else "Unknown Artist"
-                            val rawAlbum = if (albumColumn != -1 && !cursor.isNull(albumColumn)) cursor.getString(albumColumn) ?: "Unknown Album" else "Unknown Album"
-                            val durationMs = if (durationColumn != -1 && !cursor.isNull(durationColumn)) cursor.getLong(durationColumn) else 0L
-                            val durationSec = (durationMs / 1000L).toInt().coerceAtLeast(0)
-                            val ext = dataPath.substringAfterLast(".", "FLAC").lowercase()
-
-                            val albumId = if (albumIdColumn != -1 && !cursor.isNull(albumIdColumn)) cursor.getLong(albumIdColumn) else -1L
-                            val albumArtUrl = if (albumId > 0L) {
-                                "content://media/external/audio/albumart/$albumId"
-                            } else {
-                                ""
-                            }
-
-                            val year = if (yearColumn != -1 && !cursor.isNull(yearColumn)) cursor.getString(yearColumn) ?: "2024" else "2024"
-
-                            val newTrack = DownloadedTrack(
-                                id = 0L,
-                                tagsLoaded = false,
-                                title = rawTitle,
-                                artist = rawArtist,
-                                album = rawAlbum,
-                                durationSeconds = durationSec,
-                                format = ext.uppercase(),
-                                bitDepth = if (ext.equals("flac", true) || ext.equals("alac", true) || ext.equals("wav", true)) "16-bit" else "",
-                                sampleRate = "44.1 kHz",
-                                bitrateKbps = 0,
-                                albumArtUrl = albumArtUrl,
-                                localFilePath = dataPath,
-                                fileSizeMb = sizeMb,
-                                lyrics = "",
-                                isrc = "",
-                                releaseDate = year,
-                                genre = "Audio",
-                                providerSource = "MediaStore",
-                                isFavorite = false,
-                                dateAddedTimestamp = resolvedDateAddedMs
-                            )
-                            existingByPath[dataPath] = newTrack
-                            discoveredTracks.add(newTrack)
-                        } catch (rowErr: Throwable) {
-                            if (rowErr is kotlinx.coroutines.CancellationException) throw rowErr
-                            ObsidianCrashLogger.logException(rowErr, "LibraryScannerRepository.scanMediaStore.row")
                         }
                     }
                 }
@@ -1252,6 +1395,8 @@ class LibraryScannerRepository(
                 for (chunk in modifiedTracks.chunked(DB_INSERT_BATCH_SIZE)) {
                     currentCoroutineContext().ensureActive()
                     com.anuj.obsidian.util.runCatchingCancellable { trackDao.updateTracks(chunk) }.onFailure { err ->
+                        scanComplete = false
+                        if (errorMsg == null) errorMsg = err.message ?: "Database update failed"
                         ObsidianCrashLogger.logException(err, "LibraryScannerRepository.scanMediaStore.updateBatch")
                     }
                 }
@@ -1263,10 +1408,15 @@ class LibraryScannerRepository(
                 val chunks = discoveredTracks.chunked(DB_INSERT_BATCH_SIZE)
                 for (chunk in chunks) {
                     currentCoroutineContext().ensureActive()
-                    com.anuj.obsidian.util.runCatchingCancellable { trackDao.insertTracks(chunk) }.onFailure { err ->
+                    com.anuj.obsidian.util.runCatchingCancellable {
+                        trackDao.insertTracks(chunk)
+                    }.onSuccess {
+                        addedCount += chunk.size
+                    }.onFailure { err ->
+                        scanComplete = false
+                        if (errorMsg == null) errorMsg = err.message ?: "Database insert failed"
                         ObsidianCrashLogger.logException(err, "LibraryScannerRepository.scanMediaStore.insertBatch")
                     }
-                    addedCount += chunk.size
                     _extractionStatus.value = LibraryExtractionStatus(
                         isExtracting = true,
                         phase = "Indexing library",
@@ -1281,7 +1431,9 @@ class LibraryScannerRepository(
             com.anuj.obsidian.data.local.FastAlbumArtHelper.clearNegativeCaches()
             // Lazy on-click loading: MediaStore already populated display metadata; detailed tags load only when clicked.
         } catch (e: Throwable) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+            rethrowIfFatal(e)
+            scanComplete = false
+            if (errorMsg == null) errorMsg = e.message ?: "MediaStore scan failed"
             ObsidianCrashLogger.logException(e, "LibraryScannerRepository.scanMediaStore")
             Log.e("LibraryScannerRepo", "MediaStore scan error", e)
         } finally {
@@ -1290,7 +1442,11 @@ class LibraryScannerRepository(
                 _extractionStatus.value = LibraryExtractionStatus()
             }
         }
-        addedCount
+        MediaStoreScanOutcome(
+            addedCount = addedCount,
+            isComplete = scanComplete,
+            errorMessage = if (scanComplete) null else errorMsg
+        )
         }
     }
 
@@ -1390,13 +1546,15 @@ class LibraryScannerRepository(
         }
 
         if (normalizedList.isEmpty()) {
-            val added = scanMediaStore(context)
+            val outcome = scanMediaStoreDetailed(context)
             return@withContext listOf(
                 FolderSyncResult(
                     folderPathOrUri = "ALL_DEVICE_FOLDERS",
                     folderName = "All Device Folders",
-                    addedCount = added,
-                    totalTracksInFolder = trackDao.getTrackCount()
+                    addedCount = outcome.addedCount,
+                    totalTracksInFolder = trackDao.getTrackCount(),
+                    isComplete = outcome.isComplete,
+                    errorMessage = outcome.errorMessage
                 )
             )
         }
@@ -1463,13 +1621,15 @@ class LibraryScannerRepository(
         ensureLinked = false
     ).addedCount
 
-    private suspend fun scanLocalDirectoryInternal(
+    internal suspend fun scanLocalDirectoryInternal(
         dir: File,
         context: Context,
         skipPermissionCheckForTesting: Boolean = false,
         pruneMissing: Boolean = false,
         ensureLinked: Boolean = false,
-        displayNameOverride: String? = null
+        displayNameOverride: String? = null,
+        maxDepthLimitForTesting: Int = MAX_LOCAL_DEPTH,
+        maxFoldersLimitForTesting: Int = MAX_LOCAL_FOLDERS
     ): FolderSyncResult = withContext(Dispatchers.IO) {
         currentCoroutineContext().ensureActive()
         val normDir = normalizeFolderIdentifier(dir.absolutePath)
@@ -1482,13 +1642,25 @@ class LibraryScannerRepository(
                 android.Manifest.permission.READ_EXTERNAL_STORAGE
             }
             if (!dir.absolutePath.contains(context.packageName) && ContextCompat.checkSelfPermission(context, permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                Log.w("LibraryScannerRepo", "scanLocalDirectory skipped: Storage permission not granted for ${dir.absolutePath}.")
-                return@withContext FolderSyncResult(normDir, folderAlbum)
+                val msg = "Storage permission not granted"
+                Log.w("LibraryScannerRepo", "scanLocalDirectory skipped: $msg for ${dir.absolutePath}.")
+                return@withContext FolderSyncResult(
+                    folderPathOrUri = normDir,
+                    folderName = folderAlbum,
+                    isComplete = false,
+                    errorMessage = msg
+                )
             }
         }
 
         if (!dir.exists() || !dir.isDirectory) {
-            return@withContext FolderSyncResult(normDir, folderAlbum)
+            val msg = "Folder not found or not accessible"
+            return@withContext FolderSyncResult(
+                folderPathOrUri = normDir,
+                folderName = folderAlbum,
+                isComplete = false,
+                errorMessage = msg
+            )
         }
 
         if (ensureLinked) {
@@ -1520,60 +1692,128 @@ class LibraryScannerRepository(
             val changedExistingTracks = mutableListOf<DownloadedTrack>()
             val seenAudioPaths = HashSet<String>(64)
             var walkCompleted = false
+            var hasTraversalErrors = false
+            var hitScanLimit = false
+            var hasPersistenceErrors = false
+            var firstErrorMessage: String? = null
+
+            fun recordError(msg: String) {
+                if (firstErrorMessage == null) {
+                    firstErrorMessage = msg
+                }
+            }
 
             try {
-                // Cache whether each parent directory contains any .cue files to avoid O(N^2) directory listings
+                // Track parent directories containing .cue sheets and cache matched CUE files per track path
                 val dirHasCueMap = HashMap<String, Boolean>()
-                fun parentDirectoryHasCue(file: File): Boolean {
-                    val parent = file.parentFile ?: return false
-                    return dirHasCueMap.getOrPut(parent.absolutePath) {
-                        runCatching {
-                            parent.listFiles { f -> f.isFile && f.extension.equals("cue", ignoreCase = true) }?.isNotEmpty() == true
-                        }.getOrDefault(false)
+                val matchedCueByPath = HashMap<String, File>()
+
+                val localScanNowMs = System.currentTimeMillis()
+                val dirQueue = ArrayDeque<Pair<File, Int>>()
+                val visitedCanonicalDirs = HashSet<String>()
+                val rootCanonical = runCatching { dir.canonicalPath }.getOrDefault(dir.absolutePath)
+                visitedCanonicalDirs.add(rootCanonical)
+                dirQueue.add(dir to 0)
+                var visitedDirCount = 0
+
+                while (dirQueue.isNotEmpty() && visitedDirCount < maxFoldersLimitForTesting) {
+                    currentCoroutineContext().ensureActive()
+                    val (currentDir, depth) = dirQueue.removeFirst()
+                    visitedDirCount++
+
+                    val children = try {
+                        currentDir.listFiles()
+                    } catch (sec: SecurityException) {
+                        hasTraversalErrors = true
+                        recordError(sec.message ?: "Permission denied reading ${currentDir.name}")
+                        ObsidianCrashLogger.logException(sec, "LibraryScannerRepository.scanLocalDirectory.listFiles")
+                        null
+                    } catch (t: Throwable) {
+                        rethrowIfFatal(t)
+                        hasTraversalErrors = true
+                        recordError(t.message ?: "I/O error reading ${currentDir.name}")
+                        ObsidianCrashLogger.logException(t, "LibraryScannerRepository.scanLocalDirectory.listFiles")
+                        null
+                    }
+
+                    if (children == null) {
+                        if (!hasTraversalErrors) {
+                            hasTraversalErrors = true
+                            recordError("Unable to list directory ${currentDir.name}")
+                        }
+                        Log.w("LibraryScannerRepo", "Directory listing returned null for ${currentDir.absolutePath}")
+                        continue
+                    }
+
+                    val hasCue = children.any { it.isFile && it.extension.equals("cue", ignoreCase = true) }
+                    dirHasCueMap[currentDir.absolutePath] = hasCue
+
+                    for (entry in children) {
+                        currentCoroutineContext().ensureActive()
+                        if (entry.isDirectory) {
+                            if (depth >= maxDepthLimitForTesting) {
+                                hitScanLimit = true
+                                recordError("Folder depth limit ($maxDepthLimitForTesting) exceeded; skipping pruning")
+                                Log.w("LibraryScannerRepo", "Depth limit ($maxDepthLimitForTesting) reached at ${entry.absolutePath}")
+                            } else {
+                                val canonical = runCatching { entry.canonicalPath }.getOrDefault(entry.absolutePath)
+                                if (visitedCanonicalDirs.add(canonical)) {
+                                    dirQueue.add(entry to (depth + 1))
+                                }
+                            }
+                        } else if (entry.isFile && AudioMetadataExtractor.isSupportedAudio(entry.name)) {
+                            val filePath = entry.absolutePath
+                            seenAudioPaths.add(filePath)
+                            totalSeenFiles++
+                            val matchedCue = if (hasCue) {
+                                com.anuj.obsidian.data.cue.CueVirtualTrackManager.findCueSheetForAudioFile(entry)
+                            } else null
+                            if (matchedCue != null) {
+                                matchedCueByPath[filePath] = matchedCue
+                            }
+                            val existing = existingByPath[filePath]
+                            val fileLastModMs = entry.lastModified()
+                            val realFileDateMs = resolveTrackDateAddedMs(
+                                fileLastModifiedMs = fileLastModMs,
+                                fallbackNowMs = 0L,
+                                referenceNowMs = localScanNowMs
+                            )
+                            if (matchedCue != null || existing == null) {
+                                pendingFiles.add(entry)
+                            } else if (hasFileChanged(existing, entry.length(), fileLastModMs)) {
+                                val updated = existing.copy(
+                                    fileSizeMb = entry.length() / (1024f * 1024f),
+                                    tagsLoaded = false,
+                                    dateAddedTimestamp = if (realFileDateMs > 0L) realFileDateMs else localScanNowMs
+                                )
+                                changedExistingTracks.add(updated)
+                                existingByPath[filePath] = updated
+                            } else if (realFileDateMs > 0L && abs(existing.dateAddedTimestamp - realFileDateMs) > 2_000L) {
+                                val repaired = existing.copy(dateAddedTimestamp = realFileDateMs)
+                                changedExistingTracks.add(repaired)
+                                existingByPath[filePath] = repaired
+                            }
+                        }
                     }
                 }
 
-                val localScanNowMs = System.currentTimeMillis()
-                for (file in dir.walkTopDown().maxDepth(16).onFail { _, _ -> }) {
-                    currentCoroutineContext().ensureActive()
-                    if (file.isFile && AudioMetadataExtractor.isSupportedAudio(file.name)) {
-                        val filePath = file.absolutePath
-                        seenAudioPaths.add(filePath)
-                        totalSeenFiles++
-                        val hasCue = parentDirectoryHasCue(file) &&
-                            com.anuj.obsidian.data.cue.CueVirtualTrackManager.findCueSheetForAudioFile(file) != null
-                        val existing = existingByPath[filePath]
-                        val fileLastModMs = file.lastModified()
-                        val realFileDateMs = resolveTrackDateAddedMs(
-                            fileLastModifiedMs = fileLastModMs,
-                            fallbackNowMs = 0L,
-                            referenceNowMs = localScanNowMs
-                        )
-                        if (hasCue || existing == null) {
-                            pendingFiles.add(file)
-                        } else if (hasFileChanged(existing, file.length(), fileLastModMs)) {
-                            val updated = existing.copy(
-                                fileSizeMb = file.length() / (1024f * 1024f),
-                                tagsLoaded = false,
-                                dateAddedTimestamp = if (realFileDateMs > 0L) realFileDateMs else localScanNowMs
-                            )
-                            changedExistingTracks.add(updated)
-                            existingByPath[filePath] = updated
-                            updatedCount++
-                        } else if (realFileDateMs > 0L && abs(existing.dateAddedTimestamp - realFileDateMs) > 2_000L) {
-                            val repaired = existing.copy(dateAddedTimestamp = realFileDateMs)
-                            changedExistingTracks.add(repaired)
-                            existingByPath[filePath] = repaired
-                            updatedCount++
-                        }
-                    }
+                if (dirQueue.isNotEmpty()) {
+                    hitScanLimit = true
+                    recordError("Folder count limit ($maxFoldersLimitForTesting) reached; skipping pruning")
+                    Log.w("LibraryScannerRepo", "Folder count limit ($maxFoldersLimitForTesting) reached under ${dir.absolutePath}")
                 }
                 walkCompleted = true
 
                 if (changedExistingTracks.isNotEmpty()) {
                     for (chunk in changedExistingTracks.chunked(DB_INSERT_BATCH_SIZE)) {
                         currentCoroutineContext().ensureActive()
-                        com.anuj.obsidian.util.runCatchingCancellable { trackDao.updateTracks(chunk) }.onFailure { err ->
+                        com.anuj.obsidian.util.runCatchingCancellable {
+                            trackDao.updateTracks(chunk)
+                        }.onSuccess {
+                            updatedCount += chunk.size
+                        }.onFailure { err ->
+                            hasPersistenceErrors = true
+                            recordError(err.message ?: "Database update failed")
                             ObsidianCrashLogger.logException(err, "LibraryScannerRepository.scanLocalDirectory.updateTracks")
                         }
                     }
@@ -1616,9 +1856,7 @@ class LibraryScannerRepository(
                             dateAddedTimestamp = resolvedFileDateMs
                         )
 
-                        val cueFile = if (parentDirectoryHasCue(file)) {
-                            com.anuj.obsidian.data.cue.CueVirtualTrackManager.findCueSheetForAudioFile(file)
-                        } else null
+                        val cueFile = matchedCueByPath[file.absolutePath]
                         if (cueFile != null) {
                             val virtualTracks = com.anuj.obsidian.data.cue.CueVirtualTrackManager.generateVirtualTracks(
                                 cueFile = cueFile,
@@ -1642,11 +1880,17 @@ class LibraryScannerRepository(
                         }
 
                         if (newTracksBatch.size >= DB_INSERT_BATCH_SIZE) {
-                            com.anuj.obsidian.util.runCatchingCancellable { trackDao.insertTracks(newTracksBatch.toList()) }.onFailure { err ->
+                            val batchToInsert = newTracksBatch.toList()
+                            newTracksBatch.clear()
+                            com.anuj.obsidian.util.runCatchingCancellable {
+                                trackDao.insertTracks(batchToInsert)
+                            }.onSuccess {
+                                addedCount += batchToInsert.size
+                            }.onFailure { err ->
+                                hasPersistenceErrors = true
+                                recordError(err.message ?: "Database insert failed")
                                 ObsidianCrashLogger.logException(err, "LibraryScannerRepository.scanLocalDirectory.insertBatch")
                             }
-                            addedCount += newTracksBatch.size
-                            newTracksBatch.clear()
                             _extractionStatus.value = LibraryExtractionStatus(
                                 isExtracting = true,
                                 phase = phaseLabel,
@@ -1657,7 +1901,9 @@ class LibraryScannerRepository(
                             awaitSmoothPacing(baseDelayMs = 20L)
                         }
                     } catch (e: Throwable) {
-                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        rethrowIfFatal(e)
+                        hasTraversalErrors = true
+                        recordError(e.message ?: "File extract error for ${file.name}")
                         ObsidianCrashLogger.logException(e, "LibraryScannerRepository.scanLocalDirectory - file extract")
                         Log.e("LibraryScannerRepo", "File extract error", e)
                     }
@@ -1665,13 +1911,25 @@ class LibraryScannerRepository(
 
                 if (newTracksBatch.isNotEmpty()) {
                     currentCoroutineContext().ensureActive()
-                    com.anuj.obsidian.util.runCatchingCancellable { trackDao.insertTracks(newTracksBatch) }.onFailure { err ->
+                    val finalBatch = newTracksBatch.toList()
+                    newTracksBatch.clear()
+                    com.anuj.obsidian.util.runCatchingCancellable {
+                        trackDao.insertTracks(finalBatch)
+                    }.onSuccess {
+                        addedCount += finalBatch.size
+                    }.onFailure { err ->
+                        hasPersistenceErrors = true
+                        recordError(err.message ?: "Database final insert failed")
                         ObsidianCrashLogger.logException(err, "LibraryScannerRepository.scanLocalDirectory.insertFinalBatch")
                     }
-                    addedCount += newTracksBatch.size
                 }
 
-                if (pruneMissing && walkCompleted) {
+                val scanCompletedCleanly = walkCompleted &&
+                    !hasTraversalErrors &&
+                    !hitScanLimit &&
+                    !hasPersistenceErrors
+
+                if (pruneMissing && scanCompletedCleanly) {
                     val staleIds = ArrayList<Long>()
                     val staleOrphans = ArrayList<DownloadedTrack>()
                     for (existing in existingInFolder) {
@@ -1680,13 +1938,34 @@ class LibraryScannerRepository(
                         }
                     }
                     if (staleIds.isNotEmpty()) {
-                        trackDao.deleteTracksByIdsChunked(staleIds)
-                        removedCount += staleIds.size
+                        com.anuj.obsidian.util.runCatchingCancellable {
+                            trackDao.deleteTracksByIdsChunked(staleIds)
+                        }.onSuccess {
+                            removedCount += staleIds.size
+                        }.onFailure { err ->
+                            hasPersistenceErrors = true
+                            recordError(err.message ?: "Failed pruning deleted tracks")
+                            ObsidianCrashLogger.logException(err, "LibraryScannerRepository.scanLocalDirectory.deleteIds")
+                        }
                     }
                     if (staleOrphans.isNotEmpty()) {
-                        trackDao.deleteTracks(staleOrphans)
-                        removedCount += staleOrphans.size
+                        com.anuj.obsidian.util.runCatchingCancellable {
+                            trackDao.deleteTracks(staleOrphans)
+                        }.onSuccess {
+                            removedCount += staleOrphans.size
+                        }.onFailure { err ->
+                            hasPersistenceErrors = true
+                            recordError(err.message ?: "Failed pruning orphan tracks")
+                            ObsidianCrashLogger.logException(err, "LibraryScannerRepository.scanLocalDirectory.deleteOrphans")
+                        }
                     }
+                } else if (pruneMissing && !scanCompletedCleanly) {
+                    Log.w(
+                        "LibraryScannerRepo",
+                        "Skipping local folder pruning for $normDir due to incomplete scan " +
+                            "(completed=$walkCompleted, traversalErrors=$hasTraversalErrors, " +
+                            "limit=$hitScanLimit, dbErrors=$hasPersistenceErrors)"
+                    )
                 }
 
                 if (addedCount > 0 || updatedCount > 0) {
@@ -1694,7 +1973,9 @@ class LibraryScannerRepository(
                     deduplicateDatabaseTracks()
                 }
             } catch (e: Throwable) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
+                rethrowIfFatal(e)
+                hasTraversalErrors = true
+                recordError(e.message ?: "Local directory scan failed")
                 ObsidianCrashLogger.logException(e, "LibraryScannerRepository.scanLocalDirectory")
                 Log.e("LibraryScannerRepo", "Local directory scan error", e)
             } finally {
@@ -1703,30 +1984,47 @@ class LibraryScannerRepository(
                     _extractionStatus.value = LibraryExtractionStatus()
                 }
             }
+            val finalComplete = walkCompleted &&
+                !hasTraversalErrors &&
+                !hitScanLimit &&
+                !hasPersistenceErrors
             FolderSyncResult(
                 folderPathOrUri = normDir,
                 folderName = folderAlbum,
                 addedCount = addedCount,
                 updatedCount = updatedCount,
                 removedCount = removedCount,
-                totalTracksInFolder = totalSeenFiles
+                totalTracksInFolder = totalSeenFiles,
+                isComplete = finalComplete,
+                errorMessage = if (finalComplete) null else firstErrorMessage
             )
         }
     }
 
-    suspend fun importAudioFile(uri: Uri, context: Context) = withContext(Dispatchers.IO) {
+    suspend fun importAudioFile(uri: Uri, context: Context) {
+        importAudioFileInternal(uri, context) { resolver, targetUri ->
+            resolver.takePersistableUriPermission(targetUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    internal suspend fun importAudioFileInternal(
+        uri: Uri,
+        context: Context,
+        takePersistablePermission: (android.content.ContentResolver, Uri) -> Unit
+    ) = withContext(Dispatchers.IO) {
         try {
-            var fileName = "imported_audio.flac"
+            var fileName = "imported_audio"
             var fileSize = 0L
             var docLastModifiedMs = 0L
+            val resolvedMime = runCatching { context.contentResolver.getType(uri) }.getOrNull()
             context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                     if (index != -1) {
-                        fileName = cursor.getString(index) ?: fileName
+                        fileName = cursor.getString(index)?.takeIf { it.isNotBlank() } ?: fileName
                     }
                     val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-                    if (sizeIndex != -1) {
+                    if (sizeIndex != -1 && !cursor.isNull(sizeIndex)) {
                         fileSize = cursor.getLong(sizeIndex)
                     }
                     val modifiedIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
@@ -1736,22 +2034,106 @@ class LibraryScannerRepository(
                 }
             }
 
-            try {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (e: Exception) {
-                ObsidianCrashLogger.logException(e, "LibraryScannerRepository.importAudioFile - takePermission")
+            val hasPersistableGrant = if (uri.scheme == "content") {
+                try {
+                    takePersistablePermission(context.contentResolver, uri)
+                    true
+                } catch (_: SecurityException) {
+                    false
+                } catch (e: Exception) {
+                    ObsidianCrashLogger.logException(e, "LibraryScannerRepository.importAudioFile - takePermission")
+                    false
+                }
+            } else {
+                true
             }
 
-            val savedPath = uri.toString()
+            var copiedLocalFile: File? = null
+            if (uri.scheme == "content" && !hasPersistableGrant) {
+                val importDir = File(context.filesDir, "ImportedAudio").apply {
+                    if (!exists()) mkdirs()
+                }
+                val stagingFile = File(
+                    importDir,
+                    "import_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}.tmp"
+                )
+                try {
+                    val input = context.contentResolver.openInputStream(uri)
+                    if (input == null) {
+                        Log.w("LibraryScannerRepo", "Cannot open transient content URI stream: $uri")
+                        return@withContext
+                    }
+                    var copiedBytes = 0L
+                    input.use { stream ->
+                        java.io.FileOutputStream(stagingFile).use { out ->
+                            val buf = ByteArray(64 * 1024)
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                val read = stream.read(buf)
+                                if (read < 0) break
+                                if (read > 0) {
+                                    out.write(buf, 0, read)
+                                    copiedBytes += read
+                                }
+                            }
+                            out.flush()
+                        }
+                    }
+                    if (copiedBytes <= 0L) {
+                        stagingFile.delete()
+                        Log.w("LibraryScannerRepo", "Empty content stream during import: $uri")
+                        return@withContext
+                    }
+                    fileSize = copiedBytes
+
+                    val nameExt = fileName.substringAfterLast(".", "").lowercase()
+                        .takeIf { it in AudioMetadataExtractor.ALL_SUPPORTED_EXTENSIONS }
+                    val magicExt = com.anuj.obsidian.data.remote.FlacStreamBufferManager
+                        .detectAudioContainerByMagicBytes(stagingFile)
+                        .takeIf { it != com.anuj.obsidian.data.remote.FlacStreamBufferManager.AudioContainerType.UNKNOWN }
+                        ?.extension
+                    val mimeExt = AudioMetadataExtractor.inferExtensionFromAudioMime(resolvedMime)
+                    val finalExt = magicExt ?: nameExt ?: mimeExt ?: "flac"
+
+                    val safeStem = fileName.substringBeforeLast(".")
+                        .replace(SAFE_IMPORT_STEM_REGEX, "_")
+                        .trim('_')
+                        .take(48)
+                        .ifBlank { "imported_audio" }
+                    val uniqueSuffix = java.util.UUID.randomUUID().toString().take(6)
+                    val destFile = File(importDir, "${safeStem}_$uniqueSuffix.$finalExt")
+                    if (!stagingFile.renameTo(destFile)) {
+                        stagingFile.copyTo(destFile, overwrite = true)
+                        stagingFile.delete()
+                    }
+                    copiedLocalFile = destFile
+                    if (fileName == "imported_audio" || nameExt == null) {
+                        fileName = "$safeStem.$finalExt"
+                    }
+                } catch (e: Throwable) {
+                    stagingFile.delete()
+                    rethrowIfFatal(e)
+                    ObsidianCrashLogger.logException(e, "LibraryScannerRepository.importAudioFile - copyTransientUri")
+                    return@withContext
+                }
+            }
+
+            val savedPath = copiedLocalFile?.canonicalPath ?: uri.toString()
+            val extractUri = if (copiedLocalFile != null) Uri.fromFile(copiedLocalFile) else uri
             val extracted = try {
                 AudioMetadataExtractor.extract(
                     context = context,
-                    uri = uri,
-                    fallbackName = fileName
+                    uri = extractUri,
+                    fallbackName = fileName,
+                    localFilePath = copiedLocalFile?.canonicalPath
                 )
             } catch (e: Throwable) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 ObsidianCrashLogger.logException(e, "LibraryScannerRepository.importAudioFile - extract")
+                val fallbackExt = fileName.substringAfterLast(".", "").lowercase()
+                    .takeIf { it in AudioMetadataExtractor.ALL_SUPPORTED_EXTENSIONS }
+                    ?: AudioMetadataExtractor.inferExtensionFromAudioMime(resolvedMime)
+                    ?: "flac"
                 ExtractedAudioInfo(
                     title = fileName.substringBeforeLast("."),
                     artist = "Unknown Artist",
@@ -1764,10 +2146,18 @@ class LibraryScannerRepository(
                     lyrics = "",
                     year = "2024",
                     genre = "Imported",
-                    trackNumber = 1
+                    trackNumber = 1,
+                    format = fallbackExt.uppercase()
                 )
             }
 
+            val resolvedFormat = extracted.format.ifBlank {
+                fileName.substringAfterLast(".", "").lowercase()
+                    .takeIf { it in AudioMetadataExtractor.ALL_SUPPORTED_EXTENSIONS }
+                    ?.uppercase()
+                    ?: AudioMetadataExtractor.inferExtensionFromAudioMime(resolvedMime)?.uppercase()
+                    ?: "FLAC"
+            }
             val sizeMb = fileSize / (1024f * 1024f)
             val finalDuration = if (extracted.durationSeconds > 0) extracted.durationSeconds else 0
             val importNowMs = System.currentTimeMillis()
@@ -1777,7 +2167,7 @@ class LibraryScannerRepository(
                 artist = extracted.artist,
                 album = extracted.album,
                 durationSeconds = finalDuration,
-                format = if (extracted.format.isNotBlank()) extracted.format else fileName.substringAfterLast(".", "FLAC").uppercase(),
+                format = resolvedFormat,
                 bitDepth = extracted.bitDepth,
                 sampleRate = extracted.sampleRate,
                 bitrateKbps = extracted.bitrateKbps,
@@ -1822,7 +2212,8 @@ class LibraryScannerRepository(
         val docId: String,
         val name: String,
         val sizeBytes: Long,
-        val lastModifiedMs: Long
+        val lastModifiedMs: Long,
+        val mimeType: String = ""
     )
 
     companion object {
@@ -1833,9 +2224,20 @@ class LibraryScannerRepository(
         private const val TAG_SYNC_UPDATE_BATCH_SIZE = 32
         private const val MAX_TAG_SYNC_ITERATIONS = 400
         private const val MAX_SAF_FOLDERS = 2000
+        private const val MAX_LOCAL_DEPTH = 32
+        private const val MAX_LOCAL_FOLDERS = 5000
         private const val MIN_VALID_EPOCH_MS = 315_532_800_000L // 1980-01-01 UTC
         private const val MAX_FUTURE_CLOCK_SKEW_MS = 86_400_000L // 24 hours tolerance
         private const val PRIMARY_EXTERNAL_PREFIX = "/storage/emulated/0"
+
+        private fun rethrowIfFatal(e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException ||
+                e is VirtualMachineError ||
+                e is LinkageError
+            ) {
+                throw e
+            }
+        }
 
         internal fun normalizeFolderIdentifier(raw: String): String {
             val trimmed = raw.trim()
@@ -1984,5 +2386,6 @@ class LibraryScannerRepository(
                 else -> fallbackNowMs
             }
         }
+        private val SAFE_IMPORT_STEM_REGEX = Regex("[^a-zA-Z0-9._-]")
     }
 }

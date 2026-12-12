@@ -107,6 +107,10 @@ object DlnaCastManager {
                 )
 
                 DatagramSocket().use { socket ->
+                    val closeHandle = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]?.invokeOnCompletion {
+                        runCatching { socket.close() }
+                    }
+                    try {
                     socket.broadcast = true
                     socket.soTimeout = 600
                     val group = InetAddress.getByName("239.255.255.250")
@@ -147,6 +151,9 @@ object DlnaCastManager {
                         if (device != null) {
                             foundMap[device.usn] = device
                         }
+                    }
+                    } finally {
+                        closeHandle?.dispose()
                     }
                 }
             } catch (e: CancellationException) {
@@ -199,6 +206,7 @@ object DlnaCastManager {
             )
             val setResp = sendSoapAction(device.avTransportControlUrl, "SetAVTransportURI", setUriEnvelope)
             if (!setResp.isSuccessful) {
+                stopProxyServer()
                 return@withContext Result.failure(IllegalStateException("SetAVTransportURI failed (HTTP ${setResp.code})"))
             }
 
@@ -209,6 +217,7 @@ object DlnaCastManager {
             )
             val playResp = sendSoapAction(device.avTransportControlUrl, "Play", playEnvelope)
             if (!playResp.isSuccessful) {
+                stopProxyServer()
                 return@withContext Result.failure(IllegalStateException("DLNA Play failed (HTTP ${playResp.code})"))
             }
 
@@ -216,8 +225,10 @@ object DlnaCastManager {
             _castStatus.value = "Casting \"${track.title}\" to ${device.friendlyName}"
             Result.success(_castStatus.value)
         } catch (e: CancellationException) {
+            stopProxyServer()
             throw e
         } catch (e: Throwable) {
+            stopProxyServer()
             ObsidianCrashLogger.logException(e, "DlnaCastManager.castTrack")
             _castStatus.value = "Cast failed: ${e.message}"
             Result.failure(e)

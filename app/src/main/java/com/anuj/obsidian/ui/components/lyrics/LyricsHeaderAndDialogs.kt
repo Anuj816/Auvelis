@@ -119,7 +119,7 @@ internal fun LyricsCustomSearchDialog(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = appColors.primary,
-                    contentColor = Color.Black
+                    contentColor = appColors.onPrimary
                 ),
                 modifier = Modifier.testTag("lyrics_custom_search_confirm")
             ) {

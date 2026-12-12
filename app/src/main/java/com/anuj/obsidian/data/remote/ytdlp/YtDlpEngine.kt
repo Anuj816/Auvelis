@@ -770,6 +770,17 @@ class ChaquopyYtDlpEngine(
         val kind = if (ok) YtDlpErrorKind.NONE else YtDlpErrorKind.fromCode(errCode, errMsg)
         val parsedStatus = obj.optInt("http_status", 0)
         val resolvedStatus = if (parsedStatus > 0) parsedStatus else inferHttpStatusFromKind(kind)
+        val failedUrlsArr = obj.optJSONArray("failed_urls")
+        val failedUrls = if (failedUrlsArr != null && failedUrlsArr.length() > 0) {
+            ArrayList<String>(failedUrlsArr.length()).apply {
+                for (i in 0 until failedUrlsArr.length()) {
+                    val u = failedUrlsArr.optString(i, "").trim()
+                    if (u.isNotBlank()) add(u)
+                }
+            }
+        } else {
+            emptyList()
+        }
         return YtDlpDownloadResult(
             ok = ok,
             filePath = obj.optString("file_path", ""),
@@ -786,7 +797,8 @@ class ChaquopyYtDlpEngine(
             errorKind = kind,
             errorMessage = errMsg,
             failureStage = failureStage,
-            httpStatus = resolvedStatus
+            httpStatus = resolvedStatus,
+            failedUrls = failedUrls
         )
     }
 

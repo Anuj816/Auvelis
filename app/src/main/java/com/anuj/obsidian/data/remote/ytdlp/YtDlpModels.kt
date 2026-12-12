@@ -254,7 +254,8 @@ data class YtDlpDownloadResult(
     val errorKind: YtDlpErrorKind = YtDlpErrorKind.NONE,
     val errorMessage: String = "",
     val failureStage: String = "",
-    val httpStatus: Int = 0
+    val httpStatus: Int = 0,
+    val failedUrls: List<String> = emptyList()
 )
 
 @Immutable

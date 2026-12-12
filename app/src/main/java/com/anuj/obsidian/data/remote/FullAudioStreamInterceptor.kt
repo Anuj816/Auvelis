@@ -27,8 +27,10 @@ class FullAudioStreamInterceptor : Interceptor {
             return chain.proceed(originalRequest)
         }
 
-        val isAudioMedia = originalUrl.endsWith(".flac") || originalUrl.endsWith(".mp4") || originalUrl.endsWith(".m4a") ||
-                originalUrl.endsWith(".mp3") || originalUrl.endsWith(".ogg") || originalUrl.endsWith(".wav") ||
+        val urlPathLower = originalUrl.substringBefore('?').substringBefore('#').lowercase()
+        val isAudioMedia = urlPathLower.endsWith(".flac") || urlPathLower.endsWith(".mp4") || urlPathLower.endsWith(".m4a") ||
+                urlPathLower.endsWith(".mp3") || urlPathLower.endsWith(".ogg") || urlPathLower.endsWith(".opus") ||
+                urlPathLower.endsWith(".webm") || urlPathLower.endsWith(".wav") ||
                 originalUrl.contains("saavncdn.com") ||
                 originalRequest.header("X-Audio-Stream") == "true"
 

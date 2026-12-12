@@ -167,11 +167,15 @@ object FastAlbumArtHelper {
     }
 
     fun clearNegativeCaches() {
-        resolvedPathCache.entries.removeIf { (_, v) ->
-            v == NEGATIVE_SENTINEL || v == NEGATIVE_LOCAL_SENTINEL || v == NEGATIVE_FAST_LOCAL_SENTINEL
+        synchronized(resolvedPathCache) {
+            resolvedPathCache.entries.removeIf { (_, v) ->
+                v == NEGATIVE_SENTINEL || v == NEGATIVE_LOCAL_SENTINEL || v == NEGATIVE_FAST_LOCAL_SENTINEL
+            }
         }
-        companionCoverDirCache.entries.removeIf { (_, v) ->
-            v == NEGATIVE_SENTINEL || v == NEGATIVE_LOCAL_SENTINEL || v == NEGATIVE_FAST_LOCAL_SENTINEL
+        synchronized(companionCoverDirCache) {
+            companionCoverDirCache.entries.removeIf { (_, v) ->
+                v == NEGATIVE_SENTINEL || v == NEGATIVE_LOCAL_SENTINEL || v == NEGATIVE_FAST_LOCAL_SENTINEL
+            }
         }
         com.anuj.obsidian.ui.components.ArtworkAvailabilityCache.clearAll()
     }

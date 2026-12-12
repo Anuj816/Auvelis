@@ -319,6 +319,7 @@ class YtDlpDownloadAndCacheTest {
         externalMusicDir.mkdirs()
         ShadowStatFs.registerStats(externalMusicDir, 500_000, 500_000, 500_000)
         ShadowStatFs.registerStats(context.filesDir, 500_000, 500_000, 500_000)
+        ShadowStatFs.registerStats(context.cacheDir, 500_000, 500_000, 500_000)
         ShadowStatFs.registerStats(customOutDir, 500_000, 500_000, 500_000)
         try {
             val settingsRepo = SettingsRepository(context, db.trackDao(), repoScope)

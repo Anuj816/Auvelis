@@ -174,33 +174,59 @@ object GitHubUpdateManager {
         return latestPre.compareTo(currentPre, ignoreCase = true)
     }
 
+    private val DEBUG_APK_TOKEN_REGEX = Regex("(debug|androidtest)", RegexOption.IGNORE_CASE)
+    private val RELEASE_APK_TOKEN_REGEX = Regex("(^|[-_.\\s])release([-_.\\s]|$)", RegexOption.IGNORE_CASE)
+
+    internal fun isDebugApkAsset(assetName: String): Boolean {
+        val trimmed = assetName.trim()
+        if (!trimmed.endsWith(".apk", ignoreCase = true)) return false
+        val stem = trimmed.substring(0, trimmed.length - 4)
+        return DEBUG_APK_TOKEN_REGEX.containsMatchIn(stem)
+    }
+
+    internal fun isReleaseApkAsset(assetName: String): Boolean {
+        val trimmed = assetName.trim()
+        if (!trimmed.endsWith(".apk", ignoreCase = true)) return false
+        val stem = trimmed.substring(0, trimmed.length - 4)
+        return RELEASE_APK_TOKEN_REGEX.containsMatchIn(stem) && !isDebugApkAsset(trimmed)
+    }
+
     fun selectBestApkAsset(
         assets: List<GitHubReleaseAsset>,
         supportedAbis: Array<String> = Build.SUPPORTED_ABIS ?: emptyArray()
     ): GitHubReleaseAsset? {
         val apkAssets = assets.filter {
-            it.name.endsWith(".apk", ignoreCase = true) && isTrustedGitHubUrl(it.downloadUrl)
+            it.name.endsWith(".apk", ignoreCase = true) &&
+                isTrustedGitHubUrl(it.downloadUrl) &&
+                !isDebugApkAsset(it.name)
         }
         if (apkAssets.isEmpty()) return null
 
+        // Prioritize explicit *-release.apk builds ahead of generic unsigned/untagged APKs within each tier.
+        val prioritizedAssets = apkAssets.sortedByDescending { asset ->
+            if (isReleaseApkAsset(asset.name)) 1 else 0
+        }
+
         for (abi in supportedAbis) {
             val normalizedAbi = abi.lowercase(Locale.ROOT)
-            val directMatch = apkAssets.firstOrNull { it.name.lowercase(Locale.ROOT).contains(normalizedAbi) }
+            val directMatch = prioritizedAssets.firstOrNull {
+                it.name.lowercase(Locale.ROOT).contains(normalizedAbi)
+            }
             if (directMatch != null) return directMatch
         }
 
-        val universal = apkAssets.firstOrNull {
+        val universal = prioritizedAssets.firstOrNull {
             val lower = it.name.lowercase(Locale.ROOT)
             lower.contains("universal") || lower.contains("all")
         }
         if (universal != null) return universal
 
-        // Prefer an APK without another architecture name if available, otherwise first APK
+        // Prefer an APK without another architecture name if available, otherwise highest-priority release APK
         val knownArchTokens = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
-        return apkAssets.firstOrNull { asset ->
+        return prioritizedAssets.firstOrNull { asset ->
             val lower = asset.name.lowercase(Locale.ROOT)
             knownArchTokens.none { token -> lower.contains(token) }
-        } ?: apkAssets.first()
+        } ?: prioritizedAssets.first()
     }
 
     fun parseReleaseObject(

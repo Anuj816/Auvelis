@@ -2,6 +2,7 @@ package com.anuj.obsidian.ui.screens
 
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.ContentPaste
@@ -68,14 +70,24 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 private val TopPickFavGradient = Brush.verticalGradient(
-    colors = listOf(Color(0xFF7C65E6), Color(0xFF5A45C2), Color(0xFF33237D))
+    colors = listOf(Color(0xFF7C65E6), Color(0xFF5A45C2), Color(0xFF2E1E73))
 )
 private val TopPickPopGradient = Brush.verticalGradient(
-    colors = listOf(Color(0xFF2B998A), Color(0xFF1C6E63), Color(0xFF0E3D37))
+    colors = listOf(Color(0xFF2B998A), Color(0xFF1C6E63), Color(0xFF0C3630))
 )
 private val TopPickLosslessGradient = Brush.verticalGradient(
-    colors = listOf(Color(0xFFE0244E), Color(0xFF9E1536), Color(0xFF4A0A1B))
+    colors = listOf(Color(0xFFE0244E), Color(0xFF9E1536), Color(0xFF450818))
 )
+private val TopPickTopHighlightSheen = Brush.verticalGradient(
+    colorStops = arrayOf(
+        0f to Color.White.copy(alpha = 0.22f),
+        0.38f to Color.Transparent,
+        1f to Color.Black.copy(alpha = 0.28f)
+    )
+)
+private val TopPickPosterBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+private val TopPickPlayBadgeBg = Color.White.copy(alpha = 0.20f)
+private val TopPickPlayBadgeBorder = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.30f))
 
 @Immutable
 private data class TopPicksSummary(
@@ -108,6 +120,9 @@ private fun computeTopPicksSummary(allLocalTracks: List<DownloadedTrack>): TopPi
         ) {
             hasLossless = true
             if (validArtist && losslessArtists.size < 2) losslessArtists.add(artist)
+        }
+        if (generalArtists.size >= 4 && favArtists.size >= 2 && losslessArtists.size >= 2) {
+            break
         }
     }
 
@@ -405,6 +420,8 @@ private fun TopPickPosterCard(
         onClick = onClick,
         shape = ObsidianShapes.Dp22,
         color = Color.Transparent,
+        border = TopPickPosterBorder,
+        shadowElevation = 4.dp,
         modifier = Modifier
             .width(246.dp)
             .height(312.dp)
@@ -414,6 +431,7 @@ private fun TopPickPosterCard(
             modifier = Modifier
                 .fillMaxSize()
                 .background(brush = gradient)
+                .background(brush = TopPickTopHighlightSheen)
                 .padding(18.dp)
         ) {
             Row(
@@ -424,15 +442,16 @@ private fun TopPickPosterCard(
                 Icon(
                     imageVector = Icons.Default.GraphicEq,
                     contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.85f),
+                    tint = Color.White.copy(alpha = 0.88f),
                     modifier = Modifier.size(15.dp)
                 )
                 Text(
                     text = "Auvelis",
-                    color = Color.White.copy(alpha = 0.88f),
+                    color = Color.White.copy(alpha = 0.90f),
                     fontFamily = ObsidianTheme.displayFont,
                     fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.2.sp
                 )
             }
 
@@ -443,31 +462,54 @@ private fun TopPickPosterCard(
                 fontSize = titleSize.sp,
                 lineHeight = titleLineHeight.sp,
                 fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.6).sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.align(Alignment.Center)
             )
 
-            Column(
+            Row(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = "Made for You",
-                    color = Color.White,
-                    fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = subtitle,
-                    color = Color.White.copy(alpha = 0.78f),
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "Made for You",
+                        color = Color.White,
+                        fontFamily = ObsidianTheme.displayFont,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = subtitle,
+                        color = Color.White.copy(alpha = 0.80f),
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Surface(
+                    shape = CircleShape,
+                    color = TopPickPlayBadgeBg,
+                    border = TopPickPlayBadgeBorder,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -482,6 +524,41 @@ internal fun HomeQuickBentoGrid(
         viewModel.tracks.map { it.size }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = viewModel.tracks.value.size)
 
+    val onShuffleAllClick = remember(viewModel) {
+        {
+            val allLocal = viewModel.tracks.value
+            if (allLocal.isNotEmpty()) {
+                viewModel.playTrackFromList(
+                    track = null,
+                    list = allLocal,
+                    forceShuffle = true
+                )
+            } else {
+                viewModel.setTab(AppTab.LIBRARY)
+            }
+        }
+    }
+    val onFavoritesClick = remember(viewModel) {
+        {
+            val allLocal = viewModel.tracks.value
+            val favs = allLocal.filter { it.isFavorite }
+            if (favs.isNotEmpty()) {
+                viewModel.playTrackFromList(
+                    track = favs.first(),
+                    list = favs,
+                    forceShuffle = false
+                )
+            } else if (viewModel.recommendedForYou.value.isNotEmpty()) {
+                viewModel.playRecommendedMix()
+            } else {
+                viewModel.setTab(AppTab.LIBRARY)
+            }
+        }
+    }
+    val onFoldersClick = remember(viewModel) { { viewModel.setTab(AppTab.FOLDER_EXPLORER) } }
+    val onDjStudioClick = remember(viewModel) { { viewModel.setTab(AppTab.DJ_STUDIO) } }
+    val shuffleCardBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.44f) }
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -491,18 +568,7 @@ internal fun HomeQuickBentoGrid(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Surface(
-                onClick = {
-                    val allLocal = viewModel.tracks.value
-                    if (allLocal.isNotEmpty()) {
-                        viewModel.playTrackFromList(
-                            track = null,
-                            list = allLocal,
-                            forceShuffle = true
-                        )
-                    } else {
-                        viewModel.setTab(AppTab.LIBRARY)
-                    }
-                },
+                onClick = onShuffleAllClick,
                 shape = ObsidianShapes.Dp20,
                 color = Color.Transparent,
                 modifier = Modifier
@@ -515,7 +581,7 @@ internal fun HomeQuickBentoGrid(
                         elevated = true,
                         accentTint = appColors.primary,
                         accentBlend = 0.14f,
-                        borderColor = appColors.primary.copy(alpha = 0.42f)
+                        borderColor = shuffleCardBorder
                     )
                     .testTag("home_bento_shuffle_library")
             ) {
@@ -563,21 +629,7 @@ internal fun HomeQuickBentoGrid(
             }
 
             Surface(
-                onClick = {
-                    val allLocal = viewModel.tracks.value
-                    val favs = allLocal.filter { it.isFavorite }
-                    if (favs.isNotEmpty()) {
-                        viewModel.playTrackFromList(
-                            track = favs.first(),
-                            list = favs,
-                            forceShuffle = false
-                        )
-                    } else if (viewModel.recommendedForYou.value.isNotEmpty()) {
-                        viewModel.playRecommendedMix()
-                    } else {
-                        viewModel.setTab(AppTab.LIBRARY)
-                    }
-                },
+                onClick = onFavoritesClick,
                 shape = ObsidianShapes.Dp20,
                 color = Color.Transparent,
                 modifier = Modifier
@@ -642,7 +694,7 @@ internal fun HomeQuickBentoGrid(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Surface(
-                onClick = { viewModel.setTab(AppTab.FOLDER_EXPLORER) },
+                onClick = onFoldersClick,
                 shape = ObsidianShapes.Dp20,
                 color = Color.Transparent,
                 modifier = Modifier
@@ -699,7 +751,7 @@ internal fun HomeQuickBentoGrid(
             }
 
             Surface(
-                onClick = { viewModel.setTab(AppTab.DJ_STUDIO) },
+                onClick = onDjStudioClick,
                 shape = ObsidianShapes.Dp20,
                 color = Color.Transparent,
                 modifier = Modifier

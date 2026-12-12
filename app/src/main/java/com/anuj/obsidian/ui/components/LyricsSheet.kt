@@ -115,8 +115,31 @@ fun LyricsSheet(
         if (!override.isNullOrBlank()) override else track.lyrics
     }
 
-    val syncedLines = remember(effectiveLyrics) {
-        SyncedLyricsParser.parse(effectiveLyrics)
+    val initialSyncedLines = remember(effectiveLyrics) {
+        if (effectiveLyrics.isBlank()) {
+            emptyList()
+        } else {
+            SyncedLyricsParser.getCached(effectiveLyrics)
+                ?: if (effectiveLyrics.length <= 2048 && effectiveLyrics.all { it.code < 0x80 }) {
+                    SyncedLyricsParser.parse(effectiveLyrics)
+                } else {
+                    null
+                }
+        }
+    }
+    val syncedLines by androidx.compose.runtime.produceState(
+        initialValue = initialSyncedLines ?: emptyList(),
+        key1 = effectiveLyrics
+    ) {
+        if (initialSyncedLines != null) {
+            value = initialSyncedLines
+        } else if (effectiveLyrics.isNotBlank()) {
+            value = withContext(Dispatchers.Default) {
+                SyncedLyricsParser.parse(effectiveLyrics)
+            }
+        } else {
+            value = emptyList()
+        }
     }
 
     val parsedLines = remember(syncedLines) {

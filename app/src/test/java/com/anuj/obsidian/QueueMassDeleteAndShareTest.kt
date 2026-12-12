@@ -132,14 +132,16 @@ class QueueMassDeleteAndShareTest {
                 safIntent?.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
             )
 
-            // 4. Online-only / stream URL track -> text/plain fallback with metadata + URL
-            val onlineTrack = makeTrack(4L, "Skyline", "Synth", localPath = "https://youtu.be/abc123XYZ")
+            // 4. Online-only / stream URL track -> text/plain fallback with clean metadata only (no raw URL leak)
+            val onlineTrack = makeTrack(4L, "Skyline", "Synth", localPath = "https://youtu.be/abc123XYZ?token=secret123")
             val onlineIntent = TrackShareHelper.buildShareIntent(context, listOf(onlineTrack))
             assertEquals(Intent.ACTION_SEND, onlineIntent?.action)
             assertEquals("text/plain", onlineIntent?.type)
             val textBody = onlineIntent?.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
             assertTrue(textBody.contains("Skyline"))
-            assertTrue(textBody.contains("https://youtu.be/abc123XYZ"))
+            assertTrue(textBody.contains("Synth"))
+            assertFalse(textBody.contains("https://"))
+            assertFalse(textBody.contains("secret123"))
         } finally {
             cacheDir.deleteRecursively()
         }

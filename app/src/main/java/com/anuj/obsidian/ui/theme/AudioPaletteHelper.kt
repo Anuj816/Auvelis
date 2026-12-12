@@ -204,6 +204,7 @@ object AudioPaletteHelper {
     private fun extractColorsFromBitmap(bitmap: Bitmap): ExtractedAudioPalette {
         if (bitmap.isRecycled) return generateDefaultFallbackPalette()
         var softwareCopy: Bitmap? = null
+        var scaledCopy: Bitmap? = null
         return try {
             val readableBitmap = if (
                 android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
@@ -214,11 +215,23 @@ object AudioPaletteHelper {
             } else {
                 bitmap
             }
-            val width = readableBitmap.width
-            val height = readableBitmap.height
+            val samplingBitmap = if (readableBitmap.width > 160 || readableBitmap.height > 160) {
+                val maxEdge = max(readableBitmap.width, readableBitmap.height).coerceAtLeast(1)
+                val targetW = ((readableBitmap.width * 120f) / maxEdge).toInt().coerceIn(1, 120)
+                val targetH = ((readableBitmap.height * 120f) / maxEdge).toInt().coerceIn(1, 120)
+                val created = Bitmap.createScaledBitmap(readableBitmap, targetW, targetH, false)
+                if (created !== readableBitmap) {
+                    scaledCopy = created
+                }
+                created
+            } else {
+                readableBitmap
+            }
+            val width = samplingBitmap.width
+            val height = samplingBitmap.height
             if (width <= 0 || height <= 0) return generateDefaultFallbackPalette()
             val pixels = IntArray(width * height)
-            readableBitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+            samplingBitmap.getPixels(pixels, 0, width, 0, 0, width, height)
 
         var vibrantMaxSat = 0f
         var vibrantColorInt = 0xFF1DB954.toInt()
@@ -321,7 +334,8 @@ object AudioPaletteHelper {
             com.anuj.obsidian.ObsidianCrashLogger.logException(e, "AudioPaletteHelper.extractColorsFromBitmap - attempt")
             generateDefaultFallbackPalette()
         } finally {
-            runCatching { softwareCopy?.recycle() }
+            runCatching { scaledCopy?.takeIf { !it.isRecycled }?.recycle() }
+            runCatching { softwareCopy?.takeIf { !it.isRecycled }?.recycle() }
         }
     }
 

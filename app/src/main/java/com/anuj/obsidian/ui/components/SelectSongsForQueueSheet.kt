@@ -388,7 +388,7 @@ fun SelectSongsForQueueSheet(
                             },
                             colors = CheckboxDefaults.colors(
                                 checkedColor = appColors.primary,
-                                checkmarkColor = Color.Black,
+                                checkmarkColor = appColors.onPrimary,
                                 uncheckedColor = appColors.textMuted
                             ),
                             modifier = Modifier.size(28.dp)
@@ -403,7 +403,12 @@ fun SelectSongsForQueueSheet(
                                     shape = SelectableArtShape
                                     clip = true
                                 }
-                                .background(appColors.surfaceCard),
+                                .background(appColors.surfaceCard)
+                                .obsidianMaterialSurface(
+                                    shape = SelectableArtShape,
+                                    containerColor = appColors.surfaceCard,
+                                    borderColor = appColors.surfaceBorder.copy(alpha = 0.55f)
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             if (hasArt) {
@@ -437,6 +442,7 @@ fun SelectSongsForQueueSheet(
                             Text(
                                 text = track.title,
                                 color = if (isSelected) appColors.primary else appColors.textPrimary,
+                                fontFamily = ObsidianTheme.displayFont,
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -483,7 +489,7 @@ fun SelectSongsForQueueSheet(
                     enabled = selectedCount > 0,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = appColors.primary,
-                        contentColor = Color.Black,
+                        contentColor = appColors.onPrimary,
                         disabledContainerColor = appColors.surfaceBorder,
                         disabledContentColor = appColors.textMuted
                     ),

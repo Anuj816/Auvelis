@@ -6,6 +6,8 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.GenreInfo
 import com.anuj.obsidian.data.model.GlobalSearchFilter
 import com.anuj.obsidian.data.model.GlobalSearchResultsState
+import com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper
+import com.anuj.obsidian.ui.player.SmartShuffleAlgorithms
 import kotlinx.coroutines.ensureActive
 import java.util.Locale
 import kotlin.coroutines.coroutineContext
@@ -150,41 +152,104 @@ internal object ViewModelLibraryFlows {
 
     fun buildAlbums(list: List<DownloadedTrack>): List<AlbumInfo> {
         if (list.isEmpty()) return emptyList()
-        return list.groupBy { it.album.ifBlank { "Unknown Album" } }.mapNotNull { (title, group) ->
-            val firstTrack = group.firstOrNull() ?: return@mapNotNull null
-            AlbumInfo(
-                title = title,
-                artist = firstTrack.artist,
-                coverArtUrl = firstTrack.albumArtUrl,
-                year = firstTrack.releaseDate.ifBlank { "2024" },
-                tracks = group
+        val buckets = HashMap<String, ArrayList<DownloadedTrack>>((list.size / 4).coerceIn(16, 1024))
+        for (i in list.indices) {
+            val track = list[i]
+            val key = track.album.ifBlank { "Unknown Album" }
+            val bucket = buckets[key]
+            if (bucket != null) {
+                bucket.add(track)
+            } else {
+                val created = ArrayList<DownloadedTrack>(4)
+                created.add(track)
+                buckets[key] = created
+            }
+        }
+        val result = ArrayList<AlbumInfo>(buckets.size)
+        for ((title, group) in buckets) {
+            val firstTrack = group[0]
+            result.add(
+                AlbumInfo(
+                    title = title,
+                    artist = firstTrack.artist,
+                    coverArtUrl = firstTrack.albumArtUrl,
+                    year = firstTrack.releaseDate.ifBlank { "2024" },
+                    tracks = group
+                )
             )
-        }.sortedWith(ALBUM_TITLE_ASC)
+        }
+        result.sortWith(ALBUM_TITLE_ASC)
+        return result
     }
 
     fun buildArtists(list: List<DownloadedTrack>): List<ArtistInfo> {
         if (list.isEmpty()) return emptyList()
-        return list.groupBy { it.artist.ifBlank { "Unknown Artist" } }.map { (name, group) ->
+        val buckets = HashMap<String, ArrayList<DownloadedTrack>>((list.size / 4).coerceIn(16, 1024))
+        for (i in list.indices) {
+            val track = list[i]
+            val key = track.artist.ifBlank { "Unknown Artist" }
+            val bucket = buckets[key]
+            if (bucket != null) {
+                bucket.add(track)
+            } else {
+                val created = ArrayList<DownloadedTrack>(4)
+                created.add(track)
+                buckets[key] = created
+            }
+        }
+        val result = ArrayList<ArtistInfo>(buckets.size)
+        for ((name, group) in buckets) {
             val albumCount = if (group.size <= 1) {
                 1
             } else {
-                val uniqueAlbums = HashSet<String>(minOf(group.size, 8))
-                for (t in group) uniqueAlbums.add(t.album)
-                uniqueAlbums.size.coerceAtLeast(1)
+                val firstAlbum = group[0].album
+                var uniqueAlbums: HashSet<String>? = null
+                for (i in 1 until group.size) {
+                    val alb = group[i].album
+                    if (uniqueAlbums != null) {
+                        uniqueAlbums.add(alb)
+                    } else if (alb != firstAlbum) {
+                        val set = HashSet<String>(minOf(group.size, 8))
+                        set.add(firstAlbum)
+                        set.add(alb)
+                        uniqueAlbums = set
+                    }
+                }
+                uniqueAlbums?.size?.coerceAtLeast(1) ?: 1
             }
-            ArtistInfo(
-                name = name,
-                albumCount = albumCount,
-                tracks = group
+            result.add(
+                ArtistInfo(
+                    name = name,
+                    albumCount = albumCount,
+                    tracks = group
+                )
             )
-        }.sortedWith(ARTIST_NAME_ASC)
+        }
+        result.sortWith(ARTIST_NAME_ASC)
+        return result
     }
 
     fun buildGenres(list: List<DownloadedTrack>): List<GenreInfo> {
         if (list.isEmpty()) return emptyList()
-        return list.groupBy { it.genre.ifBlank { "Lossless" } }.map { (name, group) ->
-            GenreInfo(name = name, tracks = group)
-        }.sortedWith(GENRE_NAME_ASC)
+        val buckets = HashMap<String, ArrayList<DownloadedTrack>>(16)
+        for (i in list.indices) {
+            val track = list[i]
+            val key = track.genre.ifBlank { "Lossless" }
+            val bucket = buckets[key]
+            if (bucket != null) {
+                bucket.add(track)
+            } else {
+                val created = ArrayList<DownloadedTrack>(8)
+                created.add(track)
+                buckets[key] = created
+            }
+        }
+        val result = ArrayList<GenreInfo>(buckets.size)
+        for ((name, group) in buckets) {
+            result.add(GenreInfo(name = name, tracks = group))
+        }
+        result.sortWith(GENRE_NAME_ASC)
+        return result
     }
 
     @androidx.compose.runtime.Immutable
@@ -435,6 +500,7 @@ internal object ViewModelLibraryFlows {
         dailyMixTracks: List<DownloadedTrack>,
         recentTracks: List<DownloadedTrack>
     ): List<DownloadedTrack> {
+        val seedIsOnline = PlaybackQueueResolutionHelper.isOnlineTrack(seedTrack)
         val totalCap = libraryTracks.size + dailyMixTracks.size + recentTracks.size
         val seenKeys = HashSet<String>(totalCap.coerceAtLeast(16))
         val sameArtistOrGenre = ArrayList<DownloadedTrack>()
@@ -444,6 +510,8 @@ internal object ViewModelLibraryFlows {
         fun acceptSource(source: List<DownloadedTrack>) {
             for (candidate in source) {
                 if (candidate.id == seedTrack.id) continue
+                // Never inject online chart/stream tracks into an offline song's radio queue.
+                if (!seedIsOnline && PlaybackQueueResolutionHelper.isOnlineTrack(candidate)) continue
                 val key = "${candidate.title.trim().lowercase(Locale.ROOT)}::${candidate.artist.trim().lowercase(Locale.ROOT)}"
                 if (!seenKeys.add(key)) continue
                 val matchesSeed = candidate.artist.equals(seedTrack.artist, ignoreCase = true) ||
@@ -459,8 +527,8 @@ internal object ViewModelLibraryFlows {
         acceptSource(dailyMixTracks)
         acceptSource(recentTracks)
 
-        sameArtistOrGenre.shuffle()
-        others.shuffle()
+        SmartShuffleAlgorithms.shuffleUniformInPlace(sameArtistOrGenre)
+        SmartShuffleAlgorithms.shuffleUniformInPlace(others)
         return ArrayList<DownloadedTrack>(1 + sameArtistOrGenre.size + minOf(20, others.size)).apply {
             add(seedTrack)
             addAll(sameArtistOrGenre)

@@ -204,11 +204,18 @@ internal fun HomeSearchScopeChipsSlot(
         val downloadedTracksCount by remember(viewModel) {
             viewModel.tracks.map { it.size }.distinctUntilChanged()
         }.collectAsStateWithLifecycle(initialValue = viewModel.tracks.value.size)
-        val distinctAlbumCount = remember(searchResults) {
-            if (searchResults.isEmpty()) 0 else searchResults.distinctBy { it.album }.size
-        }
-        val distinctArtistCount = remember(searchResults) {
-            if (searchResults.isEmpty()) 0 else searchResults.distinctBy { it.artist }.size
+        val (distinctAlbumCount, distinctArtistCount) = remember(searchResults) {
+            if (searchResults.isEmpty()) {
+                0 to 0
+            } else {
+                val albums = HashSet<String>(searchResults.size)
+                val artists = HashSet<String>(searchResults.size)
+                for (item in searchResults) {
+                    albums.add(item.album)
+                    artists.add(item.artist)
+                }
+                albums.size to artists.size
+            }
         }
         Column {
             Spacer(modifier = Modifier.height(6.dp))

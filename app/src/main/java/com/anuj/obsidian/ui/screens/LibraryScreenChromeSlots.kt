@@ -39,8 +39,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -104,6 +105,14 @@ internal fun LibraryCategoryStripSlot(
         viewModel.playlists.map { it.size }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = viewModel.playlists.value.size)
 
+    val colorScheme = MaterialTheme.colorScheme
+    val selectedChipBorder = remember(appColors.primary) {
+        BorderStroke(1.dp, appColors.primary)
+    }
+    val unselectedChipBorder = remember(colorScheme.outlineVariant) {
+        BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.56f))
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -138,22 +147,24 @@ internal fun LibraryCategoryStripSlot(
             Surface(
                 onClick = { onSelectCategory(cat) },
                 shape = LibraryCategoryChipShape,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(
-                    1.dp,
-                    if (isSelected) appColors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                ),
+                color = colorScheme.surfaceContainer,
+                border = if (isSelected) selectedChipBorder else unselectedChipBorder,
                 modifier = Modifier
                     .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .pressSpring(scaleDown = 0.94f, shape = LibraryCategoryChipShape)
-                    .drawBehind {
-                        val a = activeFillAlphaState.value
-                        if (a > 0.005f) {
-                            drawRect(selectedBg.copy(alpha = a))
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.drawWithCache {
+                        val outline = LibraryCategoryChipShape.createOutline(size, layoutDirection, this)
+                        onDrawBehind {
+                            val a = activeFillAlphaState.value
+                            if (a > 0.005f) {
+                                drawOutline(outline = outline, color = selectedBg.copy(alpha = a))
+                            }
                         }
                     }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
+                ) {
                     Text(
                         text = label,
                         color = if (isSelected) appColors.onPrimary else appColors.textPrimary,

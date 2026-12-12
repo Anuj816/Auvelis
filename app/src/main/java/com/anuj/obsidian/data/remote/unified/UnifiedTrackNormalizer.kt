@@ -276,4 +276,89 @@ object UnifiedTrackNormalizer {
         }
         return artistScore >= 0.72
     }
+
+    fun isDerivativeArtistOrChannel(artistOrChannel: String): Boolean {
+        val lower = artistOrChannel.trim().lowercase(Locale.ROOT)
+        if (lower.isBlank()) return false
+        return lower.contains("karaoke") ||
+            lower.contains("tribute") ||
+            lower.contains("cover band") ||
+            lower.contains("8d audio") ||
+            lower.contains("ringtone") ||
+            lower.contains("nightcore") ||
+            lower.contains("slowed") ||
+            lower.contains("sped up") ||
+            lower.contains("speed up") ||
+            lower.contains("lullaby")
+    }
+
+    private val EXPLICIT_EDITION_TAG_IN_ALBUM_REGEX = Regex(
+        """[\(\[]\s*(?:remix|live|cover|acoustic|unplugged|slowed|sped\s*up|speed\s*up|reverb|nightcore|karaoke|instrumental)\s*[\)\]]|\b(?:karaoke|tribute|slowed\s*\+?\s*reverb|sped\s*up|cover\s+version)\b""",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * Enforces recording-level equivalence across providers before substituting an alternate
+     * stream or candidate: compares version indicators (remix, cover, live, acoustic, slowed,
+     * sped-up, etc.), authentic ISRC codes, duration, core title, and artist.
+     */
+    fun isRecordingCompatible(
+        reqTitle: String,
+        reqArtist: String,
+        reqAlbum: String = "",
+        reqDurationSec: Int = 0,
+        reqIsrc: String = "",
+        reqArtistId: String = "",
+        candTitle: String,
+        candArtist: String,
+        candAlbum: String = "",
+        candDurationSec: Int = 0,
+        candIsrc: String = "",
+        candArtistId: String = ""
+    ): Boolean {
+        val reqQualifiers = extractVersionQualifiers(reqTitle)
+        val candQualifiers = extractVersionQualifiers(candTitle)
+        if (reqQualifiers != candQualifiers) return false
+
+        // Reject derivative channels/artists or explicit edition-tagged albums when original recording is requested.
+        if (reqQualifiers.isEmpty()) {
+            if (isDerivativeArtistOrChannel(candArtist)) return false
+            if (candAlbum.isNotBlank() &&
+                !EXPLICIT_EDITION_TAG_IN_ALBUM_REGEX.containsMatchIn(reqAlbum) &&
+                EXPLICIT_EDITION_TAG_IN_ALBUM_REGEX.containsMatchIn(candAlbum)
+            ) {
+                return false
+            }
+        }
+
+        val cleanReqIsrc = reqIsrc.trim().takeIf { isAuthenticIsrc(it) }.orEmpty()
+        val cleanCandIsrc = candIsrc.trim().takeIf { isAuthenticIsrc(it) }.orEmpty()
+        if (cleanReqIsrc.isNotBlank() && cleanCandIsrc.isNotBlank()) {
+            if (!cleanReqIsrc.equals(cleanCandIsrc, ignoreCase = true)) {
+                return false
+            }
+            return true
+        }
+
+        if (reqDurationSec > 15 && candDurationSec > 15) {
+            val allowedDiff = (reqDurationSec * 0.18).toInt().coerceIn(14, 24)
+            if (abs(reqDurationSec - candDurationSec) > allowedDiff) {
+                return false
+            }
+        }
+
+        val cleanReqTitle = normalizeCoreTitle(reqTitle).ifBlank { MusicApiMatchScoring.cleanSearchTitleForMatch(reqTitle) }
+        val cleanCandTitle = normalizeCoreTitle(candTitle).ifBlank { MusicApiMatchScoring.cleanSearchTitleForMatch(candTitle) }
+        if (cleanReqTitle.isBlank() || cleanCandTitle.isBlank()) return false
+
+        val titleScore = MusicApiMatchScoring.calculateTrackTitleMatchScore(cleanReqTitle, cleanCandTitle)
+        if (titleScore < 0.72) return false
+
+        val reqArtistKnown = !MusicApiMatchScoring.isPlaceholderArtist(reqArtist)
+        if (!reqArtistKnown) {
+            return titleScore >= 0.85
+        }
+        val artistScore = MusicApiMatchScoring.matchArtistsWithSingerId(reqArtist, reqArtistId, candArtist, candArtistId)
+        return artistScore >= 0.62
+    }
 }

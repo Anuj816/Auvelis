@@ -182,6 +182,8 @@ object ObsidianPartyLinkManager {
         if (_role.value == PartyLinkRole.HOST) return
         val appCtx = context.applicationContext
         listenerJob?.cancel()
+        runCatching { activeListenerSocket?.close() }
+        activeListenerSocket = null
         _syncStatus.value = "Scanning Wi-Fi LAN for Auvelis Party Link rooms..."
         listenerJob = scope.launch {
             runCatchingCancellable {
@@ -562,15 +564,36 @@ object ObsidianPartyLinkManager {
                 // Stream current track audio with byte-range support
                 val path = cur?.localFilePath.orEmpty()
                 if (path.startsWith("content://")) {
-                    val stream = context.contentResolver.openInputStream(Uri.parse(path))
+                    val uri = Uri.parse(path)
+                    val totalLen = runCatching {
+                        context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+                    }.getOrNull()?.takeIf { it > 0L } ?: -1L
+                    val stream = context.contentResolver.openInputStream(uri)
                     if (stream == null) {
                         out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
                         out.flush()
                         return
                     }
                     stream.use { ins ->
-                        if (rangeStart > 0L) skipFully(ins, rangeStart)
-                        val hdr = "HTTP/1.1 200 OK\r\nContent-Type: audio/flac\r\nConnection: close\r\n\r\n"
+                        val hdr = if (totalLen > 0L) {
+                            val safeStart = rangeStart.coerceIn(0L, totalLen - 1L)
+                            if (safeStart > 0L) skipFully(ins, safeStart)
+                            val rem = (totalLen - safeStart).coerceAtLeast(0L)
+                            val isPartial = rangeStart > 0L
+                            val status = if (isPartial) "206 Partial Content" else "200 OK"
+                            buildString {
+                                append("HTTP/1.1 $status\r\n")
+                                append("Content-Type: audio/flac\r\n")
+                                append("Accept-Ranges: bytes\r\n")
+                                if (isPartial) {
+                                    append("Content-Range: bytes $safeStart-${totalLen - 1L}/$totalLen\r\n")
+                                }
+                                append("Content-Length: $rem\r\nConnection: close\r\n\r\n")
+                            }
+                        } else {
+                            // Length unknown: serve unskipped full stream with 200 OK so byte offsets never mismatch
+                            "HTTP/1.1 200 OK\r\nContent-Type: audio/flac\r\nAccept-Ranges: none\r\nConnection: close\r\n\r\n"
+                        }
                         out.write(hdr.toByteArray())
                         val buf = ByteArray(16384)
                         while (true) {

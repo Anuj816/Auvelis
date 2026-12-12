@@ -222,11 +222,8 @@ internal fun FullPlayerOverlaysHost(
     }
 
     if (showSonicDossierSheet) {
-        val queueTrackIds = remember(queueEntries) { queueEntries.map { it.track.id } }
-        val upcomingTrackIds = remember(upcomingEntries) { upcomingEntries.map { it.track.id } }
-        val candidatePool = remember(track.id, queueTrackIds, upcomingTrackIds) {
-            (listOf(track) + queueEntries.map { it.track } + upcomingEntries.map { it.track })
-                .distinctBy { it.id }
+        val candidatePool = remember(track.id, queueEntries, upcomingEntries) {
+            collectDistinctCandidateTracks(track, queueEntries, upcomingEntries)
         }
         SonicDossierAndRadioSheet(
             seedTrack = track,
@@ -266,11 +263,8 @@ internal fun FullPlayerOverlaysHost(
     }
 
     if (showMasteringStudioSheet) {
-        val queueTrackIds = remember(queueEntries) { queueEntries.map { it.track.id } }
-        val upcomingTrackIds = remember(upcomingEntries) { upcomingEntries.map { it.track.id } }
-        val candidatePool = remember(track.id, queueTrackIds, upcomingTrackIds) {
-            (listOf(track) + queueEntries.map { it.track } + upcomingEntries.map { it.track })
-                .distinctBy { it.id }
+        val candidatePool = remember(track.id, queueEntries, upcomingEntries) {
+            collectDistinctCandidateTracks(track, queueEntries, upcomingEntries)
         }
         MasteringAndFocusStudioSheet(
             currentTrack = track,
@@ -393,3 +387,28 @@ internal fun FullPlayerOverlaysHost(
         }
     }
 }
+
+private fun collectDistinctCandidateTracks(
+    currentTrack: DownloadedTrack,
+    queueEntries: List<QueueEntry>,
+    upcomingEntries: List<QueueEntry>
+): List<DownloadedTrack> {
+    val capacity = 1 + queueEntries.size + upcomingEntries.size
+    val result = ArrayList<DownloadedTrack>(capacity)
+    val seenIds = HashSet<Long>(capacity * 2)
+    if (seenIds.add(currentTrack.id)) {
+        result.add(currentTrack)
+    }
+    for (entry in queueEntries) {
+        if (seenIds.add(entry.track.id)) {
+            result.add(entry.track)
+        }
+    }
+    for (entry in upcomingEntries) {
+        if (seenIds.add(entry.track.id)) {
+            result.add(entry.track)
+        }
+    }
+    return result
+}
+

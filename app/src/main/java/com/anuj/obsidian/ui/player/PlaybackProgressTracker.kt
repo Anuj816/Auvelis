@@ -202,7 +202,8 @@ internal class PlaybackProgressTracker(
                                 currentRepeatModeProvider() != Player.REPEAT_MODE_ONE &&
                                 durMs > 12_000L
 
-                            if (canAutoMix) {
+                            val maxPossibleMixMs = ((dualDeckEngine.autoMixDurationSec * 1000f).toLong() + 15_000L).coerceAtLeast(25_000L)
+                            if (canAutoMix && (remMs <= maxPossibleMixMs || dualDeckEngine.isAutoMixInProgress)) {
                                 val outBpm = dualDeckEngine.currentTrackAnalysis?.estimatedBpm ?: 0f
                                 val inBpm = dualDeckEngine.cuedDeckState?.analysis?.estimatedBpm ?: 0f
                                 val alignedWindowMs = ObsidianDualDeckEngine

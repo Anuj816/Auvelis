@@ -31,66 +31,154 @@ internal object PlaybackQueueResolutionHelper {
         else -> "meta:${track.title.lowercase()}|${track.artist.lowercase()}|${track.album.lowercase()}|${track.durationSeconds}"
     }
 
+    fun isOnlineTrack(track: DownloadedTrack?): Boolean {
+        if (track == null) return false
+        val path = track.localFilePath.trim()
+        if (path.startsWith("http://", ignoreCase = true) || path.startsWith("https://", ignoreCase = true)) {
+            return true
+        }
+        if (path.startsWith("/") ||
+            path.startsWith("content://", ignoreCase = true) ||
+            path.startsWith("file://", ignoreCase = true) ||
+            path.startsWith("android.resource://", ignoreCase = true) ||
+            path.startsWith("asset://", ignoreCase = true)
+        ) {
+            return false
+        }
+        return track.id <= 0L
+    }
+
     internal fun buildAutoplayCandidates(
         library: List<DownloadedTrack>,
         currentTrack: DownloadedTrack?,
         isShuffled: Boolean,
         shuffleSeed: Long,
         recentTrackIds: Set<Long>,
-        recommendedTrack: DownloadedTrack?
+        recommendedTrack: DownloadedTrack?,
+        onlineChartTracks: List<DownloadedTrack> = emptyList(),
+        allowOnlineCharts: Boolean = isOnlineTrack(currentTrack) && onlineChartTracks.isNotEmpty()
     ): List<DownloadedTrack> {
-        val result = ArrayList<DownloadedTrack>(library.size + 1)
-        val seenKeys = HashSet<String>(library.size * 2 + 4)
+        val result = ArrayList<DownloadedTrack>(
+            (if (allowOnlineCharts) onlineChartTracks.size else library.size) + 1
+        )
+        val seenKeys = HashSet<String>((library.size + onlineChartTracks.size) * 2 + 4)
         currentTrack?.let { seenKeys.add(trackIdentityKey(it)) }
-        if (recommendedTrack != null && seenKeys.add(trackIdentityKey(recommendedTrack))) {
-            result.add(recommendedTrack)
+
+        if (allowOnlineCharts) {
+            if (isShuffled) {
+                val freshCharts = ArrayList<DownloadedTrack>(onlineChartTracks.size + 1)
+                val recentCharts = ArrayList<DownloadedTrack>()
+                for (candidate in onlineChartTracks) {
+                    if (seenKeys.add(trackIdentityKey(candidate))) {
+                        if (candidate.id !in recentTrackIds) {
+                            freshCharts.add(candidate)
+                        } else {
+                            recentCharts.add(candidate)
+                        }
+                    }
+                }
+                if (recommendedTrack != null &&
+                    isOnlineTrack(recommendedTrack) &&
+                    seenKeys.add(trackIdentityKey(recommendedTrack))
+                ) {
+                    if (recommendedTrack.id !in recentTrackIds) {
+                        freshCharts.add(recommendedTrack)
+                    } else {
+                        recentCharts.add(recommendedTrack)
+                    }
+                }
+                SmartShuffleAlgorithms.shuffleUniformInPlace(freshCharts, Random(shuffleSeed))
+                SmartShuffleAlgorithms.shuffleUniformInPlace(recentCharts, Random(shuffleSeed xor -7046029254386353131L))
+                result.addAll(freshCharts)
+                result.addAll(recentCharts)
+                if (result.isNotEmpty()) return result
+            } else {
+                if (recommendedTrack != null &&
+                    isOnlineTrack(recommendedTrack) &&
+                    seenKeys.add(trackIdentityKey(recommendedTrack))
+                ) {
+                    result.add(recommendedTrack)
+                }
+                val recentCharts = ArrayList<DownloadedTrack>()
+                for (candidate in onlineChartTracks) {
+                    if (seenKeys.add(trackIdentityKey(candidate))) {
+                        if (candidate.id !in recentTrackIds) {
+                            result.add(candidate)
+                        } else {
+                            recentCharts.add(candidate)
+                        }
+                    }
+                }
+                result.addAll(recentCharts)
+                if (result.isNotEmpty()) return result
+            }
+        }
+
+        // Offline songs MUST NEVER pull from online charts or online recommendations.
+        val safeRecommended = if (allowOnlineCharts) {
+            recommendedTrack
+        } else {
+            recommendedTrack?.takeUnless { isOnlineTrack(it) }
+        }
+
+        if (isShuffled) {
+            // 100% uniform random shuffle across all eligible offline library tracks:
+            // never bias by artist, genre, popularity, language, or online recommendation charts.
+            val fresh = ArrayList<DownloadedTrack>(library.size)
+            val recent = ArrayList<DownloadedTrack>()
+            for (candidate in library) {
+                if (!allowOnlineCharts && isOnlineTrack(candidate)) continue
+                if (seenKeys.add(trackIdentityKey(candidate))) {
+                    if (candidate.id !in recentTrackIds) {
+                        fresh.add(candidate)
+                    } else {
+                        recent.add(candidate)
+                    }
+                }
+            }
+            SmartShuffleAlgorithms.shuffleUniformInPlace(fresh, Random(shuffleSeed))
+            SmartShuffleAlgorithms.shuffleUniformInPlace(recent, Random(shuffleSeed xor -7046029254386353131L))
+            result.addAll(fresh)
+            result.addAll(recent)
+            // Only fall back to safeRecommended if the library had no other eligible songs.
+            if (result.isEmpty() && safeRecommended != null && seenKeys.add(trackIdentityKey(safeRecommended))) {
+                result.add(safeRecommended)
+            }
+            return result
+        }
+
+        if (safeRecommended != null && seenKeys.add(trackIdentityKey(safeRecommended))) {
+            result.add(safeRecommended)
         }
         if (library.isEmpty()) return result
 
         val curArtist = currentTrack?.artist?.trim().orEmpty()
         val curGenre = currentTrack?.genre?.trim().orEmpty()
-        val orderedLib = if (isShuffled) {
-            val similar = ArrayList<DownloadedTrack>()
-            val rest = ArrayList<DownloadedTrack>()
-            for (candidate in library) {
-                val matches = (curArtist.isNotBlank() && candidate.artist.equals(curArtist, ignoreCase = true)) ||
-                    (curGenre.isNotBlank() && candidate.genre.equals(curGenre, ignoreCase = true))
-                if (matches) similar.add(candidate) else rest.add(candidate)
+        val freshSameArtist = ArrayList<DownloadedTrack>()
+        val recentSameArtist = ArrayList<DownloadedTrack>()
+        val freshSameGenre = ArrayList<DownloadedTrack>()
+        val recentSameGenre = ArrayList<DownloadedTrack>()
+        val freshOther = ArrayList<DownloadedTrack>()
+        val recentOther = ArrayList<DownloadedTrack>()
+        for (t in library) {
+            if (!allowOnlineCharts && isOnlineTrack(t)) continue
+            val isFresh = t.id !in recentTrackIds
+            when {
+                curArtist.isNotBlank() && t.artist.equals(curArtist, ignoreCase = true) ->
+                    if (isFresh) freshSameArtist.add(t) else recentSameArtist.add(t)
+                curGenre.isNotBlank() && t.genre.equals(curGenre, ignoreCase = true) ->
+                    if (isFresh) freshSameGenre.add(t) else recentSameGenre.add(t)
+                else ->
+                    if (isFresh) freshOther.add(t) else recentOther.add(t)
             }
-            similar.shuffle(Random(shuffleSeed))
-            rest.shuffle(Random(shuffleSeed xor 0x9E3779B9L))
-            val fresh = ArrayList<DownloadedTrack>(library.size)
-            val recent = ArrayList<DownloadedTrack>()
-            for (t in similar) if (t.id !in recentTrackIds) fresh.add(t) else recent.add(t)
-            for (t in rest) if (t.id !in recentTrackIds) fresh.add(t) else recent.add(t)
-            fresh.addAll(recent)
-            fresh
-        } else {
-            val freshSameArtist = ArrayList<DownloadedTrack>()
-            val recentSameArtist = ArrayList<DownloadedTrack>()
-            val freshSameGenre = ArrayList<DownloadedTrack>()
-            val recentSameGenre = ArrayList<DownloadedTrack>()
-            val freshOther = ArrayList<DownloadedTrack>()
-            val recentOther = ArrayList<DownloadedTrack>()
-            for (t in library) {
-                val isFresh = t.id !in recentTrackIds
-                when {
-                    curArtist.isNotBlank() && t.artist.equals(curArtist, ignoreCase = true) ->
-                        if (isFresh) freshSameArtist.add(t) else recentSameArtist.add(t)
-                    curGenre.isNotBlank() && t.genre.equals(curGenre, ignoreCase = true) ->
-                        if (isFresh) freshSameGenre.add(t) else recentSameGenre.add(t)
-                    else ->
-                        if (isFresh) freshOther.add(t) else recentOther.add(t)
-                }
-            }
-            ArrayList<DownloadedTrack>(library.size).apply {
-                addAll(freshSameArtist)
-                addAll(freshSameGenre)
-                addAll(freshOther)
-                addAll(recentSameArtist)
-                addAll(recentSameGenre)
-                addAll(recentOther)
-            }
+        }
+        val orderedLib = ArrayList<DownloadedTrack>(library.size).apply {
+            addAll(freshSameArtist)
+            addAll(freshSameGenre)
+            addAll(freshOther)
+            addAll(recentSameArtist)
+            addAll(recentSameGenre)
+            addAll(recentOther)
         }
         for (track in orderedLib) {
             if (seenKeys.add(trackIdentityKey(track))) {
@@ -109,7 +197,9 @@ internal object PlaybackQueueResolutionHelper {
         currentRepeatModeProvider: () -> Int,
         autoplayModeProvider: () -> AutoplayMode,
         recentAutoplayTrackIdsProvider: () -> Set<Long>,
-        nextRecommendedTrackProvider: () -> ((DownloadedTrack?) -> DownloadedTrack?)?
+        nextRecommendedTrackProvider: () -> ((DownloadedTrack?) -> DownloadedTrack?)?,
+        isOfflineModeProvider: () -> Boolean = { false },
+        onlineChartTracksProvider: () -> List<DownloadedTrack> = { emptyList() }
     ): List<QueueEntry> {
         if (maxCount <= 0) return emptyList()
         var needsAutoplayFill = false
@@ -181,15 +271,13 @@ internal object PlaybackQueueResolutionHelper {
                     needsAutoplayFill = true
                     currentTrackSnapshot = currentPlayingTrackProvider()
                     recProvider = nextRecommendedTrackProvider()
-                    shuffleSeed = (currentTrackSnapshot?.id ?: 1L) xor
-                        shuffleManager.getShuffleTraversal().traversalOrder.hashCode().toLong()
+                    shuffleSeed = shuffleManager.getAutoplayShuffleSeed()
                     recentIdsSnapshot = recentAutoplayTrackIdsProvider()
                 }
             }
         }
 
         if (needsAutoplayFill && result.size < maxCount) {
-            val recommended = runCatching { recProvider?.invoke(currentTrackSnapshot) }.getOrNull()
             val lib = synchronized(playerLock) {
                 val allLib = allLibraryTracksProvider()
                 if (allLib.size > shuffleManager.getLibraryContext().size) {
@@ -198,13 +286,33 @@ internal object PlaybackQueueResolutionHelper {
                     shuffleManager.getLibraryContext().ifEmpty { allLib }
                 }
             }
+            val currentKey = currentTrackSnapshot?.let { trackIdentityKey(it) }
+            val allowOnlineCharts = isOnlineTrack(currentTrackSnapshot) && !isOfflineModeProvider()
+            val chartCandidates = if (allowOnlineCharts) {
+                runCatching { onlineChartTracksProvider() }.getOrDefault(emptyList())
+            } else {
+                emptyList()
+            }
+            val hasOtherPoolTracks = if (allowOnlineCharts && chartCandidates.isNotEmpty()) {
+                chartCandidates.any { trackIdentityKey(it) != currentKey }
+            } else {
+                lib.any { (!isOnlineTrack(it) || allowOnlineCharts) && trackIdentityKey(it) != currentKey }
+            }
+            val recommended = if (isShuffledSnapshot && hasOtherPoolTracks) {
+                null
+            } else {
+                runCatching { recProvider?.invoke(currentTrackSnapshot) }.getOrNull()
+                    ?.takeIf { allowOnlineCharts || !isOnlineTrack(it) }
+            }
             val orderedCandidates = buildAutoplayCandidates(
                 library = lib,
                 currentTrack = currentTrackSnapshot,
                 isShuffled = isShuffledSnapshot,
                 shuffleSeed = shuffleSeed,
                 recentTrackIds = recentIdsSnapshot,
-                recommendedTrack = recommended
+                recommendedTrack = recommended,
+                onlineChartTracks = chartCandidates,
+                allowOnlineCharts = allowOnlineCharts
             )
             for (track in orderedCandidates) {
                 if (shuffleManager.isTrackExcludedFromAutoplay(track)) continue
@@ -228,7 +336,9 @@ internal object PlaybackQueueResolutionHelper {
         autoplayModeProvider: () -> AutoplayMode,
         nextRecommendedTrackProvider: () -> ((DownloadedTrack?) -> DownloadedTrack?)?,
         registerDirectStreamUrl: (DownloadedTrack, String) -> Unit,
-        recentAutoplayTrackIdsProvider: () -> Set<Long> = { emptySet() }
+        recentAutoplayTrackIdsProvider: () -> Set<Long> = { emptySet() },
+        isOfflineModeProvider: () -> Boolean = { false },
+        onlineChartTracksProvider: () -> List<DownloadedTrack> = { emptyList() }
     ): List<QueueEntry> {
         if (maxCount <= 0) return emptyList()
         var needsAutoplayRecommendation = false
@@ -285,14 +395,12 @@ internal object PlaybackQueueResolutionHelper {
                 currentTrackSnapshot = currentPlayingTrackProvider()
                 recProvider = nextRecommendedTrackProvider()
                 isShuffledSnapshot = shuffleManager.isShuffleEnabled()
-                shuffleSeed = (currentTrackSnapshot?.id ?: 1L) xor
-                    shuffleManager.getShuffleTraversal().traversalOrder.hashCode().toLong()
+                shuffleSeed = shuffleManager.getAutoplayShuffleSeed()
                 recentIdsSnapshot = recentAutoplayTrackIdsProvider()
             }
         }
 
         if (needsAutoplayRecommendation) {
-            val recommended = runCatching { recProvider?.invoke(currentTrackSnapshot) }.getOrNull()
             val seenTrackIds = HashSet<Long>(result.size * 2 + 16).apply {
                 currentTrackSnapshot?.id?.let { add(it) }
                 for (entry in result) add(entry.track.id)
@@ -305,13 +413,33 @@ internal object PlaybackQueueResolutionHelper {
                     shuffleManager.getLibraryContext().ifEmpty { allLib }
                 }
             }
+            val currentKey = currentTrackSnapshot?.let { trackIdentityKey(it) }
+            val allowOnlineCharts = isOnlineTrack(currentTrackSnapshot) && !isOfflineModeProvider()
+            val chartCandidates = if (allowOnlineCharts) {
+                runCatching { onlineChartTracksProvider() }.getOrDefault(emptyList())
+            } else {
+                emptyList()
+            }
+            val hasOtherPoolTracks = if (allowOnlineCharts && chartCandidates.isNotEmpty()) {
+                chartCandidates.any { trackIdentityKey(it) != currentKey }
+            } else {
+                lib.any { (!isOnlineTrack(it) || allowOnlineCharts) && trackIdentityKey(it) != currentKey }
+            }
+            val recommended = if (isShuffledSnapshot && hasOtherPoolTracks) {
+                null
+            } else {
+                runCatching { recProvider?.invoke(currentTrackSnapshot) }.getOrNull()
+                    ?.takeIf { allowOnlineCharts || !isOnlineTrack(it) }
+            }
             val orderedCandidates = buildAutoplayCandidates(
                 library = lib,
                 currentTrack = currentTrackSnapshot,
                 isShuffled = isShuffledSnapshot,
                 shuffleSeed = shuffleSeed,
                 recentTrackIds = recentIdsSnapshot,
-                recommendedTrack = recommended
+                recommendedTrack = recommended,
+                onlineChartTracks = chartCandidates,
+                allowOnlineCharts = allowOnlineCharts
             )
             for (track in orderedCandidates) {
                 if (seenTrackIds.add(track.id)) {
@@ -338,13 +466,15 @@ internal object PlaybackQueueResolutionHelper {
         val path = track.localFilePath.trim()
 
         // 1. Fully-downloaded local file on disk or direct URI
+        val shouldCheckAlac = track.format.equals("ALAC", true) ||
+            !AlacAudioDecoder.isDefinitelyNonAlacFormat(track.format)
         if (path.isNotBlank() && !path.endsWith(".downloading")) {
             if (path.startsWith("content://") ||
                 path.startsWith("file://") ||
                 path.startsWith("android.resource://") ||
                 path.startsWith("asset://")
             ) {
-                if (AlacAudioDecoder.isAlacFile(context, path) || track.format.equals("ALAC", true)) {
+                if (shouldCheckAlac && (track.format.equals("ALAC", true) || AlacAudioDecoder.isAlacFile(context, path))) {
                     val decoded = AlacAudioDecoder.decodeAlacToWav(context, path)
                     if (decoded != null && decoded.exists()) return Uri.fromFile(decoded)
                 }
@@ -352,7 +482,7 @@ internal object PlaybackQueueResolutionHelper {
             } else if (path.startsWith("/")) {
                 val f = File(path)
                 if (f.exists() && f.length() > 0L) {
-                    if (AlacAudioDecoder.isAlacFile(context, path) || track.format.equals("ALAC", true)) {
+                    if (shouldCheckAlac && (track.format.equals("ALAC", true) || AlacAudioDecoder.isAlacFile(context, path))) {
                         val decoded = AlacAudioDecoder.decodeAlacToWav(context, path)
                         if (decoded != null && decoded.exists()) return Uri.fromFile(decoded)
                     }
@@ -371,7 +501,13 @@ internal object PlaybackQueueResolutionHelper {
                     cursor?.use {
                         if (it.moveToFirst()) {
                             val mediaId = it.getLong(0)
-                            return ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId)
+                            val mediaUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId)
+                            val mediaUriStr = mediaUri.toString()
+                            if (shouldCheckAlac && (track.format.equals("ALAC", true) || AlacAudioDecoder.isAlacFile(context, mediaUriStr))) {
+                                val decoded = AlacAudioDecoder.decodeAlacToWav(context, mediaUriStr)
+                                if (decoded != null && decoded.exists()) return Uri.fromFile(decoded)
+                            }
+                            return mediaUri
                         }
                     }
                 } catch (ce: CancellationException) {
@@ -388,7 +524,7 @@ internal object PlaybackQueueResolutionHelper {
             try {
                 context.contentResolver.openFileDescriptor(mediaStoreUri, "r")?.use {
                     val uriStr = mediaStoreUri.toString()
-                    if (AlacAudioDecoder.isAlacFile(context, uriStr) || track.format.equals("ALAC", true)) {
+                    if (shouldCheckAlac && (track.format.equals("ALAC", true) || AlacAudioDecoder.isAlacFile(context, uriStr))) {
                         val decoded = AlacAudioDecoder.decodeAlacToWav(context, uriStr)
                         if (decoded != null && decoded.exists()) return Uri.fromFile(decoded)
                     }
@@ -418,11 +554,11 @@ internal object PlaybackQueueResolutionHelper {
                 .map { it.trim() }
                 .firstOrNull {
                     (it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)) &&
-                        MusicApiService.isSafeFullLengthUrl(it)
+                        com.anuj.obsidian.data.remote.unified.UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(it)
                 }
         }
 
-        // 2. Direct HTTP Stream URL from track.localFilePath
+        // 2. Direct HTTP Stream URL from track.localFilePath (skip expired signed URLs)
         extractPrimarySafeUrl(path)?.let { primary ->
             return Uri.parse(primary)
         }
@@ -434,9 +570,12 @@ internal object PlaybackQueueResolutionHelper {
             val cachedHttp = extractPrimarySafeUrl(cached)
             if (cachedHttp != null) {
                 return Uri.parse(cachedHttp)
-            } else if (!cached.startsWith("http://", ignoreCase = true) &&
-                !cached.startsWith("https://", ignoreCase = true)
+            } else if (cached.startsWith("http://", ignoreCase = true) ||
+                cached.startsWith("https://", ignoreCase = true)
             ) {
+                resolvedStreamUrls.remove(cacheKey)
+                if (track.id != 0L) resolvedStreamUrls.remove("id_${track.id}")
+            } else {
                 val cachedFile = File(cached)
                 if (cachedFile.exists() &&
                     !cachedFile.name.endsWith(".downloading") &&
@@ -462,22 +601,56 @@ internal object PlaybackQueueResolutionHelper {
             }
         }
 
-        // 5. Fetch Stream URL Online if not offline
+        // 5. Fetch Stream URL Online via catalog or UnifiedExtractionCoordinator fallback
         if (!isOfflineMode) {
             try {
-                val fetched = withTimeoutOrNull(8500L) {
-                    MusicApiService.resolveFullLengthStreamUrl(
+                val resolvedUrl = withTimeoutOrNull(8500L) {
+                    val fetched = MusicApiService.resolveFullLengthStreamUrl(
                         title = track.title,
                         artist = track.artist,
                         album = track.album,
-                        durationSeconds = track.durationSeconds.coerceAtLeast(180),
+                        durationSeconds = track.durationSeconds.takeIf { it > 0 } ?: 180,
+                        isrc = track.isrc,
                         providerSource = track.providerSource
                     )
+                    extractPrimarySafeUrl(fetched)
                 }
-                val primaryFetched = extractPrimarySafeUrl(fetched)
-                if (primaryFetched != null) {
-                    resolvedStreamUrls[cacheKey] = primaryFetched
-                    return Uri.parse(primaryFetched)
+                if (resolvedUrl != null) {
+                    resolvedStreamUrls[cacheKey] = resolvedUrl
+                    if (track.id != 0L) resolvedStreamUrls["id_${track.id}"] = resolvedUrl
+                    return Uri.parse(resolvedUrl)
+                }
+
+                if (com.anuj.obsidian.ObsidianApplication.isInitialized) {
+                    val item = com.anuj.obsidian.data.model.SearchResultItem(
+                        id = if (track.providerSource.contains("YouTube", true)) {
+                            val vid = com.anuj.obsidian.data.remote.unified.UnifiedTrackNormalizer.extractYouTubeVideoId(path)
+                            if (vid.isNotBlank()) "yt_$vid" else "trk_${track.id}"
+                        } else {
+                            "trk_${track.id}"
+                        },
+                        title = track.title,
+                        artist = track.artist,
+                        album = track.album,
+                        durationSeconds = track.durationSeconds.coerceAtLeast(0),
+                        coverUrl = track.albumArtUrl,
+                        provider = track.providerSource.ifBlank { "Auto" },
+                        isrc = track.isrc,
+                        releaseYear = track.releaseDate,
+                        streamUrl = ""
+                    )
+                    val unifiedOutcome = com.anuj.obsidian.data.remote.unified.UnifiedExtractionCoordinator.resolveForPlayback(
+                        context = context,
+                        item = item
+                    )
+                    if (unifiedOutcome is com.anuj.obsidian.data.remote.unified.UnifiedExtractionCoordinator.PlaybackResolution.Success &&
+                        unifiedOutcome.playableUriOrUrl.isNotBlank()
+                    ) {
+                        val uriStr = unifiedOutcome.playableUriOrUrl
+                        resolvedStreamUrls[cacheKey] = uriStr
+                        if (track.id != 0L) resolvedStreamUrls["id_${track.id}"] = uriStr
+                        return Uri.parse(uriStr)
+                    }
                 }
             } catch (ce: CancellationException) {
                 throw ce

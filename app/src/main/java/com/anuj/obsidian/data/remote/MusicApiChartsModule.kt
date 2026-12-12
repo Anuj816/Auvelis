@@ -189,7 +189,14 @@ internal object MusicApiChartsModule {
         } ?: return emptyList()
 
         return com.anuj.obsidian.util.runCatchingCancellable {
-            val response = kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+            val timeoutMs = if (engine is com.anuj.obsidian.data.remote.ytdlp.ChaquopyYtDlpEngine &&
+                !engine.isInitializedInMemory()
+            ) {
+                12_000L
+            } else {
+                8_000L
+            }
+            val response = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
                 engine.fetchPlaylistTracks(playlistUrl, limit = limit)
             }
             if (response == null || !response.ok || response.tracks.isEmpty()) {
@@ -525,9 +532,9 @@ internal object MusicApiChartsModule {
                             limit = 18,
                             forceRefresh = forceRefresh
                         )
-                        // Eagerly resolve only top 4 RSS items with bounded concurrency (max 2);
+                        // Eagerly resolve only top 2 RSS items with bounded concurrency (max 2);
                         // remaining tracks resolve instantly on tap via SearchPlaybackCoordinator.
-                        val eagerCount = 4
+                        val eagerCount = 2
                         val resolvedTop = rssItems.take(eagerCount).map { rssItem ->
                             async {
                                 rssEnrichSemaphore.withPermit {
@@ -628,7 +635,7 @@ internal object MusicApiChartsModule {
                             forceRefresh = forceRefresh
                         )
                         val rssItems = (inRss.take(3) + usRss.take(3))
-                        val eagerCount = 3
+                        val eagerCount = 2
                         val resolvedTop = rssItems.take(eagerCount).map { rssItem ->
                             async {
                                 rssEnrichSemaphore.withPermit {
@@ -809,7 +816,7 @@ internal object MusicApiChartsModule {
                                 limit = 20,
                                 forceRefresh = forceRefresh
                             )
-                            enrichTopChartItems(usChart, eagerCount = 4)
+                            enrichTopChartItems(usChart, eagerCount = 2)
                         }.getOrDefault(emptyList())
 
                         "viral_hits" -> com.anuj.obsidian.util.runCatchingCancellable {
@@ -818,7 +825,7 @@ internal object MusicApiChartsModule {
                                 limit = 16,
                                 forceRefresh = forceRefresh
                             )
-                            enrichTopChartItems(ukChart, eagerCount = 4)
+                            enrichTopChartItems(ukChart, eagerCount = 2)
                         }.getOrDefault(emptyList())
 
                         else -> emptyList()

@@ -701,6 +701,7 @@ class CrashStabilityRegressionTest {
     fun `ObsidianCrashLogger concurrent warning and exception logging preserves entries without crashing`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         ObsidianCrashLogger.init(context)
+        ObsidianCrashLogger.clearLogs()
         val before = ObsidianCrashLogger.getLogs().size
         val workers = 4
         val startGate = CountDownLatch(1)

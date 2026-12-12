@@ -383,14 +383,40 @@ class AudioStabilityAndNotificationLatencyTest {
     // 4. Notification & MediaButton Immediate Dispatch (Zero 350ms Delay)
     // -------------------------------------------------------------------------
 
+    private fun createSilentWavFixture(name: String, durationSeconds: Int = 4): java.io.File {
+        val sampleRate = 8000
+        val sampleCount = sampleRate * durationSeconds
+        val dataSize = sampleCount * 2
+        val wavBuf = ByteBuffer.allocate(44 + dataSize).order(ByteOrder.LITTLE_ENDIAN)
+        wavBuf.put("RIFF".toByteArray(Charsets.US_ASCII))
+        wavBuf.putInt(36 + dataSize)
+        wavBuf.put("WAVE".toByteArray(Charsets.US_ASCII))
+        wavBuf.put("fmt ".toByteArray(Charsets.US_ASCII))
+        wavBuf.putInt(16)
+        wavBuf.putShort(1.toShort())
+        wavBuf.putShort(1.toShort())
+        wavBuf.putInt(sampleRate)
+        wavBuf.putInt(sampleRate * 2)
+        wavBuf.putShort(2.toShort())
+        wavBuf.putShort(16.toShort())
+        wavBuf.put("data".toByteArray(Charsets.US_ASCII))
+        wavBuf.putInt(dataSize)
+        val out = java.io.File(context.cacheDir, name)
+        out.writeBytes(wavBuf.array())
+        return out
+    }
+
     @Test
     fun `dedicated media transport keys dispatch immediately without 350ms delay while HEADSETHOOK retains multi-tap`() {
         val controller = Robolectric.buildService(ObsidianPlaybackService::class.java).create()
         val service = controller.get()
         val pm = ObsidianApplication.playerManager
-        val t1 = DownloadedTrack(id = 7101L, title = "Track One", artist = "Obsidian", album = "Test", durationSeconds = 180, localFilePath = "")
-        val t2 = DownloadedTrack(id = 7102L, title = "Track Two", artist = "Obsidian", album = "Test", durationSeconds = 180, localFilePath = "")
-        val t3 = DownloadedTrack(id = 7103L, title = "Track Three", artist = "Obsidian", album = "Test", durationSeconds = 180, localFilePath = "")
+        val wav1 = createSilentWavFixture("test_key_1.wav")
+        val wav2 = createSilentWavFixture("test_key_2.wav")
+        val wav3 = createSilentWavFixture("test_key_3.wav")
+        val t1 = DownloadedTrack(id = 7101L, title = "Track One", artist = "Obsidian", album = "Test", durationSeconds = 180, localFilePath = wav1.absolutePath)
+        val t2 = DownloadedTrack(id = 7102L, title = "Track Two", artist = "Obsidian", album = "Test", durationSeconds = 180, localFilePath = wav2.absolutePath)
+        val t3 = DownloadedTrack(id = 7103L, title = "Track Three", artist = "Obsidian", album = "Test", durationSeconds = 180, localFilePath = wav3.absolutePath)
 
         try {
             pm.playPlaylist(listOf(t1, t2, t3), startIndex = 0, isShuffle = false)
@@ -440,6 +466,9 @@ class AudioStabilityAndNotificationLatencyTest {
             pm.pause()
             controller.destroy()
             ShadowLooper.idleMainLooper()
+            wav1.delete()
+            wav2.delete()
+            wav3.delete()
         }
     }
 
@@ -452,10 +481,13 @@ class AudioStabilityAndNotificationLatencyTest {
         val controller = Robolectric.buildService(ObsidianPlaybackService::class.java).create()
         val service = controller.get()
         val pm = ObsidianApplication.playerManager
+        val wav1 = createSilentWavFixture("test_notif_1.wav")
+        val wav2 = createSilentWavFixture("test_notif_2.wav")
+        val wav3 = createSilentWavFixture("test_notif_3.wav")
         val tracks = listOf(
-            DownloadedTrack(id = 8101L, title = "Alpha", artist = "Band", album = "LP", durationSeconds = 180, localFilePath = ""),
-            DownloadedTrack(id = 8102L, title = "Beta", artist = "Band", album = "LP", durationSeconds = 180, localFilePath = ""),
-            DownloadedTrack(id = 8103L, title = "Gamma", artist = "Band", album = "LP", durationSeconds = 180, localFilePath = "")
+            DownloadedTrack(id = 8101L, title = "Alpha", artist = "Band", album = "LP", durationSeconds = 180, localFilePath = wav1.absolutePath),
+            DownloadedTrack(id = 8102L, title = "Beta", artist = "Band", album = "LP", durationSeconds = 180, localFilePath = wav2.absolutePath),
+            DownloadedTrack(id = 8103L, title = "Gamma", artist = "Band", album = "LP", durationSeconds = 180, localFilePath = wav3.absolutePath)
         )
 
         try {
@@ -515,6 +547,9 @@ class AudioStabilityAndNotificationLatencyTest {
             pm.pause()
             controller.destroy()
             ShadowLooper.idleMainLooper()
+            wav1.delete()
+            wav2.delete()
+            wav3.delete()
         }
     }
 

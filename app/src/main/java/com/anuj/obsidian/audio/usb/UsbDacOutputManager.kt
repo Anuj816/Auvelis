@@ -138,9 +138,11 @@ object UsbDacOutputManager {
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
             val removedUsb = removedDevices?.any { isUsbAudioSink(it) } == true
             if (removedUsb) {
-                clearApi34PreferredMixerAttributesLocked()
-                activeUsbDevice = null
-                _preferredUsbAudioDevice.value = null
+                synchronized(hardwareLock) {
+                    clearApi34PreferredMixerAttributesLocked()
+                    activeUsbDevice = null
+                    _preferredUsbAudioDevice.value = null
+                }
             }
             refreshHardwareCapabilities()
         }
@@ -153,9 +155,11 @@ object UsbDacOutputManager {
                 UsbManager.ACTION_USB_DEVICE_DETACHED,
                 Intent.ACTION_HEADSET_PLUG -> {
                     if (intent.action == UsbManager.ACTION_USB_DEVICE_DETACHED) {
-                        clearApi34PreferredMixerAttributesLocked()
-                        activeUsbDevice = null
-                        _preferredUsbAudioDevice.value = null
+                        synchronized(hardwareLock) {
+                            clearApi34PreferredMixerAttributesLocked()
+                            activeUsbDevice = null
+                            _preferredUsbAudioDevice.value = null
+                        }
                     }
                     refreshHardwareCapabilities()
                 }

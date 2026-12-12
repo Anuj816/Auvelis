@@ -40,7 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
@@ -201,6 +201,27 @@ internal fun LyricsLazyList(
                     (line.syncedLine?.endMs ?: ((line.timeSeconds + 5f) * 1000f).toLong())
                 }
 
+                val rememberedOnWordClick = remember(line.syncedLine, onWordSeekTargetMs) {
+                    { wordIndex: Int ->
+                        val syncedLine = line.syncedLine
+                        if (syncedLine != null) {
+                            SyncedLyricsParser.onWordTapToSeek(syncedLine, wordIndex) { targetMs ->
+                                onWordSeekTargetMs(targetMs)
+                            }
+                        }
+                    }
+                }
+                val rememberedOnLineClick = remember(syncedLines, index, onLineSeekTargetMs) {
+                    {
+                        SyncedLyricsParser.onLineTapToSeek(
+                            lines = syncedLines,
+                            lineIndex = index
+                        ) { targetTimestampMs ->
+                            onLineSeekTargetMs(targetTimestampMs)
+                        }
+                    }
+                }
+
                 LyricLineItem(
                     index = index,
                     line = line,
@@ -220,22 +241,8 @@ internal fun LyricsLazyList(
                     secondaryColor = secondaryColor,
                     textPrimaryColor = textPrimaryColor,
                     textMutedColor = textMutedColor,
-                    onWordClick = { wordIndex ->
-                        val syncedLine = line.syncedLine
-                        if (syncedLine != null) {
-                            SyncedLyricsParser.onWordTapToSeek(syncedLine, wordIndex) { targetMs ->
-                                onWordSeekTargetMs(targetMs)
-                            }
-                        }
-                    },
-                    onLineClick = {
-                        SyncedLyricsParser.onLineTapToSeek(
-                            lines = syncedLines,
-                            lineIndex = index
-                        ) { targetTimestampMs ->
-                            onLineSeekTargetMs(targetTimestampMs)
-                        }
-                    }
+                    onWordClick = rememberedOnWordClick,
+                    onLineClick = rememberedOnLineClick
                 )
             }
         }
@@ -537,15 +544,17 @@ private fun LyricLineItem(
                 alpha = itemAlphaState.value.coerceIn(0f, 1f)
                 transformOrigin = TransformOrigin(0f, 0.5f)
             }
-            .drawBehind {
-                val activeF = activeFractionState.value.coerceIn(0f, 1f)
-                if (activeF > 0.005f) {
-                    val radiusPx = 16.dp.toPx()
-                    val cr = CornerRadius(radiusPx, radiusPx)
-                    drawRoundRect(
-                        color = Color.White.copy(alpha = 0.05f * activeF),
-                        cornerRadius = cr
-                    )
+            .drawWithCache {
+                val radiusPx = 16.dp.toPx()
+                val cr = CornerRadius(radiusPx, radiusPx)
+                onDrawBehind {
+                    val activeF = activeFractionState.value.coerceIn(0f, 1f)
+                    if (activeF > 0.005f) {
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.05f * activeF),
+                            cornerRadius = cr
+                        )
+                    }
                 }
             }
             .clickable(enabled = line.timeSeconds >= 0f, onClick = onLineClick)
@@ -560,6 +569,7 @@ private fun LyricLineItem(
                     verticalArrangement = Arrangement.spacedBy(0.dp)
                 ) {
                     wordTokens.forEachIndexed { wIdx, token ->
+                        val wordClick = remember(wIdx, onWordClick) { { onWordClick(wIdx) } }
                         KaraokeSweepWord(
                             token = token,
                             interpolatedPosMsState = interpolatedPosMsState,
@@ -567,7 +577,7 @@ private fun LyricLineItem(
                             activeWordBrush = activeWordBrush,
                             unplayedColor = unplayedWordColor,
                             bypassAnimation = bypassRowAnimation,
-                            onClick = { onWordClick(wIdx) }
+                            onClick = wordClick
                         )
                     }
                 }

@@ -22,10 +22,13 @@ object FlacStreamBufferManager {
         FLAC("flac", "audio/flac"),
         MP3("mp3", "audio/mpeg"),
         M4A("m4a", "audio/mp4"),
+        AAC("aac", "audio/aac"),
         OGG("ogg", "audio/ogg"),
         OPUS("opus", "audio/opus"),
         WEBM("webm", "audio/webm"),
         WAV("wav", "audio/wav"),
+        AIFF("aiff", "audio/aiff"),
+        CAF("caf", "audio/x-caf"),
         UNKNOWN("flac", "audio/flac")
     }
 
@@ -58,10 +61,18 @@ object FlacStreamBufferManager {
             val bytesRead = FileInputStream(file).use { it.read(header) }
             if (bytesRead < 12) return AudioContainerType.UNKNOWN
 
-            // Reject obvious HTML / XML / JSON / plain-text payloads disguised with audio extensions
-            val trimmedStart = String(header, 0, bytesRead, Charsets.ISO_8859_1).trimStart()
-            if (trimmedStart.startsWith("<") || trimmedStart.startsWith("{") || trimmedStart.startsWith("[")) {
-                return AudioContainerType.UNKNOWN
+            // Reject obvious HTML / XML / JSON / plain-text payloads without allocating Strings
+            var firstNonWsIdx = 0
+            while (firstNonWsIdx < bytesRead) {
+                val c = header[firstNonWsIdx].toInt() and 0xFF
+                if (c != 0x20 && c != 0x09 && c != 0x0A && c != 0x0D) break
+                firstNonWsIdx++
+            }
+            if (firstNonWsIdx < bytesRead) {
+                val firstByte = header[firstNonWsIdx].toInt() and 0xFF
+                if (firstByte == '<'.code || firstByte == '{'.code || firstByte == '['.code) {
+                    return AudioContainerType.UNKNOWN
+                }
             }
 
             // "fLaC"
@@ -78,8 +89,21 @@ object FlacStreamBufferManager {
             ) {
                 return AudioContainerType.WAV
             }
-            // ISO BMFF "ftyp" at offset 4 (M4A / MP4 / DASH AAC)
-            if (header[4] == 0x66.toByte() && header[5] == 0x74.toByte() && header[6] == 0x79.toByte() && header[7] == 0x70.toByte()) {
+            // "FORM" ... "AIFF" or "AIFC"
+            if (header[0] == 0x46.toByte() && header[1] == 0x4F.toByte() && header[2] == 0x52.toByte() && header[3] == 0x4D.toByte() &&
+                header[8] == 0x41.toByte() && header[9] == 0x49.toByte() && header[10] == 0x46.toByte() &&
+                (header[11] == 0x46.toByte() || header[11] == 0x43.toByte())
+            ) {
+                return AudioContainerType.AIFF
+            }
+            // "caff" (Core Audio Format)
+            if (header[0] == 0x63.toByte() && header[1] == 0x61.toByte() && header[2] == 0x66.toByte() && header[3] == 0x66.toByte()) {
+                return AudioContainerType.CAF
+            }
+            // ISO BMFF "ftyp" / "styp" at offset 4 (M4A / MP4 / DASH AAC / ALAC)
+            if ((header[4] == 0x66.toByte() || header[4] == 0x73.toByte()) &&
+                header[5] == 0x74.toByte() && header[6] == 0x79.toByte() && header[7] == 0x70.toByte()
+            ) {
                 return AudioContainerType.M4A
             }
             // ID3v2 ("ID3") or valid MPEG audio frame sync (11 sync bits + valid version != 01 + valid layer != 00)
@@ -87,19 +111,19 @@ object FlacStreamBufferManager {
                 return AudioContainerType.MP3
             }
             if (header[0] == 0xFF.toByte() && (header[1].toInt() and 0xE0) == 0xE0) {
-                val versionBits = (header[1].toInt() ushr 3) and 0x03
-                val layerBits = (header[1].toInt() ushr 1) and 0x03
-                val bitrateIdx = (header[2].toInt() ushr 4) and 0x0F
-                if (versionBits != 1 && layerBits != 0 && bitrateIdx != 0x0F) {
-                    return AudioContainerType.MP3
-                }
                 // ADTS AAC frame header: 12-bit sync 0xFFF, layer == 00, valid profile & sample rate index
                 if ((header[1].toInt() and 0xF6) == 0xF0) {
                     val profileBits = (header[2].toInt() ushr 6) and 0x03
                     val sampleRateIdx = (header[2].toInt() ushr 2) and 0x0F
                     if (profileBits != 3 && sampleRateIdx < 13) {
-                        return AudioContainerType.M4A
+                        return AudioContainerType.AAC
                     }
+                }
+                val versionBits = (header[1].toInt() ushr 3) and 0x03
+                val layerBits = (header[1].toInt() ushr 1) and 0x03
+                val bitrateIdx = (header[2].toInt() ushr 4) and 0x0F
+                if (versionBits != 1 && layerBits != 0 && bitrateIdx != 0x0F) {
+                    return AudioContainerType.MP3
                 }
             }
             // EBML / WebM / Matroska: 1A 45 DF A3
@@ -120,11 +144,14 @@ object FlacStreamBufferManager {
         return when (ext) {
             "flac" -> AudioContainerType.FLAC
             "mp3" -> AudioContainerType.MP3
-            "m4a", "aac", "mp4", "alac" -> AudioContainerType.M4A
+            "aac" -> AudioContainerType.AAC
+            "m4a", "mp4", "alac", "m4b", "m4p" -> AudioContainerType.M4A
             "ogg", "oga" -> AudioContainerType.OGG
             "opus" -> AudioContainerType.OPUS
             "webm", "weba", "mka" -> AudioContainerType.WEBM
             "wav" -> AudioContainerType.WAV
+            "aiff", "aif", "aifc" -> AudioContainerType.AIFF
+            "caf" -> AudioContainerType.CAF
             else -> AudioContainerType.UNKNOWN
         }
     }

@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Strict HTTPS-by-default network security policy using system TLS trust anchors.
+  Android's domain-config XML does not support CIDR subnet wildcards for RFC1918/ULA numeric LAN
+  IPs (e.g. 192.168.x.x, 10.x.x.x, 172.16-31.x.x, fc00::/7, fe80::/10). Rather than loosening
+  base-config cleartextTrafficPermitted globally, private-LAN HTTP NAS/PartyLink streams are
+  served through PrivateLanHttpDataSource / LanHttpTransport after verifying both the host and
+  resolved InetAddress are strictly private/local, while all public destinations remain HTTPS-only.
+-->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>

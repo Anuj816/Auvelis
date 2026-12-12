@@ -59,14 +59,21 @@ object CueSheetParser {
         val rawTracks = mutableListOf<CueTrackBuilder>()
         var currentTrackBuilder: CueTrackBuilder? = null
 
-        val lines = inputStream.bufferedReader(Charset.forName("UTF-8")).readLines()
-        for (rawLine in lines) {
-            val line = rawLine.trim()
-            if (line.isEmpty() || line.startsWith("REM")) continue
+        inputStream.bufferedReader(Charset.forName("UTF-8")).useLines { linesSeq ->
+            var firstLine = true
+            for (rawLine in linesSeq) {
+                val cleanedLine = if (firstLine) {
+                    firstLine = false
+                    rawLine.removePrefix("\uFEFF")
+                } else {
+                    rawLine
+                }
+                val line = cleanedLine.trim()
+                if (line.isEmpty() || line.startsWith("REM")) continue
 
-            val tokens = line.split(WHITESPACE_REGEX, 2)
-            val command = tokens[0].uppercase()
-            val args = if (tokens.size > 1) tokens[1] else ""
+                val tokens = line.split(WHITESPACE_REGEX, 2)
+                val command = tokens[0].uppercase()
+                val args = if (tokens.size > 1) tokens[1] else ""
 
             when (command) {
                 "PERFORMER" -> {
@@ -118,6 +125,7 @@ object CueSheetParser {
                     }
                 }
             }
+        }
         }
         currentTrackBuilder?.let { rawTracks.add(it) }
 

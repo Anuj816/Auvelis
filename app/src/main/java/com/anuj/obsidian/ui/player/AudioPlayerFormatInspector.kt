@@ -59,7 +59,19 @@ internal object AudioPlayerFormatInspector {
             (sampleRateHz.toLong() * bits * channels / 1000L).toInt()
         } else track.bitrateKbps
 
-        val isAlacTrack = track.format.equals("ALAC", true) || AlacAudioDecoder.isAlacFile(context, track.localFilePath)
+        val mimeSuggestsKnownNonAlac = sampleMime.contains("flac", ignoreCase = true) ||
+            sampleMime.contains("opus", ignoreCase = true) ||
+            sampleMime.contains("vorbis", ignoreCase = true) ||
+            sampleMime.contains("ogg", ignoreCase = true) ||
+            sampleMime.contains("mpeg", ignoreCase = true) ||
+            sampleMime.contains("mp3", ignoreCase = true) ||
+            sampleMime.contains("raw", ignoreCase = true) ||
+            sampleMime.contains("wav", ignoreCase = true)
+        val isAlacTrack = when {
+            sampleMime.contains("alac", ignoreCase = true) || track.format.equals("ALAC", true) -> true
+            mimeSuggestsKnownNonAlac || AlacAudioDecoder.isDefinitelyNonAlacFormat(track.format) -> false
+            else -> AlacAudioDecoder.isAlacFile(context, track.localFilePath)
+        }
 
         val realFormat = when {
             isAlacTrack -> "ALAC"

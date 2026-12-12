@@ -49,7 +49,7 @@ class ObsidianPlaybackTileService : TileService() {
                         android.util.Log.w("ObsidianTile", "Cold snapshot lookup failed: ${it.message}")
                     }.getOrNull()
                 }
-                if (snap?.currentTrack != null) {
+                if (ObsidianApplication.getPlayerManagerOrNull()?.getCurrentTrack() == null && snap?.currentTrack != null) {
                     applyTileVisuals(
                         track = snap.currentTrack,
                         isPlaying = false,

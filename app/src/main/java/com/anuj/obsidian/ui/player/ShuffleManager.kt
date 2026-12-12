@@ -98,6 +98,7 @@ class ShuffleManager {
     private val excludedAutoplayTrackKeys = HashSet<String>()
     private val queueRevisionCounter = AtomicLong(1L)
     private val reshuffleSeqCounter = AtomicLong(0L)
+    private val autoplayShuffleNonce = AtomicLong(SmartShuffleAlgorithms.nextSecureSeed())
 
     companion object {
         private const val TAG = "ShuffleManager"
@@ -129,6 +130,12 @@ class ShuffleManager {
     fun getQueueRevision(): Long = queueRevisionCounter.get()
     fun getReshuffleSequence(): Long = reshuffleSeqCounter.get()
     fun bumpReshuffleSequence(): Long = reshuffleSeqCounter.incrementAndGet()
+    fun getAutoplayShuffleSeed(): Long = autoplayShuffleNonce.get()
+    fun rotateAutoplayShuffleSeed(): Long {
+        val next = SmartShuffleAlgorithms.nextSecureSeed()
+        autoplayShuffleNonce.set(next)
+        return next
+    }
 
     private fun bumpRevision() {
         queueRevisionCounter.incrementAndGet()
@@ -156,6 +163,7 @@ class ShuffleManager {
         rebuildShuffledIndexMap()
         if (bumpReshuffle) {
             bumpReshuffleSequence()
+            rotateAutoplayShuffleSeed()
         }
         val safePos = if (shuffledEntries.isEmpty()) -1 else position.coerceIn(0, shuffledEntries.lastIndex)
         val orderIds = ArrayList<Long>(shuffledEntries.size)
@@ -1264,11 +1272,13 @@ class ShuffleManager {
             if (repeatMode == Player.REPEAT_MODE_ALL) {
                 if (shuffledEntries.size > 1) {
                     val lastPlayed = shuffledEntries.getOrNull(curIdx) ?: currentEntry
-                    val rng = SmartShuffleAlgorithms.nextRandom(shuffledEntries.size.toLong())
-                    // Pick a fresh cycle opener that is never the track that just finished
+                    // Pick a fresh cycle opener uniformly at random that is never the track that just finished
                     val candidates = shuffledEntries.filter { !isMatchingEntry(it, lastPlayed) }
-                    val nextCycleStart = candidates.getOrNull(rng.nextInt(candidates.size))
-                        ?: shuffledEntries.first()
+                    val nextCycleStart = if (candidates.isNotEmpty()) {
+                        candidates[SmartShuffleAlgorithms.nextSecureInt(candidates.size)]
+                    } else {
+                        shuffledEntries.first()
+                    }
                     val smartMode = activeSmartShuffleMode
                     val advMode = shuffleTraversal.mode.takeIf { it != AdvancedShuffleMode.SHUFFLE_OFF }
                         ?: AdvancedShuffleMode.SHUFFLE_ALL

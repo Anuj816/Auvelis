@@ -379,13 +379,18 @@ internal class ViewModelSearchCoordinator(
                 }
             }
 
-            // Build full context from the list the user tapped
+            // Build full context from the exact chart or search list the user tapped
+            val matchingChartTracks = trendingChartsFlow.value
+                .firstOrNull { chart -> chart.tracks.any { it.id == item.id } }
+                ?.tracks
             val sourceItems = when {
                 searchResultsFlow.value.isNotEmpty() && searchResultsFlow.value.any { it.id == item.id } -> searchResultsFlow.value
+                !matchingChartTracks.isNullOrEmpty() -> matchingChartTracks
                 trendingInIndiaFlow.value.any { it.id == item.id } -> trendingInIndiaFlow.value
                 featuredThisWeekFlow.value.any { it.id == item.id } -> featuredThisWeekFlow.value
-                searchResultsFlow.value.isNotEmpty() -> searchResultsFlow.value
-                else -> trendingChartsFlow.value.find { it.id == selectedChartIdFlow.value }?.tracks ?: emptyList()
+                else -> trendingChartsFlow.value.find { it.id == selectedChartIdFlow.value }?.tracks
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: searchResultsFlow.value
             }
             val contextList = sourceItems
                 .filter { res ->
@@ -486,7 +491,11 @@ internal class ViewModelSearchCoordinator(
         }
 
         currentPlaybackResolveJob?.cancel()
-        val candidates = if (shuffle) playableItems.shuffled() else playableItems
+        val candidates = if (shuffle) {
+            com.anuj.obsidian.ui.player.SmartShuffleAlgorithms.shuffledUniform(playableItems)
+        } else {
+            playableItems
+        }
         val requestEpoch = latestUiPlaybackEpoch.incrementAndGet()
         playerStateFlow.update { it.copy(loadingType = PlaybackLoadingType.NETWORK_BUFFERING) }
 

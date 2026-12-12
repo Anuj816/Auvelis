@@ -15,6 +15,10 @@ enum class PlaybackLoadingType(
     NETWORK_BUFFERING(
         title = "Network Buffering",
         description = "Buffering audio stream from remote network"
+    ),
+    RECOVERING_STREAM(
+        title = "Recovering Audio",
+        description = "Refreshing playback source"
     );
 
     val isLoading: Boolean
@@ -25,4 +29,7 @@ enum class PlaybackLoadingType(
 
     val isNetwork: Boolean
         get() = this == NETWORK_BUFFERING
+
+    val isRecovering: Boolean
+        get() = this == RECOVERING_STREAM
 }

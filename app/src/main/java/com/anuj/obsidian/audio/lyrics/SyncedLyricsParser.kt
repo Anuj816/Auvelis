@@ -48,7 +48,6 @@ object SyncedLyricsParser {
     private val OFFSET_TAG_PATTERN = Pattern.compile("^\\[offset:\\s*([+-]?\\d+)\\]$", Pattern.CASE_INSENSITIVE)
     private val METADATA_HEADER_PATTERN = Pattern.compile("^\\[[a-zA-Z]+:.*\\]$")
     private val VOCAL_PREFIX_REGEX = Regex("^(?:\\[?v\\d+:?\\s*\\]?|\\bv\\d+:\\s*)")
-    private val WHITESPACE_SPLIT_REGEX = Regex("\\s+")
     private const val PARSED_LYRICS_CACHE_MAX = 32
     private val parsedLyricsCache = object : java.util.LinkedHashMap<String, List<SyncedLyricLine>>(
         PARSED_LYRICS_CACHE_MAX + 1,
@@ -255,63 +254,107 @@ object SyncedLyricsParser {
     }
 
     private fun parseRawEntries(rawLrc: String): ParsedRawResult {
-        val rawEntries = mutableListOf<TempLyricEntry>()
+        val rawEntries = ArrayList<TempLyricEntry>(48)
         var offsetMs = 0L
         var anyTimeTagFound = false
+        val offsetMatcher = OFFSET_TAG_PATTERN.matcher("")
+        val metaHeaderMatcher = METADATA_HEADER_PATTERN.matcher("")
+        val lineMatcher = LINE_TIME_TAG_PATTERN.matcher("")
+        val wordStripMatcher = WORD_TIME_TAG_PATTERN.matcher("")
+        var extraStartTimes: ArrayList<Long>? = null
 
-        for (rawLine in rawLrc.lines()) {
-            val trimmed = rawLine.trim()
-            if (trimmed.isBlank()) continue
+        var lineStart = 0
+        val totalLen = rawLrc.length
+        while (lineStart <= totalLen) {
+            var lineEnd = rawLrc.indexOf('\n', lineStart)
+            if (lineEnd < 0) lineEnd = totalLen
+            val trimmed = rawLrc.substring(lineStart, lineEnd).trim()
+            lineStart = lineEnd + 1
+            if (trimmed.isEmpty()) continue
 
-            val offsetMatcher = OFFSET_TAG_PATTERN.matcher(trimmed)
-            if (offsetMatcher.matches()) {
-                offsetMs = offsetMatcher.group(1)?.toLongOrNull() ?: 0L
-                continue
+            if (trimmed[0] == '[') {
+                offsetMatcher.reset(trimmed)
+                if (offsetMatcher.matches()) {
+                    offsetMs = offsetMatcher.group(1)?.toLongOrNull() ?: 0L
+                    continue
+                }
+                if (trimmed[trimmed.length - 1] == ']') {
+                    metaHeaderMatcher.reset(trimmed)
+                    if (metaHeaderMatcher.matches()) {
+                        continue
+                    }
+                }
             }
 
-            if (METADATA_HEADER_PATTERN.matcher(trimmed).matches()) {
-                continue
-            }
-
-            val lineMatcher = LINE_TIME_TAG_PATTERN.matcher(trimmed)
-            val lineStartTimes = mutableListOf<Long>()
+            lineMatcher.reset(trimmed)
+            var firstStartMs = -1L
+            var hasMultiTimestamps = false
             var lastTagEnd = 0
 
             while (lineMatcher.find()) {
                 anyTimeTagFound = true
-                val ts = parseTimestampMs(
+                val ts = (parseTimestampMs(
                     minStr = lineMatcher.group(1),
                     secStr = lineMatcher.group(2),
                     fracStr = lineMatcher.group(3)
-                )
-                lineStartTimes.add((ts + offsetMs).coerceAtLeast(0L))
+                ) + offsetMs).coerceAtLeast(0L)
+                if (firstStartMs < 0L) {
+                    firstStartMs = ts
+                } else {
+                    val extras = extraStartTimes ?: ArrayList<Long>(4).also { extraStartTimes = it }
+                    if (!hasMultiTimestamps) {
+                        extras.clear()
+                        extras.add(firstStartMs)
+                        hasMultiTimestamps = true
+                    }
+                    extras.add(ts)
+                }
                 lastTagEnd = lineMatcher.end()
             }
 
-            if (lineStartTimes.isNotEmpty()) {
-                val contentAfterLineTags = trimmed.substring(lastTagEnd).trim()
-                    .replace(VOCAL_PREFIX_REGEX, "")
-                    .trim()
+            if (firstStartMs >= 0L) {
+                val rawAfterTags = trimmed.substring(lastTagEnd).trim()
+                val contentAfterLineTags = if (rawAfterTags.isNotEmpty() &&
+                    (rawAfterTags[0] == '[' || rawAfterTags[0] == 'v' || rawAfterTags[0] == 'V')
+                ) {
+                    rawAfterTags.replace(VOCAL_PREFIX_REGEX, "").trim()
+                } else {
+                    rawAfterTags
+                }
+                val hasAngleBracket = contentAfterLineTags.indexOf('<') >= 0
 
-                for (startMs in lineStartTimes) {
-                    val words = parseSyllableWords(contentAfterLineTags, startMs, offsetMs)
+                if (!hasMultiTimestamps) {
+                    val words = if (hasAngleBracket) parseSyllableWords(contentAfterLineTags, firstStartMs, offsetMs) else emptyList()
                     val cleanText = if (words.isNotEmpty()) {
                         words.joinToString(" ") { it.word }.trim()
+                    } else if (hasAngleBracket) {
+                        wordStripMatcher.reset(contentAfterLineTags).replaceAll("").trim()
                     } else {
-                        WORD_TIME_TAG_PATTERN.matcher(contentAfterLineTags).replaceAll("").trim()
+                        contentAfterLineTags
                     }
-                    rawEntries.add(
-                        TempLyricEntry(
-                            startMs = startMs,
-                            rawText = cleanText,
-                            words = words
-                        )
-                    )
+                    rawEntries.add(TempLyricEntry(startMs = firstStartMs, rawText = cleanText, words = words))
+                } else {
+                    val timestamps = extraStartTimes!!
+                    for (tIdx in timestamps.indices) {
+                        val startMs = timestamps[tIdx]
+                        val words = if (hasAngleBracket) parseSyllableWords(contentAfterLineTags, startMs, offsetMs) else emptyList()
+                        val cleanText = if (words.isNotEmpty()) {
+                            words.joinToString(" ") { it.word }.trim()
+                        } else if (hasAngleBracket) {
+                            wordStripMatcher.reset(contentAfterLineTags).replaceAll("").trim()
+                        } else {
+                            contentAfterLineTags
+                        }
+                        rawEntries.add(TempLyricEntry(startMs = startMs, rawText = cleanText, words = words))
+                    }
                 }
             } else {
-                val cleanPlain = WORD_TIME_TAG_PATTERN.matcher(trimmed).replaceAll("")
-                    .replace(VOCAL_PREFIX_REGEX, "")
-                    .trim()
+                val stripped = if (trimmed.indexOf('<') >= 0) {
+                    wordStripMatcher.reset(trimmed).replaceAll("")
+                } else {
+                    trimmed
+                }
+                val cleanPlain = stripped.replace(VOCAL_PREFIX_REGEX, "").trim()
                 if (cleanPlain.isNotBlank()) {
                     rawEntries.add(
                         TempLyricEntry(
@@ -403,24 +446,46 @@ object SyncedLyricsParser {
         lineStartMs: Long,
         lineEndMs: Long
     ): List<SyncedWordToken> {
-        val rawWords = rawText.split(WHITESPACE_SPLIT_REGEX).filter { it.isNotBlank() }
-        if (rawWords.isEmpty()) return emptyList()
-        val totalDuration = (lineEndMs - lineStartMs).coerceAtLeast(400L)
-        val totalWeight = rawWords.sumOf { it.length.coerceAtLeast(1) }.toFloat()
-
-        var cursorMs = lineStartMs
-        return rawWords.mapIndexed { index, word ->
-            val weight = word.length.coerceAtLeast(1) / totalWeight
-            val wordDur = (totalDuration * weight).toLong().coerceAtLeast(80L)
-            val end = if (index == rawWords.lastIndex) lineEndMs else (cursorMs + wordDur).coerceAtMost(lineEndMs)
-            val token = SyncedWordToken(
-                word = word,
-                startMs = cursorMs,
-                endMs = end.coerceAtLeast(cursorMs + 50L)
-            )
-            cursorMs = token.endMs
-            token
+        val len = rawText.length
+        if (len == 0) return emptyList()
+        var wordCount = 0
+        var totalChars = 0
+        var i = 0
+        while (i < len) {
+            while (i < len && rawText[i].isWhitespace()) i++
+            val start = i
+            while (i < len && !rawText[i].isWhitespace()) i++
+            val wLen = i - start
+            if (wLen > 0) {
+                wordCount++
+                totalChars += wLen
+            }
         }
+        if (wordCount == 0) return emptyList()
+
+        val totalDuration = (lineEndMs - lineStartMs).coerceAtLeast(400L)
+        val totalWeight = totalChars.coerceAtLeast(1).toFloat()
+        val tokens = ArrayList<SyncedWordToken>(wordCount)
+        var cursorMs = lineStartMs
+        var emitted = 0
+        i = 0
+        while (i < len) {
+            while (i < len && rawText[i].isWhitespace()) i++
+            val start = i
+            while (i < len && !rawText[i].isWhitespace()) i++
+            val wLen = i - start
+            if (wLen > 0) {
+                val word = rawText.substring(start, i)
+                val weight = wLen / totalWeight
+                val wordDur = (totalDuration * weight).toLong().coerceAtLeast(80L)
+                val end = if (emitted == wordCount - 1) lineEndMs else (cursorMs + wordDur).coerceAtMost(lineEndMs)
+                val finalEnd = end.coerceAtLeast(cursorMs + 50L)
+                tokens.add(SyncedWordToken(word = word, startMs = cursorMs, endMs = finalEnd))
+                cursorMs = finalEnd
+                emitted++
+            }
+        }
+        return tokens
     }
 
     /**
@@ -655,7 +720,27 @@ object SyncedLyricsParser {
             i++
         }
 
-        return sb.toString().replace(WHITESPACE_SPLIT_REGEX, " ").trim()
+        return collapseWhitespaceFast(sb)
+    }
+
+    private fun collapseWhitespaceFast(src: CharSequence): String {
+        val len = src.length
+        if (len == 0) return ""
+        val out = StringBuilder(len)
+        var pendingSpace = false
+        for (idx in 0 until len) {
+            val c = src[idx]
+            if (c.isWhitespace()) {
+                if (out.isNotEmpty()) pendingSpace = true
+            } else {
+                if (pendingSpace) {
+                    out.append(' ')
+                    pendingSpace = false
+                }
+                out.append(c)
+            }
+        }
+        return out.toString()
     }
 
     private fun mapSingleOrDigraphKana(text: String, index: Int): Pair<String, Int> {

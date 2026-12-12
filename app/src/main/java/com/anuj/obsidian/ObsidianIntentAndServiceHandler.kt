@@ -58,8 +58,16 @@ internal fun ObsidianCrashRecoveryEffect(context: Context) {
             Toast.makeText(context, "Recovered from an unexpected error", Toast.LENGTH_LONG).show()
             activity.intent.removeExtra("recovered_from_crash")
         }
-        delay(5000L)
-        CrashLoopManager.markHealthyLaunch(context)
+        while (!CrashLoopManager.markHealthyLaunch(
+                context = context,
+                elapsedSinceStartMs = ObsidianCrashLogger.startupElapsedMs(),
+                criticalStartupCompleted = CrashLoopManager.isCriticalStartupCompleted
+            )
+        ) {
+            val remainingMs = (CrashLoopManager.STARTUP_CRASH_WINDOW_MS - ObsidianCrashLogger.startupElapsedMs())
+                .coerceAtLeast(1_000L)
+            delay(remainingMs.coerceAtMost(5_000L))
+        }
     }
 }
 

@@ -239,6 +239,15 @@ class SecondPassPerformanceValidationTest {
         )
         proc.updateStateAndBands(eqState, 10)
 
+        // Warm up active DSP branch + Robolectric bytecode instrumentation before timed measurement
+        repeat(10) { i ->
+            val buf = reusableInputs[i and 3]
+            buf.clear()
+            proc.queueInput(buf)
+            proc.output
+        }
+        proc.resetRealtimeTelemetry()
+
         val dspNoVisDurationsNs = ArrayList<Long>(iterations)
         repeat(iterations) { i ->
             val buf = reusableInputs[i and 3]

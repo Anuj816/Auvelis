@@ -70,21 +70,22 @@ class HardeningPassVerificationTest {
         // Fresh install returns canonical name directly.
         assertEquals(AppDatabase.DATABASE_NAME, AppDatabase.resolveDatabaseNameWithSafeMigration(context))
 
-        // Simulate existing install with legacy DB + WAL + SHM sidecars.
+        // Simulate existing install with real legacy SQLite DB + WAL/SHM sidecars.
         legacy.parentFile?.mkdirs()
-        val mainBytes = "SQLite legacy payload v2.6.0".toByteArray()
-        val walBytes = "WAL sidecar payload".toByteArray()
-        val shmBytes = "SHM sidecar payload".toByteArray()
-        legacy.writeBytes(mainBytes)
-        File("${legacy.absolutePath}-wal").writeBytes(walBytes)
-        File("${legacy.absolutePath}-shm").writeBytes(shmBytes)
+        val legacyDb = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(legacy, null)
+        legacyDb.enableWriteAheadLogging()
+        try {
+            legacyDb.execSQL("CREATE TABLE IF NOT EXISTS legacy_meta (id INTEGER PRIMARY KEY, label TEXT NOT NULL)")
+            legacyDb.execSQL("INSERT INTO legacy_meta (id, label) VALUES (1, 'v2.6.0')")
+        } finally {
+            legacyDb.close()
+        }
+        val expectedCanonicalSize = legacy.length()
 
         val resolved = AppDatabase.resolveDatabaseNameWithSafeMigration(context)
         assertEquals(AppDatabase.DATABASE_NAME, resolved)
         assertTrue(canonical.exists())
-        assertEquals(mainBytes.size.toLong(), canonical.length())
-        assertEquals(walBytes.size.toLong(), File("${canonical.absolutePath}-wal").length())
-        assertEquals(shmBytes.size.toLong(), File("${canonical.absolutePath}-shm").length())
+        assertEquals(expectedCanonicalSize, canonical.length())
         assertFalse("Legacy DB should be cleaned up after verified migration", legacy.exists())
         assertFalse("Legacy WAL should be cleaned up after verified migration", File("${legacy.absolutePath}-wal").exists())
 
@@ -747,5 +748,189 @@ class HardeningPassVerificationTest {
             db.close()
         }
     }
+
+    @Test
+    fun appDatabase_resolveDatabaseNameWithSafeMigration_preservesRealSqliteWalRowsAndRecoversInterruptedCopy() {
+        val canonical = context.getDatabasePath(AppDatabase.DATABASE_NAME)
+        val legacy = context.getDatabasePath(AppDatabase.LEGACY_DATABASE_NAME)
+        for (suffix in listOf("", "-wal", "-shm", "-journal")) {
+            File("${canonical.absolutePath}$suffix").delete()
+            File("${legacy.absolutePath}$suffix").delete()
+        }
+        legacy.parentFile?.mkdirs()
+
+        val legacyDb = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(legacy, null)
+        legacyDb.enableWriteAheadLogging()
+        try {
+            legacyDb.execSQL("CREATE TABLE IF NOT EXISTS legacy_tracks (id INTEGER PRIMARY KEY, title TEXT NOT NULL)")
+            legacyDb.execSQL("INSERT INTO legacy_tracks (id, title) VALUES (1, 'First Studio Track')")
+            legacyDb.execSQL("INSERT INTO legacy_tracks (id, title) VALUES (2, 'Uncheckpointed WAL Track')")
+
+            // Simulate an interrupted earlier migration that left a truncated canonical stub.
+            canonical.writeBytes("corrupt-partial".toByteArray())
+
+            val resolved = AppDatabase.resolveDatabaseNameWithSafeMigration(context)
+            assertEquals(AppDatabase.DATABASE_NAME, resolved)
+            assertTrue(canonical.exists())
+            assertFalse("Legacy DB should be removed after verified migration", legacy.exists())
+        } finally {
+            runCatching { legacyDb.close() }
+        }
+
+        val canonicalDb = android.database.sqlite.SQLiteDatabase.openDatabase(
+            canonical.absolutePath,
+            null,
+            android.database.sqlite.SQLiteDatabase.OPEN_READWRITE
+        )
+        try {
+            val titles = mutableListOf<String>()
+            canonicalDb.rawQuery("SELECT title FROM legacy_tracks ORDER BY id ASC", null).use { cursor ->
+                while (cursor.moveToNext()) {
+                    titles.add(cursor.getString(0))
+                }
+            }
+            assertEquals(listOf("First Studio Track", "Uncheckpointed WAL Track"), titles)
+        } finally {
+            runCatching { canonicalDb.close() }
+            for (suffix in listOf("", "-wal", "-shm", "-journal")) {
+                File("${canonical.absolutePath}$suffix").delete()
+                File("${legacy.absolutePath}$suffix").delete()
+            }
+        }
+    }
+
+    @Test
+    fun appDatabase_resolveDatabaseNameWithSafeMigration_rollsBackAndKeepsLegacyOnVerificationFailure() {
+        val canonical = context.getDatabasePath(AppDatabase.DATABASE_NAME)
+        val legacy = context.getDatabasePath(AppDatabase.LEGACY_DATABASE_NAME)
+        for (suffix in listOf("", "-wal", "-shm", "-journal", ".migrating_tmp", ".rollback_bak")) {
+            File("${canonical.absolutePath}$suffix").delete()
+            File("${legacy.absolutePath}$suffix").delete()
+        }
+        legacy.parentFile?.mkdirs()
+
+        val legacyDb = android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(legacy, null)
+        try {
+            legacyDb.execSQL("CREATE TABLE IF NOT EXISTS rollback_check (id INTEGER PRIMARY KEY, label TEXT NOT NULL)")
+            legacyDb.execSQL("INSERT INTO rollback_check (id, label) VALUES (42, 'Intact Legacy Row')")
+        } finally {
+            legacyDb.close()
+        }
+
+        AppDatabase.failStageVerificationForTesting = true
+        try {
+            val resolved = AppDatabase.resolveDatabaseNameWithSafeMigration(context)
+            assertEquals(AppDatabase.LEGACY_DATABASE_NAME, resolved)
+            assertTrue("Legacy DB must remain intact on failed verification", legacy.exists())
+            assertFalse("Failed staged migration must not promote canonical DB", canonical.exists())
+            for (suffix in listOf("", "-wal", "-shm", "-journal")) {
+                assertFalse(File("${canonical.absolutePath}$suffix.migrating_tmp").exists())
+                assertFalse(File("${canonical.absolutePath}$suffix.rollback_bak").exists())
+            }
+
+            val reopened = android.database.sqlite.SQLiteDatabase.openDatabase(
+                legacy.absolutePath,
+                null,
+                android.database.sqlite.SQLiteDatabase.OPEN_READONLY
+            )
+            try {
+                reopened.rawQuery("SELECT label FROM rollback_check WHERE id = 42", null).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("Intact Legacy Row", cursor.getString(0))
+                }
+            } finally {
+                reopened.close()
+            }
+        } finally {
+            AppDatabase.failStageVerificationForTesting = false
+            for (suffix in listOf("", "-wal", "-shm", "-journal")) {
+                File("${canonical.absolutePath}$suffix").delete()
+                File("${legacy.absolutePath}$suffix").delete()
+            }
+        }
+    }
+
+    @Test
+    fun fastAlbumArtHelper_concurrentClearNegativeCaches_isThreadSafe() {
+        val tracks = (1L..30L).map { id ->
+            DownloadedTrack(
+                id = id,
+                title = "Missing Art Track $id",
+                artist = "Artist $id",
+                album = "Album $id",
+                durationSeconds = 180,
+                localFilePath = "/nonexistent/path/track_$id.flac"
+            )
+        }
+        val failure = AtomicReference<Throwable?>(null)
+        val latch = CountDownLatch(4)
+        val workers = listOf(
+            Thread {
+                try {
+                    repeat(150) { i ->
+                        com.anuj.obsidian.data.local.FastAlbumArtHelper.resolveArtworkPathSync(
+                            context = context,
+                            track = tracks[i % tracks.size],
+                            allowNetworkLookup = false
+                        )
+                    }
+                } catch (t: Throwable) {
+                    failure.compareAndSet(null, t)
+                } finally {
+                    latch.countDown()
+                }
+            },
+            Thread {
+                try {
+                    repeat(150) {
+                        com.anuj.obsidian.data.local.FastAlbumArtHelper.clearNegativeCaches()
+                    }
+                } catch (t: Throwable) {
+                    failure.compareAndSet(null, t)
+                } finally {
+                    latch.countDown()
+                }
+            },
+            Thread {
+                try {
+                    repeat(150) { i ->
+                        com.anuj.obsidian.data.local.FastAlbumArtHelper.peekCachedArtworkPath(
+                            track = tracks[i % tracks.size],
+                            allowNetworkLookup = false,
+                            requireFullLocalScan = false
+                        )
+                    }
+                } catch (t: Throwable) {
+                    failure.compareAndSet(null, t)
+                } finally {
+                    latch.countDown()
+                }
+            },
+            Thread {
+                try {
+                    repeat(150) { i ->
+                        com.anuj.obsidian.data.local.FastAlbumArtHelper.clearNegativeCacheForTrack(
+                            track = tracks[i % tracks.size],
+                            clearFullNegative = (i % 2 == 0)
+                        )
+                    }
+                } catch (t: Throwable) {
+                    failure.compareAndSet(null, t)
+                } finally {
+                    latch.countDown()
+                }
+            }
+        )
+        workers.forEach { it.start() }
+        assertTrue(
+            "FastAlbumArtHelper concurrent cache clearing timed out",
+            latch.await(15, TimeUnit.SECONDS)
+        )
+        val err = failure.get()
+        if (err != null) {
+            throw AssertionError("Unexpected concurrency exception in FastAlbumArtHelper", err)
+        }
+    }
 }
+
 

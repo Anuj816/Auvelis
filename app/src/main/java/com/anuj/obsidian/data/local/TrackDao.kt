@@ -13,7 +13,7 @@ data class TrackStatMetadata(
 
 @Dao
 interface TrackDao {
-    @Query("SELECT * FROM downloaded_tracks ORDER BY dateAddedTimestamp DESC")
+    @Query("SELECT * FROM downloaded_tracks ORDER BY dateAddedTimestamp DESC, id DESC")
     fun getAllTracks(): Flow<List<DownloadedTrack>>
 
     @Query("SELECT id, artist, genre, durationSeconds FROM downloaded_tracks")
@@ -187,6 +187,23 @@ interface TrackDao {
 
     @Query("SELECT * FROM downloaded_tracks WHERE (loudnessLufs IS NULL OR bpm IS NULL OR musicalKey = '') AND localFilePath != '' LIMIT :limit")
     suspend fun getTracksNeedingAnalysis(limit: Int = 100): List<DownloadedTrack>
+
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM downloaded_tracks
+            WHERE isVirtualCueTrack = 0 AND TRIM(localFilePath) != ''
+            GROUP BY LOWER(TRIM(localFilePath))
+            HAVING COUNT(*) > 1
+        ) OR EXISTS(
+            SELECT 1 FROM downloaded_tracks
+            WHERE isVirtualCueTrack = 1 AND TRIM(localFilePath) != ''
+            GROUP BY LOWER(TRIM(localFilePath)), cueStartOffsetMs, trackNumber
+            HAVING COUNT(*) > 1
+        )
+        """
+    )
+    suspend fun hasDuplicateTrackPaths(): Boolean
 
     @Query("DELETE FROM downloaded_tracks")
     suspend fun deleteAllTracks()

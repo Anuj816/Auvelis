@@ -54,7 +54,15 @@ internal class ViewModelPlaybackActionsCoordinator(
 ) {
 
     fun playRecommendedMix(startTrack: DownloadedTrack? = null) {
-        val list = recommendedForYouFlow.value.ifEmpty { dailyMixFlow.value.ifEmpty { tracksFlow.value } }
+        val rawList = recommendedForYouFlow.value.ifEmpty { dailyMixFlow.value.ifEmpty { tracksFlow.value } }
+        val restrictToOffline = settingsFlow.value.offlineMode ||
+            (startTrack != null && !com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.isOnlineTrack(startTrack))
+        val list = if (restrictToOffline) {
+            rawList.filterNot { com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.isOnlineTrack(it) }
+                .ifEmpty { tracksFlow.value }
+        } else {
+            rawList
+        }
         val target = startTrack ?: list.firstOrNull() ?: return
         playTrackFromList(
             track = target,
@@ -138,7 +146,7 @@ internal class ViewModelPlaybackActionsCoordinator(
         latestUiPlaybackEpoch.incrementAndGet()
         val isShuffleActive = forceShuffle || playerStateFlow.value.isShuffle
         val quickTarget = track?.takeIf { it.hasPlayableSource() || it.localFilePath.isNotBlank() }
-            ?: (if (isShuffleActive) list.randomOrNull() else list.firstOrNull())
+            ?: (if (isShuffleActive) com.anuj.obsidian.ui.player.SmartShuffleAlgorithms.pickRandomUniform(list) else list.firstOrNull())
             ?: return
         val initialLoading = if (playerManager.isLikelyLocalTrack(quickTarget)) PlaybackLoadingType.NONE else PlaybackLoadingType.NETWORK_BUFFERING
         currentPositionSecondsFlow.value = 0f

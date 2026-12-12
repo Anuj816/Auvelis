@@ -20,6 +20,7 @@ import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -152,8 +153,14 @@ fun MiniPlayerBar(
         contentAlignment = Alignment.Center
     ) {
         val colorScheme = MaterialTheme.colorScheme
-        val m3Border = remember(colorScheme.outlineVariant) {
-            BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.60f))
+        val m3Border = remember(colorScheme.outlineVariant, colors.primary) {
+            BorderStroke(1.dp, androidx.compose.ui.graphics.lerp(colorScheme.outlineVariant, colors.primary, 0.16f).copy(alpha = 0.65f))
+        }
+        val miniBarContainerColor = remember(colorScheme.surfaceContainerHigh, colors.primary) {
+            androidx.compose.ui.graphics.lerp(colorScheme.surfaceContainerHigh, colors.primary, 0.06f)
+        }
+        val miniArtRimColor = remember(colorScheme.outlineVariant) {
+            colorScheme.outlineVariant.copy(alpha = 0.42f)
         }
         // Left Edge Peeking Previous Song Preview (mounted strictly during active horizontal drag)
         if (isDraggingHorizontally && previousTrack != null) {
@@ -488,10 +495,10 @@ fun MiniPlayerBar(
                 }
                 .testTag("mini_player_bar"),
             shape = MiniBarCardShape,
-            color = colorScheme.surfaceContainerHigh,
+            color = miniBarContainerColor,
             border = m3Border,
-            tonalElevation = 3.dp,
-            shadowElevation = 0.dp
+            tonalElevation = 4.dp,
+            shadowElevation = 3.dp
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -522,7 +529,8 @@ fun MiniPlayerBar(
                             .size(46.dp)
                             .testTag("mini_player_artwork")
                             .sharedAlbumArt(currentTrack.id, MiniArtShape)
-                            .background(colors.surfaceCard),
+                            .background(colors.surfaceCard)
+                            .border(0.75.dp, miniArtRimColor, MiniArtShape),
                         contentAlignment = Alignment.Center
                     ) {
                         val hasCurrentMiniArt = remember(currentTrack.id, currentTrack.albumArtUrl, currentTrack.localFilePath, playbackArtRevision) {
@@ -646,6 +654,7 @@ fun MiniPlayerBar(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val miniPlayPauseLabel = when {
+                            loadingType.isRecovering -> "Recovering audio"
                             loadingType != PlaybackLoadingType.NONE -> "Loading playback"
                             isPlaying -> "Pause ${currentTrack.title}"
                             else -> "Play ${currentTrack.title}"
@@ -663,18 +672,26 @@ fun MiniPlayerBar(
                                 .pressSpring(scaleDown = 0.86f, shape = CircleShape)
                                 .testTag("mini_player_play_pause")
                         ) {
-                            if (loadingType != PlaybackLoadingType.NONE) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    color = Color.White,
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                AnimatedPlayPauseIcon(
-                                    isPlaying = isPlaying,
-                                    tint = Color.White,
-                                    size = 24.dp
-                                )
+                            Surface(
+                                shape = CircleShape,
+                                color = colors.primary,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (loadingType != PlaybackLoadingType.NONE) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(17.dp),
+                                            color = colors.onPrimary,
+                                            strokeWidth = 2.dp
+                                        )
+                                    } else {
+                                        AnimatedPlayPauseIcon(
+                                            isPlaying = isPlaying,
+                                            tint = colors.onPrimary,
+                                            size = 22.dp
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -689,10 +706,10 @@ fun MiniPlayerBar(
                                 .testTag("mini_player_next")
                         ) {
                             Icon(
-                                imageVector = androidx.compose.material.icons.Icons.Default.FastForward,
+                                imageVector = Icons.Default.SkipNext,
                                 contentDescription = "Next track",
-                                tint = Color.White,
-                                modifier = Modifier.size(25.dp)
+                                tint = colorScheme.onSurface,
+                                modifier = Modifier.size(26.dp)
                             )
                         }
                     }

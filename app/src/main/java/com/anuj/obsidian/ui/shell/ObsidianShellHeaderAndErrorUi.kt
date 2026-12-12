@@ -79,6 +79,13 @@ fun ObsidianHeader(
         BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f))
     }
 
+    val activeSettingsBorder = remember(appColors.primary) {
+        BorderStroke(1.dp, appColors.primary.copy(alpha = 0.48f))
+    }
+    val statusPillBorder = remember(appColors.primary) {
+        BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.36f))
+    }
+
     val sectionTitle = remember(currentTab) {
         when (currentTab) {
             AppTab.HOME -> "Home"
@@ -137,9 +144,9 @@ fun ObsidianHeader(
                             text = title,
                             color = appColors.textPrimary,
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 27.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.75).sp,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.8).sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -154,19 +161,16 @@ fun ObsidianHeader(
                             Surface(
                                 shape = CircleShape,
                                 color = appColors.primary.copy(alpha = 0.14f),
-                                border = BorderStroke(
-                                    0.75.dp,
-                                    appColors.primary.copy(alpha = 0.34f)
-                                )
+                                border = statusPillBorder
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(5.dp)
+                                            .size(5.5.dp)
                                             .graphicsLayer {
                                                 shape = CircleShape
                                                 clip = true
@@ -179,7 +183,7 @@ fun ObsidianHeader(
                                         fontFamily = ObsidianTheme.monoFont,
                                         fontSize = 9.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.4.sp,
+                                        letterSpacing = 0.55.sp,
                                         maxLines = 1
                                     )
                                 }
@@ -266,7 +270,7 @@ fun ObsidianHeader(
                         onClick = onOpenSettings,
                         shape = CircleShape,
                         color = if (currentTab == AppTab.SETTINGS) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                        border = if (currentTab == AppTab.SETTINGS) BorderStroke(1.dp, appColors.primary.copy(alpha = 0.45f)) else actionBtnBorder,
+                        border = if (currentTab == AppTab.SETTINGS) activeSettingsBorder else actionBtnBorder,
                         modifier = Modifier
                             .size(40.dp)
                             .pressSpring(scaleDown = 0.90f, shape = CircleShape)
@@ -328,6 +332,7 @@ fun ErrorBoundary(
         )
 
         val errColors = ObsidianTheme.colors
+        val errScheme = MaterialTheme.colorScheme
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -337,41 +342,57 @@ fun ErrorBoundary(
             contentAlignment = Alignment.Center
         ) {
             Column(
+                modifier = Modifier.widthIn(max = 420.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Tune,
-                    contentDescription = "Screen error indicator",
-                    tint = Color(0xFFFF5252),
+                Surface(
+                    shape = CircleShape,
+                    color = errScheme.errorContainer,
                     modifier = Modifier
-                        .size(64.dp)
+                        .size(72.dp)
                         .graphicsLayer {
                             scaleX = iconScale
                             scaleY = iconScale
                         }
-                )
-                Spacer(modifier = Modifier.height(16.dp))
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Tune,
+                            contentDescription = "Screen error indicator",
+                            tint = errScheme.error,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(18.dp))
                 Text(
-                    text = "$screenName screen has hit an error",
-                    color = Color.White,
+                    text = "$screenName screen hit an error",
+                    color = errColors.textPrimary,
+                    fontFamily = ObsidianTheme.displayFont,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
+                    fontSize = 19.sp,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = error?.localizedMessage ?: "An unexpected layout error occurred.",
-                    color = Color.LightGray,
+                    color = errColors.textSecondary,
                     textAlign = TextAlign.Center,
-                    fontSize = 14.sp
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp
                 )
                 Spacer(modifier = Modifier.height(24.dp))
                 Button(
                     onClick = { error = null },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300))
+                    shape = ObsidianShapes.Dp14,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = errColors.primary,
+                        contentColor = errColors.onPrimary
+                    ),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                 ) {
-                    Text("Tap to Retry", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("Tap to Retry", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -386,9 +407,13 @@ fun ErrorBoundary(
 fun CrashLoopScreen(
     errorText: String,
     onReset: () -> Unit,
-    onRestartWithoutWiping: (() -> Unit)? = null
+    onRestartWithoutWiping: (() -> Unit)? = null,
+    isResetInProgress: Boolean = false,
+    resetFeedbackMessage: String? = null,
+    isResetError: Boolean = false
 ) {
     val errColors = ObsidianTheme.colors
+    val errScheme = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -403,67 +428,109 @@ fun CrashLoopScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(
-                imageVector = Icons.Filled.Tune,
-                contentDescription = "System Warning",
-                tint = Color(0xFFFF4E4E),
-                modifier = Modifier.size(72.dp)
-            )
+            Surface(
+                shape = CircleShape,
+                color = errScheme.errorContainer,
+                modifier = Modifier.size(76.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.Tune,
+                        contentDescription = "System Warning",
+                        tint = errScheme.error,
+                        modifier = Modifier.size(38.dp)
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = "Persistent Crash Loop Detected",
-                color = Color.White,
+                color = errColors.textPrimary,
+                fontFamily = ObsidianTheme.displayFont,
                 fontWeight = FontWeight.Bold,
                 fontSize = 22.sp,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "Auvelis detected repeated startup crashes and paused auto-launch. You can try restarting safely or resetting caches (a backup will be saved first).",
-                color = Color(0xFFC0C0C0),
+                text = "Auvelis detected repeated startup crashes and paused auto-launch. You can try restarting safely or resetting caches (a verified backup will be saved first).",
+                color = errColors.textSecondary,
                 textAlign = TextAlign.Center,
-                fontSize = 14.sp
+                fontSize = 14.sp,
+                lineHeight = 20.sp
             )
             Spacer(modifier = Modifier.height(16.dp))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer {
-                        shape = ObsidianShapes.Dp12
+                        shape = ObsidianShapes.Dp14
                         clip = true
                     }
-                    .background(Color(0xFF1E1E24))
+                    .background(errColors.surfaceCard)
                     .padding(16.dp)
             ) {
                 Text(
                     text = "Exception: $errorText",
-                    color = Color(0xFFFFA4A4),
+                    color = errScheme.error,
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace
                 )
+            }
+            if (!resetFeedbackMessage.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            shape = ObsidianShapes.Dp14
+                            clip = true
+                        }
+                        .background(if (isResetError) errScheme.errorContainer else errColors.surfaceCard)
+                        .padding(14.dp)
+                        .testTag("crash_loop_reset_feedback")
+                ) {
+                    Text(
+                        text = resetFeedbackMessage,
+                        color = if (isResetError) errScheme.onErrorContainer else errColors.primary,
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(24.dp))
             if (onRestartWithoutWiping != null) {
                 Button(
                     onClick = onRestartWithoutWiping,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFB300)),
+                    enabled = !isResetInProgress,
+                    shape = ObsidianShapes.Dp14,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = errColors.primary,
+                        contentColor = errColors.onPrimary
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
                         .testTag("crash_loop_restart_btn")
                 ) {
-                    Text("Restart Safely (Keep Data)", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("Restart Safely (Keep Data)", fontWeight = FontWeight.Bold)
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             }
             OutlinedButton(
                 onClick = onReset,
+                enabled = !isResetInProgress,
+                shape = ObsidianShapes.Dp14,
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
                     .testTag("crash_loop_reset_btn")
             ) {
-                Text("Back Up & Reset App Cache", color = Color(0xFFFFB300), fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (isResetInProgress) "Backing Up & Resetting..." else "Back Up & Reset App Cache",
+                    color = errColors.primary,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }

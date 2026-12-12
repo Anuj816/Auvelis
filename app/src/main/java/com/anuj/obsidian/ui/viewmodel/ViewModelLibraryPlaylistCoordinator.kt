@@ -315,7 +315,11 @@ internal class ViewModelLibraryPlaylistCoordinator(
             val trackMap = tracksFlow.value.associateBy { it.id }
             val playlistTracks = ids.mapNotNull { trackMap[it] }
             if (playlistTracks.isNotEmpty()) {
-                val target = startTrack ?: if (forceShuffle) playlistTracks.randomOrNull() else playlistTracks.firstOrNull()
+                val target = startTrack ?: if (forceShuffle) {
+                    com.anuj.obsidian.ui.player.SmartShuffleAlgorithms.pickRandomUniform(playlistTracks)
+                } else {
+                    playlistTracks.firstOrNull()
+                }
                 if (target != null) {
                     playTrackFromList(
                         target,

@@ -25,6 +25,48 @@ _JSC_PROVIDER_REGISTERED = False
 _CANCEL_TLS = threading.local()
 _CERTIFI_CHECKED = False
 _CERTIFI_BUNDLE_PATH: str | None = None
+_EXTRACT_CACHE_LOCK = threading.Lock()
+_EXTRACT_CACHE: dict[tuple[str, str], tuple[float, str]] = {}
+_EXTRACT_CACHE_TTL_SEC = 180.0
+_EXTRACT_CACHE_MAX_ENTRIES = 32
+
+
+def _get_cached_extract_json(clean_url: str, audio_quality_id: str) -> str | None:
+    key = (clean_url, audio_quality_id or "hi_res_96")
+    now = time.monotonic()
+    with _EXTRACT_CACHE_LOCK:
+        entry = _EXTRACT_CACHE.get(key)
+        if entry is None:
+            return None
+        ts, payload = entry
+        if (now - ts) <= _EXTRACT_CACHE_TTL_SEC:
+            return payload
+        _EXTRACT_CACHE.pop(key, None)
+        return None
+
+
+def _put_cached_extract_json(clean_url: str, audio_quality_id: str, payload: str) -> None:
+    key = (clean_url, audio_quality_id or "hi_res_96")
+    now = time.monotonic()
+    with _EXTRACT_CACHE_LOCK:
+        # Evict expired entries first, then oldest if still full.
+        expired_keys = [k for k, (ts, _) in _EXTRACT_CACHE.items() if (now - ts) > _EXTRACT_CACHE_TTL_SEC]
+        for ek in expired_keys:
+            _EXTRACT_CACHE.pop(ek, None)
+        while len(_EXTRACT_CACHE) >= _EXTRACT_CACHE_MAX_ENTRIES:
+            oldest_key = next(iter(_EXTRACT_CACHE))
+            _EXTRACT_CACHE.pop(oldest_key, None)
+        _EXTRACT_CACHE[key] = (now, payload)
+
+
+def _invalidate_extract_cache(clean_url: str | None = None) -> None:
+    with _EXTRACT_CACHE_LOCK:
+        if clean_url is None:
+            _EXTRACT_CACHE.clear()
+            return
+        targets = [k for k in _EXTRACT_CACHE.keys() if k[0] == clean_url]
+        for tk in targets:
+            _EXTRACT_CACHE.pop(tk, None)
 
 
 class _CancelledDownloadError(Exception):
@@ -80,6 +122,7 @@ def _unload_ytdlp_modules() -> None:
     ]
     for name in targets:
         sys.modules.pop(name, None)
+    _invalidate_extract_cache(None)
     importlib.invalidate_caches()
 
 
@@ -459,17 +502,17 @@ def _classify_error_code(msg: str) -> str:
         return "drm_protected"
     if "live event" in lower or "premieres in" in lower or "is live" in lower:
         return "live_unsupported"
-    if "n challenge" in lower or "nsig" in lower or "signature" in lower or "js challenge" in lower:
+    if "n challenge" in lower or "nsig" in lower or "signature" in lower or "js challenge" in lower or "jsinterp" in lower or "decipher" in lower:
         return "js_challenge_failed"
-    if "requested format is not available" in lower or "unsupported format" in lower or "no video formats" in lower:
+    if "requested format is not available" in lower or "unsupported format" in lower or "no video formats" in lower or "no accessible non-drm" in lower:
         return "unsupported_format"
     if "invalid url" in lower or "unsupported url" in lower or "http error 410" in lower or "410 gone" in lower or "expired" in lower:
         return "invalid_media_url"
-    if "name resolution" in lower or "getaddrinfo" in lower or "nodename nor servname" in lower or "failed to resolve" in lower:
+    if "name resolution" in lower or "nameresolutionerror" in lower or "gaierror" in lower or "getaddrinfo" in lower or "nodename nor servname" in lower or "failed to resolve" in lower:
         return "dns_failure"
-    if "timed out" in lower or "timeout" in lower:
+    if "timed out" in lower or "timeout" in lower or "read operation timed out" in lower:
         return "connection_timeout"
-    if "connection" in lower or "network" in lower:
+    if "connection" in lower or "network" in lower or "remotedisconnected" in lower or "incompleteread" in lower or "broken pipe" in lower or "reset by peer" in lower or "ssl" in lower:
         return "network_error"
     return "unknown"
 
@@ -664,7 +707,7 @@ def search_youtube(query: str, limit: int = 18, cancel_check=None) -> str:
         return json.dumps({
             "ok": False,
             "error_code": _classify_error_code(err_text),
-            "error_message": err_text,
+            "error_message": _sanitize_error_text(err_text),
             "tracks": [],
         })
     finally:
@@ -722,12 +765,12 @@ def fetch_playlist_tracks(url: str, limit: int = 30, cancel_check=None) -> str:
                 if len(tracks) >= bounded_limit:
                     break
             return json.dumps({"ok": True, "tracks": tracks})
-    except _CancelledError:
+    except _CancelledDownloadError:
         return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Playlist fetch cancelled", "tracks": []})
     except Exception as exc:
         if _is_cancelled(cancel_check):
             return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Playlist fetch cancelled", "tracks": []})
-        msg = _sanitize_error_message(" | ".join(logger.errors) or str(exc) or "YouTube chart fetch failed")
+        msg = _sanitize_error_text(" | ".join(logger.errors) or str(exc) or "YouTube chart fetch failed")
         return json.dumps({
             "ok": False,
             "error_code": _classify_error_code(msg),
@@ -745,6 +788,10 @@ def extract_info(url: str, audio_quality_id: str = "hi_res_96", cancel_check=Non
         return json.dumps({"ok": False, "error_code": "unknown", "error_message": "Empty URL", "tracks": []})
     if _is_cancelled(cancel_check):
         return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Extraction cancelled", "tracks": []})
+
+    cached_payload = _get_cached_extract_json(clean_url, audio_quality_id)
+    if cached_payload is not None:
+        return cached_payload
 
     _ensure_certifi_bundle()
     logger = _SilentLogger()
@@ -832,11 +879,13 @@ def extract_info(url: str, audio_quality_id: str = "hi_res_96", cancel_check=Non
                 "tracks": [],
             })
 
-        return json.dumps({
+        payload = json.dumps({
             "ok": True,
             "is_playlist": False,
             "tracks": [track],
         })
+        _put_cached_extract_json(clean_url, audio_quality_id, payload)
+        return payload
     except _CancelledDownloadError:
         return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Extraction cancelled", "failure_stage": "metadata", "http_status": 0, "tracks": []})
     except Exception as exc:
@@ -969,6 +1018,7 @@ def download_audio(
     last_http_status = 0
     failed_media_urls: set[str] = set()
     http_404_download_retries = 0
+    transient_net_retries = 0
     try:
         from yt_dlp import YoutubeDL
 
@@ -977,8 +1027,8 @@ def download_audio(
                 raise _CancelledDownloadError("Download cancelled by user")
             if profile_idx > 0:
                 _cleanup_stem_artifacts(output_dir, file_stem)
-                # Bounded exponential backoff between fresh client-profile re-extractions (300ms, 600ms)
-                _sleep_cancellable(0.30 * (2 ** (profile_idx - 1)))
+                # Bounded exponential backoff between fresh client-profile re-extractions (200ms, 400ms)
+                _sleep_cancellable(0.20 * (2 ** (profile_idx - 1)))
 
             attempt_logger = _SilentLogger()
             opts = _base_ydl_opts(attempt_logger)
@@ -1099,16 +1149,25 @@ def download_audio(
                 http_404_download_retries += 1
                 continue
 
+            # Allow at most ONE alternate client profile try on transient CDN network/timeout failures.
+            if last_err_code in ("connection_timeout", "network_error"):
+                if attempt_stage != "download" or transient_net_retries >= 1:
+                    break
+                transient_net_retries += 1
+                continue
+
             # Only continue to alternate YouTube client/format profiles on recoverable client/format/CDN errors.
             if last_err_code not in ("http_403", "unsupported_format", "invalid_media_url", "js_challenge_failed"):
                 break
 
+        _invalidate_extract_cache(clean_url)
         return json.dumps({
             "ok": False,
             "error_code": last_err_code,
             "error_message": last_err_text or "Unable to download audio stream",
             "failure_stage": last_failure_stage,
             "http_status": last_http_status,
+            "failed_urls": sorted(failed_media_urls),
         })
     except _CancelledDownloadError:
         _cleanup_stem_artifacts(output_dir, file_stem)
@@ -1118,9 +1177,11 @@ def download_audio(
             "error_message": "Download cancelled by user",
             "failure_stage": last_failure_stage,
             "http_status": 0,
+            "failed_urls": sorted(failed_media_urls),
         })
     except Exception as exc:
         _cleanup_stem_artifacts(output_dir, file_stem)
+        _invalidate_extract_cache(clean_url)
         if _is_cancelled(cancel_check):
             return json.dumps({
                 "ok": False,
@@ -1128,6 +1189,7 @@ def download_audio(
                 "error_message": "Download cancelled by user",
                 "failure_stage": last_failure_stage,
                 "http_status": 0,
+                "failed_urls": sorted(failed_media_urls),
             })
         raw_err = " | ".join(logger.errors) or str(exc)
         err_text = _sanitize_error_text(raw_err)
@@ -1137,6 +1199,7 @@ def download_audio(
             "error_message": err_text,
             "failure_stage": last_failure_stage,
             "http_status": _extract_http_status(raw_err),
+            "failed_urls": sorted(failed_media_urls),
         })
     finally:
         _CANCEL_TLS.cancel_check = None

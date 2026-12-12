@@ -2,13 +2,19 @@ package com.anuj.obsidian.data.remote.unified
 
 import android.content.Context
 import android.media.MediaMetadataRetriever
+import android.os.Build
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import com.anuj.obsidian.data.remote.FlacStreamBufferManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+import java.io.FileOutputStream
 import java.net.URI
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -43,11 +49,21 @@ object TempAudioCacheManager {
     @Volatile
     internal var mediaProbeOverrideForTesting: ((File) -> MediaProbeResult)? = null
 
+    @VisibleForTesting
+    @Volatile
+    internal var atomicMoveOverrideForTesting: ((File, File) -> Boolean?)? = null
+
+    private class RefCountedMutex(
+        val mutex: Mutex = Mutex(),
+        var refCount: Int = 0
+    )
+
     private val activePlaybackPath = AtomicReference<String?>(null)
     private val pinnedPathCounts = ConcurrentHashMap<String, AtomicInteger>()
     private val activeWritePathCounts = ConcurrentHashMap<String, AtomicInteger>()
     private val activeStageStemCounts = ConcurrentHashMap<String, AtomicInteger>()
-    private val keyMutexes = ConcurrentHashMap<String, Mutex>()
+    private val keyMutexLock = Any()
+    private val keyMutexes = HashMap<String, RefCountedMutex>()
     private val sha256ThreadLocal = object : ThreadLocal<MessageDigest>() {
         override fun initialValue(): MessageDigest = MessageDigest.getInstance("SHA-256")
     }
@@ -157,12 +173,21 @@ object TempAudioCacheManager {
         return false
     }
 
+    private fun isPlaybackProtected(file: File): Boolean {
+        val activePath = activePlaybackPath.get()
+        if (activePath == null && pinnedPathCounts.isEmpty()) return false
+        val canonical = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+        if (activePath == canonical) return true
+        return (pinnedPathCounts[canonical]?.get() ?: 0) > 0
+    }
+
     private fun isTempOrPartialArtifact(fileName: String): Boolean {
         val lower = fileName.lowercase()
         return lower.endsWith(".part") ||
             lower.endsWith(".ytdl") ||
             lower.endsWith(".tmp") ||
-            lower.contains(".staging")
+            lower.contains(".staging") ||
+            lower.contains(".bak_")
     }
 
     @VisibleForTesting
@@ -171,21 +196,44 @@ object TempAudioCacheManager {
         pinnedPathCounts.clear()
         activeWritePathCounts.clear()
         activeStageStemCounts.clear()
+        synchronized(keyMutexLock) {
+            keyMutexes.clear()
+        }
         mediaProbeOverrideForTesting = null
+        atomicMoveOverrideForTesting = null
+    }
+
+    @VisibleForTesting
+    internal fun activeSingleFlightLockCount(): Int = synchronized(keyMutexLock) {
+        keyMutexes.size
     }
 
     /**
-     * Serializes concurrent extraction/download attempts for the same [cacheKey] so
-     * parallel requests for the same track share one download and reuse the committed file.
-     * Waiting callers remain independently cancellable while suspended at [Mutex.lock].
+     * Serializes concurrent extraction/download attempts for the same [cacheKey] using a
+     * reference-counted keyed mutex so a lock is never evicted while any caller holds or awaits
+     * it, cancelled waiters release their reference cleanly, and idle entries are reclaimed.
      */
     suspend fun <T> withSingleFlight(cacheKey: String, block: suspend () -> T): T {
         if (cacheKey.isBlank()) return block()
-        val mutex = keyMutexes.computeIfAbsent(cacheKey) { Mutex() }
-        if (keyMutexes.size > 128) {
-            keyMutexes.entries.removeIf { !it.value.isLocked }
+        val entry = synchronized(keyMutexLock) {
+            val existing = keyMutexes[cacheKey]
+            if (existing != null) {
+                existing.refCount++
+                existing
+            } else {
+                RefCountedMutex(refCount = 1).also { keyMutexes[cacheKey] = it }
+            }
         }
-        return mutex.withLock { block() }
+        return try {
+            entry.mutex.withLock { block() }
+        } finally {
+            synchronized(keyMutexLock) {
+                entry.refCount--
+                if (entry.refCount <= 0 && keyMutexes[cacheKey] === entry) {
+                    keyMutexes.remove(cacheKey)
+                }
+            }
+        }
     }
 
     fun buildCacheKey(
@@ -294,6 +342,67 @@ object TempAudioCacheManager {
         return null
     }
 
+    /**
+     * Promotes a validated [staging] file onto [target] atomically without ever overwriting
+     * [target] in-place or destroying an existing valid [target] if promotion fails.
+     */
+    private fun promoteStagingAtomically(staging: File, target: File): Boolean {
+        if (!staging.exists() || !staging.isFile || staging.length() < MIN_VALID_AUDIO_BYTES) {
+            return false
+        }
+        if (target.exists() && isPlaybackProtected(target)) {
+            return false
+        }
+        atomicMoveOverrideForTesting?.let { override ->
+            override.invoke(staging, target)?.let { return it }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                Files.move(
+                    staging.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE
+                )
+                return target.exists() && target.length() >= MIN_VALID_AUDIO_BYTES
+            } catch (_: AtomicMoveNotSupportedException) {
+                try {
+                    Files.move(
+                        staging.toPath(),
+                        target.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING
+                    )
+                    return target.exists() && target.length() >= MIN_VALID_AUDIO_BYTES
+                } catch (e: Throwable) {
+                    if (e is CancellationException || e is VirtualMachineError || e is LinkageError) throw e
+                    Log.w(TAG, "Files.move replacement failed for ${target.name}: ${e.message}")
+                }
+            } catch (e: Throwable) {
+                if (e is CancellationException || e is VirtualMachineError || e is LinkageError) throw e
+                Log.w(TAG, "Atomic Files.move failed for ${target.name}: ${e.message}")
+            }
+        }
+
+        // Safe non-NIO fallback: atomic rename when target doesn't exist, or backup-and-swap with rollback.
+        if (!target.exists()) {
+            return staging.renameTo(target) && target.exists()
+        }
+        val parentDir = target.parentFile ?: return false
+        val backup = File(parentDir, "${target.name}.bak_${System.nanoTime()}")
+        if (!target.renameTo(backup)) {
+            return false
+        }
+        return if (staging.renameTo(target) && target.exists()) {
+            runCatching { backup.delete() }
+            true
+        } else {
+            // Roll back the original valid cache file if promotion failed
+            runCatching { backup.renameTo(target) }
+            false
+        }
+    }
+
     fun commitToCache(
         context: Context,
         sourceFile: File,
@@ -316,47 +425,79 @@ object TempAudioCacheManager {
             else -> "m4a"
         }
         val target = File(dir, "$cacheKey.$ext")
-        if (target.exists() && isFileProtected(target)) {
+        if (target.exists() && isPlaybackProtected(target)) {
             // Active playback is using this exact target file; avoid overwriting under ExoPlayer.
             return target
         }
-        // Fast path: atomic same-filesystem rename avoids copying multi-MB audio files twice on flash.
-        if (moveSource) {
+
+        // Fast path: atomic same-directory move avoids copying multi-MB audio files twice on flash
+        // while preserving any existing valid target if the atomic move cannot be performed.
+        if (moveSource && sourceFile.parentFile?.let {
+                runCatching { it.canonicalPath == dir.canonicalPath }.getOrDefault(false)
+            } == true
+        ) {
             acquireActiveWrite(target)
             try {
-                if (target.exists() && !isFileProtected(target)) {
-                    target.delete()
-                }
-                if (sourceFile.renameTo(target)) {
-                    target.setLastModified(System.currentTimeMillis())
+                if (target.exists() && isPlaybackProtected(target)) {
                     return target
                 }
+                if (promoteStagingAtomically(sourceFile, target)) {
+                    runCatching { target.setLastModified(System.currentTimeMillis()) }
+                    return target
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Throwable) {
+                if (e is VirtualMachineError || e is LinkageError) throw e
+                Log.w(TAG, "Fast-path atomic move failed for ${target.name}: ${e.message}")
             } finally {
                 releaseActiveWrite(target)
             }
         }
+
+        val expectedSourceLen = sourceFile.length()
         val staging = File(dir, "${cacheKey}.${ext}.staging_${System.nanoTime()}")
         acquireActiveWrite(staging)
+        acquireActiveWrite(target)
         return try {
             sourceFile.inputStream().use { input ->
-                staging.outputStream().use { output ->
+                FileOutputStream(staging).use { output ->
                     input.copyTo(output, bufferSize = 64 * 1024)
+                    output.flush()
+                    runCatching { output.fd.sync() }
                 }
             }
-            if (target.exists() && !isFileProtected(target)) {
-                target.delete()
+            if (!staging.exists() || staging.length() != expectedSourceLen || staging.length() < MIN_VALID_AUDIO_BYTES) {
+                Log.w(TAG, "Staging verification failed for ${target.name} (got ${staging.length()} vs expected $expectedSourceLen)")
+                runCatching { staging.delete() }
+                return null
             }
-            if (!staging.renameTo(target)) {
-                staging.copyTo(target, overwrite = true)
-                staging.delete()
+            if (target.exists() && isPlaybackProtected(target)) {
+                runCatching { staging.delete() }
+                return target
             }
-            target.setLastModified(System.currentTimeMillis())
+            if (!promoteStagingAtomically(staging, target)) {
+                Log.w(TAG, "Atomic promotion failed for ${target.name}; preserving any existing entry")
+                runCatching { staging.delete() }
+                return null
+            }
+            runCatching { target.setLastModified(System.currentTimeMillis()) }
+            if (moveSource && sourceFile.exists() &&
+                runCatching { sourceFile.canonicalPath != target.canonicalPath }.getOrDefault(true)
+            ) {
+                runCatching { sourceFile.delete() }
+            }
             target
+        } catch (ce: CancellationException) {
+            runCatching { staging.delete() }
+            throw ce
         } catch (t: Throwable) {
+            if (t is VirtualMachineError || t is LinkageError) throw t
             Log.w(TAG, "commitToCache failed: ${t.message}")
             runCatching { staging.delete() }
             null
         } finally {
+            releaseActiveWrite(target)
             releaseActiveWrite(staging)
         }
     }

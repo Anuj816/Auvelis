@@ -17,13 +17,19 @@ object AlacAudioDecoder {
 
     private val NON_ALAC_EXTENSIONS = setOf(
         "mp3", "flac", "wav", "ogg", "oga", "opus", "aac", "wma",
-        "aiff", "aif", "dsf", "dff", "ape", "wv", "mpc", "webm",
+        "aiff", "aif", "aifc", "dsf", "dff", "ape", "wv", "mpc", "webm",
         "mka", "ac3", "eac3", "dts", "3gp", "amr", "mid", "midi", "spx"
     )
 
     private val ALAC_CONTAINER_EXTENSIONS = setOf(
         "alac", "m4a", "mp4", "m4b", "m4p", "caf", "mov"
     )
+
+    @JvmStatic
+    internal fun isDefinitelyNonAlacFormat(format: String?): Boolean {
+        val clean = format?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return false
+        return clean in NON_ALAC_EXTENSIONS
+    }
 
     fun isAlacFile(context: Context? = null, filePathOrUri: String): Boolean {
         if (filePathOrUri.isBlank() || filePathOrUri.startsWith("http://") || filePathOrUri.startsWith("https://")) return false
@@ -112,7 +118,17 @@ object AlacAudioDecoder {
         var totalRead = 0
         var isMp4OrCaf = false
         while (totalRead < 256 * 1024) {
-            val read = stream.read(buf)
+            val read = if (totalRead == 0) {
+                var filled = 0
+                while (filled < 12) {
+                    val n = stream.read(buf, filled, buf.size - filled)
+                    if (n <= 0) break
+                    filled += n
+                }
+                filled
+            } else {
+                stream.read(buf)
+            }
             if (read < 4) break
             if (totalRead == 0) {
                 isMp4OrCaf = hasMp4OrCafMagic(buf, read)
@@ -340,12 +356,21 @@ object AlacAudioDecoder {
         if (sourcePath.isBlank()) return null
 
         val safeSourcePath = if (sourcePath.startsWith("http://", ignoreCase = true)) {
-            "https://" + sourcePath.substring(7)
-        } else sourcePath
+            com.anuj.obsidian.data.model.TrackSourceResolver.upgradePublicHttpToHttps(sourcePath)
+        } else {
+            sourcePath
+        }
 
-        val isHttp = safeSourcePath.startsWith("https://", ignoreCase = true)
+        val isHttp = safeSourcePath.startsWith("https://", ignoreCase = true) ||
+            safeSourcePath.startsWith("http://", ignoreCase = true)
         val isContentUri = safeSourcePath.startsWith("content://") || safeSourcePath.startsWith("file://")
-        val sourceFile = if (!isContentUri && !isHttp) File(safeSourcePath) else null
+        val sourceFile = when {
+            safeSourcePath.startsWith("file://") -> runCatching {
+                android.net.Uri.parse(safeSourcePath).path?.let(::File)
+            }.getOrNull()
+            !isContentUri && !isHttp -> File(safeSourcePath)
+            else -> null
+        }
 
         val fileLength = when {
             isContentUri -> {
@@ -383,7 +408,7 @@ object AlacAudioDecoder {
 
         pruneCacheIfNeeded(cacheDir)
 
-        val fileHash = (sourcePath + "_" + fileLength + "_" + (sourceFile?.lastModified() ?: 0L)).hashCode().toString()
+        val fileHash = (safeSourcePath + "_" + fileLength + "_" + (sourceFile?.lastModified() ?: 0L)).hashCode().toString()
         val targetWavFile = File(cacheDir, "alac_$fileHash.wav")
 
         if (targetWavFile.exists() && targetWavFile.length() > 44L) {
@@ -398,11 +423,11 @@ object AlacAudioDecoder {
         try {
             extractor = MediaExtractor()
             if (isContentUri) {
-                extractor.setDataSource(context, android.net.Uri.parse(sourcePath), null)
+                extractor.setDataSource(context, android.net.Uri.parse(safeSourcePath), null)
             } else if (isHttp) {
-                extractor.setDataSource(sourcePath, null)
+                extractor.setDataSource(safeSourcePath, null)
             } else {
-                extractor.setDataSource(sourcePath)
+                extractor.setDataSource(safeSourcePath)
             }
 
             var audioTrackIndex = -1

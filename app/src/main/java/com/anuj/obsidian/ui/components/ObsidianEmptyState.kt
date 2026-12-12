@@ -1,22 +1,14 @@
 package com.anuj.obsidian.ui.components
 
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.isActive
-import androidx.compose.runtime.setValue
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,7 +21,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,12 +38,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
+import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 
 /**
- * Tasteful empty state with gentle breathing/floating motion.
+ * Tasteful empty state with refined surface depth and gentle entrance motion.
  */
 @Composable
 fun ObsidianEmptyState(
@@ -59,73 +59,73 @@ fun ObsidianEmptyState(
     onActionClick: (() -> Unit)? = null
 ) {
     val appColors = ObsidianTheme.colors
+    val isReducedMotion = isObsidianReducedMotion()
 
-    val isReducedMotion = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()
-
-    // Entrance & breathing animation specs (bypassed on reduced motion / potato mode)
-    var isVisible by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(isReducedMotion) }
-    androidx.compose.runtime.LaunchedEffect(isReducedMotion) {
+    var isVisible by remember { mutableStateOf(isReducedMotion) }
+    LaunchedEffect(isReducedMotion) {
         isVisible = true
     }
 
     val cardAlphaState = if (isReducedMotion) {
-        androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+        remember { mutableFloatStateOf(1f) }
     } else {
-        androidx.compose.animation.core.animateFloatAsState(
+        animateFloatAsState(
             targetValue = if (isVisible) 1f else 0f,
-            animationSpec = com.anuj.obsidian.ui.animation.MotionSpec.TweenStandard,
+            animationSpec = MotionSpec.TweenStandard,
             label = "empty_state_card_alpha"
         )
     }
     val cardScaleState = if (isReducedMotion) {
-        androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+        remember { mutableFloatStateOf(1f) }
     } else {
-        androidx.compose.animation.core.animateFloatAsState(
+        animateFloatAsState(
             targetValue = if (isVisible) 1f else 0.94f,
-            animationSpec = com.anuj.obsidian.ui.animation.MotionSpec.SpringSmooth,
+            animationSpec = MotionSpec.SpringSmooth,
             label = "empty_state_card_scale"
         )
     }
     val floatOffsetState = if (isReducedMotion) {
-        androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        remember { mutableFloatStateOf(0f) }
     } else {
-        androidx.compose.animation.core.animateFloatAsState(
+        animateFloatAsState(
             targetValue = if (isVisible) 0f else 18f,
-            animationSpec = com.anuj.obsidian.ui.animation.MotionSpec.SpringSmooth,
+            animationSpec = MotionSpec.SpringSmooth,
             label = "empty_state_float"
         )
     }
     val iconScaleState = if (isReducedMotion) {
-        androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+        remember { mutableFloatStateOf(1f) }
     } else {
-        androidx.compose.animation.core.animateFloatAsState(
+        animateFloatAsState(
             targetValue = if (isVisible) 1f else 0.6f,
-            animationSpec = com.anuj.obsidian.ui.animation.MotionSpec.SpringBouncy,
+            animationSpec = MotionSpec.SpringBouncy,
             label = "empty_state_scale"
         )
     }
     val glowAlphaState = if (isReducedMotion) {
-        androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0.2f) }
+        remember { mutableFloatStateOf(0.2f) }
     } else {
-        androidx.compose.animation.core.animateFloatAsState(
+        animateFloatAsState(
             targetValue = if (isVisible) 0.2f else 0f,
-            animationSpec = com.anuj.obsidian.ui.animation.MotionSpec.TweenStandard,
+            animationSpec = MotionSpec.TweenStandard,
             label = "empty_state_glow"
         )
     }
-    val glowBrush = androidx.compose.runtime.remember(appColors.primary) {
+    val glowBrush = remember(appColors.primary) {
         Brush.radialGradient(
             listOf(
-                appColors.primary.copy(alpha = 0.25f),
+                appColors.primary.copy(alpha = 0.24f),
                 Color.Transparent
             )
         )
     }
+    val iconPlateBorder = remember(appColors.primary) {
+        BorderStroke(1.dp, appColors.primary.copy(alpha = 0.34f))
+    }
 
     Surface(
         shape = ObsidianShapes.Dp24,
-        color = appColors.surfaceCard.copy(alpha = 0.82f),
-        tonalElevation = 2.dp,
+        color = Color.Transparent,
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
@@ -133,6 +133,13 @@ fun ObsidianEmptyState(
                 scaleX = cardScaleState.value
                 scaleY = cardScaleState.value
             }
+            .obsidianMaterialSurface(
+                shape = ObsidianShapes.Dp24,
+                containerColor = appColors.surfaceCard,
+                elevated = true,
+                accentTint = appColors.primary,
+                accentBlend = 0.04f
+            )
     ) {
         Column(
             modifier = Modifier
@@ -141,7 +148,6 @@ fun ObsidianEmptyState(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Floating & breathing icon container with scale-in entrance
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -151,11 +157,10 @@ fun ObsidianEmptyState(
                         scaleY = iconScaleState.value
                     }
             ) {
-                // Ambient pulsating glow halo (omitted on potato / disabled tiers)
                 if (!isReducedMotion) {
                     Box(
                         modifier = Modifier
-                            .size(88.dp)
+                            .size(92.dp)
                             .graphicsLayer {
                                 alpha = glowAlphaState.value * 5f
                             }
@@ -164,12 +169,11 @@ fun ObsidianEmptyState(
                     )
                 }
 
-                // Central icon plate
                 Surface(
                     shape = CircleShape,
                     color = appColors.primary.copy(alpha = 0.14f),
-                    tonalElevation = 4.dp,
-                    modifier = Modifier.size(64.dp)
+                    border = iconPlateBorder,
+                    modifier = Modifier.size(66.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -182,15 +186,16 @@ fun ObsidianEmptyState(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             Text(
                 text = title,
                 color = appColors.textPrimary,
-                fontSize = 16.5.sp,
+                fontFamily = ObsidianTheme.displayFont,
+                fontSize = 17.5.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
-                letterSpacing = 0.3.sp
+                letterSpacing = (-0.25).sp
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -198,8 +203,8 @@ fun ObsidianEmptyState(
             Text(
                 text = subtitle,
                 color = appColors.textSecondary,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
+                fontSize = 13.5.sp,
+                lineHeight = 19.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
@@ -212,25 +217,27 @@ fun ObsidianEmptyState(
                         containerColor = appColors.primary,
                         contentColor = appColors.onPrimary
                     ),
-                    shape = ObsidianShapes.Dp12,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 9.dp),
-                    modifier = Modifier.pressSpring(
-                        scaleDown = 0.94f,
-                        shape = ObsidianShapes.Dp12
-                    )
+                    shape = ObsidianShapes.Dp14,
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .pressSpring(
+                            scaleDown = 0.94f,
+                            shape = ObsidianShapes.Dp14
+                        )
                 ) {
                     if (actionIcon != null) {
                         Icon(
                             imageVector = actionIcon,
                             contentDescription = null,
-                            modifier = Modifier.size(17.dp)
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(7.dp))
                     }
                     Text(
                         text = actionLabel,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
+                        fontSize = 13.5.sp
                     )
                 }
             }

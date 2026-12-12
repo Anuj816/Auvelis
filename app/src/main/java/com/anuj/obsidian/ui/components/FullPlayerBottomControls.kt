@@ -486,7 +486,6 @@ internal fun FullPlayerToolsStrip(
             accentColor = dynamicPrimaryColor,
             testTag = if (isLandscape) "full_player_open_visualizer_pill" else "full_player_immersive_visualizer_btn",
             iconTint = dynamicPrimaryColor,
-            textColor = Color.White,
             compact = isLandscape,
             onClick = onOpenImmersiveVisualizer
         )
@@ -558,7 +557,6 @@ internal fun FullPlayerToolsStrip(
             testTag = "full_player_cutter_button",
             isActive = showTrimmerSheet,
             iconTint = Color(0xFFFF8800),
-            textColor = Color.White,
             compact = isLandscape,
             onClick = onOpenTrimmerSheet
         )
@@ -593,7 +591,6 @@ internal fun FullPlayerToolsStrip(
             accentColor = dynamicPrimaryColor,
             testTag = "full_player_dlna_cast_button",
             iconTint = dynamicPrimaryColor,
-            textColor = Color.White,
             compact = isLandscape,
             onClick = onOpenDlnaCast
         )
@@ -605,7 +602,6 @@ internal fun FullPlayerToolsStrip(
             accentColor = dynamicPrimaryColor,
             testTag = "full_player_sonic_radio_button",
             iconTint = dynamicPrimaryColor,
-            textColor = Color.White,
             compact = isLandscape,
             onClick = onOpenSonicDossier
         )
@@ -617,7 +613,6 @@ internal fun FullPlayerToolsStrip(
             accentColor = dynamicPrimaryColor,
             testTag = "full_player_party_link_button",
             iconTint = dynamicPrimaryColor,
-            textColor = Color.White,
             compact = isLandscape,
             onClick = onOpenPartyLink
         )
@@ -629,7 +624,6 @@ internal fun FullPlayerToolsStrip(
             accentColor = dynamicPrimaryColor,
             testTag = "full_player_mastering_lab_button",
             iconTint = dynamicPrimaryColor,
-            textColor = Color.White,
             compact = isLandscape,
             onClick = onOpenMasteringStudio
         )
@@ -641,7 +635,6 @@ internal fun FullPlayerToolsStrip(
             accentColor = dynamicPrimaryColor,
             testTag = if (isLandscape) "full_player_landscape_drive_mode_button" else "full_player_drive_mode_button",
             iconTint = dynamicPrimaryColor,
-            textColor = Color.White,
             compact = isLandscape,
             onClick = onOpenDriveMode
         )

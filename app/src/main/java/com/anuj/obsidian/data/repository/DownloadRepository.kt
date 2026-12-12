@@ -163,6 +163,28 @@ private data class DownloadRequestParams(
 )
 
 private class WifiOnlyBlockedException(message: String) : IllegalStateException(message)
+private class StoragePreflightException(message: String) : java.io.IOException(message)
+
+internal data class WifiPolicyCheckResult(
+    val allowed: Boolean,
+    val blockedReason: String? = null
+)
+
+internal data class StorageProbeResult(
+    val accessible: Boolean,
+    val availableBytes: Long,
+    val totalBytes: Long,
+    val failureReason: String? = null
+)
+
+internal data class StoragePreflightResult(
+    val allowed: Boolean,
+    val requiredTempBytes: Long,
+    val requiredDestBytes: Long,
+    val tempAvailableBytes: Long,
+    val destAvailableBytes: Long,
+    val failureReason: String? = null
+)
 
 /**
  * DownloadRepository: Manages studio master & lossless audio download engine,
@@ -201,6 +223,81 @@ class DownloadRepository(
 
     companion object {
         private val UNSAFE_FILENAME_CHARS_REGEX = Regex("[/\\\\:*?\"<>|]")
+        private const val DOWNLOAD_NOTIFICATION_BASE_ID = 30_000
+        private const val DOWNLOAD_NOTIFICATION_DIRECT_MAX_TASK_ID = 2_000_000_000L
+        private const val STORAGE_SAFETY_RESERVE_BYTES = 12L * 1024L * 1024L
+        private const val SAME_VOLUME_PUBLISH_OVERHEAD_CAP_BYTES = 32L * 1024L * 1024L
+        private const val STREAMING_EXHAUSTION_FLOOR_BYTES = 2L * 1024L * 1024L
+
+        internal fun notificationIdForTask(taskId: Long): Int {
+            return if (taskId in 1L..DOWNLOAD_NOTIFICATION_DIRECT_MAX_TASK_ID) {
+                DOWNLOAD_NOTIFICATION_BASE_ID + taskId.toInt()
+            } else {
+                val folded = ((taskId xor (taskId ushr 32)).toInt() and 0x07FF_FFFF)
+                2_000_030_001 + folded
+            }
+        }
+
+        /**
+         * Explicit Wi-Fi-only download network policy:
+         * - Unmetered Wi-Fi and unmetered wired Ethernet are permitted (matches "avoid cellular data").
+         * - Cellular connections (including cellular-only VPNs), missing/unknown network states,
+         *   and metered Wi-Fi/Ethernet hotspots are blocked with an explicit user-facing reason.
+         */
+        internal fun evaluateWifiOnlyNetworkCapabilities(
+            hasWifiTransport: Boolean,
+            hasEthernetTransport: Boolean,
+            hasCellularTransport: Boolean,
+            isActiveNetworkMetered: Boolean
+        ): WifiPolicyCheckResult {
+            if (hasCellularTransport && !hasWifiTransport && !hasEthernetTransport) {
+                return WifiPolicyCheckResult(
+                    allowed = false,
+                    blockedReason = "Wi-Fi Only downloads blocked: connected on mobile cellular data"
+                )
+            }
+            if (!hasWifiTransport && !hasEthernetTransport) {
+                return WifiPolicyCheckResult(
+                    allowed = false,
+                    blockedReason = "Wi-Fi Only downloads blocked: active network is neither Wi-Fi nor unmetered Ethernet"
+                )
+            }
+            if (isActiveNetworkMetered) {
+                val transportLabel = if (hasEthernetTransport && !hasWifiTransport) "Ethernet" else "Wi-Fi"
+                return WifiPolicyCheckResult(
+                    allowed = false,
+                    blockedReason = "Wi-Fi Only downloads blocked: active $transportLabel connection is marked metered"
+                )
+            }
+            return WifiPolicyCheckResult(allowed = true)
+        }
+
+        internal fun estimateRequiredAudioBytes(
+            quality: String,
+            durationSeconds: Int,
+            targetExt: String
+        ): Long {
+            val effectiveSec = durationSeconds.coerceIn(30, 7200).toLong()
+            val extLower = targetExt.trim().lowercase()
+            val qLower = quality.trim().lowercase()
+            val isLossyExt = extLower in setOf("mp3", "m4a", "aac", "ogg", "opus", "webm")
+            val isLossyQuality = qLower.contains("128") || qLower.contains("320")
+            return when {
+                isLossyExt || isLossyQuality -> {
+                    val bytesPerSec = if (qLower.contains("128")) 20_000L else 44_000L
+                    (effectiveSec * bytesPerSec).coerceAtLeast(6L * 1024L * 1024L)
+                }
+                qLower.contains("192") -> {
+                    (effectiveSec * 320_000L).coerceAtLeast(36L * 1024L * 1024L)
+                }
+                qLower.contains("96") -> {
+                    (effectiveSec * 200_000L).coerceAtLeast(24L * 1024L * 1024L)
+                }
+                else -> {
+                    (effectiveSec * 140_000L).coerceAtLeast(16L * 1024L * 1024L)
+                }
+            }
+        }
     }
 
     init {
@@ -214,12 +311,123 @@ class DownloadRepository(
         }
     }
 
-    private fun hasMinimumFreeStorageBytes(targetDir: File, minBytes: Long = 25L * 1024L * 1024L): Boolean {
-        return runCatching {
-            val probeDir = if (targetDir.exists()) targetDir else (targetDir.parentFile ?: context.filesDir)
-            val stat = android.os.StatFs(probeDir.absolutePath)
-            stat.availableBytes >= minBytes
-        }.getOrDefault(true)
+    @VisibleForTesting
+    internal fun probeStorageDirectory(targetDir: File, label: String): StorageProbeResult {
+        return try {
+            if (!targetDir.exists()) {
+                targetDir.mkdirs()
+            }
+            if (!targetDir.exists() || !targetDir.isDirectory) {
+                return StorageProbeResult(
+                    accessible = false,
+                    availableBytes = 0L,
+                    totalBytes = 0L,
+                    failureReason = "$label storage path is inaccessible (${targetDir.absolutePath})"
+                )
+            }
+            if (!targetDir.canWrite()) {
+                return StorageProbeResult(
+                    accessible = false,
+                    availableBytes = 0L,
+                    totalBytes = 0L,
+                    failureReason = "$label storage path is not writable (${targetDir.absolutePath})"
+                )
+            }
+            val stat = android.os.StatFs(targetDir.absolutePath)
+            StorageProbeResult(
+                accessible = true,
+                availableBytes = stat.availableBytes.coerceAtLeast(0L),
+                totalBytes = stat.totalBytes.coerceAtLeast(0L)
+            )
+        } catch (e: Throwable) {
+            Log.w("DownloadRepo", "probeStorageDirectory($label) failed: ${e.message}")
+            StorageProbeResult(
+                accessible = false,
+                availableBytes = 0L,
+                totalBytes = 0L,
+                failureReason = "Unable to inspect $label storage: ${e.message ?: "storage unavailable"}"
+            )
+        }
+    }
+
+    @VisibleForTesting
+    internal fun checkStoragePreflight(
+        tempDir: File,
+        destDir: File,
+        quality: String,
+        durationSeconds: Int,
+        targetExt: String,
+        isTemp: Boolean
+    ): StoragePreflightResult {
+        val estimatedAudioBytes = estimateRequiredAudioBytes(quality, durationSeconds, targetExt)
+        val requiredTempBytes = estimatedAudioBytes + STORAGE_SAFETY_RESERVE_BYTES
+        val tempProbe = probeStorageDirectory(tempDir, "temporary cache")
+        if (!tempProbe.accessible) {
+            return StoragePreflightResult(
+                allowed = false,
+                requiredTempBytes = requiredTempBytes,
+                requiredDestBytes = requiredTempBytes,
+                tempAvailableBytes = tempProbe.availableBytes,
+                destAvailableBytes = 0L,
+                failureReason = tempProbe.failureReason
+            )
+        }
+
+        val destProbe = probeStorageDirectory(destDir, "destination")
+        if (!destProbe.accessible) {
+            return StoragePreflightResult(
+                allowed = false,
+                requiredTempBytes = requiredTempBytes,
+                requiredDestBytes = requiredTempBytes,
+                tempAvailableBytes = tempProbe.availableBytes,
+                destAvailableBytes = destProbe.availableBytes,
+                failureReason = destProbe.failureReason
+            )
+        }
+
+        val sharesVolume = !isTemp &&
+            tempProbe.totalBytes > 0L &&
+            tempProbe.totalBytes == destProbe.totalBytes &&
+            (tempDir.canonicalPath == destDir.canonicalPath ||
+                kotlin.math.abs(tempProbe.availableBytes - destProbe.availableBytes) <= 4L * 1024L * 1024L)
+        val sameVolumeCopyMargin = if (sharesVolume) {
+            estimatedAudioBytes.coerceAtMost(SAME_VOLUME_PUBLISH_OVERHEAD_CAP_BYTES)
+        } else {
+            0L
+        }
+        val requiredDestBytes = estimatedAudioBytes + sameVolumeCopyMargin + STORAGE_SAFETY_RESERVE_BYTES
+
+        if (tempProbe.availableBytes < requiredTempBytes) {
+            val needMb = (requiredTempBytes / (1024L * 1024L)).coerceAtLeast(1L)
+            val freeMb = tempProbe.availableBytes / (1024L * 1024L)
+            return StoragePreflightResult(
+                allowed = false,
+                requiredTempBytes = requiredTempBytes,
+                requiredDestBytes = requiredDestBytes,
+                tempAvailableBytes = tempProbe.availableBytes,
+                destAvailableBytes = destProbe.availableBytes,
+                failureReason = "ENOSPC: Temporary cache needs ~${needMb} MB free (${freeMb} MB available)"
+            )
+        }
+        if (destProbe.availableBytes < requiredDestBytes) {
+            val needMb = (requiredDestBytes / (1024L * 1024L)).coerceAtLeast(1L)
+            val freeMb = destProbe.availableBytes / (1024L * 1024L)
+            return StoragePreflightResult(
+                allowed = false,
+                requiredTempBytes = requiredTempBytes,
+                requiredDestBytes = requiredDestBytes,
+                tempAvailableBytes = tempProbe.availableBytes,
+                destAvailableBytes = destProbe.availableBytes,
+                failureReason = "ENOSPC: Destination storage needs ~${needMb} MB free (${freeMb} MB available)"
+            )
+        }
+        return StoragePreflightResult(
+            allowed = true,
+            requiredTempBytes = requiredTempBytes,
+            requiredDestBytes = requiredDestBytes,
+            tempAvailableBytes = tempProbe.availableBytes,
+            destAvailableBytes = destProbe.availableBytes
+        )
     }
 
     private fun isDiskFullError(error: Throwable?): Boolean {
@@ -229,7 +437,9 @@ class DownloadRepository(
             val msg = cur.message.orEmpty()
             if (msg.contains("ENOSPC", ignoreCase = true) ||
                 msg.contains("No space left", ignoreCase = true) ||
-                msg.contains("not enough space", ignoreCase = true)
+                msg.contains("not enough space", ignoreCase = true) ||
+                msg.contains("disk full", ignoreCase = true) ||
+                msg.contains("EDQUOT", ignoreCase = true)
             ) {
                 return true
             }
@@ -265,7 +475,7 @@ class DownloadRepository(
         try {
             ensureDownloadNotificationChannel()
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager ?: return
-            val notifId = 3000 + (taskId % 1000).toInt()
+            val notifId = notificationIdForTask(taskId)
             val launchIntent = android.content.Intent(context, com.anuj.obsidian.MainActivity::class.java).apply {
                 action = android.content.Intent.ACTION_MAIN
                 addCategory(android.content.Intent.CATEGORY_LAUNCHER)
@@ -308,24 +518,44 @@ class DownloadRepository(
     private fun cancelDownloadNotification(taskId: Long) {
         try {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager ?: return
-            val notifId = 3000 + (taskId % 1000).toInt()
+            val notifId = notificationIdForTask(taskId)
             nm.cancel(notifId)
         } catch (e: Throwable) {
             Log.w("DownloadRepo", "cancelDownloadNotification failed: ${e.message}")
         }
     }
 
-    private fun isWifiOrUnmeteredConnected(): Boolean {
+    @VisibleForTesting
+    internal fun evaluateWifiOnlyNetworkPolicy(): WifiPolicyCheckResult {
+        val cm = runCatching {
+            context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+        }.getOrNull()
+            ?: return WifiPolicyCheckResult(
+                allowed = false,
+                blockedReason = "Wi-Fi Only downloads blocked: connectivity service unavailable"
+            )
+
         return try {
-            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
-                ?: return true
-            val activeNetwork = cm.activeNetwork ?: return false
-            val capabilities = cm.getNetworkCapabilities(activeNetwork) ?: return false
-            capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ||
-                capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)
+            val activeNetwork = cm.activeNetwork ?: return WifiPolicyCheckResult(
+                allowed = false,
+                blockedReason = "Wi-Fi Only downloads blocked: no active network connection"
+            )
+            val capabilities = cm.getNetworkCapabilities(activeNetwork) ?: return WifiPolicyCheckResult(
+                allowed = false,
+                blockedReason = "Wi-Fi Only downloads blocked: network capabilities unavailable"
+            )
+            evaluateWifiOnlyNetworkCapabilities(
+                hasWifiTransport = capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI),
+                hasEthernetTransport = capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET),
+                hasCellularTransport = capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR),
+                isActiveNetworkMetered = cm.isActiveNetworkMetered
+            )
         } catch (e: Throwable) {
-            Log.w("DownloadRepo", "isWifiOrUnmeteredConnected check failed: ${e.message}")
-            true
+            Log.w("DownloadRepo", "evaluateWifiOnlyNetworkPolicy failed: ${e.message}")
+            WifiPolicyCheckResult(
+                allowed = false,
+                blockedReason = "Wi-Fi Only downloads blocked: unable to verify network state"
+            )
         }
     }
 
@@ -430,14 +660,94 @@ class DownloadRepository(
                 }
 
                 val preflightSettings = settingsRepository.settings.value
-                if (!isTemp && preflightSettings.downloadOverWifiOnly && !isWifiOrUnmeteredConnected()) {
-                    throw WifiOnlyBlockedException("Wi-Fi Only downloads enabled — connect to Wi-Fi or disable in Settings")
+                if (!isTemp && preflightSettings.downloadOverWifiOnly) {
+                    val netGate = evaluateWifiOnlyNetworkPolicy()
+                    if (!netGate.allowed) {
+                        throw WifiOnlyBlockedException(
+                            netGate.blockedReason ?: "Wi-Fi Only downloads enabled — connect to Wi-Fi or disable in Settings"
+                        )
+                    }
                 }
 
-                // Preflight disk-space check before opening remote download stream
-                val storageCheckDir = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir
-                if (!hasMinimumFreeStorageBytes(storageCheckDir)) {
-                    throw java.io.IOException("ENOSPC: Not enough free storage space to download track")
+                val safeArtist = artist.replace(UNSAFE_FILENAME_CHARS_REGEX, "_").trim()
+                val safeTitle = title.replace(UNSAFE_FILENAME_CHARS_REGEX, "_").trim()
+                val safeAlbum = album.replace(UNSAFE_FILENAME_CHARS_REGEX, "_").trim()
+
+                val settings = preflightSettings
+                val userNamingPattern = settings.filenameFormat.ifBlank { "{artist} - {title}" }
+                val formattedBaseName = userNamingPattern
+                    .replace("{artist}", safeArtist)
+                    .replace("{title}", safeTitle)
+                    .replace("{album}", safeAlbum)
+                    .replace("{trackNumber}", "01")
+                    .ifBlank { "$safeArtist - $safeTitle" }
+
+                val targetExt = settings.downloadFormat.lowercase().ifBlank { "flac" }
+                val fullFilename = if (formattedBaseName.endsWith(".$targetExt", ignoreCase = true)) formattedBaseName else "$formattedBaseName.$targetExt"
+
+                val customFolderUri = settings.customDownloadFolderUri
+                val customPath = settings.storagePath
+
+                val appSpecificMusicDir = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: File(context.filesDir, "Music")
+                val publicMusicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Auvelis")
+                val destMode = settings.downloadDestinationMode
+                val isPublicWritable = if (destMode == "SYSTEM_MUSIC") {
+                    try {
+                        if (publicMusicDir.mkdirs() || publicMusicDir.exists()) {
+                            val testFile = File(publicMusicDir, ".auvelis_test_${System.currentTimeMillis()}")
+                            if (testFile.createNewFile()) {
+                                testFile.delete()
+                                true
+                            } else false
+                        } else false
+                    } catch (e: Throwable) {
+                        Log.d("DownloadRepo", "Public Music/Auvelis not directly writable (using MediaStore/app dir): ${e.message}")
+                        false
+                    }
+                } else false
+
+                val defaultMusicDir = if (destMode == "SYSTEM_MUSIC" && isPublicWritable) publicMusicDir else appSpecificMusicDir
+
+                val tempCacheDir = if (isTemp) {
+                    File(context.cacheDir, "TempMusic")
+                } else {
+                    context.cacheDir
+                }
+
+                val musicDir = if (isTemp) {
+                    tempCacheDir
+                } else if (customPath.isNotBlank()) {
+                    val pathStr = if (customPath.startsWith("file://")) customPath.substring(7) else customPath
+                    val customDir = File(pathStr)
+                    val isCustomWritable = try {
+                        customDir.mkdirs()
+                        val testFile = File(customDir, ".obsidian_test_${System.currentTimeMillis()}")
+                        if (testFile.createNewFile()) {
+                            testFile.delete()
+                            true
+                        } else false
+                    } catch (e: Throwable) {
+                        ObsidianCrashLogger.logException(e, "DownloadRepository.startDownload - customDir")
+                        false
+                    }
+                    if (isCustomWritable) customDir else defaultMusicDir
+                } else {
+                    defaultMusicDir
+                }
+
+                // Preflight storage validation for BOTH temporary cache and actual resolved destination.
+                val preflightResult = checkStoragePreflight(
+                    tempDir = tempCacheDir,
+                    destDir = musicDir,
+                    quality = quality,
+                    durationSeconds = durationSeconds,
+                    targetExt = targetExt,
+                    isTemp = isTemp
+                )
+                if (!preflightResult.allowed) {
+                    throw StoragePreflightException(
+                        preflightResult.failureReason ?: "ENOSPC: Not enough free storage space to download track"
+                    )
                 }
 
                 downloadDao.updateTask(
@@ -461,7 +771,7 @@ class DownloadRepository(
                     )
                 }
 
-                // Step 2: Provider handshake & prepare local storage target with custom naming
+                // Step 2: Provider handshake
                 downloadDao.updateTask(
                     task.copy(
                         taskId = taskId,
@@ -470,68 +780,6 @@ class DownloadRepository(
                         speedKbps = 2400f
                     )
                 )
-
-                val safeArtist = artist.replace(UNSAFE_FILENAME_CHARS_REGEX, "_").trim()
-                val safeTitle = title.replace(UNSAFE_FILENAME_CHARS_REGEX, "_").trim()
-                val safeAlbum = album.replace(UNSAFE_FILENAME_CHARS_REGEX, "_").trim()
-
-                val settings = settingsRepository.settings.value
-                val userNamingPattern = settings.filenameFormat.ifBlank { "{artist} - {title}" }
-                val formattedBaseName = userNamingPattern
-                    .replace("{artist}", safeArtist)
-                    .replace("{title}", safeTitle)
-                    .replace("{album}", safeAlbum)
-                    .replace("{trackNumber}", "01")
-                    .ifBlank { "$safeArtist - $safeTitle" }
-
-                val targetExt = settings.downloadFormat.lowercase().ifBlank { "flac" }
-                val fullFilename = if (formattedBaseName.endsWith(".$targetExt", ignoreCase = true)) formattedBaseName else "$formattedBaseName.$targetExt"
-
-                val customFolderUri = settings.customDownloadFolderUri
-                val customPath = settings.storagePath
-
-                val appSpecificMusicDir = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: File(context.filesDir, "Music")
-                appSpecificMusicDir.mkdirs()
-
-                val publicMusicDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Auvelis")
-                val destMode = settings.downloadDestinationMode
-                val isPublicWritable = if (destMode == "SYSTEM_MUSIC") {
-                    try {
-                        if (publicMusicDir.mkdirs() || publicMusicDir.exists()) {
-                            val testFile = File(publicMusicDir, ".auvelis_test_${System.currentTimeMillis()}")
-                            if (testFile.createNewFile()) {
-                                testFile.delete()
-                                true
-                            } else false
-                        } else false
-                    } catch (e: Throwable) {
-                        Log.d("DownloadRepo", "Public Music/Auvelis not directly writable (using MediaStore/app dir): ${e.message}")
-                        false
-                    }
-                } else false
-
-                val defaultMusicDir = if (destMode == "SYSTEM_MUSIC" && isPublicWritable) publicMusicDir else appSpecificMusicDir
-
-                val musicDir = if (isTemp) {
-                    File(context.cacheDir, "TempMusic").apply { mkdirs() }
-                } else if (customPath.isNotBlank()) {
-                    val pathStr = if (customPath.startsWith("file://")) customPath.substring(7) else customPath
-                    val customDir = File(pathStr)
-                    val isCustomWritable = try {
-                        customDir.mkdirs()
-                        val testFile = File(customDir, ".obsidian_test_${System.currentTimeMillis()}")
-                        if (testFile.createNewFile()) {
-                            testFile.delete()
-                            true
-                        } else false
-                    } catch (e: Throwable) {
-                        ObsidianCrashLogger.logException(e, "DownloadRepository.startDownload - customDir")
-                        false
-                    }
-                    if (isCustomWritable) customDir else defaultMusicDir
-                } else {
-                    defaultMusicDir
-                }
 
                 var uniqueFilename = fullFilename
                 var counter = 1
@@ -545,9 +793,7 @@ class DownloadRepository(
                 }
 
                 // Step 3: Stream download to an isolated temp file in app cache first
-                val is192k = quality.contains("192")
-                val is96k = quality.contains("96")
-                val estimatedBytes = if (is192k) 65L * 1024 * 1024 else if (is96k) 42L * 1024 * 1024 else 28L * 1024 * 1024
+                val estimatedBytes = estimateRequiredAudioBytes(quality, durationSeconds, targetExt)
 
                 val isolatedTempFile = File(context.cacheDir, "obsidian_dl_${taskId}_${System.currentTimeMillis()}.$targetExt")
                 tempDownloadingFile = isolatedTempFile
@@ -594,8 +840,13 @@ class DownloadRepository(
                             )
                         )
                         delay(retryBackoffMs)
-                        if (settingsRepository.settings.value.downloadOverWifiOnly && !isWifiOrUnmeteredConnected()) {
-                            throw WifiOnlyBlockedException("Wi-Fi Only downloads enabled — connect to Wi-Fi or disable in Settings")
+                        if (!isTemp && settingsRepository.settings.value.downloadOverWifiOnly) {
+                            val retryNetGate = evaluateWifiOnlyNetworkPolicy()
+                            if (!retryNetGate.allowed) {
+                                throw WifiOnlyBlockedException(
+                                    retryNetGate.blockedReason ?: "Wi-Fi Only downloads enabled — connect to Wi-Fi or disable in Settings"
+                                )
+                            }
                         }
                     }
 
@@ -607,60 +858,119 @@ class DownloadRepository(
                         quality.equals("standard_128", ignoreCase = true) || quality.contains("128") -> "standard_128"
                         else -> settings.audioQualityId.ifBlank { "hi_res_96" }
                     }
-                    val unifiedResult = com.anuj.obsidian.data.remote.unified.UnifiedExtractionCoordinator.downloadTrackUsingUnifiedProviders(
-                        context = context,
-                        title = title,
-                        artist = artist,
-                        album = album,
-                        streamUrl = effectiveStreamUrl,
-                        durationSeconds = durationSeconds,
-                        isrc = isrc,
-                        providerSource = providerSource,
-                        sourceTrackId = sourceTrackId,
-                        audioQualityId = effectiveQualityId,
-                        preferredFormat = targetExt,
-                        destinationTempFile = isolatedTempFile,
-                        estimatedTotalBytes = estimatedBytes,
-                        ytDlpEngine = ytDlpEngineProvider(context)
-                    ) { downloadedBytes, totalBytes, speedKbps ->
-                        val now = System.currentTimeMillis()
-                        val effectiveTotal = totalBytes.coerceAtLeast(downloadedBytes.coerceAtLeast(1L))
-                        val nextState = if (downloadedBytes > 128 * 1024L) {
-                            ProgressiveSessionState.AVAILABLE_FOR_PLAYBACK
-                        } else {
-                            ProgressiveSessionState.DOWNLOADING
-                        }
-                        ProgressiveDownloadSessionRegistry.updateSession(taskId) { current ->
-                            current.copy(
-                                downloadedBytes = downloadedBytes,
-                                expectedTotalBytes = effectiveTotal,
-                                state = nextState
-                            )
-                        }
+                    val streamingStorageExhaustedReason = java.util.concurrent.atomic.AtomicReference<String?>(null)
+                    val streamingWifiBlockedReason = java.util.concurrent.atomic.AtomicReference<String?>(null)
+                    val lastStreamSpaceCheckMs = java.util.concurrent.atomic.AtomicLong(0L)
+                    val lastStreamWifiCheckMs = java.util.concurrent.atomic.AtomicLong(0L)
+                    val extractionOutcome = try {
+                        kotlinx.coroutines.coroutineScope {
+                            val extractionJob = kotlin.coroutines.coroutineContext[Job]
+                            val streamWatchJob = Job(extractionJob)
+                            try {
+                                kotlinx.coroutines.withContext(streamWatchJob) {
+                                    com.anuj.obsidian.data.remote.unified.UnifiedExtractionCoordinator.downloadTrackUsingUnifiedProviders(
+                                        context = context,
+                                        title = title,
+                                        artist = artist,
+                                        album = album,
+                                        streamUrl = effectiveStreamUrl,
+                                        durationSeconds = durationSeconds,
+                                        isrc = isrc,
+                                        providerSource = providerSource,
+                                        sourceTrackId = sourceTrackId,
+                                        audioQualityId = effectiveQualityId,
+                                        preferredFormat = targetExt,
+                                        destinationTempFile = isolatedTempFile,
+                                        estimatedTotalBytes = estimatedBytes,
+                                        ytDlpEngine = ytDlpEngineProvider(context)
+                                    ) { downloadedBytes, totalBytes, speedKbps ->
+                                        val now = System.currentTimeMillis()
+                                        val effectiveTotal = totalBytes.coerceAtLeast(downloadedBytes.coerceAtLeast(1L))
+                                        val prevCheck = lastStreamSpaceCheckMs.get()
+                                        if (downloadedBytes > 0L && now - prevCheck >= 1_000L && lastStreamSpaceCheckMs.compareAndSet(prevCheck, now)) {
+                                            val streamDir = isolatedTempFile.parentFile ?: context.cacheDir
+                                            val liveProbe = probeStorageDirectory(streamDir, "temporary cache")
+                                            if (!liveProbe.accessible || liveProbe.availableBytes < STREAMING_EXHAUSTION_FLOOR_BYTES) {
+                                                val msg = liveProbe.failureReason
+                                                    ?: "ENOSPC: Storage exhausted during download (${liveProbe.availableBytes / (1024L * 1024L)} MB remaining)"
+                                                streamingStorageExhaustedReason.set(msg)
+                                                streamWatchJob.cancel(CancellationException(msg))
+                                                return@downloadTrackUsingUnifiedProviders
+                                            }
+                                        }
+                                        val prevWifiCheck = lastStreamWifiCheckMs.get()
+                                        if (!isTemp && downloadedBytes > 0L && now - prevWifiCheck >= 2_000L && lastStreamWifiCheckMs.compareAndSet(prevWifiCheck, now)) {
+                                            if (settingsRepository.settings.value.downloadOverWifiOnly) {
+                                                val midNetGate = evaluateWifiOnlyNetworkPolicy()
+                                                if (!midNetGate.allowed) {
+                                                    val msg = midNetGate.blockedReason ?: "Wi-Fi Only downloads enabled — Wi-Fi disconnected mid-download"
+                                                    streamingWifiBlockedReason.set(msg)
+                                                    streamWatchJob.cancel(CancellationException(msg))
+                                                    return@downloadTrackUsingUnifiedProviders
+                                                }
+                                            }
+                                        }
+                                        val nextState = if (downloadedBytes > 128 * 1024L) {
+                                            ProgressiveSessionState.AVAILABLE_FOR_PLAYBACK
+                                        } else {
+                                            ProgressiveSessionState.DOWNLOADING
+                                        }
+                                        ProgressiveDownloadSessionRegistry.updateSession(taskId) { current ->
+                                            current.copy(
+                                                downloadedBytes = downloadedBytes,
+                                                expectedTotalBytes = effectiveTotal,
+                                                state = nextState
+                                            )
+                                        }
 
-                        if (now - lastDbUpdate >= 250) {
-                            lastDbUpdate = now
-                            val currentProg = 0.15f + ((downloadedBytes.toFloat() / effectiveTotal.coerceAtLeast(1L)) * 0.70f).coerceIn(0f, 0.70f)
-                            if (!isTemp) {
-                                postDownloadNotification(taskId, title, artist, (currentProg * 100).toInt())
+                                        if (now - lastDbUpdate >= 250) {
+                                            lastDbUpdate = now
+                                            val currentProg = 0.15f + ((downloadedBytes.toFloat() / effectiveTotal.coerceAtLeast(1L)) * 0.70f).coerceIn(0f, 0.70f)
+                                            if (!isTemp) {
+                                                postDownloadNotification(taskId, title, artist, (currentProg * 100).toInt())
+                                            }
+                                            scope.safeLaunch("DownloadProgressUpdate", Dispatchers.IO) {
+                                                if (!activeDownloadJobs.containsKey(taskId)) return@safeLaunch
+                                                downloadDao.updateDownloadProgressIfActive(
+                                                    taskId = taskId,
+                                                    progress = currentProg,
+                                                    speedKbps = speedKbps,
+                                                    downloadedBytes = downloadedBytes,
+                                                    totalBytes = effectiveTotal
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            } finally {
+                                streamWatchJob.complete()
                             }
-                            scope.safeLaunch("DownloadProgressUpdate", Dispatchers.IO) {
-                                if (!activeDownloadJobs.containsKey(taskId)) return@safeLaunch
-                                downloadDao.updateDownloadProgressIfActive(
-                                    taskId = taskId,
-                                    progress = currentProg,
-                                    speedKbps = speedKbps,
-                                    downloadedBytes = downloadedBytes,
-                                    totalBytes = effectiveTotal
-                                )
-                            }
+                        }
+                    } catch (ce: CancellationException) {
+                        streamingWifiBlockedReason.get()?.let { throw WifiOnlyBlockedException(it) }
+                        val exhaustMsg = streamingStorageExhaustedReason.get()
+                        if (exhaustMsg != null) {
+                            throw StoragePreflightException(exhaustMsg)
+                        }
+                        throw ce
+                    }.also {
+                        streamingWifiBlockedReason.get()?.let { throw WifiOnlyBlockedException(it) }
+                        val exhaustMsg = streamingStorageExhaustedReason.get()
+                        if (exhaustMsg != null) {
+                            throw StoragePreflightException(exhaustMsg)
                         }
                     }
+                    val unifiedResult = extractionOutcome
 
                     if (unifiedResult.success && unifiedResult.downloadedFile != null) {
                         finalDownloadedFile = unifiedResult.downloadedFile
                         tempDownloadingFile = unifiedResult.downloadedFile
                         downloadedTempFile = unifiedResult.downloadedFile
+                        if (unifiedResult.downloadedFile.absolutePath != isolatedTempFile.absolutePath) {
+                            ProgressiveDownloadSessionRegistry.updateSession(taskId) { current ->
+                                current.copy(tempFile = unifiedResult.downloadedFile)
+                            }
+                        }
                         if (downloadedTempFile.exists() && FlacStreamBufferManager.isValidAudioFile(downloadedTempFile)) {
                             break
                         }
@@ -817,11 +1127,27 @@ class DownloadRepository(
                     }
 
                     var safExportWarning: String? = null
+                    val expectedPublishedBytes = downloadedTempFile.length()
+                    if (!downloadedTempFile.exists() || expectedPublishedBytes <= 0L) {
+                        throw IllegalStateException("Downloaded temp file was empty or missing prior to final publish")
+                    }
+
                     if (isTemp) {
-                        val tempFinal = File(musicDir, targetFilename)
+                        var tempFinal = File(musicDir, targetFilename)
+                        var tempCounter = 1
+                        while (com.anuj.obsidian.data.remote.unified.TempAudioCacheManager.isFileProtected(tempFinal) && tempCounter <= 20) {
+                            val base = targetFilename.substringBeforeLast(".")
+                            val ext = targetFilename.substringAfterLast(".", formatString.lowercase())
+                            tempFinal = File(musicDir, "$base ($tempCounter).$ext")
+                            tempCounter++
+                        }
                         com.anuj.obsidian.data.remote.unified.TempAudioCacheManager.acquireActiveWrite(tempFinal)
                         try {
                             downloadedTempFile.copyTo(tempFinal, overwrite = true)
+                            if (!tempFinal.exists() || tempFinal.length() != expectedPublishedBytes) {
+                                runCatching { tempFinal.delete() }
+                                throw java.io.IOException("Incomplete temporary audio cache write (${tempFinal.length()} / $expectedPublishedBytes bytes)")
+                            }
                         } finally {
                             com.anuj.obsidian.data.remote.unified.TempAudioCacheManager.releaseActiveWrite(tempFinal)
                         }
@@ -829,6 +1155,7 @@ class DownloadRepository(
                         realFileSizeMb = tempFinal.length() / (1024f * 1024f)
                     } else {
                         var publishedViaMediaStore = false
+                        var mediaStorePublishedSize = 0L
                         if (destMode == "SYSTEM_MUSIC" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             try {
                                 val contentValues = ContentValues().apply {
@@ -842,17 +1169,22 @@ class DownloadRepository(
                                 }
                                 val mediaUri = context.contentResolver.insert(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, contentValues)
                                 if (mediaUri != null) {
-                                    context.contentResolver.openOutputStream(mediaUri)?.use { outStream ->
+                                    val copiedBytes = context.contentResolver.openOutputStream(mediaUri)?.use { outStream ->
                                         downloadedTempFile.inputStream().use { inStream ->
-                                            inStream.copyTo(outStream)
+                                            inStream.copyTo(outStream).also { outStream.flush() }
                                         }
+                                    } ?: -1L
+                                    if (copiedBytes != expectedPublishedBytes) {
+                                        runCatching { context.contentResolver.delete(mediaUri, null, null) }
+                                        throw java.io.IOException("Incomplete MediaStore stream copy ($copiedBytes / $expectedPublishedBytes bytes)")
                                     }
                                     contentValues.clear()
                                     contentValues.put(android.provider.MediaStore.Audio.Media.IS_PENDING, 0)
                                     context.contentResolver.update(mediaUri, contentValues, null, null)
+                                    mediaStorePublishedSize = copiedBytes
 
                                     val directPublicFile = File(publicMusicDir, targetFilename)
-                                    if (directPublicFile.exists() && directPublicFile.length() > 0) {
+                                    if (directPublicFile.exists() && directPublicFile.length() == expectedPublishedBytes) {
                                         finalDestinationPath = directPublicFile.absolutePath
                                     } else {
                                         try {
@@ -861,14 +1193,17 @@ class DownloadRepository(
                                                     val dataIdx = cursor.getColumnIndex(android.provider.MediaStore.Audio.Media.DATA)
                                                     if (dataIdx != -1) {
                                                         val resolvedPath = cursor.getString(dataIdx)
-                                                        if (!resolvedPath.isNullOrBlank() && File(resolvedPath).exists()) {
-                                                            finalDestinationPath = resolvedPath
+                                                        if (!resolvedPath.isNullOrBlank()) {
+                                                            val resolvedFile = File(resolvedPath)
+                                                            if (resolvedFile.exists() && resolvedFile.length() == expectedPublishedBytes) {
+                                                                finalDestinationPath = resolvedPath
+                                                            }
                                                         }
                                                     }
                                                 }
                                             }
                                         } catch (e: Throwable) {
-                                            Log.w("DownloadRepo", "Failed to update IS_PENDING: ${e.message}")
+                                            Log.w("DownloadRepo", "Failed to query MediaStore path: ${e.message}")
                                         }
                                     }
                                     publishedViaMediaStore = true
@@ -879,43 +1214,57 @@ class DownloadRepository(
                             }
                         }
 
-                        // Verify temp non-empty before atomic replace/publish
-                        if (!downloadedTempFile.exists() || downloadedTempFile.length() == 0L) {
-                            throw IllegalStateException("Downloaded temp file was empty or missing prior to final publish")
-                        }
-
                         // Direct file write fallback or pre-Q
-                        if (finalDestinationPath.isBlank() || !File(finalDestinationPath).exists()) {
+                        val currentResolved = finalDestinationPath.takeIf { it.isNotBlank() }?.let { File(it) }
+                        if (currentResolved == null || !currentResolved.exists() || currentResolved.length() != expectedPublishedBytes) {
                             val targetDestFile = File(musicDir, targetFilename)
                             try {
                                 downloadedTempFile.copyTo(targetDestFile, overwrite = true)
-                                if (targetDestFile.exists() && targetDestFile.length() > 0) {
-                                finalDestinationPath = targetDestFile.absolutePath
+                                if (targetDestFile.exists() && targetDestFile.length() == expectedPublishedBytes) {
+                                    finalDestinationPath = targetDestFile.absolutePath
+                                } else {
+                                    runCatching { targetDestFile.delete() }
                                 }
                             } catch (e: Throwable) {
+                                runCatching { if (targetDestFile.exists() && targetDestFile.length() != expectedPublishedBytes) targetDestFile.delete() }
                                 ObsidianCrashLogger.logException(e, "DownloadRepository.startDownload - directCopy")
                                 Log.w("DownloadRepo", "Direct copy to $targetDestFile failed: ${e.message}")
                             }
                         }
 
                         // App-specific storage ultimate fallback to never lose audio
-                        if (finalDestinationPath.isBlank() || !File(finalDestinationPath).exists()) {
+                        val afterDirect = finalDestinationPath.takeIf { it.isNotBlank() }?.let { File(it) }
+                        if (afterDirect == null || !afterDirect.exists() || afterDirect.length() != expectedPublishedBytes) {
                             val appFallbackFile = File(appSpecificMusicDir, targetFilename)
                             try {
                                 downloadedTempFile.copyTo(appFallbackFile, overwrite = true)
-                                finalDestinationPath = appFallbackFile.absolutePath
+                                if (appFallbackFile.exists() && appFallbackFile.length() == expectedPublishedBytes) {
+                                    finalDestinationPath = appFallbackFile.absolutePath
+                                } else {
+                                    runCatching { appFallbackFile.delete() }
+                                }
                             } catch (e: Throwable) {
+                                runCatching { if (appFallbackFile.exists() && appFallbackFile.length() != expectedPublishedBytes) appFallbackFile.delete() }
                                 Log.w("DownloadRepo", "App-specific storage fallback copy failed: ${e.message}")
                             }
                         }
 
-                        val publishedFile = File(finalDestinationPath)
-                        realFileSizeMb = if (publishedFile.exists()) publishedFile.length() / (1024f * 1024f) else downloadedTempFile.length() / (1024f * 1024f)
+                        val publishedFile = finalDestinationPath.takeIf { it.isNotBlank() }?.let { File(it) }
+                        val hasCompletePublishedFile = (publishedFile != null &&
+                            publishedFile.exists() &&
+                            publishedFile.length() == expectedPublishedBytes) ||
+                            (publishedViaMediaStore && mediaStorePublishedSize == expectedPublishedBytes)
+                        if (!hasCompletePublishedFile) {
+                            throw java.io.IOException("ENOSPC: Published destination file is incomplete or missing ($finalDestinationPath)")
+                        }
+                        realFileSizeMb = ((publishedFile?.length() ?: mediaStorePublishedSize)) / (1024f * 1024f)
 
                         // Write sidecar .lrc if requested
                         if (settings.generateLrcFile && fetchedLyrics.isNotBlank()) {
                             try {
-                                val lrcFile = File(publishedFile.parentFile ?: musicDir, "${publishedFile.nameWithoutExtension}.lrc")
+                                val lrcParent = publishedFile?.parentFile ?: musicDir
+                                val lrcStem = publishedFile?.nameWithoutExtension ?: targetFilename.substringBeforeLast(".")
+                                val lrcFile = File(lrcParent, "$lrcStem.lrc")
                                 lrcFile.writeText(fetchedLyrics)
                             } catch (e: Throwable) {
                                 Log.w("DownloadRepo", "Sidecar .lrc write failed: ${e.message}")
@@ -936,10 +1285,14 @@ class DownloadRepository(
                                 } else {
                                     val exportedDoc = treeDoc.createFile(mimeType, targetFilename)
                                     if (exportedDoc != null) {
-                                        context.contentResolver.openOutputStream(exportedDoc.uri)?.use { out ->
+                                        val safBytesCopied = context.contentResolver.openOutputStream(exportedDoc.uri)?.use { out ->
                                             downloadedTempFile.inputStream().use { input ->
-                                                input.copyTo(out)
+                                                input.copyTo(out).also { out.flush() }
                                             }
+                                        } ?: -1L
+                                        if (safBytesCopied != expectedPublishedBytes) {
+                                            runCatching { exportedDoc.delete() }
+                                            safExportWarning = "Saved to Music/Auvelis; custom SAF export incomplete ($safBytesCopied / $expectedPublishedBytes bytes)"
                                         }
                                     } else {
                                         safExportWarning = "Saved to Music/Auvelis; unable to create file in custom SAF folder"
@@ -1144,17 +1497,24 @@ class DownloadRepository(
                         ObsidianCrashLogger.logException(e, "DownloadRepository.startDownload - deleteTemp")
                     }
 
-                    downloadDao.updateTask(
-                        task.copy(
-                            taskId = taskId,
-                            status = DownloadStatus.FAILED,
-                            progress = 0f,
-                            speedKbps = 0f,
-                            errorMessage = lastExtractionError.ifBlank {
-                                "Unable to fetch or validate complete audio stream. Please retry."
-                            }
+                    if (isTemp) {
+                        recentDownloadRequests.remove(taskId)
+                        withContext(NonCancellable) {
+                            downloadDao.deleteTaskById(taskId)
+                        }
+                    } else {
+                        downloadDao.updateTask(
+                            task.copy(
+                                taskId = taskId,
+                                status = DownloadStatus.FAILED,
+                                progress = 0f,
+                                speedKbps = 0f,
+                                errorMessage = lastExtractionError.ifBlank {
+                                    "Unable to fetch or validate complete audio stream. Please retry."
+                                }
+                            )
                         )
-                    )
+                    }
                 }
             } catch (e: Throwable) {
                 val diskFull = isDiskFullError(e)
@@ -1198,8 +1558,9 @@ class DownloadRepository(
                     ObsidianCrashLogger.logException(cleanupErr, "DownloadRepository.startDownload - cleanupTemp")
                 }
 
-                if (e is CancellationException) {
-                    cancelDownloadNotification(taskId)
+                if (e is CancellationException || isTemp) {
+                    if (!isTemp) cancelDownloadNotification(taskId)
+                    recentDownloadRequests.remove(taskId)
                     withContext(NonCancellable) {
                         downloadDao.deleteTaskById(taskId)
                     }
@@ -1215,10 +1576,26 @@ class DownloadRepository(
                     )
                 }
             } finally {
+                val exitingJob = activeDownloadJobs.remove(taskId)
+                // Safety net: never leave an active protection entry lingering if the task exited abnormally
+                ProgressiveDownloadSessionRegistry.updateSession(taskId) { current ->
+                    if (current.state == ProgressiveSessionState.DOWNLOADING ||
+                        current.state == ProgressiveSessionState.AVAILABLE_FOR_PLAYBACK
+                    ) {
+                        current.copy(
+                            state = if (exitingJob?.isCancelled == true) {
+                                ProgressiveSessionState.CANCELLED
+                            } else {
+                                ProgressiveSessionState.FAILED
+                            }
+                        )
+                    } else {
+                        current
+                    }
+                }
                 if (acquiredConcurrencyPermit) {
                     downloadConcurrencyGate.release()
                 }
-                activeDownloadJobs.remove(taskId)
                 try {
                     if (wakeLock?.isHeld == true) wakeLock.release()
                 } catch (e: Throwable) {

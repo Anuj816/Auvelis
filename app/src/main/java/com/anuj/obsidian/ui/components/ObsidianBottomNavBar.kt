@@ -2,9 +2,11 @@ package com.anuj.obsidian.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -310,10 +312,16 @@ fun ObsidianSlidingBottomNavBar(
     }
 
     val activePillBg = remember(colorScheme.surfaceContainerHigh, appColors.primary) {
-        lerp(colorScheme.surfaceContainerHigh, appColors.primary, 0.22f)
+        lerp(colorScheme.surfaceContainerHigh, appColors.primary, 0.24f)
+    }
+    val activePillBorderColor = remember(appColors.primary) {
+        appColors.primary.copy(alpha = 0.34f)
     }
     val dockBorder = remember(colorScheme.outlineVariant) {
-        BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.60f))
+        BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.62f))
+    }
+    val activeSearchBorder = remember(appColors.primary) {
+        BorderStroke(1.dp, appColors.primary.copy(alpha = 0.58f))
     }
 
     Row(
@@ -327,8 +335,8 @@ fun ObsidianSlidingBottomNavBar(
         Surface(
             shape = ObsidianShapes.Dp28,
             color = colorScheme.surfaceContainer,
-            tonalElevation = 3.dp,
-            shadowElevation = 0.dp,
+            tonalElevation = 4.dp,
+            shadowElevation = 2.dp,
             border = dockBorder,
             modifier = Modifier
                 .weight(1f)
@@ -485,6 +493,7 @@ fun ObsidianSlidingBottomNavBar(
                                     clip = true
                                 }
                                 .background(activePillBg)
+                                .border(0.75.dp, activePillBorderColor, ObsidianShapes.Dp22)
                                 .testTag("nav_active_indicator")
                         )
                     }
@@ -505,6 +514,11 @@ fun ObsidianSlidingBottomNavBar(
                                 targetValue = if (isSelected) appColors.primary else colorScheme.onSurfaceVariant,
                                 animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
                                 label = "m3_nav_tint_${item.testTag}"
+                            )
+                            val iconScaleState = animateFloatAsState(
+                                targetValue = if (isSelected) 1.07f else 1f,
+                                animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringMicro,
+                                label = "m3_nav_scale_${item.testTag}"
                             )
                             val interactionSource = remember { MutableInteractionSource() }
 
@@ -536,7 +550,13 @@ fun ObsidianSlidingBottomNavBar(
                                     imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
                                     contentDescription = item.label,
                                     tint = contentTint,
-                                    modifier = Modifier.size(21.dp)
+                                    modifier = Modifier
+                                        .size(21.dp)
+                                        .graphicsLayer {
+                                            val s = iconScaleState.value
+                                            scaleX = s
+                                            scaleY = s
+                                        }
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
@@ -544,6 +564,7 @@ fun ObsidianSlidingBottomNavBar(
                                     color = contentTint,
                                     fontFamily = ObsidianTheme.bodyFont,
                                     fontSize = 10.5.sp,
+                                    letterSpacing = 0.1.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1,
                                     softWrap = false,
@@ -576,13 +597,9 @@ fun ObsidianSlidingBottomNavBar(
                 },
                 shape = CircleShape,
                 color = searchBg,
-                tonalElevation = 3.dp,
-                shadowElevation = 0.dp,
-                border = if (isSearchActive) {
-                    BorderStroke(1.dp, appColors.primary.copy(alpha = 0.55f))
-                } else {
-                    dockBorder
-                },
+                tonalElevation = 4.dp,
+                shadowElevation = 2.dp,
+                border = if (isSearchActive) activeSearchBorder else dockBorder,
                 modifier = Modifier
                     .size(56.dp)
                     .testTag("nav_search_orb")

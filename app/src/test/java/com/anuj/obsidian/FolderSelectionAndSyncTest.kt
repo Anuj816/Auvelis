@@ -284,4 +284,61 @@ class FolderSelectionAndSyncTest {
             )
         )
     }
+
+    @Test
+    fun deduplicateDatabaseTracks_preservesVirtualCueTracksAndRemovesExactDuplicates() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val trackDao = db.trackDao()
+            val settingsRepo = SettingsRepository(context, trackDao, scope)
+            val scanner = LibraryScannerRepository(context, trackDao, settingsRepo, scope)
+
+            // 1. Clean database with 2 virtual CUE tracks sharing same FLAC path -> zero duplicates reported by SQL
+            val cueTrack1 = DownloadedTrack(
+                title = "Movement I",
+                artist = "Symphony",
+                album = "Live Album",
+                durationSeconds = 240,
+                localFilePath = "/storage/emulated/0/Music/concert.flac",
+                isVirtualCueTrack = true,
+                cueStartOffsetMs = 0L,
+                trackNumber = 1,
+                dateAddedTimestamp = 100L
+            )
+            val cueTrack2 = DownloadedTrack(
+                title = "Movement II",
+                artist = "Symphony",
+                album = "Live Album",
+                durationSeconds = 240,
+                localFilePath = "/storage/emulated/0/Music/concert.flac",
+                isVirtualCueTrack = true,
+                cueStartOffsetMs = 240_000L,
+                trackNumber = 2,
+                dateAddedTimestamp = 200L
+            )
+            val regularTrack = makeTrack(title = "Solo", path = "/storage/emulated/0/Music/solo.flac", dateAddedTimestamp = 300L)
+            trackDao.insertTracks(listOf(cueTrack1, cueTrack2, regularTrack))
+
+            assertFalse("Distinct CUE tracks and unique regular paths must not trigger duplicate scan", trackDao.hasDuplicateTrackPaths())
+            scanner.deduplicateDatabaseTracks()
+            assertEquals(3, trackDao.getTrackCount())
+
+            // 2. Insert a duplicate regular track with case/whitespace variation -> SQL catches it & dedup deletes it
+            trackDao.insertTrack(
+                makeTrack(title = "Solo Dup", path = " /STORAGE/EMULATED/0/MUSIC/SOLO.FLAC ", dateAddedTimestamp = 250L)
+            )
+            assertTrue("Duplicate non-CUE path must trigger deduplication", trackDao.hasDuplicateTrackPaths())
+
+            scanner.deduplicateDatabaseTracks()
+            assertEquals(3, trackDao.getTrackCount())
+            assertFalse(trackDao.hasDuplicateTrackPaths())
+        } finally {
+            scope.cancel()
+            db.close()
+        }
+    }
 }

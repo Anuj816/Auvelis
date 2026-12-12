@@ -923,7 +923,7 @@ fun FolderHierarchyScreen(
                         ) { _, track ->
                             val isCurrentTrack = currentPlayingId != null && currentPlayingId == track.id
                             val rowBg = if (isCurrentTrack) appColors.primary.copy(alpha = 0.18f) else appColors.surfaceCard
-                            val rowBorder = if (isCurrentTrack) appColors.primary.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.06f)
+                            val rowBorder = if (isCurrentTrack) appColors.primary.copy(alpha = 0.42f) else appColors.surfaceBorder.copy(alpha = 0.50f)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -949,7 +949,7 @@ fun FolderHierarchyScreen(
                                     Icon(
                                         imageVector = if (isCurrentTrack && isPlaybackActive) Icons.Default.GraphicEq else Icons.Default.PlayArrow,
                                         contentDescription = null,
-                                        tint = if (isCurrentTrack) Color.Black else appColors.primary,
+                                        tint = if (isCurrentTrack) appColors.onPrimary else appColors.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }

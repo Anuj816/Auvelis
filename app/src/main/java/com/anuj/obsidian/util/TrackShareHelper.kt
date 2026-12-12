@@ -2,23 +2,38 @@ package com.anuj.obsidian.util
 
 import android.app.Activity
 import android.content.ClipData
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.data.model.DownloadedTrack
 import java.io.File
+import java.io.FileOutputStream
+import java.net.URI
 import java.util.LinkedHashMap
 
 /**
  * Resolves single or multiple [DownloadedTrack] items into shareable Android [Intent]s.
- * Prefers sharing actual local audio files via [FileProvider] (and direct `content://` URIs
- * when tracks were imported via SAF), falling back cleanly to formatted track metadata /
- * stream info when no local audio file is available on disk.
+ * Prefers sharing actual local audio files via narrowed app-owned [FileProvider] directories
+ * (and direct `content://` URIs when tracks were imported via SAF or MediaStore), falling back
+ * cleanly to sanitized track metadata (title + artist) without ever leaking remote stream URLs,
+ * query parameters, credentials, tokens, salts, sessions, PINs, or signatures.
  */
 object TrackShareHelper {
+
+    private const val SHARED_TRACKS_CACHE_DIR = "shared_tracks"
+    private const val MAX_STAGED_SHARE_FILES = 16
+    private const val STAGED_SHARE_TTL_MS = 60L * 60L * 1000L // 1 hour
+    private val SAFE_FILE_CHARS = Regex("[^A-Za-z0-9._-]")
+    private val MULTI_WHITESPACE_REGEX = Regex("\\s{2,}")
+    private val RAW_URL_REGEX = Regex("""(?i)\b(?:https?|rtsp|ftp)://\S+""")
+    private val SENSITIVE_KV_REGEX = Regex(
+        """(?i)\b(?:token|auth|authorization|password|pass|pwd|p|t|s|salt|session|sid|pin|secret|sig|signature|api[_-]?key|access[_-]?token|refresh[_-]?token|key)\s*[:=]\s*[^\s&;#]+"""
+    )
 
     fun shareTrack(context: Context, track: DownloadedTrack) {
         shareTracks(context, listOf(track))
@@ -35,8 +50,9 @@ object TrackShareHelper {
             return
         }
         runCatching {
+            val cleanFirstTitle = sanitizeShareMetadataField(tracks.first().title).ifBlank { "song" }
             val chooserTitle = if (tracks.size == 1) {
-                "Share ${tracks.first().title}"
+                "Share $cleanFirstTitle"
             } else {
                 "Share ${tracks.size} songs"
             }
@@ -71,7 +87,9 @@ object TrackShareHelper {
         }
 
         val shareSubject = if (uniqueTracks.size == 1) {
-            "${uniqueTracks.first().title} - ${uniqueTracks.first().artist}"
+            val cleanTitle = sanitizeShareMetadataField(uniqueTracks.first().title).ifBlank { "Untitled" }
+            val cleanArtist = sanitizeShareMetadataField(uniqueTracks.first().artist).ifBlank { "Unknown Artist" }
+            "$cleanTitle - $cleanArtist"
         } else {
             "${uniqueTracks.size} songs shared from Auvelis"
         }
@@ -133,6 +151,13 @@ object TrackShareHelper {
         val rawPath = track.localFilePath.trim()
         if (rawPath.isBlank()) return null
 
+        // Remote HTTP(S) streams are never passed as file URIs or leaked in plain text.
+        if (rawPath.startsWith("http://", ignoreCase = true) ||
+            rawPath.startsWith("https://", ignoreCase = true)
+        ) {
+            return null
+        }
+
         val mime = inferAudioMimeType(rawPath)
 
         if (rawPath.startsWith("content://", ignoreCase = true)) {
@@ -151,17 +176,89 @@ object TrackShareHelper {
         if (!file.exists() || !file.isFile) return null
 
         val authority = "${context.packageName}.fileprovider"
-        val contentUri = runCatching {
+
+        // 1. Prefer direct FileProvider URI when the file already lives inside an approved app-owned directory.
+        val directUri = runCatching {
             FileProvider.getUriForFile(context, authority, file)
+        }.getOrNull()
+        if (directUri != null) {
+            return directUri to mime
+        }
+
+        // 2. For external-storage tracks backed by MediaStore, share the native content:// URI directly
+        // without copying or exposing the entire external storage root via FileProvider.
+        if (track.id > 0L) {
+            val mediaStoreUri = ContentUris.withAppendedId(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                track.id
+            )
+            val readable = runCatching {
+                context.contentResolver.openFileDescriptor(mediaStoreUri, "r")?.use { true } ?: false
+            }.getOrDefault(false)
+            if (readable) {
+                return mediaStoreUri to mime
+            }
+        }
+
+        // 3. Stage a bounded copy inside app-private `cacheDir/shared_tracks/` so local files from
+        // external storage remain shareable even with narrowed FileProvider roots.
+        val stagedFile = stageFileForShare(context, file) ?: return null
+        val stagedUri = runCatching {
+            FileProvider.getUriForFile(context, authority, stagedFile)
         }.onFailure { e ->
-            ObsidianCrashLogger.logException(e, "TrackShareHelper.FileProvider($filePath)")
+            ObsidianCrashLogger.logException(e, "TrackShareHelper.FileProvider.staged(${stagedFile.name})")
         }.getOrNull() ?: return null
 
-        return contentUri to mime
+        return stagedUri to mime
+    }
+
+    private fun stageFileForShare(context: Context, sourceFile: File): File? {
+        return try {
+            val shareDir = File(context.cacheDir, SHARED_TRACKS_CACHE_DIR).apply { mkdirs() }
+            pruneStagedShareFiles(shareDir)
+            val safeName = sourceFile.name.replace(SAFE_FILE_CHARS, "_").take(80).ifBlank { "shared_track.audio" }
+            val prefix = (sourceFile.absolutePath.hashCode().toLong() and 0xFFFFFFFFL).toString(16)
+            val staged = File(shareDir, "${prefix}_$safeName")
+            if (!staged.exists() || staged.length() != sourceFile.length() || staged.lastModified() < sourceFile.lastModified()) {
+                val tmp = File(shareDir, "${prefix}_${System.nanoTime()}.tmp")
+                try {
+                    sourceFile.inputStream().use { input ->
+                        FileOutputStream(tmp).use { output ->
+                            input.copyTo(output, bufferSize = 64 * 1024)
+                            output.flush()
+                        }
+                    }
+                    if (staged.exists()) staged.delete()
+                    if (!tmp.renameTo(staged)) {
+                        tmp.copyTo(staged, overwrite = true)
+                        tmp.delete()
+                    }
+                } catch (e: Throwable) {
+                    runCatching { tmp.delete() }
+                    throw e
+                }
+            }
+            staged.setLastModified(System.currentTimeMillis())
+            staged
+        } catch (e: Throwable) {
+            if (e is VirtualMachineError || e is LinkageError) throw e
+            ObsidianCrashLogger.logException(e, "TrackShareHelper.stageFileForShare")
+            null
+        }
+    }
+
+    private fun pruneStagedShareFiles(shareDir: File) {
+        val now = System.currentTimeMillis()
+        val files = shareDir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: return
+        files.forEachIndexed { idx, f ->
+            if (idx >= MAX_STAGED_SHARE_FILES || (now - f.lastModified()) > STAGED_SHARE_TTL_MS) {
+                runCatching { f.delete() }
+            }
+        }
     }
 
     internal fun inferAudioMimeType(pathOrName: String): String {
-        val ext = pathOrName.substringAfterLast('.', "").substringBefore('?').trim().lowercase()
+        val ext = pathOrName.substringAfterLast('.', "").substringBefore('?').substringBefore('#').trim().lowercase()
         return when (ext) {
             "mp3" -> "audio/mpeg"
             "flac" -> "audio/flac"
@@ -175,15 +272,41 @@ object TrackShareHelper {
         }
     }
 
-    private fun formatTrackSummaryLine(track: DownloadedTrack): String {
-        val artistPart = track.artist.ifBlank { "Unknown Artist" }
-        val base = "${track.title.ifBlank { "Untitled" }} — $artistPart"
-        val rawPath = track.localFilePath.trim()
-        return if (rawPath.startsWith("https://", ignoreCase = true) || rawPath.startsWith("http://", ignoreCase = true)) {
-            "$base ($rawPath)"
-        } else {
-            base
-        }
+    /**
+     * Sanitizes user-visible share text so raw URLs, credentials, query parameters, fragments,
+     * tokens, salts, sessions, PINs, passwords, secrets, or signatures can never leak into
+     * shared intents.
+     */
+    internal fun sanitizeShareMetadataField(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        val withoutUrls = RAW_URL_REGEX.replace(trimmed, "").trim()
+        val withoutSecrets = SENSITIVE_KV_REGEX.replace(withoutUrls, "").trim()
+        return MULTI_WHITESPACE_REGEX.replace(withoutSecrets, " ").trim()
+    }
+
+    /**
+     * Extracts ONLY the credential-free host from a URL (stripping userinfo, port credentials,
+     * path, query parameters, and fragments). Returns null if invalid or blank.
+     */
+    internal fun sanitizeHostOnly(rawUrl: String): String? {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) return null
+        return runCatching {
+            val host = URI(trimmed).host?.trim()?.takeIf { it.isNotEmpty() }
+            host?.takeIf { !it.contains('@') && !it.contains('?') && !it.contains('#') }
+        }.getOrNull()
+    }
+
+    /**
+     * Formats clean share summary metadata ("Title — Artist") without ever embedding remote
+     * streaming URLs, query parameters, fragments, userinfo, passwords, tokens, salts, sessions,
+     * PINs, secrets, or signatures.
+     */
+    internal fun formatTrackSummaryLine(track: DownloadedTrack): String {
+        val titlePart = sanitizeShareMetadataField(track.title).ifBlank { "Untitled" }
+        val artistPart = sanitizeShareMetadataField(track.artist).ifBlank { "Unknown Artist" }
+        return "$titlePart — $artistPart"
     }
 
     private fun deduplicateTracks(tracks: List<DownloadedTrack>): List<DownloadedTrack> {

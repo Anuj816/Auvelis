@@ -208,9 +208,9 @@ internal fun FullPlayerTopHeaderBar(
                 Box(
                     modifier = Modifier
                         .padding(bottom = 5.dp)
-                        .width(36.dp)
+                        .width(38.dp)
                         .height(3.5.dp)
-                        .background(Color.White.copy(alpha = 0.34f), CircleShape)
+                        .background(colorScheme.onSurface.copy(alpha = 0.30f), CircleShape)
                 )
             }
             val badgeBorder = remember(isUsbBitPerfect, colorScheme.outlineVariant) {
@@ -429,7 +429,7 @@ internal fun FullPlayerTrackActionCluster(
                     AnimatedFavoriteIcon(
                         isFavorite = track.isFavorite,
                         activeTint = dynamicPrimaryColor,
-                        inactiveTint = Color.White.copy(alpha = 0.90f),
+                        inactiveTint = colorScheme.onSurface.copy(alpha = 0.88f),
                         size = 20.dp
                     )
                 }
@@ -460,7 +460,7 @@ internal fun FullPlayerTrackActionCluster(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                         contentDescription = null,
-                        tint = if (showVolumeDialog) dynamicPrimaryColor else Color.White.copy(alpha = 0.88f),
+                        tint = if (showVolumeDialog) dynamicPrimaryColor else colorScheme.onSurface.copy(alpha = 0.88f),
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -469,7 +469,7 @@ internal fun FullPlayerTrackActionCluster(
                         modifier = Modifier
                             .width(1.dp)
                             .height(18.dp)
-                            .background(Color.White.copy(alpha = 0.14f))
+                            .background(colorScheme.outlineVariant.copy(alpha = 0.45f))
                     )
                     Box(
                         contentAlignment = Alignment.Center,
@@ -488,7 +488,7 @@ internal fun FullPlayerTrackActionCluster(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.92f),
+                            tint = colorScheme.onSurface.copy(alpha = 0.92f),
                             modifier = Modifier.size(19.dp)
                         )
                     }
@@ -654,11 +654,11 @@ internal fun FullPlayerAudioSpecPill(
 
             if (verifiedSpecLine.isNotEmpty()) {
                 if (btAudioInfo.isConnected) {
-                    Text(text = "•", color = Color.White.copy(alpha = 0.45f), fontSize = 11.sp)
+                    Text(text = "•", color = colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 11.sp)
                 }
                 Text(
                     text = verifiedSpecLine,
-                    color = Color.White.copy(alpha = 0.90f),
+                    color = colorScheme.onSurface.copy(alpha = 0.90f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     fontFamily = ObsidianTheme.monoFont,

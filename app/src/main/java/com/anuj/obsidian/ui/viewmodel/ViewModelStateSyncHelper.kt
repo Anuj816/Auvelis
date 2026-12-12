@@ -7,16 +7,22 @@ import android.widget.Toast
 import com.anuj.obsidian.data.local.FastAlbumArtHelper
 import com.anuj.obsidian.data.model.AdvancedShuffleMode
 import com.anuj.obsidian.data.model.AppSettings
+import com.anuj.obsidian.data.model.AuthoritativePlaybackState
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.PlaybackLoadingType
 import com.anuj.obsidian.data.model.PlayedSongHistory
 import com.anuj.obsidian.data.model.QueueEntry
+import com.anuj.obsidian.data.model.SearchResultItem
+import com.anuj.obsidian.data.model.TrendingChart
+import com.anuj.obsidian.data.remote.MusicApiService
 import com.anuj.obsidian.data.remote.ObsidianHttpClient
 import com.anuj.obsidian.data.repository.ObsidianRepository
 import com.anuj.obsidian.data.repository.RecommendationEngine
 import com.anuj.obsidian.ui.AutoplayMode
 import com.anuj.obsidian.ui.PlayerState
+import com.anuj.obsidian.ui.controller.SearchPlaybackCoordinator
 import com.anuj.obsidian.ui.player.AudioPlayerManager
+import com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper
 import com.anuj.obsidian.ui.player.ShuffleMode
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceTier
@@ -64,6 +70,12 @@ internal class ViewModelStateSyncHelper(
     private val isDriveModeVisibleFlow: StateFlow<Boolean>,
     private val isTagInspectorVisibleFlow: StateFlow<Boolean>,
     private val tagInspectorTrackFlow: StateFlow<DownloadedTrack?>,
+    private val trendingChartsFlow: StateFlow<List<TrendingChart>>,
+    private val selectedChartIdFlow: StateFlow<String>,
+    private val trendingInIndiaFlow: StateFlow<List<SearchResultItem>>,
+    private val featuredThisWeekFlow: StateFlow<List<SearchResultItem>>,
+    private val onlineDailyMixFallbackFlow: StateFlow<List<DownloadedTrack>>,
+    private val searchPlaybackCoordinator: SearchPlaybackCoordinator,
     private val customReposFlow: MutableStateFlow<Set<String>>,
     private val cancelActiveDiscovery: () -> Unit,
     private val refreshHomeDiscovery: (Boolean) -> Unit,
@@ -78,6 +90,7 @@ internal class ViewModelStateSyncHelper(
     @Volatile private var tracksByIdMap: Map<Long, DownloadedTrack> = emptyMap()
     @Volatile private var tracksByPathMap: Map<String, DownloadedTrack> = emptyMap()
     @Volatile private var latestPlayedSongHistory: List<PlayedSongHistory> = emptyList()
+    @Volatile private var cachedOnlineChartTracks: List<DownloadedTrack> = emptyList()
 
     private var lastSyncedQueueFingerprint: Int = Int.MIN_VALUE
     private var hasSyncedUpcomingCache: Boolean = false
@@ -86,9 +99,29 @@ internal class ViewModelStateSyncHelper(
     private var cachedUpcomingTracks: List<DownloadedTrack> = emptyList()
     private var cachedContextTracks: List<DownloadedTrack> = emptyList()
 
+    private var hasCompletedStateSync: Boolean = false
+    private var lastSyncQueueRevision: Long = Long.MIN_VALUE
+    private var lastSyncPlayingNow: Boolean = false
+    private var lastSyncRawTrack: DownloadedTrack? = null
+    private var lastSyncPrevTrack: DownloadedTrack? = null
+    private var lastSyncNextTrack: DownloadedTrack? = null
+    private var lastSyncDurationSec: Int = Int.MIN_VALUE
+    private var lastSyncLoadingType: PlaybackLoadingType = PlaybackLoadingType.NONE
+    private var lastSyncTracksCount: Int = Int.MIN_VALUE
+    private var lastSyncDbFavorite: Boolean? = null
+    private var lastSyncRepeatMode: Int = Int.MIN_VALUE
+    private var lastSyncSmartShuffle: ShuffleMode = ShuffleMode.OFF
+    private var lastSyncAutoplay: AutoplayMode = AutoplayMode.AUTOPLAY_LIBRARY
+    private var lastSyncFullPlayer: Boolean = false
+    private var lastSyncLyrics: Boolean = false
+    private var lastSyncDrive: Boolean = false
+    private var lastSyncTagInspector: Boolean = false
+    private var lastSyncTagInspectorTrack: DownloadedTrack? = null
+
     fun invalidateUpcomingCache() {
         lastSyncedQueueFingerprint = Int.MIN_VALUE
         hasSyncedUpcomingCache = false
+        hasCompletedStateSync = false
     }
 
     fun attachAndObserve(autoplayModeByName: Map<String, AutoplayMode>) {
@@ -122,10 +155,10 @@ internal class ViewModelStateSyncHelper(
             },
             onQueueChanged = { _ ->
                 scope.launch(Dispatchers.Main) {
+                    val latestExplicit = playerManager.playbackStateFlow.value.explicitQueue
                     playerStateFlow.update { state ->
-                        state.copy(
-                            queueEntries = playerManager.getAuthoritativeState().explicitQueue
-                        )
+                        if (state.queueEntries == latestExplicit) state
+                        else state.copy(queueEntries = latestExplicit)
                     }
                     persistPlaybackContext()
                 }
@@ -192,7 +225,7 @@ internal class ViewModelStateSyncHelper(
         )
 
         scope.launch {
-            playerManager.playbackStateFlow.collect { syncPlayerState() }
+            playerManager.playbackStateFlow.collect { auth -> syncPlayerState(auth) }
         }
         scope.launch {
             coalescedTracksFlow.collect { syncPlayerState() }
@@ -222,21 +255,41 @@ internal class ViewModelStateSyncHelper(
         playerManager.setVisualizerFadeOpacity(visualizerFadeOpacityFlow.value)
         playerManager.setVisualizerFadeMode(visualizerFadeModeFlow.value)
         playerManager.setAutoplayMode(savedAutoplay)
+        playerManager.setOnlineChartTracksProvider {
+            if (settingsFlow.value.offlineMode) emptyList() else cachedOnlineChartTracks
+        }
         playerManager.setNextRecommendedTrackProvider { seedTrack ->
-            val library = tracksFlow.value
-            val cachedRecs = recommendedForYouFlow.value
+            val isOnlineSeed = PlaybackQueueResolutionHelper.isOnlineTrack(seedTrack)
+            val isOfflineMode = settingsFlow.value.offlineMode
             val recentIds = playerManager.getRecentAutoplayTrackIds()
             val recentKeys = recentlyPlayedPersistentFlow.value
                 .take(4)
                 .mapTo(HashSet()) { PlayedSongHistory.buildSongKey(it.title, it.artist) }
-            RecommendationEngine.pickNextAutoplayTrack(
-                currentTrack = seedTrack,
-                cachedRecommendations = cachedRecs,
-                history = latestPlayedSongHistory,
-                libraryTracks = library,
-                recentTrackIds = recentIds,
-                recentSongKeys = recentKeys
-            )
+            if (isOnlineSeed && !isOfflineMode) {
+                val chartPool = cachedOnlineChartTracks
+                val onlineRecs = recommendedForYouFlow.value.filter { PlaybackQueueResolutionHelper.isOnlineTrack(it) }
+                val combinedOnline = if (chartPool.isEmpty()) onlineRecs else chartPool + onlineRecs
+                RecommendationEngine.pickNextAutoplayTrack(
+                    currentTrack = seedTrack,
+                    cachedRecommendations = combinedOnline,
+                    history = latestPlayedSongHistory,
+                    libraryTracks = if (combinedOnline.isEmpty()) tracksFlow.value else emptyList(),
+                    recentTrackIds = recentIds,
+                    recentSongKeys = recentKeys
+                )
+            } else {
+                // Offline song playback: NEVER pull from online charts or online recommendations.
+                val offlineLibrary = tracksFlow.value.filterNot { PlaybackQueueResolutionHelper.isOnlineTrack(it) }
+                val offlineRecs = recommendedForYouFlow.value.filterNot { PlaybackQueueResolutionHelper.isOnlineTrack(it) }
+                RecommendationEngine.pickNextAutoplayTrack(
+                    currentTrack = seedTrack,
+                    cachedRecommendations = offlineRecs,
+                    history = latestPlayedSongHistory,
+                    libraryTracks = offlineLibrary,
+                    recentTrackIds = recentIds,
+                    recentSongKeys = recentKeys
+                )?.takeUnless { PlaybackQueueResolutionHelper.isOnlineTrack(it) }
+            }
         }
         val savedQueueReturn = com.anuj.obsidian.data.model.QueueReturnMode.entries.firstOrNull {
             it.name.equals(initialSettings.queueReturnMode, ignoreCase = true)
@@ -310,6 +363,32 @@ internal class ViewModelStateSyncHelper(
                 tracksByPathMap = byPath
                 if (list.isNotEmpty()) {
                     playerManager.setLibraryTracks(list)
+                }
+            }
+        }
+
+        scope.launch(Dispatchers.Default) {
+            kotlinx.coroutines.flow.combine(
+                trendingChartsFlow,
+                selectedChartIdFlow,
+                trendingInIndiaFlow,
+                featuredThisWeekFlow,
+                onlineDailyMixFallbackFlow
+            ) { charts, selectedId, indiaTop, featured, dailyFallback ->
+                buildCachedOnlineChartTracks(charts, selectedId, indiaTop, featured, dailyFallback)
+            }.collect { chartTracks ->
+                val wasEmpty = cachedOnlineChartTracks.isEmpty()
+                cachedOnlineChartTracks = chartTracks
+                if (chartTracks.isNotEmpty() &&
+                    !settingsFlow.value.offlineMode &&
+                    PlaybackQueueResolutionHelper.isOnlineTrack(playerStateFlow.value.currentTrack)
+                ) {
+                    withContext(Dispatchers.Main) {
+                        if (wasEmpty || playerStateFlow.value.nextTrack == null || playerStateFlow.value.upcomingEntries.isEmpty()) {
+                            invalidateUpcomingCache()
+                            syncPlayerState()
+                        }
+                    }
                 }
             }
         }
@@ -390,9 +469,9 @@ internal class ViewModelStateSyncHelper(
         return lastSavedTime
     }
 
-    fun syncPlayerState() {
+    fun syncPlayerState(preFetchedAuth: AuthoritativePlaybackState? = null) {
         try {
-            val auth = playerManager.getAuthoritativeState()
+            val auth = preFetchedAuth ?: playerManager.getAuthoritativeState()
             val playingNow = playerManager.isPlaying()
             if (!playerManager.isSettlingSeek() && !playingNow) {
                 val posSec = (playerManager.getCurrentPositionMs().coerceAtLeast(0L)) / 1000f
@@ -403,13 +482,51 @@ internal class ViewModelStateSyncHelper(
 
             val prev = auth.previousTrack
             val next = auth.nextTrack
+            val rawCurTrack = auth.currentTrack
+            val currentSmartShuffle = playerManager.getSmartShuffleMode()
+            val repeatModeVal = playerManager.getRepeatMode()
+            val activeAutoplay = playerManager.getAutoplayMode()
+            val livePlayerDurationSec = playerManager.getDurationSeconds()
+            val liveLoadingType = playerManager.getCurrentLoadingType()
+            val tracksCountNow = tracksFlow.value.size
+            val dbMatchedTrack = if (rawCurTrack != null) {
+                (if (rawCurTrack.id > 0L) tracksByIdMap[rawCurTrack.id] else null)
+                    ?: (if (rawCurTrack.localFilePath.isNotBlank()) tracksByPathMap[rawCurTrack.localFilePath] else null)
+            } else null
+            val dbFavNow = dbMatchedTrack?.isFavorite
+            val isFullPlayerNow = isFullPlayerVisibleFlow.value
+            val isLyricsNow = isLyricsVisibleFlow.value
+            val isDriveNow = isDriveModeVisibleFlow.value
+            val isTagInspectorNow = isTagInspectorVisibleFlow.value
+            val tagTrackNow = tagInspectorTrackFlow.value
+
+            if (hasCompletedStateSync &&
+                hasSyncedUpcomingCache &&
+                auth.queueRevision == lastSyncQueueRevision &&
+                playingNow == lastSyncPlayingNow &&
+                rawCurTrack == lastSyncRawTrack &&
+                prev == lastSyncPrevTrack &&
+                next == lastSyncNextTrack &&
+                livePlayerDurationSec == lastSyncDurationSec &&
+                liveLoadingType == lastSyncLoadingType &&
+                tracksCountNow == lastSyncTracksCount &&
+                dbFavNow == lastSyncDbFavorite &&
+                repeatModeVal == lastSyncRepeatMode &&
+                currentSmartShuffle == lastSyncSmartShuffle &&
+                activeAutoplay == lastSyncAutoplay &&
+                isFullPlayerNow == lastSyncFullPlayer &&
+                isLyricsNow == lastSyncLyrics &&
+                isDriveNow == lastSyncDrive &&
+                isTagInspectorNow == lastSyncTagInspector &&
+                tagTrackNow == lastSyncTagInspectorTrack
+            ) {
+                return
+            }
+
             if (previousTrackFlow.value != prev) previousTrackFlow.value = prev
             if (nextTrackFlow.value != next) nextTrackFlow.value = next
 
             val explicitEntries = auth.explicitQueue
-            val currentSmartShuffle = playerManager.getSmartShuffleMode()
-            val repeatModeVal = playerManager.getRepeatMode()
-            val activeAutoplay = playerManager.getAutoplayMode()
             var queueFingerprint = 17
             queueFingerprint = queueFingerprint * 31 + auth.queueRevision.hashCode()
             queueFingerprint = queueFingerprint * 31 + (auth.currentTrack?.id?.hashCode() ?: 0)
@@ -428,7 +545,7 @@ internal class ViewModelStateSyncHelper(
             queueFingerprint = queueFingerprint * 31 + auth.playbackContext.contextPosition
             queueFingerprint = queueFingerprint * 31 + auth.shuffleTraversal.shufflePosition
             queueFingerprint = queueFingerprint * 31 + auth.isPlayingFromExplicitQueue.hashCode()
-            queueFingerprint = queueFingerprint * 31 + tracksFlow.value.size
+            queueFingerprint = queueFingerprint * 31 + tracksCountNow
 
             val stableExplicitEntries: List<QueueEntry>
             val upcomingEntries: List<QueueEntry>
@@ -444,7 +561,11 @@ internal class ViewModelStateSyncHelper(
                 cachedContextTracks = ctxTracks
                 upcomingEntries = playerManager.getUpcomingQueueEntries().also { entries ->
                     cachedUpcomingEntries = entries
-                    cachedUpcomingTracks = entries.map { it.track }
+                    cachedUpcomingTracks = if (ctxTracks.isEmpty()) {
+                        entries.map { it.track }
+                    } else {
+                        emptyList()
+                    }
                 }
                 val newSeq = if (ctxTracks.isNotEmpty()) ctxTracks else cachedUpcomingTracks
                 if (playbackSequenceFlow.value !== newSeq && playbackSequenceFlow.value != newSeq) {
@@ -453,11 +574,6 @@ internal class ViewModelStateSyncHelper(
             }
 
             val prevTrackId = playerStateFlow.value.currentTrack?.id
-            val rawCurTrack = auth.currentTrack
-            val dbMatchedTrack = if (rawCurTrack != null) {
-                (if (rawCurTrack.id > 0L) tracksByIdMap[rawCurTrack.id] else null)
-                    ?: (if (rawCurTrack.localFilePath.isNotBlank()) tracksByPathMap[rawCurTrack.localFilePath] else null)
-            } else null
             val curTrack = if (rawCurTrack != null && dbMatchedTrack != null && dbMatchedTrack.isFavorite != rawCurTrack.isFavorite) {
                 rawCurTrack.copy(isFavorite = dbMatchedTrack.isFavorite).also { fixed ->
                     playerManager.updateTrackMetadataOnly(fixed)
@@ -466,8 +582,6 @@ internal class ViewModelStateSyncHelper(
                 rawCurTrack
             }
 
-            val livePlayerDurationSec = playerManager.getDurationSeconds()
-            val liveLoadingType = playerManager.getCurrentLoadingType()
             val currentSnapshot = playerStateFlow.value
             val trackDur = curTrack?.durationSeconds ?: 0
             val resolvedDuration = when {
@@ -516,6 +630,25 @@ internal class ViewModelStateSyncHelper(
                     nextTrack = next
                 )
             }
+
+            hasCompletedStateSync = true
+            lastSyncQueueRevision = auth.queueRevision
+            lastSyncPlayingNow = playingNow
+            lastSyncRawTrack = curTrack
+            lastSyncPrevTrack = prev
+            lastSyncNextTrack = next
+            lastSyncDurationSec = livePlayerDurationSec
+            lastSyncLoadingType = liveLoadingType
+            lastSyncTracksCount = tracksCountNow
+            lastSyncDbFavorite = dbFavNow
+            lastSyncRepeatMode = repeatModeVal
+            lastSyncSmartShuffle = currentSmartShuffle
+            lastSyncAutoplay = activeAutoplay
+            lastSyncFullPlayer = isFullPlayerNow
+            lastSyncLyrics = isLyricsNow
+            lastSyncDrive = isDriveNow
+            lastSyncTagInspector = isTagInspectorNow
+            lastSyncTagInspectorTrack = tagTrackNow
         } catch (e: Throwable) {
             if (e is CancellationException || e is VirtualMachineError || e is LinkageError) throw e
             Log.d("ObsidianViewModel", "syncPlayerState notice: ${e.message}")
@@ -585,5 +718,52 @@ internal class ViewModelStateSyncHelper(
             val cur = playerStateFlow.value.currentTrack ?: return@launch
             repository.saveLastPlaybackState(cur, currentPositionSecondsFlow.value)
         }
+    }
+
+    private fun buildCachedOnlineChartTracks(
+        charts: List<TrendingChart>,
+        selectedChartId: String,
+        indiaTop: List<SearchResultItem>,
+        featured: List<SearchResultItem>,
+        dailyFallback: List<DownloadedTrack>
+    ): List<DownloadedTrack> {
+        val result = ArrayList<DownloadedTrack>(64)
+        val seenKeys = HashSet<String>(128)
+
+        fun addSearchItem(item: SearchResultItem) {
+            if (item.title.isBlank()) return
+            val normKey = "${item.title.trim().lowercase(java.util.Locale.ROOT)}::${item.artist.trim().lowercase(java.util.Locale.ROOT)}"
+            if (!seenKeys.add(normKey)) return
+            val primaryUrl = item.streamUrl
+                .split(",")
+                .asSequence()
+                .map { it.trim() }
+                .firstOrNull { it.isNotBlank() && MusicApiService.isSafeFullLengthUrl(it) }
+                .orEmpty()
+            val track = searchPlaybackCoordinator.convertSearchResultToTrack(item, primaryUrl)
+            if (primaryUrl.isNotBlank()) {
+                playerManager.registerDirectStreamUrl(track, primaryUrl)
+            }
+            result.add(track)
+        }
+
+        // Prioritize the user's selected chart first, then all remaining loaded charts.
+        val selectedChart = charts.firstOrNull { it.id == selectedChartId }
+        selectedChart?.tracks?.forEach(::addSearchItem)
+        for (chart in charts) {
+            if (chart.id != selectedChartId) {
+                chart.tracks.forEach(::addSearchItem)
+            }
+        }
+        indiaTop.forEach(::addSearchItem)
+        featured.forEach(::addSearchItem)
+        for (track in dailyFallback) {
+            if (track.title.isBlank() || !PlaybackQueueResolutionHelper.isOnlineTrack(track)) continue
+            val normKey = "${track.title.trim().lowercase(java.util.Locale.ROOT)}::${track.artist.trim().lowercase(java.util.Locale.ROOT)}"
+            if (seenKeys.add(normKey)) {
+                result.add(track)
+            }
+        }
+        return result
     }
 }

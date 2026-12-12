@@ -30,20 +30,24 @@ class AutoBackupWorker(
         if (isStopped) return Result.retry()
         return try {
             val file = runBackupNow(applicationContext)
-            if (isStopped) Result.retry()
-            else if (file != null) Result.success()
-            else Result.retry()
+            when {
+                isStopped -> Result.retry()
+                file != null -> Result.success()
+                runAttemptCount < MAX_RETRY_ATTEMPTS -> Result.retry()
+                else -> Result.failure()
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
             if (e is VirtualMachineError || e is LinkageError) throw e
             ObsidianCrashLogger.logException(e, "AutoBackupWorker.doWork")
-            Result.retry()
+            if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
         }
     }
 
     companion object {
         private const val WORK_NAME = "obsidian_weekly_auto_backup"
+        internal const val MAX_RETRY_ATTEMPTS = 3
         private val backupWriteMutex = kotlinx.coroutines.sync.Mutex()
 
         suspend fun runBackupNow(context: Context): File? = withContext(Dispatchers.IO) {

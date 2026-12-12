@@ -247,7 +247,7 @@ internal class PlayerQueueOperationsHelper(
     fun shuffleExplicitQueue() {
         val (queueSnapshot, cb) = synchronized(playerLock) {
             val q = shuffleManager.getExplicitQueueEntries().toMutableList()
-            q.shuffle()
+            SmartShuffleAlgorithms.shuffleUniformInPlace(q)
             shuffleManager.bumpReshuffleSequence()
             shuffleManager.clearQueue()
             shuffleManager.addToExplicitQueueEntries(q)

@@ -1350,4 +1350,273 @@ class ExtractionSpeedAndHttpRecoveryTest {
             scope.cancel()
         }
     }
+
+    // -------------------------------------------------------------------------
+    // 17. Playback error classification, ALAC routing guard & verified tracking
+    // -------------------------------------------------------------------------
+    @Test
+    fun `17 playback recovery coordinator classifies media3 http errors rejects remote alac misrouting and tracks verified outcomes`() {
+        val remoteM4a = DownloadedTrack(
+            id = 501L,
+            title = "Streamed Song",
+            artist = "Artist",
+            album = "Single",
+            durationSeconds = 195,
+            format = "AAC",
+            localFilePath = "https://cdn.example.com/stream/audio.m4a?expire=1900000000"
+        )
+        val localAlac = DownloadedTrack(
+            id = 502L,
+            title = "Studio Master",
+            artist = "Artist",
+            album = "Album",
+            durationSeconds = 210,
+            format = "ALAC",
+            localFilePath = "/music/master.alac"
+        )
+        val localCaf = localAlac.copy(id = 503L, format = "Lossless", localFilePath = "/music/master.caf")
+
+        assertFalse(
+            "Remote HTTP .m4a streams must not be routed to local ALAC WAV decode",
+            com.anuj.obsidian.ui.player.PlayerErrorRecoveryCoordinator.isPotentialAlacTrack(context, remoteM4a)
+        )
+        assertTrue(
+            com.anuj.obsidian.ui.player.PlayerErrorRecoveryCoordinator.isPotentialAlacTrack(context, localAlac)
+        )
+        assertTrue(
+            com.anuj.obsidian.ui.player.PlayerErrorRecoveryCoordinator.isPotentialAlacTrack(context, localCaf)
+        )
+
+        val spec = androidx.media3.datasource.DataSpec.Builder()
+            .setUri("https://rr1.googlevideo.com/videoplayback?expire=1900000000")
+            .build()
+        for ((code, expectedCategory) in listOf(
+            403 to DownloadErrorCategory.HTTP_403,
+            404 to DownloadErrorCategory.HTTP_404,
+            429 to DownloadErrorCategory.HTTP_429
+        )) {
+            val httpEx = androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException(
+                code,
+                "HTTP $code",
+                null,
+                emptyMap(),
+                spec,
+                ByteArray(0)
+            )
+            val playbackEx = androidx.media3.common.PlaybackException(
+                "HTTP error $code",
+                httpEx,
+                androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+            )
+            assertEquals(
+                code,
+                com.anuj.obsidian.ui.player.PlayerErrorRecoveryCoordinator.extractHttpStatusCode(playbackEx)
+            )
+            assertEquals(
+                expectedCategory,
+                com.anuj.obsidian.ui.player.PlayerErrorRecoveryCoordinator.classifyPlaybackError(playbackEx)
+            )
+            assertTrue(
+                "HTTP $code should be recoverable by stream/provider fallback",
+                com.anuj.obsidian.ui.player.PlayerErrorRecoveryCoordinator.isRecoverableStreamSourceError(playbackEx)
+            )
+        }
+
+        val timeoutEx = androidx.media3.common.PlaybackException(
+            "Connection timed out",
+            java.net.SocketTimeoutException("timed out"),
+            androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+        )
+        assertEquals(
+            DownloadErrorCategory.CONNECTION_TIMEOUT,
+            com.anuj.obsidian.ui.player.PlayerErrorRecoveryCoordinator.classifyPlaybackError(timeoutEx)
+        )
+        assertTrue(
+            com.anuj.obsidian.ui.player.PlayerErrorRecoveryCoordinator.isRecoverableStreamSourceError(timeoutEx)
+        )
+
+        assertTrue(com.anuj.obsidian.data.model.PlaybackLoadingType.RECOVERING_STREAM.isRecovering)
+        assertTrue(com.anuj.obsidian.data.model.PlaybackLoadingType.RECOVERING_STREAM.isLoading)
+        assertFalse(com.anuj.obsidian.data.model.PlaybackLoadingType.NETWORK_BUFFERING.isRecovering)
+
+        assertFalse(
+            "Remix must not silently substitute an original recording",
+            com.anuj.obsidian.data.remote.unified.UnifiedTrackNormalizer.isRecordingCompatible(
+                reqTitle = "Levitating",
+                reqArtist = "Dua Lipa",
+                reqDurationSec = 203,
+                candTitle = "Levitating (Club Remix)",
+                candArtist = "Dua Lipa",
+                candDurationSec = 203
+            )
+        )
+        assertFalse(
+            "Karaoke/tribute channel must not silently substitute studio recording",
+            com.anuj.obsidian.data.remote.unified.UnifiedTrackNormalizer.isRecordingCompatible(
+                reqTitle = "Levitating",
+                reqArtist = "Dua Lipa",
+                reqDurationSec = 203,
+                candTitle = "Levitating",
+                candArtist = "Karaoke Stars Band",
+                candDurationSec = 203
+            )
+        )
+        assertTrue(
+            "Matching studio recording should be accepted",
+            com.anuj.obsidian.data.remote.unified.UnifiedTrackNormalizer.isRecordingCompatible(
+                reqTitle = "Levitating",
+                reqArtist = "Dua Lipa",
+                reqDurationSec = 203,
+                candTitle = "Levitating",
+                candArtist = "Dua Lipa",
+                candDurationSec = 204
+            )
+        )
+
+        val tracker = com.anuj.obsidian.data.remote.unified.ProviderPerformanceTracker
+        tracker.clear()
+        try {
+            assertEquals(
+                tracker.PROVIDER_YT_DLP,
+                tracker.inferProviderId("https://rr2---sn.googlevideo.com/videoplayback")
+            )
+            tracker.recordPlaybackFailure(tracker.PROVIDER_CATALOG, DownloadErrorCategory.HTTP_403)
+            tracker.recordPlaybackFailure(tracker.PROVIDER_CATALOG, DownloadErrorCategory.HTTP_404)
+            val failedSnap = tracker.getSnapshot(tracker.PROVIDER_CATALOG)
+            assertEquals(2, failedSnap.consecutiveFailures)
+            assertEquals(2, failedSnap.playbackFailureCount)
+
+            tracker.recordPlaybackStartSuccess(tracker.PROVIDER_CATALOG, latencyMs = 180L)
+            val recoveredSnap = tracker.getSnapshot(tracker.PROVIDER_CATALOG)
+            assertEquals(0, recoveredSnap.consecutiveFailures)
+            assertEquals(1, recoveredSnap.playbackVerifiedCount)
+            assertTrue(recoveredSnap.healthScore > failedSnap.healthScore)
+        } finally {
+            tracker.clear()
+        }
+    }
+
+    @Test
+    fun `16 yt-dlp failed_urls parse cleanly and are immediately blacklisted from recovery reuse`() = runBlocking {
+        val rawFailedCdnUrl = "https://rr5---sn-example.googlevideo.com/videoplayback?expire=1999999999&id=bad403"
+        val jsonPayload = """
+            {
+              "ok": false,
+              "error_kind": "HTTP_403",
+              "error_message": "HTTP Error 403: Forbidden",
+              "http_status": 403,
+              "failed_urls": ["$rawFailedCdnUrl"]
+            }
+        """.trimIndent()
+
+        val parsed = ChaquopyYtDlpEngine.getInstance(context).parseDownloadResult(jsonPayload)
+        assertFalse(parsed.ok)
+        assertEquals(403, parsed.httpStatus)
+        assertEquals(listOf(rawFailedCdnUrl), parsed.failedUrls)
+
+        // Seed the failed URL into UnifiedTrackCandidateStore, then run recovery download
+        val videoId = "badUrlTest01"
+        val freshCdnUrl = "https://rr9---sn-example.googlevideo.com/videoplayback?expire=1999999999&id=good200"
+        val stagedGood = writeValidM4aAudio(File(tempDir, "fresh_recovery.m4a"))
+        val attemptedTransferUrls = mutableListOf<String>()
+
+        val fakeEngine = FakeYtDlpEngine(
+            downloadHandler = { _, _, _, _ ->
+                YtDlpDownloadResult(
+                    ok = false,
+                    errorKind = YtDlpErrorKind.HTTP_403,
+                    httpStatus = 403,
+                    failureStage = "download",
+                    errorMessage = "HTTP Error 403: Forbidden",
+                    failedUrls = listOf(rawFailedCdnUrl)
+                )
+            },
+            extractHandler = { _, _ ->
+                YtDlpExtractResponse(
+                    ok = true,
+                    tracks = listOf(
+                        buildTrackInfo(videoId, freshCdnUrl, title = "Clean Recovery", artist = "Auvelis")
+                    )
+                )
+            }
+        )
+
+        val item = SearchResultItem(
+            id = "yt_$videoId",
+            title = "Clean Recovery",
+            artist = "Auvelis",
+            album = "Album",
+            durationSeconds = 210,
+            coverUrl = "",
+            provider = "YouTube (yt-dlp)",
+            streamUrl = "https://www.youtube.com/watch?v=$videoId"
+        )
+        UnifiedTrackCandidateStore.registerRecord(
+            UnifiedTrackRecord(
+                canonicalKey = "clean recovery::auvelis",
+                primaryItem = item,
+                candidates = listOf(
+                    ExtractionCandidate(
+                        providerId = "yt-dlp",
+                        providerLabel = "YouTube (yt-dlp)",
+                        providerType = ExtractionProviderType.YT_DLP,
+                        sourceTrackId = "yt_$videoId",
+                        sourceUrl = "https://www.youtube.com/watch?v=$videoId",
+                        youtubeVideoId = videoId,
+                        directStreamUrls = listOf(rawFailedCdnUrl),
+                        title = "Clean Recovery",
+                        artist = "Auvelis",
+                        durationSeconds = 210
+                    )
+                )
+            )
+        )
+
+        val failedUrls = HashSet<String>()
+        val result = UnifiedExtractionCoordinator.executeYtDlpDownloadWith403Recovery(
+            ytUrl = "https://www.youtube.com/watch?v=$videoId",
+            outputDir = tempDir,
+            stem = "recovery_stem",
+            audioQualityId = "hi_res_96",
+            preferredExt = "m4a",
+            expectedDurationSec = 210,
+            ytDlpEngine = fakeEngine,
+            candidateStore = UnifiedTrackCandidateStore,
+            failedUrls = failedUrls,
+            urlTransferFn = { url, _, dest, _ ->
+                attemptedTransferUrls.add(url)
+                stagedGood.copyTo(dest, overwrite = true)
+                FlacStreamBufferManager.StreamDownloadAttemptResult(
+                    success = true,
+                    file = dest,
+                    httpCode = 200
+                )
+            },
+            backoffDelayFn = { _ -> }
+        )
+
+        assertTrue(result.success)
+        assertTrue(
+            "URL returned in Python failed_urls must be recorded in failedUrls set",
+            rawFailedCdnUrl in failedUrls
+        )
+        assertFalse(
+            "Recovery transfer must never retry a URL reported in Python failed_urls",
+            rawFailedCdnUrl in attemptedTransferUrls
+        )
+        assertTrue(
+            "Recovery transfer must use fresh CDN URL",
+            freshCdnUrl in attemptedTransferUrls
+        )
+        val remainingUrls = UnifiedTrackCandidateStore.getRecordForItem(item)
+            ?.candidates
+            ?.flatMap { it.directStreamUrls }
+            .orEmpty()
+        assertFalse(
+            "URL returned in Python failed_urls must be evicted from candidateStore",
+            rawFailedCdnUrl in remainingUrls
+        )
+    }
 }
+
+

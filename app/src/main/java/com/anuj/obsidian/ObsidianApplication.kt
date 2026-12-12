@@ -71,12 +71,14 @@ class ObsidianApplication : Application(), ImageLoaderFactory {
         instance = this
         ObsidianCrashLogger.telemetryProvider = {
             runCatching {
-                val pm = this.container.playerManager
-                val tr = pm.getCurrentTrack()
+                val pm = this.container.initializedPlayerManagerOrNull
+                val tr = pm?.getCurrentTrack()
+                val engineMode = this@ObsidianApplication.container.initializedRepositoryOrNull
+                    ?.settings?.value?.playbackEngineMode
                 val dac = com.anuj.obsidian.audio.usb.UsbDacOutputManager.hardwareStatus.value
                 buildString {
                     appendLine("ActiveTrack: ${tr?.title ?: "None"} (${tr?.format ?: "-"} ${tr?.sampleRate ?: "-"})")
-                    appendLine("Playback: isPlaying=${pm.isPlaying()}, state=${pm.getPlaybackState()}, engine=${this@ObsidianApplication.container.repository.settings.value.playbackEngineMode}")
+                    appendLine("Playback: isPlaying=${pm?.isPlaying() ?: false}, state=${pm?.getPlaybackState() ?: "UNINITIALIZED"}, engine=${engineMode ?: "UNINITIALIZED"}")
                     appendLine("AudioRoute: usb=${dac.isUsbDacConnected}, class=${dac.classification.label}, device=${dac.dacName}, rate=${dac.hardwareSampleRate}Hz, bitPerfect=${dac.isBitPerfect}")
                 }.trimEnd()
             }.getOrDefault("Telemetry unavailable")
@@ -158,6 +160,7 @@ class ObsidianApplication : Application(), ImageLoaderFactory {
                         com.anuj.obsidian.data.repository.SmartPlaylistEngine.starterPresets()
                     )
                 }
+                CrashLoopManager.markCriticalStartupCompleted()
             }.onFailure {
                 ObsidianCrashLogger.logException(it, "ObsidianApplication.onCreate.backgroundInit")
             }
@@ -285,6 +288,7 @@ class ObsidianApplication : Application(), ImageLoaderFactory {
                 // keeping active notification album art & recent thumbnails hot for instant resume.
                 level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
                     com.anuj.obsidian.data.local.FastAlbumArtHelper.trimMemoryCache(evictAll = false)
+                    com.anuj.obsidian.ui.util.ArtworkPaletteCache.trimMemory(evictAll = false)
                     com.anuj.obsidian.util.AudioWaveformExtractor.trimMemoryCache(evictAll = false)
                     com.anuj.obsidian.audio.lyrics.SyncedLyricsParser.trimMemoryCache(evictAll = false)
                     com.anuj.obsidian.data.remote.SpotiFlacModule.trimMemoryCache()

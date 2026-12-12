@@ -575,7 +575,7 @@ fun ArtistDetailView(
                 ) { _, track ->
                     val isCurrentlyPlaying = currentPlayingTrackId != null && currentPlayingTrackId == track.id
                     val rowBg = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.16f) else appColors.surfaceCard
-                    val rowBorder = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.06f)
+                    val rowBorder = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.42f) else appColors.surfaceBorder.copy(alpha = 0.50f)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1008,7 +1008,7 @@ fun GenreDetailView(
                 ) { _, track ->
                     val isCurrentlyPlaying = currentPlayingTrackId != null && currentPlayingTrackId == track.id
                     val rowBg = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.16f) else appColors.surfaceCard
-                    val rowBorder = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.06f)
+                    val rowBorder = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.42f) else appColors.surfaceBorder.copy(alpha = 0.50f)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

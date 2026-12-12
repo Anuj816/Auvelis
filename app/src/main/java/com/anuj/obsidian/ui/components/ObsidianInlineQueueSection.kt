@@ -37,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,7 +75,9 @@ import com.anuj.obsidian.ui.AutoplayMode
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.safePerform
+import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
+import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import com.anuj.obsidian.util.TrackShareHelper
 import kotlinx.coroutines.Dispatchers
@@ -165,6 +168,8 @@ fun ObsidianInlineQueueView(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val appColors = ObsidianTheme.colors
+    val colorScheme = MaterialTheme.colorScheme
 
     val safeQueueEntries = remember(queueEntries) { distinctQueueEntriesFast(queueEntries) }
     val safeUpcomingEntries = remember(upcomingEntries) { distinctQueueEntriesFast(upcomingEntries) }
@@ -566,6 +571,16 @@ fun ObsidianInlineQueueView(
     val shouldTrimQueueMemory = (visibleQueueCount + visibleUpcomingCount) > 80
     val canDragReorder = !isSearchFiltering && !isQueueLocked && !isSelectionMode
     val effectiveBottomPadding = if (isSelectionMode) bottomContentPadding + 84.dp else bottomContentPadding
+    val queueIndexById = remember(localQueue) {
+        HashMap<String, Int>((localQueue.size * 2).coerceAtLeast(8)).apply {
+            for (i in localQueue.indices) put(localQueue[i].entryId, i)
+        }
+    }
+    val upcomingIndexById = remember(localUpcoming) {
+        HashMap<String, Int>((localUpcoming.size * 2).coerceAtLeast(8)).apply {
+            for (i in localUpcoming.indices) put(localUpcoming[i].entryId, i)
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -683,14 +698,15 @@ fun ObsidianInlineQueueView(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = "No upcoming songs in queue",
-                            color = Color.White.copy(alpha = 0.72f),
-                            fontSize = 14.5.sp,
+                            color = appColors.textPrimary,
+                            fontFamily = ObsidianTheme.displayFont,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Play a playlist, album, or enable ∞ Autoplay to continue playing automatically.",
-                            color = Color.White.copy(alpha = 0.48f),
+                            color = appColors.textSecondary,
                             fontSize = 12.5.sp,
                             textAlign = TextAlign.Center
                         )
@@ -708,14 +724,15 @@ fun ObsidianInlineQueueView(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = "No songs match \"${searchQuery.trim()}\"",
-                            color = Color.White.copy(alpha = 0.80f),
-                            fontSize = 14.5.sp,
+                            color = appColors.textPrimary,
+                            fontFamily = ObsidianTheme.displayFont,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Try searching another song title, artist, or album in your active queue.",
-                            color = Color.White.copy(alpha = 0.50f),
+                            color = appColors.textSecondary,
                             fontSize = 12.5.sp,
                             textAlign = TextAlign.Center
                         )
@@ -760,6 +777,18 @@ fun ObsidianInlineQueueView(
                                 onRemoveQueueTrack(originalIndex)
                             }
                         }
+                        val rowMoveToTop = remember(entryId) {
+                            { reorderQueueEntryToIndex(entryId) { _, _ -> 0 } }
+                        }
+                        val rowToggleFav = remember(entryId, track) {
+                            { latestOnToggleFavorite(track) }
+                        }
+                        val rowEditTags = remember(entryId, track) {
+                            { latestOnOpenTagInspector(track) }
+                        }
+                        val rowShare = remember(entryId, track) {
+                            { shareSingleQueueTrack(track) }
+                        }
                         ObsidianQueueSongRow(
                             track = track,
                             isCurrent = isCurrent,
@@ -769,12 +798,10 @@ fun ObsidianInlineQueueView(
                             onClick = rowClick,
                             onRemove = if (isQueueLocked) null else rowRemove,
                             onLongClick = rowLongClick,
-                            onMoveToTop = if (!isQueueLocked && originalIndex > 0) {
-                                { reorderQueueEntryToIndex(entryId) { _, _ -> 0 } }
-                            } else null,
-                            onToggleFavorite = { latestOnToggleFavorite(track) },
-                            onEditTags = { latestOnOpenTagInspector(track) },
-                            onShare = { shareSingleQueueTrack(track) },
+                            onMoveToTop = if (!isQueueLocked && originalIndex > 0) rowMoveToTop else null,
+                            onToggleFavorite = rowToggleFav,
+                            onEditTags = rowEditTags,
+                            onShare = rowShare,
                             inSelectionMode = isSelectionMode,
                             isSelected = isSelected,
                             dragHandleModifier = Modifier,
@@ -841,6 +868,24 @@ fun ObsidianInlineQueueView(
                                 }
                             }
                         }
+                        val rowMoveToTop = remember(entryId) {
+                            { reorderQueueEntryToIndex(entryId) { _, _ -> 0 } }
+                        }
+                        val rowMoveUp = remember(entryId) {
+                            { reorderQueueEntryToIndex(entryId) { idx, _ -> idx - 1 } }
+                        }
+                        val rowMoveDown = remember(entryId) {
+                            { reorderQueueEntryToIndex(entryId) { idx, _ -> idx + 1 } }
+                        }
+                        val rowToggleFav = remember(entryId, track) {
+                            { latestOnToggleFavorite(track) }
+                        }
+                        val rowEditTags = remember(entryId, track) {
+                            { latestOnOpenTagInspector(track) }
+                        }
+                        val rowShare = remember(entryId, track) {
+                            { shareSingleQueueTrack(track) }
+                        }
 
                         ReorderableItem(
                             state = reorderState,
@@ -855,7 +900,7 @@ fun ObsidianInlineQueueView(
                             } else {
                                 null
                             }
-                            val currentQueuePos = localQueue.indexOfFirst { it.entryId == entryId }
+                            val currentQueuePos = queueIndexById[entryId] ?: -1
                             ObsidianQueueSongRow(
                                 track = track,
                                 isCurrent = isCurrent,
@@ -865,18 +910,12 @@ fun ObsidianInlineQueueView(
                                 onClick = rowClick,
                                 onRemove = if (isQueueLocked) null else rowRemove,
                                 onLongClick = rowLongClick,
-                                onMoveToTop = if (!isQueueLocked && currentQueuePos > 0) {
-                                    { reorderQueueEntryToIndex(entryId) { _, _ -> 0 } }
-                                } else null,
-                                onMoveUp = if (!isQueueLocked && currentQueuePos > 0) {
-                                    { reorderQueueEntryToIndex(entryId) { idx, _ -> idx - 1 } }
-                                } else null,
-                                onMoveDown = if (!isQueueLocked && currentQueuePos >= 0 && currentQueuePos < localQueue.lastIndex) {
-                                    { reorderQueueEntryToIndex(entryId) { idx, _ -> idx + 1 } }
-                                } else null,
-                                onToggleFavorite = { latestOnToggleFavorite(track) },
-                                onEditTags = { latestOnOpenTagInspector(track) },
-                                onShare = { shareSingleQueueTrack(track) },
+                                onMoveToTop = if (!isQueueLocked && currentQueuePos > 0) rowMoveToTop else null,
+                                onMoveUp = if (!isQueueLocked && currentQueuePos > 0) rowMoveUp else null,
+                                onMoveDown = if (!isQueueLocked && currentQueuePos >= 0 && currentQueuePos < localQueue.lastIndex) rowMoveDown else null,
+                                onToggleFavorite = rowToggleFav,
+                                onEditTags = rowEditTags,
+                                onShare = rowShare,
                                 inSelectionMode = isSelectionMode,
                                 isSelected = isSelected,
                                 dragHandleModifier = if (canDragReorder) {
@@ -950,6 +989,21 @@ fun ObsidianInlineQueueView(
                                 toggleEntrySelection(entryId)
                             }
                         }
+                        val rowRemoveUpcoming = remember(entryId) {
+                            { removeUpcomingEntryById(entryId) }
+                        }
+                        val rowPromoteUpcoming = remember(entryId, indexed.entry) {
+                            { promoteUpcomingEntryToPlayNext(indexed.entry) }
+                        }
+                        val rowToggleFav = remember(entryId, track) {
+                            { latestOnToggleFavorite(track) }
+                        }
+                        val rowEditTags = remember(entryId, track) {
+                            { latestOnOpenTagInspector(track) }
+                        }
+                        val rowShare = remember(entryId, track) {
+                            { shareSingleQueueTrack(track) }
+                        }
                         ObsidianQueueSongRow(
                             track = track,
                             isCurrent = isCurrent,
@@ -957,12 +1011,12 @@ fun ObsidianInlineQueueView(
                             isDragging = false,
                             accentColor = accentColor,
                             onClick = rowClick,
-                            onRemove = if (isQueueLocked) null else { { removeUpcomingEntryById(entryId) } },
+                            onRemove = if (isQueueLocked) null else rowRemoveUpcoming,
                             onLongClick = rowLongClick,
-                            onMoveToPlayNext = if (isQueueLocked) null else { { promoteUpcomingEntryToPlayNext(indexed.entry) } },
-                            onToggleFavorite = { latestOnToggleFavorite(track) },
-                            onEditTags = { latestOnOpenTagInspector(track) },
-                            onShare = { shareSingleQueueTrack(track) },
+                            onMoveToPlayNext = if (isQueueLocked) null else rowPromoteUpcoming,
+                            onToggleFavorite = rowToggleFav,
+                            onEditTags = rowEditTags,
+                            onShare = rowShare,
                             inSelectionMode = isSelectionMode,
                             isSelected = isSelected,
                             dragHandleModifier = Modifier,
@@ -1015,6 +1069,27 @@ fun ObsidianInlineQueueView(
                                 toggleEntrySelection(entryId)
                             }
                         }
+                        val rowRemoveUpcoming = remember(entryId) {
+                            { removeUpcomingEntryById(entryId) }
+                        }
+                        val rowPromoteUpcoming = remember(entryId, entry) {
+                            { promoteUpcomingEntryToPlayNext(entry) }
+                        }
+                        val rowMoveUp = remember(entryId) {
+                            { reorderUpcomingEntryToIndex(entryId) { idx, _ -> idx - 1 } }
+                        }
+                        val rowMoveDown = remember(entryId) {
+                            { reorderUpcomingEntryToIndex(entryId) { idx, _ -> idx + 1 } }
+                        }
+                        val rowToggleFav = remember(entryId, track) {
+                            { latestOnToggleFavorite(track) }
+                        }
+                        val rowEditTags = remember(entryId, track) {
+                            { latestOnOpenTagInspector(track) }
+                        }
+                        val rowShare = remember(entryId, track) {
+                            { shareSingleQueueTrack(track) }
+                        }
 
                         ReorderableItem(
                             state = reorderState,
@@ -1029,7 +1104,7 @@ fun ObsidianInlineQueueView(
                             } else {
                                 null
                             }
-                            val currentUpcomingPos = localUpcoming.indexOfFirst { it.entryId == entryId }
+                            val currentUpcomingPos = upcomingIndexById[entryId] ?: -1
                             ObsidianQueueSongRow(
                                 track = track,
                                 isCurrent = isCurrent,
@@ -1037,18 +1112,14 @@ fun ObsidianInlineQueueView(
                                 isDragging = isDragging,
                                 accentColor = accentColor,
                                 onClick = rowClick,
-                                onRemove = if (isQueueLocked) null else { { removeUpcomingEntryById(entryId) } },
+                                onRemove = if (isQueueLocked) null else rowRemoveUpcoming,
                                 onLongClick = rowLongClick,
-                                onMoveToPlayNext = if (isQueueLocked) null else { { promoteUpcomingEntryToPlayNext(entry) } },
-                                onMoveUp = if (!isQueueLocked && currentUpcomingPos > 0) {
-                                    { reorderUpcomingEntryToIndex(entryId) { idx, _ -> idx - 1 } }
-                                } else null,
-                                onMoveDown = if (!isQueueLocked && currentUpcomingPos >= 0 && currentUpcomingPos < localUpcoming.lastIndex) {
-                                    { reorderUpcomingEntryToIndex(entryId) { idx, _ -> idx + 1 } }
-                                } else null,
-                                onToggleFavorite = { latestOnToggleFavorite(track) },
-                                onEditTags = { latestOnOpenTagInspector(track) },
-                                onShare = { shareSingleQueueTrack(track) },
+                                onMoveToPlayNext = if (isQueueLocked) null else rowPromoteUpcoming,
+                                onMoveUp = if (!isQueueLocked && currentUpcomingPos > 0) rowMoveUp else null,
+                                onMoveDown = if (!isQueueLocked && currentUpcomingPos >= 0 && currentUpcomingPos < localUpcoming.lastIndex) rowMoveDown else null,
+                                onToggleFavorite = rowToggleFav,
+                                onEditTags = rowEditTags,
+                                onShare = rowShare,
                                 inSelectionMode = isSelectionMode,
                                 isSelected = isSelected,
                                 dragHandleModifier = if (canDragReorder) {
@@ -1141,12 +1212,13 @@ fun ObsidianInlineQueueView(
             Surface(
                 shape = ObsidianShapes.Dp22,
                 color = Color.Transparent,
-                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.40f)),
+                border = obsidianOutlineBorder(color = accentColor.copy(alpha = 0.40f), width = 1.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .obsidianMaterialSurface(
                         shape = ObsidianShapes.Dp22,
-                        containerColor = Color(0xFF171923),
+                        containerColor = appColors.surfaceElevated,
+                        borderColor = appColors.surfaceBorder,
                         elevated = true,
                         accentTint = accentColor,
                         accentBlend = 0.12f
@@ -1172,14 +1244,15 @@ fun ObsidianInlineQueueView(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Exit selection",
-                            tint = Color.White.copy(alpha = 0.85f),
+                            tint = appColors.textPrimary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
 
                     Text(
                         text = "$selectedCount selected",
-                        color = Color.White,
+                        color = appColors.textPrimary,
+                        fontFamily = ObsidianTheme.displayFont,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -1241,7 +1314,7 @@ fun ObsidianInlineQueueView(
                         Icon(
                             imageVector = Icons.Default.Share,
                             contentDescription = "Share selected songs",
-                            tint = if (selectedCount > 0) Color.White else Color.White.copy(alpha = 0.35f),
+                            tint = if (selectedCount > 0) appColors.textPrimary else appColors.textMuted,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1265,10 +1338,10 @@ fun ObsidianInlineQueueView(
                             isSelectionMode = false
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFF5252),
-                            contentColor = Color.White,
-                            disabledContainerColor = Color(0xFFFF5252).copy(alpha = 0.25f),
-                            disabledContentColor = Color.White.copy(alpha = 0.45f)
+                            containerColor = colorScheme.error,
+                            contentColor = colorScheme.onError,
+                            disabledContainerColor = colorScheme.error.copy(alpha = 0.25f),
+                            disabledContentColor = colorScheme.onSurfaceVariant
                         ),
                         shape = ObsidianShapes.Dp14,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),

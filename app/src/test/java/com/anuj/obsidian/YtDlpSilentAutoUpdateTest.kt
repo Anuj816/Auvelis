@@ -627,7 +627,7 @@ class YtDlpSilentAutoUpdateTest {
             YtDlpAutoUpdateWorker.mapOutcomeToWorkResult(retryableFail, runAttemptCount = 0)
         )
         assertEquals(
-            ListenableWorker.Result.success(),
+            ListenableWorker.Result.failure(),
             YtDlpAutoUpdateWorker.mapOutcomeToWorkResult(retryableFail, runAttemptCount = YtDlpAutoUpdateWorker.MAX_RETRY_ATTEMPTS)
         )
 

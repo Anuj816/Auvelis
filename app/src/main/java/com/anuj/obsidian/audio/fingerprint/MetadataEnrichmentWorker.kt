@@ -27,11 +27,14 @@ class MetadataEnrichmentWorker(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
+            if (isStopped) {
+                return@withContext Result.retry()
+            }
             val isExtractingNow = runCatching {
                 ObsidianApplication.repository.libraryExtractionStatus.value.isExtracting
             }.getOrDefault(false)
             if (isExtractingNow) {
-                return@withContext Result.success()
+                return@withContext if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
             }
 
             val autoApply = inputData.getBoolean(KEY_AUTO_APPLY, true)
@@ -44,12 +47,23 @@ class MetadataEnrichmentWorker(
                 isStoppedCheck = { isStopped }
             )
 
-            Result.success()
+            if (isStopped) Result.retry() else Result.success()
         } catch (e: Throwable) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+            if (e is kotlinx.coroutines.CancellationException ||
+                e is VirtualMachineError ||
+                e is LinkageError
+            ) {
+                throw e
+            }
             ObsidianCrashLogger.logException(e, "MetadataEnrichmentWorker.doWork")
             Log.e(TAG, "Background metadata enrichment worker failed", e)
-            Result.success()
+            if (e is SecurityException || e is IllegalArgumentException) {
+                Result.failure()
+            } else if (runAttemptCount < MAX_RETRY_ATTEMPTS) {
+                Result.retry()
+            } else {
+                Result.failure()
+            }
         }
     }
 
@@ -58,6 +72,7 @@ class MetadataEnrichmentWorker(
         const val UNIQUE_WORK_NAME = "obsidian_metadata_enrichment_work"
         const val KEY_AUTO_APPLY = "auto_apply"
         const val KEY_TRACK_IDS = "track_ids"
+        internal const val MAX_RETRY_ATTEMPTS = 3
 
         fun enqueue(
             context: Context,

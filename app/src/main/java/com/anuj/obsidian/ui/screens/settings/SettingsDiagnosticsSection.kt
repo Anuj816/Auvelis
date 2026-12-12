@@ -399,10 +399,17 @@ fun LazyListScope.settingsDiagnosticsSection(
                                 type = "text/plain"
                                 putExtra(android.content.Intent.EXTRA_STREAM, uri)
                                 putExtra(android.content.Intent.EXTRA_SUBJECT, "Auvelis Diagnostic Crash Report")
+                                clipData = android.content.ClipData.newUri(
+                                    context.contentResolver,
+                                    "Auvelis Diagnostic Crash Report",
+                                    uri
+                                )
                                 addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                             context.startActivity(
-                                android.content.Intent.createChooser(shareIntent, "Share Crash Log File")
+                                android.content.Intent.createChooser(shareIntent, "Share Crash Log File").apply {
+                                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
                             )
                         }.onFailure { err ->
                             ObsidianCrashLogger.logException(err, "SettingsDiagnosticsSection.shareReport")

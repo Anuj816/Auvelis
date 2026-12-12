@@ -45,15 +45,59 @@ object AudioMetadataExtractor {
 
     val ALL_SUPPORTED_EXTENSIONS = setOf(
         "flac", "wav", "mp3", "m4a", "aac", "ogg", "opus",
-        "wma", "aiff", "aif", "alac", "dsf", "dff", "ape",
+        "wma", "aiff", "aif", "aifc", "alac", "dsf", "dff", "ape",
         "wv", "mpc", "mka", "mid", "midi", "ac3", "eac3",
         "dts", "m4b", "m4p", "oga", "spx", "caf", "3gp",
         "amr", "webm"
     )
 
+    private val MIME_TO_EXTENSION = mapOf(
+        "audio/flac" to "flac",
+        "audio/x-flac" to "flac",
+        "audio/mpeg" to "mp3",
+        "audio/mp3" to "mp3",
+        "audio/mp4" to "m4a",
+        "audio/x-m4a" to "m4a",
+        "audio/m4a" to "m4a",
+        "audio/aac" to "aac",
+        "audio/aacp" to "aac",
+        "audio/ogg" to "ogg",
+        "application/ogg" to "ogg",
+        "audio/opus" to "opus",
+        "audio/wav" to "wav",
+        "audio/x-wav" to "wav",
+        "audio/vnd.wave" to "wav",
+        "audio/aiff" to "aiff",
+        "audio/x-aiff" to "aiff",
+        "audio/webm" to "webm",
+        "audio/x-matroska" to "mka",
+        "audio/x-ms-wma" to "wma",
+        "audio/alac" to "alac",
+        "audio/x-caf" to "caf",
+        "audio/dsf" to "dsf",
+        "audio/x-dsf" to "dsf",
+        "audio/ac3" to "ac3",
+        "audio/eac3" to "eac3",
+        "audio/3gpp" to "3gp",
+        "audio/amr" to "amr"
+    )
+
     fun isSupportedAudio(nameOrExt: String): Boolean {
         val ext = nameOrExt.substringAfterLast(".", nameOrExt).lowercase()
         return ext in ALL_SUPPORTED_EXTENSIONS
+    }
+
+    fun inferExtensionFromAudioMime(mimeType: String?): String? {
+        val normalized = mimeType?.substringBefore(';')?.trim()?.lowercase() ?: return null
+        if (normalized.isEmpty()) return null
+        MIME_TO_EXTENSION[normalized]?.let { return it }
+        if (!normalized.startsWith("audio/")) return null
+        val subtype = normalized.substringAfter("audio/").removePrefix("x-")
+        return subtype.takeIf { it in ALL_SUPPORTED_EXTENSIONS }
+    }
+
+    fun isSupportedAudioMime(mimeType: String?): Boolean {
+        return inferExtensionFromAudioMime(mimeType) != null
     }
 
     private const val MAX_ARTWORK_DIM = 1024

@@ -4,31 +4,66 @@ import com.anuj.obsidian.data.model.AdvancedShuffleMode
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.QueueEntry
 import com.anuj.obsidian.data.model.toQueueEntry
+import java.security.SecureRandom
 import java.util.ArrayDeque
 import java.util.PriorityQueue
-import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
+import kotlin.math.ln
 import kotlin.random.Random
 
 /**
- * Pure, stateless smart-shuffle distribution and scoring engine shared by [ShuffleManager].
+ * Pure, stateless shuffle distribution engine shared by [ShuffleManager].
  *
  * Key invariants:
+ * - Standard shuffle modes ([AdvancedShuffleMode.SHUFFLE_ALL], [ShuffleMode.ALL],
+ *   [AdvancedShuffleMode.SHUFFLE_TRACKS], [AdvancedShuffleMode.SHUFFLE_CATEGORIES],
+ *   [AdvancedShuffleMode.SHUFFLE_SONGS_AND_CATEGORIES]) use a 100% unbiased, uniform
+ *   Fisher-Yates shuffle backed by [SecureRandom] — zero artist-count, popularity,
+ *   language, alphabetical, genre, or play-history weighting.
+ * - Specialized smart modes (e.g. [ShuffleMode.SMART_SHUFFLE] artist spacing) use
+ *   unbiased per-track uniform exponential-race sampling so large-catalog artists never
+ *   dominate single-track artists while respecting the artist cooldown window.
  * - Zero heap corruption: [ArtistBucket.cachedScore] is strictly immutable while inside [PriorityQueue].
- * - O(1) artist cooldown window checks via paired [ArrayDeque] + [HashSet].
- * - Monotonic entropy counter guarantees distinct permutations even on sub-millisecond reshuffles.
- * - O(N log A) scaling for artist-balanced shuffles and O(N) swap-remove sampling for [ShuffleMode.ENERGY_FLOW],
- *   supporting unlimited multi-thousand-track libraries without UI hitching.
  */
 internal object SmartShuffleAlgorithms {
 
     const val DEFAULT_ARTIST_COOLDOWN_WINDOW = 3
-    private val entropyCounter = AtomicLong(1L)
+    private val secureRandom = SecureRandom()
+
+    fun nextSecureSeed(): Long = secureRandom.nextLong()
+
+    fun nextSecureInt(bound: Int): Int {
+        require(bound > 0) { "bound must be positive: $bound" }
+        return secureRandom.nextInt(bound)
+    }
 
     fun nextRandom(seedHint: Long = 0L): Random {
-        val salt = entropyCounter.getAndIncrement() * -7046029254386353131L // golden ratio 64-bit mix
-        val seed = System.nanoTime() xor salt xor (seedHint * 31L)
-        return Random(seed)
+        // Fresh 64-bit OS CSPRNG seed per call — independent of wall clock or library size.
+        return Random(secureRandom.nextLong())
+    }
+
+    fun <T> shuffleUniformInPlace(list: MutableList<T>, rng: java.util.Random = secureRandom) {
+        for (i in list.size - 1 downTo 1) {
+            val j = rng.nextInt(i + 1)
+            if (i != j) {
+                val tmp = list[i]
+                list[i] = list[j]
+                list[j] = tmp
+            }
+        }
+    }
+
+    fun <T> shuffledUniform(items: List<T>, rng: java.util.Random = secureRandom): List<T> {
+        if (items.size <= 1) return items.toList()
+        val copy = ArrayList(items)
+        shuffleUniformInPlace(copy, rng)
+        return copy
+    }
+
+    fun <T> pickRandomUniform(items: List<T>, rng: java.util.Random = secureRandom): T? {
+        if (items.isEmpty()) return null
+        if (items.size == 1) return items[0]
+        return items[rng.nextInt(items.size)]
     }
 
     private fun <T> MutableList<T>.fisherYatesShuffle(rng: Random) {
@@ -43,30 +78,34 @@ internal object SmartShuffleAlgorithms {
     }
 
     /**
-     * Heap node for artist-cooldown priority-queue distribution.
+     * Heap node for artist-cooldown distribution ([ShuffleMode.SMART_SHUFFLE]).
+     * Uses unbiased exponential-race sampling (`score = ln(U) / remaining`, max-heap) so every
+     * eligible individual track across all non-cooldown artists has an exact equal `1 / eligibleTracks`
+     * probability of being picked next — never favoring large-catalog or alphabetically earlier artists.
      * [cachedScore] is ONLY recomputed via [refreshScore] while the bucket is NOT inside the heap.
      */
     private class ArtistBucket(
         val artistKey: String,
         val tracks: ArrayDeque<QueueEntry>,
-        val initialTotal: Int,
         var lastPlayedStep: Int = -1_000,
-        var cachedScore: Double = 0.0
+        var cachedScore: Double = 0.0,
+        var tieBreaker: Long = 0L
     ) : Comparable<ArtistBucket> {
 
         fun refreshScore(rng: Random) {
-            val remaining = tracks.size.toDouble()
-            cachedScore = remaining +
-                (remaining / initialTotal.coerceAtLeast(1)) * 0.35 +
-                rng.nextDouble(0.0, 0.45)
+            val remaining = tracks.size.coerceAtLeast(1).toDouble()
+            // Avoid ln(0.0) by clamping U to (1e-12, 1.0]; larger (less negative) score wins max-heap.
+            // Equivalent to selecting min(-ln(U) / remaining), whose probability is strictly proportional
+            // to `remaining` -> mathematically uniform across all individual eligible tracks.
+            val u = rng.nextDouble().coerceAtLeast(1e-12)
+            cachedScore = ln(u) / remaining
+            tieBreaker = rng.nextLong()
         }
 
         override fun compareTo(other: ArtistBucket): Int {
             val scoreCmp = other.cachedScore.compareTo(this.cachedScore)
             if (scoreCmp != 0) return scoreCmp
-            val stepCmp = this.lastPlayedStep.compareTo(other.lastPlayedStep)
-            if (stepCmp != 0) return stepCmp
-            return this.artistKey.compareTo(other.artistKey)
+            return other.tieBreaker.compareTo(this.tieBreaker)
         }
     }
 
@@ -89,6 +128,12 @@ internal object SmartShuffleAlgorithms {
         if (entries.size <= 1) return entries.toList()
 
         val effectiveWindow = artistWindow.coerceAtLeast(0)
+        if (effectiveWindow == 0 && recentTrackIds.isEmpty()) {
+            val copy = ArrayList(entries)
+            copy.fisherYatesShuffle(rng)
+            return copy
+        }
+
         val grouped = LinkedHashMap<String, MutableList<QueueEntry>>()
         for (entry in entries) {
             val key = normalizeArtistKey(entry.track.artist, entry.entryId)
@@ -100,6 +145,7 @@ internal object SmartShuffleAlgorithms {
         }
 
         val priorityQueue = PriorityQueue<ArtistBucket>(grouped.size.coerceAtLeast(1))
+        val allBuckets = ArrayList<ArtistBucket>(grouped.size)
         for ((artistKey, artistEntries) in grouped) {
             val deque = ArrayDeque<QueueEntry>(artistEntries.size)
             if (recentTrackIds.isEmpty()) {
@@ -121,12 +167,20 @@ internal object SmartShuffleAlgorithms {
             val bucket = ArtistBucket(
                 artistKey = artistKey,
                 tracks = deque,
-                initialTotal = artistEntries.size,
                 lastPlayedStep = initialLastStep
             )
             bucket.refreshScore(rng)
             priorityQueue.add(bucket)
+            allBuckets.add(bucket)
         }
+
+        // Secondary max-by-remaining heap solely to detect when a dominant artist MUST alternate
+        // now (remaining * 2 >= remainingSteps) to prevent unavoidable clumping at the tail.
+        val maxRemainingQueue = PriorityQueue<ArtistBucket>(grouped.size.coerceAtLeast(1)) { a, b ->
+            val cmp = b.tracks.size.compareTo(a.tracks.size)
+            if (cmp != 0) cmp else a.lastPlayedStep.compareTo(b.lastPlayedStep)
+        }
+        maxRemainingQueue.addAll(allBuckets)
 
         val recentArtistQueue = ArrayDeque<String>(effectiveWindow + 1)
         val recentArtistSet = HashSet<String>((effectiveWindow + 2) * 2)
@@ -137,21 +191,49 @@ internal object SmartShuffleAlgorithms {
 
         val result = ArrayList<QueueEntry>(entries.size)
         val deferredBuckets = ArrayList<ArtistBucket>((effectiveWindow + 2).coerceAtLeast(4))
+        val deferredMaxBuckets = ArrayList<ArtistBucket>(2)
 
         for (step in entries.indices) {
             val remainingSteps = entries.size - step
             val lastArtistKey = recentArtistQueue.peekLast()
             var chosen: ArtistBucket? = null
 
-            while (priorityQueue.isNotEmpty()) {
-                val candidate = priorityQueue.poll() ?: break
-                val needsAlternatingNow = candidate.tracks.size * 2 >= remainingSteps &&
-                    candidate.artistKey != lastArtistKey
-                if (effectiveWindow == 0 || candidate.artistKey !in recentArtistSet || needsAlternatingNow) {
-                    chosen = candidate
-                    break
-                } else {
-                    deferredBuckets.add(candidate)
+            // Check if any artist must alternate immediately to avoid forced tail clumping.
+            while (maxRemainingQueue.isNotEmpty()) {
+                val top = maxRemainingQueue.peek() ?: break
+                if (top.tracks.isEmpty()) {
+                    maxRemainingQueue.poll()
+                    continue
+                }
+                if (top.tracks.size * 2 >= remainingSteps) {
+                    if (top.artistKey != lastArtistKey) {
+                        maxRemainingQueue.poll()
+                        priorityQueue.remove(top)
+                        chosen = top
+                        break
+                    } else {
+                        deferredMaxBuckets.add(maxRemainingQueue.poll())
+                        continue
+                    }
+                }
+                break
+            }
+            if (deferredMaxBuckets.isNotEmpty()) {
+                maxRemainingQueue.addAll(deferredMaxBuckets)
+                deferredMaxBuckets.clear()
+            }
+
+            if (chosen == null) {
+                while (priorityQueue.isNotEmpty()) {
+                    val candidate = priorityQueue.poll() ?: break
+                    if (candidate.tracks.isEmpty()) continue
+                    if (effectiveWindow == 0 || candidate.artistKey !in recentArtistSet) {
+                        maxRemainingQueue.remove(candidate)
+                        chosen = candidate
+                        break
+                    } else {
+                        deferredBuckets.add(candidate)
+                    }
                 }
             }
 
@@ -169,6 +251,7 @@ internal object SmartShuffleAlgorithms {
                     }
                 }
                 chosen = deferredBuckets.removeAt(bestFallbackIdx)
+                maxRemainingQueue.remove(chosen)
             }
 
             val selectedBucket = chosen ?: break
@@ -192,6 +275,7 @@ internal object SmartShuffleAlgorithms {
             if (selectedBucket.tracks.isNotEmpty()) {
                 selectedBucket.refreshScore(rng)
                 priorityQueue.add(selectedBucket)
+                maxRemainingQueue.add(selectedBucket)
             }
 
             if (deferredBuckets.isNotEmpty()) {
@@ -228,21 +312,13 @@ internal object SmartShuffleAlgorithms {
         artistWindow: Int = DEFAULT_ARTIST_COOLDOWN_WINDOW
     ) {
         if (entries.size <= 1) return
-        val balanced = balanceEntriesWithArtistPriorityQueue(
-            entries = entries,
-            anchorArtist = anchorArtist,
-            artistWindow = artistWindow,
-            recentTrackIds = recentTrackIds,
-            rng = nextRandom(entries.size.toLong())
-        )
-        entries.clear()
-        entries.addAll(balanced)
+        shuffleUniformInPlace(entries, secureRandom)
     }
 
     /**
-     * Smoothly interleaves newly hydrated library [newEntries] throughout [existingUpcoming]
-     * so late-loaded unlimited library songs mix naturally into an active shuffle instead of
-     * piling up exclusively at the end of the queue.
+     * Uniformly interleaves newly hydrated library [newEntries] throughout [existingUpcoming]
+     * using [SecureRandom] so late-loaded unlimited library songs mix with 100% uniform randomness
+     * instead of piling up at the end or biasing by artist/history.
      */
     fun interleaveNewEntriesIntoUpcoming(
         existingUpcoming: List<QueueEntry>,
@@ -251,35 +327,28 @@ internal object SmartShuffleAlgorithms {
         recentTrackIds: Set<Long>
     ): List<QueueEntry> {
         if (newEntries.isEmpty()) return existingUpcoming
-        val rng = nextRandom((existingUpcoming.size + newEntries.size).toLong())
-        val balancedNew = balanceEntriesWithArtistPriorityQueue(
-            entries = newEntries,
-            anchorArtist = anchorArtist,
-            artistWindow = DEFAULT_ARTIST_COOLDOWN_WINDOW,
-            recentTrackIds = recentTrackIds,
-            rng = rng
-        )
-        if (existingUpcoming.isEmpty()) return balancedNew
+        val shuffledNew = shuffledUniform(newEntries, secureRandom)
+        if (existingUpcoming.isEmpty()) return shuffledNew
 
-        val total = existingUpcoming.size + balancedNew.size
+        val total = existingUpcoming.size + shuffledNew.size
         val merged = ArrayList<QueueEntry>(total)
         var oldIdx = 0
         var newIdx = 0
         // Preserve the immediate next track (index 0) so the user's visible "Up Next" / pre-cued
         // gapless track doesn't jump unexpectedly when background library hydration completes.
         merged.add(existingUpcoming[oldIdx++])
-        while (oldIdx < existingUpcoming.size && newIdx < balancedNew.size) {
+        while (oldIdx < existingUpcoming.size && newIdx < shuffledNew.size) {
             val remOld = existingUpcoming.size - oldIdx
-            val remNew = balancedNew.size - newIdx
-            val pickNew = rng.nextInt(remOld + remNew) < remNew
+            val remNew = shuffledNew.size - newIdx
+            val pickNew = secureRandom.nextInt(remOld + remNew) < remNew
             if (pickNew) {
-                merged.add(balancedNew[newIdx++])
+                merged.add(shuffledNew[newIdx++])
             } else {
                 merged.add(existingUpcoming[oldIdx++])
             }
         }
         while (oldIdx < existingUpcoming.size) merged.add(existingUpcoming[oldIdx++])
-        while (newIdx < balancedNew.size) merged.add(balancedNew[newIdx++])
+        while (newIdx < shuffledNew.size) merged.add(shuffledNew[newIdx++])
         return merged
     }
 
@@ -318,18 +387,25 @@ internal object SmartShuffleAlgorithms {
     ): List<QueueEntry> {
         if (entries.isEmpty()) return emptyList()
         val targetStart = entries.firstOrNull { isMatchingEntry(it, startEntry) } ?: startEntry
-        val remaining = entries.filter { !isMatchingEntry(it, targetStart) }
+        val remaining = entries.filterTo(ArrayList(entries.size)) { !isMatchingEntry(it, targetStart) }
         if (remaining.isEmpty()) return listOf(targetStart)
         val rng = nextRandom(entries.size.toLong() + mode.ordinal.toLong())
 
         return when (mode) {
-            ShuffleMode.SMART_SHUFFLE,
             ShuffleMode.ALL -> {
+                shuffleUniformInPlace(remaining, secureRandom)
+                ArrayList<QueueEntry>(remaining.size + 1).apply {
+                    add(targetStart)
+                    addAll(remaining)
+                }
+            }
+
+            ShuffleMode.SMART_SHUFFLE -> {
                 val balanced = balanceEntriesWithArtistPriorityQueue(
                     entries = remaining,
                     anchorArtist = targetStart.track.artist,
                     artistWindow = DEFAULT_ARTIST_COOLDOWN_WINDOW,
-                    recentTrackIds = recentTrackIds,
+                    recentTrackIds = emptySet(),
                     rng = rng
                 )
                 ArrayList<QueueEntry>(balanced.size + 1).apply {
@@ -339,31 +415,19 @@ internal object SmartShuffleAlgorithms {
             }
 
             ShuffleMode.RECENT_BIAS -> {
-                val recentEntries = remaining.filter { it.track.id in recentTrackIds }
-                val otherEntries = remaining.filter { it.track.id !in recentTrackIds }
-                val balancedRecent = balanceEntriesWithArtistPriorityQueue(
-                    entries = recentEntries,
-                    anchorArtist = targetStart.track.artist,
-                    artistWindow = DEFAULT_ARTIST_COOLDOWN_WINDOW,
-                    recentTrackIds = emptySet(),
-                    rng = rng
-                )
-                val balancedOther = balanceEntriesWithArtistPriorityQueue(
-                    entries = otherEntries,
-                    anchorArtist = balancedRecent.lastOrNull()?.track?.artist ?: targetStart.track.artist,
-                    artistWindow = DEFAULT_ARTIST_COOLDOWN_WINDOW,
-                    recentTrackIds = emptySet(),
-                    rng = rng
-                )
+                val recentEntries = remaining.filterTo(ArrayList()) { it.track.id in recentTrackIds }
+                val otherEntries = remaining.filterTo(ArrayList()) { it.track.id !in recentTrackIds }
+                shuffleUniformInPlace(recentEntries, secureRandom)
+                shuffleUniformInPlace(otherEntries, secureRandom)
                 ArrayList<QueueEntry>(remaining.size + 1).apply {
                     add(targetStart)
-                    addAll(balancedRecent)
-                    addAll(balancedOther)
+                    addAll(recentEntries)
+                    addAll(otherEntries)
                 }
             }
 
             ShuffleMode.ENERGY_FLOW -> {
-                val pool = remaining.toMutableList()
+                val pool = remaining
                 val orderedEntries = ArrayList<QueueEntry>(remaining.size + 1)
                 orderedEntries.add(targetStart)
                 var anchor = targetStart
@@ -400,46 +464,26 @@ internal object SmartShuffleAlgorithms {
                     byCluster.getOrPut(key) { ArrayList() }.add(entry)
                 }
                 val clusterKeys = byCluster.keys.toMutableList()
-                clusterKeys.fisherYatesShuffle(rng)
+                shuffleUniformInPlace(clusterKeys, secureRandom)
                 val orderedEntries = ArrayList<QueueEntry>(remaining.size + 1)
                 orderedEntries.add(targetStart)
-                var prevArtist = targetStart.track.artist
                 for (key in clusterKeys) {
                     val cluster = byCluster[key] ?: continue
-                    val balanced = balanceEntriesWithArtistPriorityQueue(
-                        entries = cluster,
-                        anchorArtist = prevArtist,
-                        artistWindow = DEFAULT_ARTIST_COOLDOWN_WINDOW,
-                        recentTrackIds = recentTrackIds,
-                        rng = rng
-                    )
-                    orderedEntries.addAll(balanced)
-                    balanced.lastOrNull()?.track?.artist?.let { prevArtist = it }
+                    shuffleUniformInPlace(cluster, secureRandom)
+                    orderedEntries.addAll(cluster)
                 }
                 orderedEntries
             }
 
             ShuffleMode.DISCOVERY -> {
-                val unplayed = remaining.filter { it.track.id !in recentTrackIds }
-                val played = remaining.filter { it.track.id in recentTrackIds }
-                val balancedUnplayed = balanceEntriesWithArtistPriorityQueue(
-                    entries = unplayed,
-                    anchorArtist = targetStart.track.artist,
-                    artistWindow = DEFAULT_ARTIST_COOLDOWN_WINDOW,
-                    recentTrackIds = emptySet(),
-                    rng = rng
-                )
-                val balancedPlayed = balanceEntriesWithArtistPriorityQueue(
-                    entries = played,
-                    anchorArtist = balancedUnplayed.lastOrNull()?.track?.artist ?: targetStart.track.artist,
-                    artistWindow = DEFAULT_ARTIST_COOLDOWN_WINDOW,
-                    recentTrackIds = emptySet(),
-                    rng = rng
-                )
+                val unplayed = remaining.filterTo(ArrayList()) { it.track.id !in recentTrackIds }
+                val played = remaining.filterTo(ArrayList()) { it.track.id in recentTrackIds }
+                shuffleUniformInPlace(unplayed, secureRandom)
+                shuffleUniformInPlace(played, secureRandom)
                 ArrayList<QueueEntry>(remaining.size + 1).apply {
                     add(targetStart)
-                    addAll(balancedUnplayed)
-                    addAll(balancedPlayed)
+                    addAll(unplayed)
+                    addAll(played)
                 }
             }
 
@@ -470,8 +514,6 @@ internal object SmartShuffleAlgorithms {
         val rawStart = startEntry ?: entries.firstOrNull() ?: return emptyList()
         val start = entries.firstOrNull { isMatchingEntry(it, rawStart) } ?: rawStart
         val startCategory = categoryKeyProvider(start.track)
-        val anchorArtist = start.track.artist
-        val rng = nextRandom(entries.size.toLong() + mode.ordinal.toLong())
         val newList = ArrayList<QueueEntry>(entries.size)
 
         when (mode) {
@@ -486,23 +528,11 @@ internal object SmartShuffleAlgorithms {
                         otherCatEntries.add(entry)
                     }
                 }
-                val balancedCurrent = balanceEntriesWithArtistPriorityQueue(
-                    entries = currentCatRemaining,
-                    anchorArtist = anchorArtist,
-                    artistWindow = DEFAULT_ARTIST_COOLDOWN_WINDOW,
-                    recentTrackIds = recentTrackIds,
-                    rng = rng
-                )
-                val balancedOther = balanceEntriesWithArtistPriorityQueue(
-                    entries = otherCatEntries,
-                    anchorArtist = balancedCurrent.lastOrNull()?.track?.artist ?: anchorArtist,
-                    artistWindow = DEFAULT_ARTIST_COOLDOWN_WINDOW,
-                    recentTrackIds = recentTrackIds,
-                    rng = rng
-                )
+                shuffleUniformInPlace(currentCatRemaining, secureRandom)
+                shuffleUniformInPlace(otherCatEntries, secureRandom)
                 newList.add(start)
-                newList.addAll(balancedCurrent)
-                newList.addAll(balancedOther)
+                newList.addAll(currentCatRemaining)
+                newList.addAll(otherCatEntries)
             }
 
             AdvancedShuffleMode.SHUFFLE_CATEGORIES -> {
@@ -518,7 +548,7 @@ internal object SmartShuffleAlgorithms {
                     }
                 }
                 val otherCategoryGroups = otherCategoryMap.values.toMutableList()
-                otherCategoryGroups.fisherYatesShuffle(rng)
+                shuffleUniformInPlace(otherCategoryGroups, secureRandom)
 
                 newList.add(start)
                 newList.addAll(startCatRemaining)
@@ -528,8 +558,8 @@ internal object SmartShuffleAlgorithms {
             }
 
             AdvancedShuffleMode.SHUFFLE_SONGS_AND_CATEGORIES -> {
-                // Shuffles BOTH category order AND songs within each category (with artist cooldown
-                // chained across category boundaries) while keeping start track pinned at index 0.
+                // Uniformly shuffles BOTH category order AND songs within each category
+                // while keeping the active start track pinned at index 0.
                 val startCatRemaining = ArrayList<QueueEntry>()
                 val otherCategoryMap = LinkedHashMap<String, MutableList<QueueEntry>>()
                 for (entry in entries) {
@@ -542,45 +572,24 @@ internal object SmartShuffleAlgorithms {
                     }
                 }
                 newList.add(start)
-                var prevArtist = anchorArtist
                 if (startCatRemaining.isNotEmpty()) {
-                    val balancedStartCat = balanceEntriesWithArtistPriorityQueue(
-                        entries = startCatRemaining,
-                        anchorArtist = prevArtist,
-                        artistWindow = DEFAULT_ARTIST_COOLDOWN_WINDOW,
-                        recentTrackIds = recentTrackIds,
-                        rng = rng
-                    )
-                    newList.addAll(balancedStartCat)
-                    balancedStartCat.lastOrNull()?.track?.artist?.let { prevArtist = it }
+                    shuffleUniformInPlace(startCatRemaining, secureRandom)
+                    newList.addAll(startCatRemaining)
                 }
                 val otherCategoryGroups = otherCategoryMap.values.toMutableList()
-                otherCategoryGroups.fisherYatesShuffle(rng)
+                shuffleUniformInPlace(otherCategoryGroups, secureRandom)
                 for (catEntries in otherCategoryGroups) {
-                    val balancedCat = balanceEntriesWithArtistPriorityQueue(
-                        entries = catEntries,
-                        anchorArtist = prevArtist,
-                        artistWindow = DEFAULT_ARTIST_COOLDOWN_WINDOW,
-                        recentTrackIds = recentTrackIds,
-                        rng = rng
-                    )
-                    newList.addAll(balancedCat)
-                    balancedCat.lastOrNull()?.track?.artist?.let { prevArtist = it }
+                    shuffleUniformInPlace(catEntries, secureRandom)
+                    newList.addAll(catEntries)
                 }
             }
 
             AdvancedShuffleMode.SHUFFLE_ALL,
             AdvancedShuffleMode.SHUFFLE_OFF -> {
-                val remaining = entries.filter { !isMatchingEntry(it, start) }
-                val balanced = balanceEntriesWithArtistPriorityQueue(
-                    entries = remaining,
-                    anchorArtist = anchorArtist,
-                    artistWindow = DEFAULT_ARTIST_COOLDOWN_WINDOW,
-                    recentTrackIds = recentTrackIds,
-                    rng = rng
-                )
+                val remaining = entries.filterTo(ArrayList(entries.size)) { !isMatchingEntry(it, start) }
+                shuffleUniformInPlace(remaining, secureRandom)
                 newList.add(start)
-                newList.addAll(balanced)
+                newList.addAll(remaining)
             }
         }
         return newList

@@ -253,14 +253,21 @@ internal class DualDeckAutoMixCoordinator(
                         dualDeckEngine.clearCueRequestIfUnready(nextTrack.id)
                         return@withContext null
                     }
-                    dualDeckEngine.getOrCreateSecondaryDeck(buildMediaSourceFactory()).apply {
-                        setAudioAttributes(musicAudioAttributes, false)
-                        volume = 0f
-                        repeatMode = Player.REPEAT_MODE_OFF
-                        playbackParameters = PlaybackParameters(speed, pitch)
-                        playWhenReady = false
-                        setMediaItem(item)
-                        prepare()
+                    val setupLease = ObsidianCacheDataSourceFactory.acquireConsumerLease(
+                        ObsidianCacheDataSourceFactory.CacheConsumerKind.PLAYER
+                    )
+                    try {
+                        dualDeckEngine.getOrCreateSecondaryDeck(buildMediaSourceFactory()).apply {
+                            setAudioAttributes(musicAudioAttributes, false)
+                            volume = 0f
+                            repeatMode = Player.REPEAT_MODE_OFF
+                            playbackParameters = PlaybackParameters(speed, pitch)
+                            playWhenReady = false
+                            setMediaItem(item)
+                            prepare()
+                        }
+                    } finally {
+                        setupLease.close()
                     }
                 } ?: return@safeLaunch
 

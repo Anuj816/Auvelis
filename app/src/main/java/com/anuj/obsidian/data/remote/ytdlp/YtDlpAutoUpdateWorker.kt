@@ -33,21 +33,24 @@ class YtDlpAutoUpdateWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        if (isStopped) return Result.success()
+        if (isStopped) return Result.retry()
         return try {
             val gateDecision = YtDlpRuntimePolicy.evaluateAutomaticUpdateGate(applicationContext)
             if (gateDecision is AutoUpdateGateDecision.Denied) {
-                return Result.success()
+                if (gateDecision.reason == AutoUpdateDenyReason.DISABLED) {
+                    return Result.failure()
+                }
+                return if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
             }
 
             val outcome = YtDlpUpdater.checkAndInstallSilentlyIfAvailable(applicationContext)
-            mapOutcomeToWorkResult(outcome, runAttemptCount)
+            if (isStopped) Result.retry() else mapOutcomeToWorkResult(outcome, runAttemptCount)
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
             if (t is VirtualMachineError || t is LinkageError) throw t
-            Log.d(TAG, "Background auto-update worker ignored error: ${t.message}")
-            Result.success()
+            ObsidianCrashLogger.logException(t, "YtDlpAutoUpdateWorker.doWork")
+            if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
         }
     }
 
@@ -68,11 +71,20 @@ class YtDlpAutoUpdateWorker(
                     Result.success()
                 }
                 is YtDlpUpdater.SilentAutoUpdateResult.Failed -> {
-                    Log.d(TAG, "Background auto-update skipped cleanly: ${outcome.reason}")
+                    Log.d(TAG, "Background auto-update failed: ${outcome.reason}")
                     if (outcome.isRetryable && runAttemptCount < MAX_RETRY_ATTEMPTS) {
                         Result.retry()
                     } else {
-                        Result.success()
+                        Result.failure()
+                    }
+                }
+                is YtDlpUpdater.SilentAutoUpdateResult.SkippedPolicy -> {
+                    if (outcome.reason == AutoUpdateDenyReason.DISABLED) {
+                        Result.failure()
+                    } else if (runAttemptCount < MAX_RETRY_ATTEMPTS) {
+                        Result.retry()
+                    } else {
+                        Result.failure()
                     }
                 }
                 else -> Result.success()

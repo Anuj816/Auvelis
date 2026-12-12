@@ -37,6 +37,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
@@ -52,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -63,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Precision
@@ -70,6 +73,7 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.ObsidianShapes
+import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -105,11 +109,29 @@ internal fun ObsidianQueueSongRow(
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val rowBgColor = when {
-        isSelected -> accentColor.copy(alpha = 0.22f)
-        isDragging -> Color.White.copy(alpha = 0.22f)
-        isCurrent -> Color.White.copy(alpha = 0.14f)
-        else -> Color.Transparent
+    val appColors = ObsidianTheme.colors
+    val colorScheme = MaterialTheme.colorScheme
+    val rowBgColor = remember(
+        isSelected,
+        isDragging,
+        isCurrent,
+        accentColor,
+        appColors.surfaceCard,
+        appColors.surfaceElevated
+    ) {
+        when {
+            isSelected -> lerp(appColors.surfaceCard, accentColor, 0.20f)
+            isDragging -> appColors.surfaceElevated
+            isCurrent -> lerp(appColors.surfaceCard, accentColor, 0.14f)
+            else -> Color.Transparent
+        }
+    }
+    val rowBorderColor = remember(isSelected, isDragging, isCurrent, accentColor) {
+        when {
+            isSelected || isDragging -> accentColor.copy(alpha = 0.50f)
+            isCurrent -> accentColor.copy(alpha = 0.34f)
+            else -> Color.Transparent
+        }
     }
     val swipeRemoveEnabled = onRemove != null && !isDragging && !inSelectionMode
     val removeThresholdPx = remember(density) { with(density) { 80.dp.toPx() } }
@@ -144,7 +166,7 @@ internal fun ObsidianQueueSongRow(
                 }
             )
     ) {
-        // Zero idle overhead: red delete backdrop only composes while swiping left on this row
+        // Zero idle overhead: delete backdrop only composes while swiping left on this row
         if (swipeRemoveEnabled && isSwipeEngaged) {
             Box(
                 modifier = Modifier
@@ -153,7 +175,7 @@ internal fun ObsidianQueueSongRow(
                         val ox = swipeOffsetState.floatValue
                         alpha = if (ox < -2f) 1f else 0f
                     }
-                    .background(Color(0xFFFF5252).copy(alpha = 0.24f))
+                    .background(colorScheme.errorContainer.copy(alpha = 0.90f))
                     .padding(end = 18.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
@@ -170,14 +192,14 @@ internal fun ObsidianQueueSongRow(
                 ) {
                     Text(
                         text = "Remove",
-                        color = Color(0xFFFF8A80),
+                        color = colorScheme.onErrorContainer,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Icon(
                         imageVector = Icons.Default.Delete,
                         contentDescription = "Remove from Queue",
-                        tint = Color(0xFFFF8A80),
+                        tint = colorScheme.onErrorContainer,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -294,6 +316,13 @@ internal fun ObsidianQueueSongRow(
                     color = rowBgColor,
                     shape = ObsidianShapes.Dp14
                 )
+                .then(
+                    if (rowBorderColor != Color.Transparent) {
+                        Modifier.border(0.75.dp, rowBorderColor, ObsidianShapes.Dp14)
+                    } else {
+                        Modifier
+                    }
+                )
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick
@@ -301,9 +330,20 @@ internal fun ObsidianQueueSongRow(
                 .padding(horizontal = 6.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (isCurrent) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(26.dp)
+                        .background(accentColor, ObsidianShapes.Dp4)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+
             QueueRowArtworkThumbnail(
                 track = track,
                 isPlaying = isPlaying,
+                accentColor = accentColor,
                 isScrollingProvider = isScrollingProvider,
                 playbackArtRevision = playbackArtRevision,
                 allowRgb565 = allowRgb565
@@ -314,8 +354,9 @@ internal fun ObsidianQueueSongRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = track.title,
-                    color = if (isCurrent) Color.White else Color.White.copy(alpha = 0.95f),
-                    fontSize = 15.sp,
+                    color = if (isCurrent) accentColor else appColors.textPrimary,
+                    fontFamily = ObsidianTheme.displayFont,
+                    fontSize = 14.5.sp,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false,
@@ -332,13 +373,15 @@ internal fun ObsidianQueueSongRow(
                     if (isExplicitTrack) {
                         Box(
                             modifier = Modifier
-                                .background(Color.White.copy(alpha = 0.22f), ObsidianShapes.Dp3)
+                                .background(appColors.surfaceElevated, ObsidianShapes.Dp3)
+                                .border(0.5.dp, appColors.surfaceBorder.copy(alpha = 0.6f), ObsidianShapes.Dp3)
                                 .padding(horizontal = 4.dp, vertical = 0.5.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "E",
-                                color = Color.White.copy(alpha = 0.92f),
+                                color = appColors.textPrimary,
+                                fontFamily = ObsidianTheme.monoFont,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -357,13 +400,15 @@ internal fun ObsidianQueueSongRow(
                         if (qualityBadgeLabel != null) {
                             Box(
                                 modifier = Modifier
-                                    .background(Color.White.copy(alpha = 0.16f), ObsidianShapes.Dp3)
+                                    .background(appColors.surfaceElevated, ObsidianShapes.Dp3)
+                                    .border(0.5.dp, appColors.surfaceBorder.copy(alpha = 0.6f), ObsidianShapes.Dp3)
                                     .padding(horizontal = 4.dp, vertical = 0.5.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = qualityBadgeLabel,
-                                    color = Color.White.copy(alpha = 0.85f),
+                                    color = appColors.textSecondary,
+                                    fontFamily = ObsidianTheme.monoFont,
                                     fontSize = 8.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -373,8 +418,8 @@ internal fun ObsidianQueueSongRow(
                     }
                     Text(
                         text = track.artist,
-                        color = Color.White.copy(alpha = 0.62f),
-                        fontSize = 13.sp,
+                        color = appColors.textSecondary,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Normal,
                         maxLines = 1,
                         softWrap = false,
@@ -391,7 +436,7 @@ internal fun ObsidianQueueSongRow(
                     Icon(
                         imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                         contentDescription = if (isSelected) "Selected" else "Select song",
-                        tint = if (isSelected) accentColor else Color.White.copy(alpha = 0.45f),
+                        tint = if (isSelected) accentColor else appColors.textMuted,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -418,18 +463,18 @@ internal fun ObsidianQueueSongRow(
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
                                 contentDescription = "Customize ${track.title}",
-                                tint = Color.White.copy(alpha = 0.62f),
+                                tint = appColors.textSecondary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
                         DropdownMenu(
                             expanded = showRowMenu,
                             onDismissRequest = { showRowMenu = false },
-                            modifier = Modifier.background(Color(0xFF1A1C22))
+                            modifier = Modifier.background(appColors.surfaceElevated)
                         ) {
                             if (onMoveToPlayNext != null) {
                                 DropdownMenuItem(
-                                    text = { Text("Move to Play Next", color = Color.White) },
+                                    text = { Text("Move to Play Next", color = appColors.textPrimary) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
@@ -446,7 +491,7 @@ internal fun ObsidianQueueSongRow(
                             }
                             if (onMoveToTop != null) {
                                 DropdownMenuItem(
-                                    text = { Text("Move to Top", color = Color.White) },
+                                    text = { Text("Move to Top", color = appColors.textPrimary) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.VerticalAlignTop,
@@ -463,12 +508,12 @@ internal fun ObsidianQueueSongRow(
                             }
                             if (onMoveUp != null) {
                                 DropdownMenuItem(
-                                    text = { Text("Move Up", color = Color.White) },
+                                    text = { Text("Move Up", color = appColors.textPrimary) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.KeyboardArrowUp,
                                             contentDescription = null,
-                                            tint = Color.White.copy(alpha = 0.85f)
+                                            tint = appColors.textSecondary
                                         )
                                     },
                                     onClick = {
@@ -480,12 +525,12 @@ internal fun ObsidianQueueSongRow(
                             }
                             if (onMoveDown != null) {
                                 DropdownMenuItem(
-                                    text = { Text("Move Down", color = Color.White) },
+                                    text = { Text("Move Down", color = appColors.textPrimary) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.KeyboardArrowDown,
                                             contentDescription = null,
-                                            tint = Color.White.copy(alpha = 0.85f)
+                                            tint = appColors.textSecondary
                                         )
                                     },
                                     onClick = {
@@ -497,7 +542,7 @@ internal fun ObsidianQueueSongRow(
                             }
                             if (onEditTags != null) {
                                 DropdownMenuItem(
-                                    text = { Text("Edit Tags & Artwork", color = Color.White) },
+                                    text = { Text("Edit Tags & Artwork", color = appColors.textPrimary) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.Edit,
@@ -517,14 +562,14 @@ internal fun ObsidianQueueSongRow(
                                     text = {
                                         Text(
                                             text = if (track.isFavorite) "Remove from Favorites" else "Add to Favorites",
-                                            color = Color.White
+                                            color = appColors.textPrimary
                                         )
                                     },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = if (track.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
                                             contentDescription = null,
-                                            tint = if (track.isFavorite) Color(0xFFFFD54F) else Color.White.copy(alpha = 0.85f)
+                                            tint = if (track.isFavorite) appColors.goldAccent else appColors.textSecondary
                                         )
                                     },
                                     onClick = {
@@ -536,12 +581,12 @@ internal fun ObsidianQueueSongRow(
                             }
                             if (onShare != null) {
                                 DropdownMenuItem(
-                                    text = { Text("Share Song", color = Color.White) },
+                                    text = { Text("Share Song", color = appColors.textPrimary) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.Share,
                                             contentDescription = null,
-                                            tint = Color.White.copy(alpha = 0.85f)
+                                            tint = appColors.textSecondary
                                         )
                                     },
                                     onClick = {
@@ -553,12 +598,12 @@ internal fun ObsidianQueueSongRow(
                             }
                             if (onRemove != null) {
                                 DropdownMenuItem(
-                                    text = { Text("Remove from Queue", color = Color(0xFFFF8A80)) },
+                                    text = { Text("Remove from Queue", color = colorScheme.error) },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.Delete,
                                             contentDescription = null,
-                                            tint = Color(0xFFFF8A80)
+                                            tint = colorScheme.error
                                         )
                                     },
                                     onClick = {
@@ -582,7 +627,7 @@ internal fun ObsidianQueueSongRow(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Remove from Queue",
-                            tint = Color.White.copy(alpha = 0.45f),
+                            tint = appColors.textMuted,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -599,7 +644,7 @@ internal fun ObsidianQueueSongRow(
                         Icon(
                             imageVector = Icons.Default.DragHandle,
                             contentDescription = "Reorder Song",
-                            tint = Color.White.copy(alpha = 0.52f),
+                            tint = appColors.textSecondary.copy(alpha = 0.72f),
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -613,11 +658,13 @@ internal fun ObsidianQueueSongRow(
 internal fun QueueRowArtworkThumbnail(
     track: DownloadedTrack,
     isPlaying: Boolean,
+    accentColor: Color = ObsidianTheme.colors.primary,
     isScrollingProvider: () -> Boolean,
     playbackArtRevision: Int = ArtworkAvailabilityCache.playbackArtworkRevision.value,
     allowRgb565: Boolean = DevicePerformanceManager.currentBudget.allowRgb565
 ) {
     val context = LocalContext.current
+    val appColors = ObsidianTheme.colors
     val hasArt = remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
         hasRealArtwork(track)
     }
@@ -640,7 +687,12 @@ internal fun QueueRowArtworkThumbnail(
                 shape = ObsidianShapes.Dp10
                 clip = true
             }
-            .background(Color.White.copy(alpha = 0.08f)),
+            .background(appColors.surfaceElevated)
+            .border(
+                width = 0.75.dp,
+                color = if (isPlaying) accentColor else appColors.surfaceBorder.copy(alpha = 0.55f),
+                shape = ObsidianShapes.Dp10
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (!hasArt || loadFailed || !artLoaded) {
@@ -679,7 +731,7 @@ internal fun QueueRowArtworkThumbnail(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.36f)),
+                    .background(Color.Black.copy(alpha = 0.42f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

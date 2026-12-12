@@ -100,10 +100,14 @@ object ObsidianCrashLogger {
     internal fun shouldIsolateUncaughtGlException(threadName: String, throwable: Throwable): Boolean =
         isGlRenderThreadName(threadName) && throwable is Exception
 
+    fun startupElapsedMs(nowMs: Long = System.currentTimeMillis()): Long =
+        (nowMs - processStartMs).coerceAtLeast(0L)
+
     fun init(context: Context) {
         val appCtx = context.applicationContext
         appContext = appCtx
         processStartMs = System.currentTimeMillis()
+        CrashLoopManager.onProcessStartupReset()
 
         val logsFolder = File(appCtx.filesDir, "logs")
         logDir = logsFolder
@@ -127,7 +131,8 @@ object ObsidianCrashLogger {
                     syncPersist = true,
                     threadName = thread.name
                 )
-                if (!isolateGlException && System.currentTimeMillis() - processStartMs <= 30_000L) {
+                val elapsedMs = startupElapsedMs()
+                if (!isolateGlException && CrashLoopManager.isWithinStartupCrashWindow(elapsedMs)) {
                     CrashLoopManager.recordStartupCrash(
                         appCtx,
                         "${throwable.javaClass.simpleName}: ${throwable.message ?: "Fatal crash"}"
@@ -403,19 +408,16 @@ object ObsidianCrashLogger {
     }
 
     private fun appendEntry(entry: CrashLogEntry, syncPersist: Boolean = false) {
-        var latestSnapshot: List<CrashLogEntry> = emptyList()
         _logs.update { current ->
-            val next = (listOf(entry) + current).take(MAX_LOGS)
-            latestSnapshot = next
-            next
+            (listOf(entry) + current).take(MAX_LOGS)
         }
         if (syncPersist) {
-            recomputeRecurringGroups(latestSnapshot)
+            recomputeRecurringGroups(_logs.value)
             persistEntryToRotatingFile(entry)
         } else {
             runCatching {
                 ioExecutor.execute {
-                    recomputeRecurringGroups(latestSnapshot)
+                    recomputeRecurringGroups(_logs.value)
                     persistEntryToRotatingFile(entry)
                 }
             }
@@ -500,9 +502,13 @@ object ObsidianCrashLogger {
                     }
                 }
                 if (loaded.isNotEmpty()) {
-                    val sorted = loaded.sortedByDescending { it.timestamp }.take(MAX_LOGS)
-                    _logs.value = sorted
-                    recomputeRecurringGroups(sorted)
+                    _logs.update { current ->
+                        (current + loaded)
+                            .distinctBy { it.id }
+                            .sortedByDescending { it.timestamp }
+                            .take(MAX_LOGS)
+                    }
+                    recomputeRecurringGroups(_logs.value)
                 }
             } catch (e: Throwable) {
                 Log.w(TAG, "Failed loading persisted logs: ${e.message}")

@@ -32,8 +32,11 @@ internal fun AudioPlayerManager.buildErrorRecoveryHandler(): PlaybackErrorRecove
         activePlaybackRequestId = activePlaybackRequestId,
         resolvedStreamUrls = resolvedStreamUrls,
         getStreamCacheKey = ::getStreamCacheKey,
+        queuePrefetchManager = queuePrefetchManager,
+        isOfflineModeProvider = { isOfflineMode },
         currentPlayingTrackProvider = { currentPlayingTrack },
         setCurrentPlayingTrack = { updated -> currentPlayingTrack = updated },
+        setCurrentLoadingType = { loading -> currentLoadingType = loading },
         isReleasedProvider = { isReleased },
         withPlayer = ::withPlayer,
         buildMediaItem = ::buildMediaItem,
@@ -169,6 +172,8 @@ internal fun AudioPlayerManager.buildTransportCoordinator(): PlayerTransportCoor
         currentPlaybackSpeedProvider = { currentPlaybackSpeed },
         currentPlaybackPitchProvider = { currentPlaybackPitch },
         getNextRecommendedTrackProvider = { nextRecommendedTrackProvider },
+        isOfflineModeProvider = { isOfflineMode },
+        getOnlineChartTracksProvider = { onlineChartTracksProvider },
         getOnEarlySkipCallback = { onEarlySkipCallback },
         getOnLoadingStateCallback = { onLoadingStateCallback },
         getOnProgressCallback = { onProgressCallback },
@@ -593,6 +598,9 @@ internal fun AudioPlayerManager.performRelease() {
                 if (e is VirtualMachineError || e is LinkageError) throw e
                 ObsidianCrashLogger.logException(e, "AudioPlayerManager.release")
                 Log.e("AudioPlayerManager", "Error releasing player: ${e.message}")
+            } finally {
+                ObsidianCacheDataSourceFactory.unregisterActivePlayer(primaryToRelease)
+                ObsidianCacheDataSourceFactory.releaseSharedCacheIfIdle()
             }
         }
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -600,8 +608,9 @@ internal fun AudioPlayerManager.performRelease() {
         } else {
             mainHandler.post(releasePrimary)
         }
+    } else {
+        ObsidianCacheDataSourceFactory.releaseSharedCacheIfIdle()
     }
-    ObsidianCacheDataSourceFactory.releaseSharedCache()
     clearCallbacks()
     runCatching { audioFocusCoordinator.release() }
 

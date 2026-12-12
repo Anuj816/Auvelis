@@ -62,8 +62,8 @@ object ObsidianBackupManager {
      */
     fun writeBackupFileAtomically(targetFile: File, jsonPayload: String): File {
         val parentDir = targetFile.absoluteFile.parentFile
-        if (parentDir != null && !parentDir.exists()) {
-            parentDir.mkdirs()
+        if (parentDir != null && !parentDir.exists() && !parentDir.mkdirs()) {
+            throw IOException("Unable to create backup directory: ${parentDir.absolutePath}")
         }
         val bytes = jsonPayload.toByteArray(Charsets.UTF_8)
         val tmpFile = File(parentDir, "${targetFile.name}.${System.nanoTime()}.tmp")
@@ -77,11 +77,11 @@ object ObsidianBackupManager {
                 FileOutputStream(tmpFile).use { fos ->
                     fos.write(bytes)
                     fos.flush()
-                    runCatching { fos.fd.sync() }
+                    fos.fd.sync()
                 }
             }
-            if (!tmpFile.exists() || tmpFile.length() <= 0L) {
-                throw IOException("Temporary backup file was not written cleanly: ${tmpFile.name}")
+            if (!tmpFile.exists() || tmpFile.length() != bytes.size.toLong()) {
+                throw IOException("Temporary backup file verification failed: ${tmpFile.name}")
             }
 
             if (tmpFile.renameTo(targetFile)) {
@@ -90,10 +90,24 @@ object ObsidianBackupManager {
             }
 
             // Fallback path for filesystems that refuse rename over an existing target:
-            // mirror the prior valid backup to `.bak` first so it is never lost on failure.
+            // durably mirror the prior valid backup to `.bak` with fd.sync() first so it is never lost on failure.
             val hadPriorTarget = targetFile.exists() && targetFile.length() > 0L
             if (hadPriorTarget) {
-                targetFile.copyTo(bakFile, overwrite = true)
+                java.io.FileInputStream(targetFile).use { input ->
+                    FileOutputStream(bakFile, false).use { fos ->
+                        val buf = ByteArray(16 * 1024)
+                        var read = input.read(buf)
+                        while (read >= 0) {
+                            if (read > 0) fos.write(buf, 0, read)
+                            read = input.read(buf)
+                        }
+                        fos.flush()
+                        fos.fd.sync()
+                    }
+                }
+                if (!bakFile.exists() || bakFile.length() != targetFile.length()) {
+                    throw IOException("Failed to preserve prior backup file before replacement")
+                }
             }
             try {
                 if (targetFile.exists() && !targetFile.delete()) {
@@ -101,6 +115,9 @@ object ObsidianBackupManager {
                 }
                 if (!tmpFile.renameTo(targetFile)) {
                     throw IOException("Atomic rename of backup temp file failed")
+                }
+                if (!targetFile.exists() || targetFile.length() != bytes.size.toLong()) {
+                    throw IOException("Replaced backup size verification failed")
                 }
                 committed = true
                 runCatching { if (bakFile.exists()) bakFile.delete() }
@@ -131,11 +148,67 @@ object ObsidianBackupManager {
             appVersion = appVersion,
             context = context
         )
-        val outStream = context.contentResolver.openOutputStream(uri)
-            ?: throw IllegalStateException("Could not open backup destination for writing")
-        outStream.use { out ->
-            out.write(payload.toByteArray(Charsets.UTF_8))
-            out.flush()
+        val payloadBytes = payload.toByteArray(Charsets.UTF_8)
+        if (uri.scheme.equals("file", ignoreCase = true)) {
+            val filePath = uri.path ?: throw IllegalArgumentException("Backup file URI has no path")
+            writeBackupFileAtomically(File(filePath), payload)
+            return@withContext payload
+        }
+
+        // Snapshot prior non-empty SAF target if readable & bounded so an interrupted overwrite can roll back.
+        val previousBytes = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { existingIn ->
+                readBoundedBytes(existingIn, MAX_BACKUP_BYTES)
+            }
+        }.getOrNull()?.takeIf { it.isNotEmpty() }
+
+        fun writeAllBytesToDestination(bytes: ByteArray) {
+            val pfd = runCatching {
+                context.contentResolver.openFileDescriptor(uri, "wt")
+            }.getOrNull() ?: runCatching {
+                context.contentResolver.openFileDescriptor(uri, "w")
+            }.getOrNull()
+
+            if (pfd != null) {
+                pfd.use { descriptor ->
+                    FileOutputStream(descriptor.fileDescriptor).use { out ->
+                        out.write(bytes)
+                        out.flush()
+                        out.fd.sync()
+                    }
+                }
+            } else {
+                val outStream = runCatching {
+                    context.contentResolver.openOutputStream(uri, "wt")
+                }.getOrNull() ?: context.contentResolver.openOutputStream(uri)
+                    ?: throw IllegalStateException("Could not open backup destination for writing")
+                outStream.use { out ->
+                    out.write(bytes)
+                    out.flush()
+                    if (out is FileOutputStream) {
+                        out.fd.sync()
+                    }
+                }
+            }
+        }
+
+        try {
+            writeAllBytesToDestination(payloadBytes)
+            // Verify provider-reported size when available
+            val reportedSize = runCatching {
+                context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                    val sizeIdx = cursor.getColumnIndex(android.provider.OpenableColumns.SIZE)
+                    if (sizeIdx != -1 && cursor.moveToFirst() && !cursor.isNull(sizeIdx)) cursor.getLong(sizeIdx) else -1L
+                } ?: -1L
+            }.getOrDefault(-1L)
+            if (reportedSize > 0L && reportedSize != payloadBytes.size.toLong()) {
+                throw IOException("Exported backup size verification failed ($reportedSize != ${payloadBytes.size})")
+            }
+        } catch (writeErr: Throwable) {
+            if (previousBytes != null) {
+                runCatching { writeAllBytesToDestination(previousBytes) }
+            }
+            throw writeErr
         }
         payload
     }

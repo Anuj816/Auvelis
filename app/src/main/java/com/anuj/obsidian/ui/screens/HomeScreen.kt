@@ -457,8 +457,16 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Quick Action Buttons Row — Cupertino Translucent Pill Capsules
+                // Quick Action Buttons Row — Theme-Aware M3 Tonal Pill Capsules
                 val quickActionShape = ObsidianShapes.Dp22
+                val colorScheme = androidx.compose.material3.MaterialTheme.colorScheme
+                val secondaryActionColors = ButtonDefaults.buttonColors(
+                    containerColor = colorScheme.surfaceContainerHigh,
+                    contentColor = appColors.textPrimary
+                )
+                val secondaryActionBorder = remember(colorScheme.outlineVariant) {
+                    BorderStroke(0.9.dp, colorScheme.outlineVariant.copy(alpha = 0.58f))
+                }
                 if (searchResults.isNotEmpty()) {
                     Row(
                         modifier = Modifier
@@ -479,7 +487,7 @@ fun HomeScreen(
                             shape = quickActionShape,
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                             modifier = Modifier
-                                .height(44.dp)
+                                .height(48.dp)
                                 .pressSpring(scaleDown = 0.95f)
                                 .testTag("play_whole_playlist_btn")
                         ) {
@@ -492,19 +500,16 @@ fun HomeScreen(
                             onClick = {
                                 viewModel.playWholePlaylist(scopedSearchResults, shuffle = true)
                             },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White.copy(alpha = 0.08f),
-                                contentColor = appColors.textPrimary
-                            ),
-                            border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
+                            colors = secondaryActionColors,
+                            border = secondaryActionBorder,
                             shape = quickActionShape,
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                             modifier = Modifier
-                                .height(44.dp)
+                                .height(48.dp)
                                 .pressSpring(scaleDown = 0.95f)
                                 .testTag("shuffle_playlist_btn")
                         ) {
-                            Icon(imageVector = Icons.Default.Shuffle, contentDescription = null, tint = appColors.primaryLight, modifier = Modifier.size(15.dp))
+                            Icon(imageVector = Icons.Default.Shuffle, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(5.dp))
                             Text("Shuffle", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
@@ -514,15 +519,12 @@ fun HomeScreen(
                                 viewModel.queueAlbum(scopedSearchResults)
                                 android.widget.Toast.makeText(context, "Added ${scopedSearchResults.size} track(s) to Queue", android.widget.Toast.LENGTH_SHORT).show()
                             },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White.copy(alpha = 0.08f),
-                                contentColor = appColors.textPrimary
-                            ),
-                            border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
+                            colors = secondaryActionColors,
+                            border = secondaryActionBorder,
                             shape = quickActionShape,
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                             modifier = Modifier
-                                .height(44.dp)
+                                .height(48.dp)
                                 .pressSpring(scaleDown = 0.95f)
                                 .testTag("queue_all_btn")
                         ) {
@@ -536,19 +538,16 @@ fun HomeScreen(
                                 scopedSearchResults.forEach { viewModel.downloadSingle(it) }
                                 android.widget.Toast.makeText(context, "Started ${scopedSearchResults.size} download(s)", android.widget.Toast.LENGTH_SHORT).show()
                             },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White.copy(alpha = 0.08f),
-                                contentColor = appColors.textPrimary
-                            ),
-                            border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
+                            colors = secondaryActionColors,
+                            border = secondaryActionBorder,
                             shape = quickActionShape,
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                             modifier = Modifier
-                                .height(44.dp)
+                                .height(48.dp)
                                 .pressSpring(scaleDown = 0.95f)
                                 .testTag("download_all_btn")
                         ) {
-                            Icon(imageVector = Icons.Default.ArrowDownward, contentDescription = null, tint = appColors.primaryLight, modifier = Modifier.size(15.dp))
+                            Icon(imageVector = Icons.Default.ArrowDownward, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(5.dp))
                             Text("Save", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
@@ -559,29 +558,26 @@ fun HomeScreen(
                                 focusManager.clearFocus(force = true)
                                 viewModel.executeSearch()
                             },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White.copy(alpha = 0.08f),
-                                contentColor = appColors.textPrimary
-                            ),
-                            border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
+                            colors = secondaryActionColors,
+                            border = secondaryActionBorder,
                             shape = quickActionShape,
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                             modifier = Modifier
-                                .height(44.dp)
+                                .height(48.dp)
                                 .pressSpring(scaleDown = 0.95f)
                                 .testTag("scrape_search_btn")
                         ) {
                             if (isSearching) {
                                 ObsidianLoadingSpinner(
                                     size = 15.dp,
-                                    color = appColors.primaryLight,
+                                    color = appColors.primary,
                                     strokeWidth = 2.dp,
                                     trackColor = appColors.textSecondary.copy(alpha = 0.25f)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Extracting...", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                             } else {
-                                Icon(imageVector = Icons.Default.FlashOn, contentDescription = null, tint = appColors.primaryLight, modifier = Modifier.size(15.dp))
+                                Icon(imageVector = Icons.Default.FlashOn, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text("Search", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                             }
@@ -607,7 +603,7 @@ fun HomeScreen(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                             modifier = Modifier
                                 .weight(1.1f)
-                                .height(46.dp)
+                                .height(48.dp)
                                 .pressSpring(scaleDown = 0.95f)
                                 .testTag("scrape_search_btn")
                         ) {
@@ -629,20 +625,17 @@ fun HomeScreen(
 
                         Button(
                             onClick = { showPlayPlaylistUrlDialog = true },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.White.copy(alpha = 0.08f),
-                                contentColor = appColors.textPrimary
-                            ),
-                            border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
+                            colors = secondaryActionColors,
+                            border = secondaryActionBorder,
                             shape = quickActionShape,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .height(48.dp)
                                 .pressSpring(scaleDown = 0.95f)
                                 .testTag("open_playlist_dialog_quick_btn")
                         ) {
-                            Icon(imageVector = Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.primaryLight, modifier = Modifier.size(17.dp))
+                            Icon(imageVector = Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(17.dp))
                             Spacer(modifier = Modifier.width(5.dp))
                             Text("Playlist Link", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }

@@ -33,11 +33,7 @@ object ObsidianMediaItemFactory {
     }
 
     fun buildCanonicalArtworkUri(track: DownloadedTrack): String {
-        val safeArtUrl = if (track.albumArtUrl.startsWith("http://", ignoreCase = true)) {
-            "https://" + track.albumArtUrl.substring(7)
-        } else {
-            track.albumArtUrl
-        }
+        val safeArtUrl = com.anuj.obsidian.data.model.TrackSourceResolver.upgradePublicHttpToHttps(track.albumArtUrl)
         return "obsidian://art?trackId=${track.id}" +
             "&title=${Uri.encode(track.title)}" +
             "&artist=${Uri.encode(track.artist)}" +
@@ -71,8 +67,7 @@ object ObsidianMediaItemFactory {
             .setMediaMetadata(metadataBuilder.build())
             .setTag(entry)
 
-        val scheme = uri.scheme?.lowercase().orEmpty()
-        if (scheme == "http" || scheme == "https") {
+        if (ObsidianCacheDataSourceFactory.shouldUseDiskCacheForUri(uri)) {
             mediaItemBuilder.setCustomCacheKey(ObsidianCacheDataSourceFactory.buildTrackCacheKey(track))
         }
 

@@ -445,7 +445,7 @@ class YtDlpStabilizationTest {
         // 5. Valid raw ADTS AAC header recognized cleanly
         val adtsFile = writeValidAdtsAac(File(testRootDir, "stream.aac"))
         assertEquals(
-            FlacStreamBufferManager.AudioContainerType.M4A,
+            FlacStreamBufferManager.AudioContainerType.AAC,
             FlacStreamBufferManager.detectAudioContainerByMagicBytes(adtsFile)
         )
         assertTrue(TempAudioCacheManager.validateCachedAudioFile(adtsFile))

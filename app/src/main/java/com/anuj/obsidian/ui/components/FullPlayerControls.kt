@@ -134,8 +134,9 @@ internal fun FullPlayerCapsuleActionButton(
     modifier: Modifier = Modifier
 ) {
     val isReducedMotion = isObsidianReducedMotion()
+    val onSurface = MaterialTheme.colorScheme.onSurface
     val targetBg = if (isActive) accentColor.copy(alpha = 0.24f) else Color.Transparent
-    val targetTint = if (isActive) accentColor else Color.White.copy(alpha = 0.90f)
+    val targetTint = if (isActive) accentColor else onSurface.copy(alpha = 0.90f)
 
     val animatedBgState = animateColorAsState(
         targetValue = targetBg,
@@ -340,7 +341,7 @@ internal fun FullPlayerDominantPlayButton(
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
-    val isBusy = loadingType.isLocalStorage || loadingType.isNetwork
+    val isBusy = loadingType.isLoading
     val isReducedMotion = isObsidianReducedMotion()
     val targetMorphRadius = if (isPlaying && !isBusy) (playBtnSize * 0.30f) else (playBtnSize / 2f)
     val morphRadiusState = animateDpAsState(
@@ -350,12 +351,14 @@ internal fun FullPlayerDominantPlayButton(
     )
     val containerColor = when {
         loadingType.isLocalStorage -> Color(0xFFFFB300)
+        loadingType.isRecovering -> Color(0xFF00ACC1)
         loadingType.isNetwork -> Color(0xFF29B6F6)
         else -> Color.White
     }
     val iconColor = if (isBusy) Color.White else Color(0xFF0A0A0F)
     val actionDescription = when {
         loadingType.isLocalStorage -> "Loading local audio file"
+        loadingType.isRecovering -> "Recovering playback source"
         loadingType.isNetwork -> "Buffering network audio"
         isPlaying -> "Pause playback"
         else -> "Start playback"
@@ -402,7 +405,7 @@ internal fun FullPlayerDominantPlayButton(
                     tint = Color.White,
                     modifier = Modifier.size(24.dp)
                 )
-            } else if (loadingType.isNetwork) {
+            } else if (loadingType.isNetwork || loadingType.isRecovering) {
                 ObsidianLoadingSpinner(
                     size = playBtnSize * 0.65f,
                     strokeWidth = 3.2.dp,

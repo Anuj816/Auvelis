@@ -62,15 +62,24 @@ class SearchPlaybackCoordinator {
         streamCache.remove(cacheKey)
     }
 
+    fun invalidateStreamUrl(failedUrl: String) {
+        val target = failedUrl.trim()
+        if (target.isBlank()) return
+        streamCache.entries.removeIf { it.value.url.trim() == target }
+        com.anuj.obsidian.data.remote.unified.UnifiedTrackCandidateStore.invalidateStreamUrl(target)
+    }
+
     suspend fun resolveStreamUrl(
-        item: SearchResultItem
+        item: SearchResultItem,
+        excludedUrls: Set<String> = emptySet()
     ): String? = withContext(Dispatchers.IO) {
         lastResolutionError = null
+        val normalizedExcluded = excludedUrls.map { it.trim() }.filter { it.isNotBlank() }.toSet()
         val cacheKey = "${item.id}_${item.title}_${item.artist}"
         val nowMs = System.currentTimeMillis()
         streamCache[cacheKey]?.let { entry ->
-            val cached = entry.url
-            if (cached.isNotBlank()) {
+            val cached = entry.url.trim()
+            if (cached.isNotBlank() && cached !in normalizedExcluded) {
                 val validCache = if (cached.startsWith("file:", ignoreCase = true)) {
                     val file = runCatching { File(URI(cached)) }.getOrNull()
                     file != null && TempAudioCacheManager.validateCachedAudioFile(file, item.durationSeconds)
@@ -84,13 +93,18 @@ class SearchPlaybackCoordinator {
                 } else {
                     streamCache.remove(cacheKey)
                 }
+            } else if (cached in normalizedExcluded) {
+                streamCache.remove(cacheKey)
             }
         }
 
         val immediateCandidate = item.streamUrl
             .split(",")
             .map { it.trim() }
-            .firstOrNull { UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(it, nowMs / 1000L) }
+            .firstOrNull {
+                it !in normalizedExcluded &&
+                    UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(it, nowMs / 1000L)
+            }
 
         if (!immediateCandidate.isNullOrBlank() &&
             (immediateCandidate.contains("saavncdn.com") || immediateCandidate.contains("jamendo.com"))
@@ -102,7 +116,8 @@ class SearchPlaybackCoordinator {
         if (ObsidianApplication.isInitialized) {
             val outcome = UnifiedExtractionCoordinator.resolveForPlayback(
                 context = ObsidianApplication.instance,
-                item = item
+                item = item,
+                excludedUrls = normalizedExcluded
             )
             when (outcome) {
                 is UnifiedExtractionCoordinator.PlaybackResolution.Success -> {
@@ -133,8 +148,18 @@ class SearchPlaybackCoordinator {
         // Fallback path (also used in headless JVM unit tests without ObsidianApplication)
         val workingUrl = withTimeoutOrNull(9500L) {
             try {
-                val selected = MusicApiService.selectFirstWorkingStreamUrl(item.copy(isMetadataOnly = false))
-                if (UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(selected)) {
+                val selected = if (normalizedExcluded.isEmpty()) {
+                    MusicApiService.selectFirstWorkingStreamUrl(item.copy(isMetadataOnly = false))
+                } else {
+                    val allowedImmediate = item.streamUrl.split(",")
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() && it !in normalizedExcluded }
+                        .joinToString(",")
+                    if (allowedImmediate.isBlank()) "" else MusicApiService.selectFirstWorkingStreamUrl(
+                        item.copy(streamUrl = allowedImmediate, isMetadataOnly = false)
+                    )
+                }
+                if (selected !in normalizedExcluded && UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(selected)) {
                     selected
                 } else {
                     MusicApiService.resolveFullLengthStreamUrl(
@@ -148,7 +173,10 @@ class SearchPlaybackCoordinator {
                         providerSource = item.provider
                     ).split(",")
                         .map { it.trim() }
-                        .firstOrNull { UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(it) }
+                        .firstOrNull {
+                            it !in normalizedExcluded &&
+                                UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(it)
+                        }
                 }
             } catch (ce: CancellationException) {
                 throw ce
@@ -158,8 +186,9 @@ class SearchPlaybackCoordinator {
             }
         }
 
-        val finalUrl = workingUrl?.takeIf { UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(it) }
-            ?: immediateCandidate
+        val finalUrl = workingUrl?.takeIf {
+            it !in normalizedExcluded && UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(it)
+        } ?: immediateCandidate
 
         if (!finalUrl.isNullOrBlank()) {
             putStreamCache(cacheKey, finalUrl)

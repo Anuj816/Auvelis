@@ -35,6 +35,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 internal fun formatFolderSyncSummary(result: FolderSyncResult): String {
+    if (!result.isComplete) {
+        val reason = result.errorMessage?.takeIf { it.isNotBlank() } ?: "Could not read all items"
+        return if (result.hasChanges) {
+            val parts = buildList {
+                if (result.addedCount > 0) add("+${result.addedCount} added")
+                if (result.updatedCount > 0) add("${result.updatedCount} updated")
+                if (result.removedCount > 0) add("${result.removedCount} removed")
+            }
+            "Partial sync for ${result.folderName} (${parts.joinToString(", ")}): $reason"
+        } else {
+            "Sync incomplete for ${result.folderName}: $reason"
+        }
+    }
     return if (result.hasChanges) {
         val parts = buildList {
             if (result.addedCount > 0) add("+${result.addedCount} added")
@@ -749,7 +762,15 @@ fun ChooseFolderSheet(
                         val added = results.sumOf { it.addedCount }
                         val updated = results.sumOf { it.updatedCount }
                         val removed = results.sumOf { it.removedCount }
-                        val summary = if (targetSelection.isEmpty()) {
+                        val incompleteCount = results.count { !it.isComplete }
+                        val summary = if (incompleteCount > 0) {
+                            val firstError = results.firstOrNull { !it.isComplete }?.errorMessage?.takeIf { it.isNotBlank() }
+                            if (firstError != null) {
+                                "Partial sync ($incompleteCount incomplete): $firstError"
+                            } else {
+                                "Partial sync ($incompleteCount incomplete): +$added added, $updated updated"
+                            }
+                        } else if (targetSelection.isEmpty()) {
                             "Synced all device folders (+$added added)"
                         } else {
                             "Synced ${targetSelection.size} folder(s): +$added added, $updated updated, $removed removed"

@@ -339,11 +339,16 @@ object KaraokeEnhancerAndCardExporter {
                     type = "image/png"
                     putExtra(Intent.EXTRA_STREAM, uri)
                     putExtra(Intent.EXTRA_TEXT, "“$primaryLyric” — ${track.title} by ${track.artist}")
+                    clipData = android.content.ClipData.newUri(
+                        context.contentResolver,
+                        "Auvelis Lyric Card",
+                        uri
+                    )
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 context.startActivity(
                     Intent.createChooser(shareIntent, "Share Lyric Card").apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                 )
             }

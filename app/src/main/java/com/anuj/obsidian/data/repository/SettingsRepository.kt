@@ -40,21 +40,26 @@ class SettingsRepository(
 
     private fun loadSettingsFromPreferences() = synchronized(prefsWriteLock) {
         try {
+            var migrationEditor: android.content.SharedPreferences.Editor? = null
+            fun editor(): android.content.SharedPreferences.Editor =
+                migrationEditor ?: prefs.edit().also { migrationEditor = it }
+
             // Lightweight preferences schema version anchor for clean future default migrations
             val currentPrefsSchema = prefs.getInt(KEY_PREFS_SCHEMA_VERSION, 0)
             if (currentPrefsSchema < CURRENT_PREFS_SCHEMA_VERSION) {
-                prefs.edit().putInt(KEY_PREFS_SCHEMA_VERSION, CURRENT_PREFS_SCHEMA_VERSION).apply()
+                editor().putInt(KEY_PREFS_SCHEMA_VERSION, CURRENT_PREFS_SCHEMA_VERSION)
             }
             val savedThemeMode = prefs.getString("themeMode", "tinted") ?: "tinted"
+            var resolvedPresetOverride: String? = null
             if (!prefs.getBoolean("velvet_theme_default_v2", false)) {
                 val existingPreset = prefs.getString("themePreset", null)
-                val editor = prefs.edit().putBoolean("velvet_theme_default_v2", true)
+                val ed = editor().putBoolean("velvet_theme_default_v2", true)
                 if (existingPreset == null || existingPreset == "auvelis") {
-                    editor.putString("themePreset", "velvet")
+                    ed.putString("themePreset", "velvet")
+                    resolvedPresetOverride = "velvet"
                 }
-                editor.apply()
             }
-            val savedPreset = prefs.getString("themePreset", "velvet") ?: "velvet"
+            val savedPreset = resolvedPresetOverride ?: (prefs.getString("themePreset", "velvet") ?: "velvet")
             val savedPrim = prefs.getLong("customPrimaryColor", 0xFFFA243CL)
             val savedSec = prefs.getLong("customSecondaryColor", 0xFF64D2FFL)
             val savedBg = prefs.getLong("customBackgroundColor", 0xFF000000L)
@@ -88,20 +93,26 @@ class SettingsRepository(
             val savedVisualizerFpsLimit = prefs.getInt("visualizerFpsLimit", 60)
             val savedVisualizerStyleCategory = prefs.getString("visualizerStyleCategory", "MILKDROP") ?: "MILKDROP"
             val savedVisualizerCycleMode = prefs.getString("visualizerCycleMode", "off") ?: "off"
-            if (!prefs.getBoolean("visualizer_default_off_v1", false)) {
-                prefs.edit()
+            val migratedVisualizerDefaults = !prefs.getBoolean("visualizer_default_off_v1", false)
+            if (migratedVisualizerDefaults) {
+                editor()
                     .putBoolean("backgroundVisualizerEnabled", false)
                     .putBoolean("visualizerShowEverywhere", false)
                     .putBoolean("visualizer_default_off_v1", true)
-                    .apply()
             }
-            val savedBgVisualizer = if (!prefs.contains("backgroundVisualizerEnabled")) {
-                prefs.edit().putBoolean("backgroundVisualizerEnabled", false).apply()
+            val savedBgVisualizer = if (migratedVisualizerDefaults) {
+                false
+            } else if (!prefs.contains("backgroundVisualizerEnabled")) {
+                editor().putBoolean("backgroundVisualizerEnabled", false)
                 false
             } else {
                 prefs.getBoolean("backgroundVisualizerEnabled", false)
             }
-            val savedVisualizerShowEverywhere = prefs.getBoolean("visualizerShowEverywhere", false)
+            val savedVisualizerShowEverywhere = if (migratedVisualizerDefaults) {
+                false
+            } else {
+                prefs.getBoolean("visualizerShowEverywhere", false)
+            }
             val savedVisualizerAlpha = prefs.getFloat("visualizerAlpha", 0.85f)
             val savedVisualizerColorMode = prefs.getString("visualizerColorMode", "ORIGINAL") ?: "ORIGINAL"
             val savedInactivityTimeout = prefs.getInt("inactivityTimeoutMinutes", 60)
@@ -120,10 +131,14 @@ class SettingsRepository(
             val savedHasSeenCoachMarkMiniPlayerSwipe = prefs.getBoolean("hasSeenCoachMarkMiniPlayerSwipe", false)
             val savedHasSeenCoachMarkShuffleLongPress = prefs.getBoolean("hasSeenCoachMarkShuffleLongPress", false)
             val savedHasSeenCoachMarkSettingsSwipe = prefs.getBoolean("hasSeenCoachMarkSettingsSwipe", false)
-            if (!prefs.getBoolean("showLayoutBounds_v2_initialized", false)) {
-                prefs.edit().putBoolean("showLayoutBounds", false).putBoolean("showLayoutBounds_v2_initialized", true).apply()
+            val migratedLayoutBounds = !prefs.getBoolean("showLayoutBounds_v2_initialized", false)
+            if (migratedLayoutBounds) {
+                editor()
+                    .putBoolean("showLayoutBounds", false)
+                    .putBoolean("showLayoutBounds_v2_initialized", true)
             }
-            val savedShowLayoutBounds = prefs.getBoolean("showLayoutBounds", false)
+            val savedShowLayoutBounds = if (migratedLayoutBounds) false else prefs.getBoolean("showLayoutBounds", false)
+            migrationEditor?.apply()
             val savedCustomRepoUrl = prefs.getString(
                 "customRepoUrl",
                 "https://raw.githubusercontent.com/zarzet/SpotiFLAC-Extension/main/registry.json"

@@ -47,6 +47,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
+import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.visualizer.CustomMilkdropManager
 import com.anuj.obsidian.ui.visualizer.FreeVisualizerType
 import com.anuj.obsidian.ui.visualizer.MilkdropCustomPresetData
@@ -159,7 +161,7 @@ internal fun VisualizerShadersTab(
                         label = { Text("All (${allPresets.size})", fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = appColors.primary,
-                            selectedLabelColor = Color.Black,
+                            selectedLabelColor = appColors.onPrimary,
                             containerColor = appColors.surfaceCard,
                             labelColor = appColors.textSecondary
                         )
@@ -189,7 +191,7 @@ internal fun VisualizerShadersTab(
                         label = { Text("${cat.displayName} ($count)", fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = appColors.primary,
-                            selectedLabelColor = Color.Black,
+                            selectedLabelColor = appColors.onPrimary,
                             containerColor = appColors.surfaceCard,
                             labelColor = appColors.textSecondary
                         )
@@ -235,7 +237,7 @@ internal fun VisualizerShadersTab(
                             Icon(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = null,
-                                tint = Color.Black,
+                                tint = remember(preset.primaryColor) { computeContrastOnColor(preset.primaryColor) },
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -321,10 +323,11 @@ internal fun VisualizerFreeTab(
                             .background(badgeBrush, TabPresetBadgeShape),
                         contentAlignment = Alignment.Center
                     ) {
+                        val swatchTint = remember(preset.primaryColor) { computeContrastOnColor(preset.primaryColor) }
                         if (isSelected) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = Color.Black)
+                            Icon(Icons.Default.Check, contentDescription = null, tint = swatchTint)
                         } else {
-                            Icon(Icons.Default.Waves, contentDescription = null, tint = Color.White.copy(alpha = 0.8f))
+                            Icon(Icons.Default.Waves, contentDescription = null, tint = swatchTint.copy(alpha = 0.85f))
                         }
                     }
 
@@ -407,7 +410,7 @@ internal fun VisualizerMilkdropTab(
                                 .background(milkdropBadgeBrush, TabPresetBadgeShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.GraphicEq, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.GraphicEq, contentDescription = null, tint = appColors.onPrimary, modifier = Modifier.size(18.dp))
                         }
                         Column {
                             Text("MilkDrop 2.0 Engine", fontWeight = FontWeight.Bold, color = appColors.textPrimary, fontSize = 15.sp)
@@ -455,7 +458,7 @@ internal fun VisualizerMilkdropTab(
                         Button(
                             onClick = onOpenImportPicker,
                             shape = TabSearchFieldShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = appColors.primary, contentColor = Color.Black),
+                            colors = ButtonDefaults.buttonColors(containerColor = appColors.primary, contentColor = appColors.onPrimary),
                             modifier = Modifier.weight(1f).height(38.dp),
                             contentPadding = PaddingValues(horizontal = 8.dp)
                         ) {
@@ -530,7 +533,7 @@ internal fun VisualizerMilkdropTab(
                             shape = TabSearchFieldShape,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (isWildActive) appColors.primary else appColors.surfaceElevated,
-                                contentColor = if (isWildActive) Color.Black else appColors.textPrimary
+                                contentColor = if (isWildActive) appColors.onPrimary else appColors.textPrimary
                             ),
                             border = BorderStroke(1.dp, if (isWildActive) appColors.primary else appColors.surfaceBorder),
                             modifier = Modifier.weight(1f).height(36.dp),
@@ -556,7 +559,7 @@ internal fun VisualizerMilkdropTab(
                     label = { Text("All (${builtinMilkdropPresets.size + customPresetsList.size})", fontSize = 12.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = appColors.primary,
-                        selectedLabelColor = Color.Black
+                        selectedLabelColor = appColors.onPrimary
                     )
                 )
                 FilterChip(
@@ -565,7 +568,7 @@ internal fun VisualizerMilkdropTab(
                     label = { Text("Built-in (${builtinMilkdropPresets.size})", fontSize = 12.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = appColors.primary,
-                        selectedLabelColor = Color.Black
+                        selectedLabelColor = appColors.onPrimary
                     )
                 )
                 FilterChip(
@@ -574,7 +577,7 @@ internal fun VisualizerMilkdropTab(
                     label = { Text("Bundled & Imported (${customPresetsList.size})", fontSize = 12.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = appColors.primary,
-                        selectedLabelColor = Color.Black
+                        selectedLabelColor = appColors.onPrimary
                     )
                 )
             }
@@ -621,10 +624,11 @@ internal fun VisualizerMilkdropTab(
                                 .background(badgeBrush, TabPresetBadgeShape),
                             contentAlignment = Alignment.Center
                         ) {
+                            val swatchTint = remember(p.primaryColor) { computeContrastOnColor(p.primaryColor) }
                             if (isSelected) {
-                                Icon(Icons.Default.Check, contentDescription = null, tint = Color.Black)
+                                Icon(Icons.Default.Check, contentDescription = null, tint = swatchTint)
                             } else {
-                                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = swatchTint.copy(alpha = 0.88f), modifier = Modifier.size(20.dp))
                             }
                         }
                         Spacer(modifier = Modifier.width(12.dp))
@@ -733,9 +737,10 @@ internal fun VisualizerMilkdropTab(
                                         }
                                     }
                                 )
+                                val errorColor = MaterialTheme.colorScheme.error
                                 DropdownMenuItem(
-                                    text = { Text("Delete", color = Color.Red) },
-                                    leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = Color.Red) },
+                                    text = { Text("Delete", color = errorColor) },
+                                    leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = errorColor) },
                                     onClick = {
                                         showMenu = false
                                         coroutineScope.launch {
@@ -779,10 +784,11 @@ internal fun VisualizerMilkdropTab(
                                 .background(badgeBrush, TabPresetBadgeShape),
                             contentAlignment = Alignment.Center
                         ) {
+                            val swatchTint = remember(preset.primaryColor) { computeContrastOnColor(preset.primaryColor) }
                             if (isSelected) {
-                                Icon(Icons.Default.Check, contentDescription = null, tint = Color.Black)
+                                Icon(Icons.Default.Check, contentDescription = null, tint = swatchTint)
                             } else {
-                                Icon(Icons.Default.GraphicEq, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.GraphicEq, contentDescription = null, tint = swatchTint.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
                             }
                         }
                         Spacer(modifier = Modifier.width(12.dp))

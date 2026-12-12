@@ -26,6 +26,7 @@ class ScrobbleFlushWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        if (isStopped) return Result.retry()
         val workerScope = CoroutineScope(
             SupervisorJob() + Dispatchers.IO + com.anuj.obsidian.ObsidianCrashLogger.coroutineExceptionHandler("ScrobbleFlushWorker")
         )
@@ -36,13 +37,19 @@ class ScrobbleFlushWorker(
                 pendingDao = db.pendingScrobbleDao(),
                 settings = settingsRepo.settings.value
             )
+            if (isStopped) return Result.retry()
             val remaining = db.pendingScrobbleDao().getAllPending()
-            if (remaining.isNotEmpty()) Result.retry() else Result.success()
+            when {
+                remaining.isEmpty() -> Result.success()
+                runAttemptCount < MAX_RETRY_ATTEMPTS -> Result.retry()
+                else -> Result.failure()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
+            if (e is VirtualMachineError || e is LinkageError) throw e
             ObsidianCrashLogger.logException(e, "ScrobbleFlushWorker.doWork")
-            Result.retry()
+            if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
         } finally {
             workerScope.cancel()
         }
@@ -50,6 +57,7 @@ class ScrobbleFlushWorker(
 
     companion object {
         private const val WORK_NAME = "obsidian_scrobble_flush"
+        internal const val MAX_RETRY_ATTEMPTS = 5
 
         fun enqueue(context: Context) {
             runCatching {

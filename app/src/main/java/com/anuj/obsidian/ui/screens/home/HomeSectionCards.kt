@@ -156,7 +156,21 @@ fun SearchResultCard(
             )
         )
     }
-    val cardBorder = remember(appColors.surfaceBorder) { Color.White.copy(alpha = 0.08f) }
+    val cardBorder = remember(appColors.surfaceBorder) { appColors.surfaceBorder.copy(alpha = 0.56f) }
+    val actionChipBg = remember(appColors.surfaceElevated) { appColors.surfaceElevated }
+    val actionChipBorder = remember(appColors.surfaceBorder) { appColors.surfaceBorder.copy(alpha = 0.45f) }
+    val downloadedChipBg = remember(appColors.secondary) { appColors.secondary.copy(alpha = 0.20f) }
+    val subtitleText = remember(item.artist, item.album) {
+        val cleanArtist = item.artist.trim()
+        val cleanAlbum = item.album.trim()
+        when {
+            cleanArtist.isNotEmpty() && cleanAlbum.isNotEmpty() && !cleanAlbum.equals("Unknown Album", ignoreCase = true) ->
+                "$cleanArtist • $cleanAlbum"
+            cleanArtist.isNotEmpty() -> cleanArtist
+            cleanAlbum.isNotEmpty() -> cleanAlbum
+            else -> "Unknown Artist"
+        }
+    }
     val context = LocalContext.current
 
     Row(
@@ -167,13 +181,14 @@ fun SearchResultCard(
                 clip = true
             }
             .background(rowTintBrush, SearchResultCardShape)
-            .border(0.75.dp, cardBorder, SearchResultCardShape)
+            .border(0.85.dp, cardBorder, SearchResultCardShape)
             .clickable(onClick = onPlay)
             .padding(horizontal = 12.dp, vertical = 9.dp)
             .testTag("track_card_${item.id}"),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (rank != null) {
+            val isTopThree = rank in 1..3
             val rankColor = when (rank) {
                 1 -> appColors.secondary
                 2 -> RankSilverColor
@@ -182,14 +197,24 @@ fun SearchResultCard(
             }
             Box(
                 modifier = Modifier
-                    .width(22.dp)
-                    .padding(end = 4.dp),
+                    .padding(end = 8.dp)
+                    .size(width = 24.dp, height = 24.dp)
+                    .then(
+                        if (isTopThree) {
+                            Modifier
+                                .clip(ObsidianShapes.Dp8)
+                                .background(rankColor.copy(alpha = 0.16f), ObsidianShapes.Dp8)
+                        } else {
+                            Modifier
+                        }
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "$rank",
                     color = rankColor,
-                    fontSize = 13.sp,
+                    fontFamily = ObsidianTheme.monoFont,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Black,
                     maxLines = 1,
                     softWrap = false
@@ -204,7 +229,8 @@ fun SearchResultCard(
                     shape = SearchResultThumbShape
                     clip = true
                 }
-                .background(appColors.surfaceElevated),
+                .background(appColors.surfaceElevated)
+                .border(0.75.dp, actionChipBorder, SearchResultThumbShape),
             contentAlignment = Alignment.Center
         ) {
             val hasCandidateArt = hasRealArtwork(item.coverUrl) || item.title.isNotBlank()
@@ -252,7 +278,7 @@ fun SearchResultCard(
                 modifier = Modifier
                     .size(20.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+                    .background(Color.Black.copy(alpha = 0.52f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -273,14 +299,17 @@ fun SearchResultCard(
             Text(
                 text = item.title,
                 color = appColors.textPrimary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontFamily = ObsidianTheme.displayFont,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.2).sp,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
+            Spacer(modifier = Modifier.height(1.dp))
             Text(
-                text = "${item.artist} • ${item.album}",
+                text = subtitleText,
                 color = appColors.textSecondary,
                 fontSize = 12.5.sp,
                 maxLines = 1,
@@ -319,7 +348,7 @@ fun SearchResultCard(
                         Box(
                             modifier = Modifier
                                 .clip(BadgeCornerShape)
-                                .background(appColors.secondary.copy(alpha = 0.18f), BadgeCornerShape)
+                                .background(downloadedChipBg, BadgeCornerShape)
                                 .padding(horizontal = 6.dp, vertical = 1.5.dp)
                         ) {
                             Text(
@@ -336,11 +365,11 @@ fun SearchResultCard(
             }
         }
 
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(6.dp))
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((-8).dp)
+            horizontalArrangement = Arrangement.spacedBy((-6).dp)
         ) {
             if (onAddToQueue != null) {
                 Box(
@@ -355,7 +384,8 @@ fun SearchResultCard(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f), CircleShape),
+                            .background(actionChipBg, CircleShape)
+                            .border(0.75.dp, actionChipBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -381,13 +411,14 @@ fun SearchResultCard(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.08f), CircleShape),
+                            .background(actionChipBg, CircleShape)
+                            .border(0.75.dp, actionChipBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Radio,
                             contentDescription = "Artist Radio",
-                            tint = appColors.primaryLight,
+                            tint = appColors.primary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -430,7 +461,8 @@ fun SearchResultCard(
                     modifier = Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(if (isDownloaded) appColors.secondary.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f), CircleShape),
+                        .background(if (isDownloaded) downloadedChipBg else actionChipBg, CircleShape)
+                        .border(0.75.dp, if (isDownloaded) appColors.secondary.copy(alpha = 0.45f) else actionChipBorder, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -869,7 +901,8 @@ fun ForYouSubsectionRow(
                                     shape = ForYouArtShape
                                     clip = true
                                 }
-                                .background(Color.Black.copy(alpha = 0.5f))
+                                .background(appColors.surfaceElevated)
+                                .border(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.45f), ForYouArtShape)
                         ) {
                             val hasForYouArt = remember(track.id, track.albumArtUrl, track.localFilePath) {
                                 hasRealArtwork(track)
@@ -921,7 +954,8 @@ fun ForYouSubsectionRow(
                         Text(
                             text = track.title,
                             color = appColors.textPrimary,
-                            fontSize = 12.sp,
+                            fontFamily = ObsidianTheme.displayFont,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false,
@@ -1086,7 +1120,8 @@ fun CategoryArtworkCard(
                     shape = CategoryArtShape
                     clip = true
                 }
-                .background(Color.Black.copy(alpha = 0.6f))
+                .background(appColors.surfaceElevated)
+                .border(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.45f), CategoryArtShape)
         ) {
             val hasCandidateArt = hasRealArtwork(item.coverUrl) || item.title.isNotBlank()
             val memKey = remember(item.id, item.coverUrl) {
@@ -1143,7 +1178,7 @@ fun CategoryArtworkCard(
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
                     contentDescription = "Play",
-                    tint = Color.Black,
+                    tint = appColors.onPrimary,
                     modifier = Modifier.size(20.dp)
                 )
             }

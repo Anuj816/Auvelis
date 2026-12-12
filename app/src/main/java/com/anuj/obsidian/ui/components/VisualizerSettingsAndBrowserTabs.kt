@@ -161,7 +161,7 @@ internal fun VisualizerSettingsTab(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = appColors.primary,
-                        contentColor = Color.Black
+                        contentColor = appColors.onPrimary
                     ),
                     shape = ObsidianShapes.Dp14,
                     modifier = Modifier
@@ -251,7 +251,7 @@ internal fun VisualizerSettingsTab(
                                 label = { Text(label, fontSize = 11.5.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = appColors.primary,
-                                    selectedLabelColor = Color.Black,
+                                    selectedLabelColor = appColors.onPrimary,
                                     containerColor = appColors.surface,
                                     labelColor = appColors.textSecondary
                                 )
@@ -290,7 +290,7 @@ internal fun VisualizerSettingsTab(
                                 label = { Text(label, fontSize = 11.5.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = appColors.primary,
-                                    selectedLabelColor = Color.Black,
+                                    selectedLabelColor = appColors.onPrimary,
                                     containerColor = appColors.surface,
                                     labelColor = appColors.textSecondary
                                 )
@@ -333,7 +333,7 @@ internal fun VisualizerSettingsTab(
                             onClick = { onToggleBackgroundVisualizer(!isBackgroundVisualizerEnabled) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (isBackgroundVisualizerEnabled) appColors.primary else appColors.surface,
-                                contentColor = if (isBackgroundVisualizerEnabled) Color.Black else appColors.textSecondary
+                                contentColor = if (isBackgroundVisualizerEnabled) appColors.onPrimary else appColors.textSecondary
                             ),
                             shape = ObsidianShapes.Dp8,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)

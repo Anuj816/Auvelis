@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -401,24 +402,36 @@ fun ObsidianSongCard(
                     }
                 )
                 .background(cardBase, SongCardShape)
-                .border(0.8.dp, cardBorderColor, SongCardShape)
+                .border(0.85.dp, cardBorderColor, SongCardShape)
                 .then(clickModifier)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (isPlaying) {
+                Box(
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .width(3.dp)
+                        .height(34.dp)
+                        .clip(ObsidianShapes.Dp4)
+                        .background(appColors.primary)
+                )
+            }
+
             SongCardArtworkThumbnail(
                 track = track,
                 hasArtwork = hasArtwork,
                 allowRgb565 = allowRgb565,
                 surfaceElevated = appColors.surfaceElevated,
+                rimBorderColor = appColors.surfaceBorder.copy(alpha = 0.42f),
                 isScrollingProvider = isScrollingProvider
             )
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(13.dp))
 
             val artistAlbumText = remember(track.id, track.artist, track.album) {
                 if (track.album.isNotBlank() && track.album != "Unknown Album") {
-                    "${track.artist} - ${track.album}"
+                    "${track.artist} • ${track.album}"
                 } else {
                     track.artist
                 }
@@ -426,14 +439,14 @@ fun ObsidianSongCard(
             val specText = remember(track.id, track.durationSeconds, track.format, track.sampleRate, track.bitDepth) {
                 buildString(32) {
                     append(formatSecToTime(track.durationSeconds))
-                    val fmt = track.format.ifBlank { "flac" }.lowercase(Locale.ROOT)
-                    append(" | ")
+                    val fmt = track.format.ifBlank { "flac" }.uppercase(Locale.ROOT)
+                    append(" • ")
                     append(fmt)
                     val sr = if (track.sampleRate.isNotBlank()) track.sampleRate else "44.1 kHz"
-                    append(" | ")
+                    append(" • ")
                     append(sr)
                     if (track.bitDepth.isNotBlank()) {
-                        append(" | ")
+                        append(" • ")
                         append(track.bitDepth)
                     }
                 }
@@ -443,8 +456,10 @@ fun ObsidianSongCard(
                 Text(
                     text = track.title,
                     color = if (isPlaying) appColors.primary else appColors.textPrimary,
+                    fontFamily = ObsidianTheme.displayFont,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
@@ -539,6 +554,7 @@ private fun SongCardArtworkThumbnail(
     hasArtwork: Boolean,
     allowRgb565: Boolean,
     surfaceElevated: Color,
+    rimBorderColor: Color,
     isScrollingProvider: () -> Boolean
 ) {
     if (!hasArtwork) {
@@ -582,7 +598,8 @@ private fun SongCardArtworkThumbnail(
                 shape = SongCardArtShape
                 clip = true
             }
-            .background(surfaceElevated),
+            .background(surfaceElevated)
+            .border(0.75.dp, rimBorderColor, SongCardArtShape),
         contentAlignment = Alignment.Center
     ) {
         if (!loadNow || artFailed || !artLoaded) {
@@ -805,11 +822,12 @@ fun TrackOptionsSheetContent(
                     title = "Edit Tags & Metadata",
                     onClick = onEditTags
                 )
+                val errorColor = MaterialTheme.colorScheme.error
                 TrackOptionMenuItem(
                     icon = Icons.Default.Delete,
                     title = "Delete Track",
-                    iconTint = Color(0xFFEF4444),
-                    textColor = Color(0xFFEF4444),
+                    iconTint = errorColor,
+                    textColor = errorColor,
                     onClick = onDeleteTrack
                 )
             }

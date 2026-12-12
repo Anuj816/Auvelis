@@ -219,6 +219,29 @@ class QueuePrefetchCacheManager(
             ObsidianCacheDataSourceFactory.isTrackCachedInSimpleCache(context, track)
     }
 
+    fun invalidateTrackCache(track: DownloadedTrack) {
+        val key = getTrackKey(track)
+        val removed = cachedFilesByTrackKey.remove(key)
+        lastAccessTouchMsByKey.remove(key)
+        knownMissingKeys.add(key)
+        failureBackoffByTrackId.remove(track.id)
+        if (removed != null && removed.exists()) {
+            val cacheCanonical = runCatching { cacheDir.canonicalPath }.getOrNull()
+            val fileCanonical = runCatching { removed.canonicalPath }.getOrNull()
+            if (cacheCanonical != null && fileCanonical != null &&
+                fileCanonical.startsWith(cacheCanonical + File.separator)
+            ) {
+                runCatching { removed.delete() }
+            }
+        }
+        val prefix = "prefetch_${key}."
+        cacheDir.listFiles()?.forEach { f ->
+            if (f.isFile && f.name.startsWith(prefix)) {
+                runCatching { f.delete() }
+            }
+        }
+    }
+
     private fun isDataSaverRestricted(): Boolean {
         dataSaverOverrideForTesting?.let { return it }
         return runCatching {

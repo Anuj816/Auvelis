@@ -7,6 +7,7 @@ import com.anuj.obsidian.data.model.SearchResultItem
 import com.anuj.obsidian.data.remote.FlacStreamBufferManager
 import com.anuj.obsidian.data.remote.MusicApiMatchScoring
 import com.anuj.obsidian.data.remote.MusicApiService
+import com.anuj.obsidian.data.remote.MusicApiStreamResolver
 import com.anuj.obsidian.data.remote.ytdlp.ChaquopyYtDlpEngine
 import com.anuj.obsidian.data.remote.ytdlp.YtDlpEngine
 import com.anuj.obsidian.data.remote.ytdlp.YtDlpErrorKind
@@ -18,6 +19,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.net.URI
 import kotlin.math.abs
 
 /**
@@ -129,6 +131,53 @@ object UnifiedExtractionCoordinator {
             !isStreamUrlExpired(trimmed, nowEpochSeconds)
     }
 
+    /**
+     * Invalidates a source that failed during Media3 initialization or playback:
+     * - Remote HTTP(S) URLs are purged from [UnifiedTrackCandidateStore] so they are never reused.
+     * - Temporary cache files strictly inside `context.cacheDir` are deleted without touching
+     *   permanent user downloads.
+     */
+    fun invalidateFailedPlaybackSource(
+        context: Context,
+        failingUriOrPath: String,
+        candidateStore: UnifiedTrackCandidateStore = UnifiedTrackCandidateStore
+    ) {
+        val raw = failingUriOrPath.trim()
+        if (raw.isBlank()) return
+        if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) {
+            candidateStore.invalidateStreamUrl(raw)
+            MusicApiStreamResolver.invalidateCachedStreamUrl(raw)
+            return
+        }
+        val file = when {
+            raw.startsWith("file:", ignoreCase = true) -> runCatching { File(URI(raw)) }.getOrNull()
+                ?: File(raw.removePrefix("file://").removePrefix("file:"))
+            raw.startsWith("/") -> File(raw)
+            else -> return
+        }
+        val cacheRoot = runCatching { context.cacheDir.canonicalPath }.getOrNull() ?: return
+        val targetCanonical = runCatching { file.canonicalPath }.getOrNull() ?: return
+        if (!targetCanonical.startsWith(cacheRoot + File.separator)) {
+            return
+        }
+        val name = file.name
+        val inAllowedCacheFolder = targetCanonical.contains("${File.separator}TempMusic${File.separator}") ||
+            targetCanonical.contains("${File.separator}ytdlp_playback_stage${File.separator}") ||
+            targetCanonical.contains("${File.separator}PrefetchAudioCache${File.separator}") ||
+            targetCanonical.contains("${File.separator}StreamMasterBuffer${File.separator}") ||
+            name.startsWith("recovered_stream_") ||
+            name.startsWith("alac_dec_")
+        if (!inAllowedCacheFolder) return
+
+        TempAudioCacheManager.setActivePlaybackUri(null)
+        TempAudioCacheManager.releasePlaybackPin(raw)
+        runCatching {
+            if (file.exists()) {
+                file.delete()
+            }
+        }
+    }
+
     private fun cleanupStemArtifacts(dir: File, stem: String, keepFile: File? = null) {
         if (!dir.exists() || !dir.isDirectory) return
         val keepPath = keepFile?.absolutePath
@@ -175,8 +224,11 @@ object UnifiedExtractionCoordinator {
         ) {
             return true
         }
-        // Canonical watch URL 404 during metadata lookup means the video resource itself is gone -> fail fast to next candidate/provider.
-        if ((errorKind == YtDlpErrorKind.HTTP_404 || category == DownloadErrorCategory.HTTP_404) &&
+        // Canonical watch URL 404 or DNS outage during metadata lookup means host/video itself is unreachable -> fail fast.
+        if ((errorKind == YtDlpErrorKind.HTTP_404 ||
+                category == DownloadErrorCategory.HTTP_404 ||
+                errorKind == YtDlpErrorKind.DNS_FAILURE ||
+                category == DownloadErrorCategory.DNS_FAILURE) &&
             failureStage.equals("metadata", ignoreCase = true)
         ) {
             return true
@@ -192,11 +244,15 @@ object UnifiedExtractionCoordinator {
         if (isNonRetryableAccessOrUnavailableError(errorKind, category, failureStage)) {
             return false
         }
+        if (category == DownloadErrorCategory.EXTRACTION_FAILURE) {
+            return failureStage.equals("download", ignoreCase = true)
+        }
         return category == DownloadErrorCategory.HTTP_403 ||
             category == DownloadErrorCategory.HTTP_404 ||
             category == DownloadErrorCategory.INVALID_MEDIA_URL ||
             category == DownloadErrorCategory.UNSUPPORTED_FORMAT ||
             category == DownloadErrorCategory.CONNECTION_TIMEOUT ||
+            category == DownloadErrorCategory.DNS_FAILURE ||
             category == DownloadErrorCategory.HTTP_429 ||
             errorKind == YtDlpErrorKind.HTTP_403 ||
             errorKind == YtDlpErrorKind.HTTP_404 ||
@@ -266,6 +322,16 @@ object UnifiedExtractionCoordinator {
             )
         }
 
+        if (primary.failedUrls.isNotEmpty()) {
+            primary.failedUrls.forEach { badUrl ->
+                val cleanBad = badUrl.trim()
+                if (cleanBad.isNotBlank()) {
+                    failedUrls.add(cleanBad)
+                    candidateStore.invalidateStreamUrl(cleanBad)
+                }
+            }
+        }
+
         val initialKind = if (primary.errorKind != YtDlpErrorKind.NONE) {
             primary.errorKind
         } else {
@@ -296,10 +362,12 @@ object UnifiedExtractionCoordinator {
             )
         }
 
-        val maxAttemptsForError = if (initialKind == YtDlpErrorKind.HTTP_404 || initialCategory == DownloadErrorCategory.HTTP_404) {
-            MAX_HTTP_404_FRESH_ATTEMPTS
-        } else {
-            MAX_FRESH_EXTRACTION_ATTEMPTS
+        val maxAttemptsForError = when {
+            initialKind == YtDlpErrorKind.HTTP_404 ||
+                initialCategory == DownloadErrorCategory.HTTP_404 ||
+                initialCategory == DownloadErrorCategory.DNS_FAILURE ||
+                initialCategory == DownloadErrorCategory.EXTRACTION_FAILURE -> MAX_HTTP_404_FRESH_ATTEMPTS
+            else -> MAX_FRESH_EXTRACTION_ATTEMPTS
         }
 
         var lastKind = initialKind
@@ -312,7 +380,11 @@ object UnifiedExtractionCoordinator {
         for (attempt in 1..maxAttemptsForError) {
             currentCoroutineContext().ensureActive()
             recoveryAttempts = attempt
-            val delayMs = DownloadErrorClassifier.computeBackoffMs(attempt)
+            val delayMs = if (lastCategory == DownloadErrorCategory.HTTP_429) {
+                DownloadErrorClassifier.computeBackoffMs(attempt, baseDelayMs = 900L, maxDelayMs = 4_500L)
+            } else {
+                DownloadErrorClassifier.computeBackoffMs(attempt)
+            }
             Log.i(
                 TAG,
                 "yt-dlp recovery attempt $attempt/$maxAttemptsForError after ${lastCategory.code} (stage=${lastStage.ifBlank { "download" }}, http=$lastHttpStatus, backoff=${delayMs}ms)"
@@ -413,8 +485,10 @@ object UnifiedExtractionCoordinator {
                 }
                 if (transfer.errorCategory == DownloadErrorCategory.HTTP_403 ||
                     transfer.errorCategory == DownloadErrorCategory.HTTP_404 ||
+                    transfer.errorCategory == DownloadErrorCategory.HTTP_429 ||
                     transfer.errorCategory == DownloadErrorCategory.INVALID_MEDIA_URL ||
-                    transfer.errorCategory == DownloadErrorCategory.UNSUPPORTED_FORMAT
+                    transfer.errorCategory == DownloadErrorCategory.UNSUPPORTED_FORMAT ||
+                    transfer.httpCode in setOf(401, 403, 404, 410, 415)
                 ) {
                     failedUrls.add(freshUrl)
                     candidateStore.invalidateStreamUrl(freshUrl)
@@ -459,7 +533,8 @@ object UnifiedExtractionCoordinator {
         enabledIdsOverride: Set<String>? = null,
         catalogStreamOverride: (suspend (SearchResultItem) -> String)? = null,
         urlTransferOverride: (suspend (String, Map<String, String>, File, (Long, Long, Float) -> Unit) -> FlacStreamBufferManager.StreamDownloadAttemptResult)? = null,
-        backoffDelayOverride: (suspend (Long) -> Unit)? = null
+        backoffDelayOverride: (suspend (Long) -> Unit)? = null,
+        excludedUrls: Set<String> = emptySet()
     ): PlaybackResolution = withContext(Dispatchers.IO) {
         val totalStartNs = System.nanoTime()
         currentCoroutineContext().ensureActive()
@@ -480,6 +555,8 @@ object UnifiedExtractionCoordinator {
         }
         val candidateLookupMs = (System.nanoTime() - candStartNs) / 1_000_000L
 
+        val normalizedExcluded = excludedUrls.map { it.trim() }.filter { it.isNotBlank() }.toSet()
+
         // 1. Reuse existing valid TempMusic file immediately if present (check videoId key AND canonical title/artist key)
         val cacheStartNs = System.nanoTime()
         val initialCacheKey = TempAudioCacheManager.buildCacheKey(
@@ -498,9 +575,12 @@ object UnifiedExtractionCoordinator {
         } else {
             ""
         }
-        val reusedCachedFile = TempAudioCacheManager.findReusableCachedFile(context, initialCacheKey, item.durationSeconds)
+        val reusedCachedFile = (TempAudioCacheManager.findReusableCachedFile(context, initialCacheKey, item.durationSeconds)
             ?: fallbackMetaCacheKey.takeIf { it.isNotBlank() }?.let {
                 TempAudioCacheManager.findReusableCachedFile(context, it, item.durationSeconds)
+            })?.takeIf { candidateFile ->
+                val uriStr = candidateFile.toURI().toString()
+                uriStr !in normalizedExcluded && candidateFile.absolutePath !in normalizedExcluded
             }
         val cacheLookupMs = (System.nanoTime() - cacheStartNs) / 1_000_000L
         if (reusedCachedFile != null) {
@@ -535,7 +615,7 @@ object UnifiedExtractionCoordinator {
         var extractionAndDownloadMs = 0L
         var reusedCandidate = ytCandidates.isNotEmpty()
         var totalRecoveryAttempts = 0
-        val failedUrls = LinkedHashSet<String>()
+        val failedUrls = LinkedHashSet<String>(normalizedExcluded)
 
         fun recordProfile(providerLabel: String, fromCache: Boolean = false) {
             val totalMs = (System.nanoTime() - totalStartNs) / 1_000_000L
@@ -557,7 +637,10 @@ object UnifiedExtractionCoordinator {
             currentCoroutineContext().ensureActive()
             if (catalogStreamOverride != null) {
                 val overridden = catalogStreamOverride.invoke(item).trim()
-                if (overridden.isNotBlank() && isUsablePlaybackStreamUrl(overridden)) {
+                if (overridden.isNotBlank() &&
+                    overridden !in failedUrls &&
+                    isUsablePlaybackStreamUrl(overridden)
+                ) {
                     val label = directCatalogCandidate?.providerLabel?.ifBlank { "Catalog Stream" } ?: "Catalog Stream"
                     recordProfile(providerLabel = label)
                     return PlaybackResolution.Success(
@@ -571,16 +654,19 @@ object UnifiedExtractionCoordinator {
             if (!catalogStreamEnabled && item.streamUrl.isBlank()) return null
             val directUrls = (directCatalogCandidate?.directStreamUrls.orEmpty() +
                 item.streamUrl.split(",").map { it.trim() })
-                .filter { isUsablePlaybackStreamUrl(it) }
+                .filter { it !in failedUrls && isUsablePlaybackStreamUrl(it) }
                 .distinct()
 
             if (directUrls.isNotEmpty()) {
+                val catDirectStartNs = System.nanoTime()
                 val chosen = withTimeoutOrNull(4500L) {
                     MusicApiService.selectFirstWorkingStreamUrl(
                         item.copy(streamUrl = directUrls.joinToString(","), isMetadataOnly = false)
                     )
                 }.orEmpty()
-                if (isUsablePlaybackStreamUrl(chosen)) {
+                val catDirectElapsedMs = (System.nanoTime() - catDirectStartNs) / 1_000_000L
+                if (chosen !in failedUrls && isUsablePlaybackStreamUrl(chosen)) {
+                    ProviderPerformanceTracker.recordSuccess(ProviderPerformanceTracker.PROVIDER_CATALOG, catDirectElapsedMs)
                     val label = directCatalogCandidate?.providerLabel?.ifBlank { item.provider } ?: item.provider
                     recordProfile(providerLabel = label)
                     return PlaybackResolution.Success(
@@ -588,6 +674,11 @@ object UnifiedExtractionCoordinator {
                         providerLabel = label,
                         durationSeconds = item.durationSeconds
                     )
+                } else {
+                    directUrls.forEach { bad ->
+                        failedUrls.add(bad)
+                        candidateStore.invalidateStreamUrl(bad)
+                    }
                 }
             }
 
@@ -606,21 +697,44 @@ object UnifiedExtractionCoordinator {
                     )
                 }.orEmpty()
                 val catElapsedMs = (System.nanoTime() - catStartNs) / 1_000_000L
-                val firstValid = resolved.split(",")
+                val candidateUrls = resolved.split(",")
                     .map { it.trim() }
-                    .firstOrNull { isUsablePlaybackStreamUrl(it) }
-                    .orEmpty()
-                if (firstValid.isNotBlank()) {
-                    ProviderPerformanceTracker.recordSuccess(ProviderPerformanceTracker.PROVIDER_CATALOG, catElapsedMs)
-                    recordProfile(providerLabel = "Catalog Stream")
-                    return PlaybackResolution.Success(
-                        playableUriOrUrl = firstValid,
-                        providerLabel = "Catalog Stream",
-                        durationSeconds = item.durationSeconds
-                    )
-                } else {
-                    ProviderPerformanceTracker.recordFailure(ProviderPerformanceTracker.PROVIDER_CATALOG, catElapsedMs)
+                    .filter { it !in failedUrls && isUsablePlaybackStreamUrl(it) }
+                    .distinct()
+                var probeErrCategory = DownloadErrorCategory.HTTP_404
+                for (candUrl in candidateUrls) {
+                    currentCoroutineContext().ensureActive()
+                    val probe = withTimeoutOrNull(4500L) {
+                        MusicApiStreamResolver.probeStreamUrlReachable(candUrl)
+                    }
+                    if (probe?.reachable == true) {
+                        val totalCatMs = (System.nanoTime() - catStartNs) / 1_000_000L
+                        ProviderPerformanceTracker.recordSuccess(ProviderPerformanceTracker.PROVIDER_CATALOG, totalCatMs)
+                        recordProfile(providerLabel = "Catalog Stream")
+                        return PlaybackResolution.Success(
+                            playableUriOrUrl = candUrl,
+                            providerLabel = "Catalog Stream",
+                            durationSeconds = item.durationSeconds
+                        )
+                    } else {
+                        failedUrls.add(candUrl)
+                        candidateStore.invalidateStreamUrl(candUrl)
+                        if (probe != null && probe.errorCategory != DownloadErrorCategory.NONE) {
+                            probeErrCategory = probe.errorCategory
+                        } else if (probe == null) {
+                            probeErrCategory = DownloadErrorCategory.CONNECTION_TIMEOUT
+                        }
+                    }
                 }
+                if (candidateUrls.isEmpty()) {
+                    probeErrCategory = DownloadErrorCategory.EXTRACTION_FAILURE
+                }
+                lastErrorCategory = probeErrCategory
+                ProviderPerformanceTracker.recordFailure(
+                    ProviderPerformanceTracker.PROVIDER_CATALOG,
+                    catElapsedMs,
+                    probeErrCategory
+                )
             }
             return null
         }
@@ -726,7 +840,8 @@ object UnifiedExtractionCoordinator {
                                 lastErrorMessage = DownloadErrorCategory.UNSUPPORTED_FORMAT.userMessage
                                 ProviderPerformanceTracker.recordFailure(
                                     ProviderPerformanceTracker.PROVIDER_YT_DLP,
-                                    (System.nanoTime() - dlStartNs) / 1_000_000L
+                                    (System.nanoTime() - dlStartNs) / 1_000_000L,
+                                    DownloadErrorCategory.UNSUPPORTED_FORMAT
                                 )
                                 return@withSingleFlight null
                             }
@@ -736,7 +851,8 @@ object UnifiedExtractionCoordinator {
                             lastErrorMessage = outcome.errorMessage.ifBlank { outcome.errorKind.userMessage }
                             ProviderPerformanceTracker.recordFailure(
                                 ProviderPerformanceTracker.PROVIDER_YT_DLP,
-                                (System.nanoTime() - dlStartNs) / 1_000_000L
+                                (System.nanoTime() - dlStartNs) / 1_000_000L,
+                                outcome.errorCategory
                             )
                             return@withSingleFlight null
                         }
@@ -1138,18 +1254,9 @@ object UnifiedExtractionCoordinator {
             val ytQualifiers = UnifiedTrackNormalizer.extractVersionQualifiers("$ytTitle ${track.title}")
             if (targetMeta.editionQualifiers != ytQualifiers) continue
 
-            // Guard against derivative uploaders (karaoke/tribute/cover/8D/slowed channels) when original is requested
-            if (wantsOriginal) {
-                val chanLower = rawChannel.lowercase()
-                if (chanLower.contains("karaoke") ||
-                    chanLower.contains("tribute") ||
-                    chanLower.contains("8d audio") ||
-                    chanLower.contains("ringtone") ||
-                    chanLower.contains("nightcore") ||
-                    chanLower.contains("slowed")
-                ) {
-                    continue
-                }
+            // Guard against derivative uploaders (karaoke/tribute/cover/8D/slowed/sped-up channels) when original is requested
+            if (wantsOriginal && UnifiedTrackNormalizer.isDerivativeArtistOrChannel(rawChannel)) {
+                continue
             }
 
             val ytCoreTitle = UnifiedTrackNormalizer.normalizeCoreTitle(ytTitle)
@@ -1160,7 +1267,7 @@ object UnifiedExtractionCoordinator {
             val artistScore = if (artistKnown) {
                 MusicApiMatchScoring.matchArtistsWithSingerId(targetMeta.displayArtist, item.artistId, ytArtist, "")
             } else 0.75
-            if (artistKnown && artistScore < 0.55) continue
+            if (artistKnown && artistScore < 0.58) continue
 
             val durPenalty = if (item.durationSeconds > 15 && track.durationSeconds > 15) {
                 val diff = abs(item.durationSeconds - track.durationSeconds)

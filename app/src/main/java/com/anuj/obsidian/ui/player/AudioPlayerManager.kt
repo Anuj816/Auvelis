@@ -132,10 +132,14 @@ class AudioPlayerManager(
                 }
             }
             staleCreated?.let { stale ->
-                runCatching {
-                    stale.removeAnalyticsListener(analyticsListener)
-                    stale.release()
-                }.onFailure { err -> Log.w(TAG, "Failed releasing superseded ExoPlayer: ${err.message}") }
+                try {
+                    runCatching {
+                        stale.removeAnalyticsListener(analyticsListener)
+                        stale.release()
+                    }.onFailure { err -> Log.w(TAG, "Failed releasing superseded ExoPlayer: ${err.message}") }
+                } finally {
+                    ObsidianCacheDataSourceFactory.unregisterActivePlayer(stale)
+                }
             }
             return winner
         }
@@ -149,6 +153,7 @@ class AudioPlayerManager(
     internal var onTrackTransitionedCallback: ((DownloadedTrack?) -> Unit)? = null
     internal var onTrackFormatUpdatedCallback: ((DownloadedTrack) -> Unit)? = null
     internal var nextRecommendedTrackProvider: ((DownloadedTrack?) -> DownloadedTrack?)? = null
+    internal var onlineChartTracksProvider: (() -> List<DownloadedTrack>)? = null
     internal var onEarlySkipCallback: ((DownloadedTrack) -> Unit)? = null
     internal var onPlaybackPreferencesChangedCallback: (() -> Unit)? = null
 
@@ -168,6 +173,10 @@ class AudioPlayerManager(
 
     fun setNextRecommendedTrackProvider(provider: ((DownloadedTrack?) -> DownloadedTrack?)?) {
         nextRecommendedTrackProvider = provider
+    }
+
+    fun setOnlineChartTracksProvider(provider: (() -> List<DownloadedTrack>)?) {
+        onlineChartTracksProvider = provider
     }
 
     fun setOnEarlySkipCallback(callback: ((DownloadedTrack) -> Unit)?) {
@@ -773,7 +782,9 @@ class AudioPlayerManager(
             currentRepeatModeProvider = { currentRepeatMode },
             autoplayModeProvider = { autoplayMode },
             recentAutoplayTrackIdsProvider = { recentAutoplayTrackIds.toSet() },
-            nextRecommendedTrackProvider = { nextRecommendedTrackProvider }
+            nextRecommendedTrackProvider = { nextRecommendedTrackProvider },
+            isOfflineModeProvider = { isOfflineMode },
+            onlineChartTracksProvider = { onlineChartTracksProvider?.invoke().orEmpty() }
         )
     }
 
@@ -902,7 +913,9 @@ class AudioPlayerManager(
             autoplayModeProvider = { autoplayMode },
             nextRecommendedTrackProvider = { nextRecommendedTrackProvider },
             registerDirectStreamUrl = ::registerDirectStreamUrl,
-            recentAutoplayTrackIdsProvider = { recentAutoplayTrackIds.toSet() }
+            recentAutoplayTrackIdsProvider = { recentAutoplayTrackIds.toSet() },
+            isOfflineModeProvider = { isOfflineMode },
+            onlineChartTracksProvider = { onlineChartTracksProvider?.invoke().orEmpty() }
         )
     }
 
@@ -1006,6 +1019,7 @@ class AudioPlayerManager(
             onTrackTransitionedCallback = null
             onTrackFormatUpdatedCallback = null
             nextRecommendedTrackProvider = null
+            onlineChartTracksProvider = null
             onEarlySkipCallback = null
             onPlaybackPreferencesChangedCallback = null
         }
@@ -1014,6 +1028,27 @@ class AudioPlayerManager(
     fun release() {
         com.anuj.obsidian.data.remote.unified.TempAudioCacheManager.setActivePlaybackUri(null)
         performRelease()
+    }
+
+    /**
+     * Coordinates queue prefetch shutdown before attempting a safe [SimpleCache] reset.
+     * Refuses to release or erase the cache if live playback or any open [CacheDataSource] is active,
+     * so cache cleanup can never interrupt the current playing track.
+     */
+    suspend fun resetMediaCacheSafely(recreateAfterReset: Boolean = true): ObsidianCacheDataSourceFactory.CacheResetResult {
+        if (isPlayingState || ObsidianCacheDataSourceFactory.hasActivePlaybackConsumers()) {
+            return ObsidianCacheDataSourceFactory.CacheResetResult(
+                performed = false,
+                freedBytes = 0L,
+                recreated = false,
+                skippedReason = "Active playback is currently using SimpleCache"
+            )
+        }
+        return ObsidianCacheDataSourceFactory.resetSharedCacheSafely(
+            context = context,
+            cancelPrefetch = { queuePrefetchManager.cancelPendingPrefetches(keepTrackId = null) },
+            recreateAfterReset = recreateAfterReset
+        )
     }
 
     fun getProtectedPaths(): Set<String> = configHelper.getProtectedPaths()
@@ -1025,7 +1060,7 @@ class AudioPlayerManager(
             ObsidianCacheDataSourceFactory.getOrCreateSimpleCache(context)
 
         fun releaseSimpleCache() =
-            ObsidianCacheDataSourceFactory.releaseSharedCache()
+            ObsidianCacheDataSourceFactory.releaseSharedCacheIfIdle()
     }
 }
 

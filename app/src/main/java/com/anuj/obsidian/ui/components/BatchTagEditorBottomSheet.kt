@@ -163,10 +163,13 @@ fun BatchTagEditorBottomSheet(
                                     batchTagController.resetProgress()
                                     onDismiss()
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = appColors.primary),
-                                modifier = Modifier.fillMaxWidth().testTag("batch_done_btn")
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = appColors.primary,
+                                    contentColor = appColors.onPrimary
+                                ),
+                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("batch_done_btn")
                             ) {
-                                Text("Done", color = Color.Black, fontWeight = FontWeight.Bold)
+                                Text("Done", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -291,13 +294,16 @@ fun BatchTagEditorBottomSheet(
                         }
                     },
                     enabled = updateArtist || updateAlbum || updateGenre || updateYear,
-                    colors = ButtonDefaults.buttonColors(containerColor = appColors.primary),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = appColors.primary,
+                        contentColor = appColors.onPrimary
+                    ),
                     shape = ObsidianShapes.Dp12,
                     modifier = Modifier.fillMaxWidth().height(48.dp).testTag("batch_apply_btn")
                 ) {
-                    Icon(Icons.Default.DoneAll, contentDescription = null, tint = Color.Black)
+                    Icon(Icons.Default.DoneAll, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Apply to ${tracks.size} Tracks", color = Color.Black, fontWeight = FontWeight.Bold)
+                    Text("Apply to ${tracks.size} Tracks", fontWeight = FontWeight.Bold)
                 }
             }
         }

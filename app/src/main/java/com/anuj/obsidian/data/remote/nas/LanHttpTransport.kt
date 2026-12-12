@@ -44,27 +44,14 @@ object LanHttpTransport {
     }
 
     fun isPrivateLanHost(host: String): Boolean {
-        val clean = host.trim().lowercase().removePrefix("[").removeSuffix("]")
-        if (clean.isBlank()) return false
-        if (clean == "localhost" || clean.endsWith(".local") || clean.endsWith(".lan") || clean.endsWith(".home.arpa")) {
+        if (com.anuj.obsidian.data.model.TrackSourceResolver.isLiteralPrivateOrLocalHost(host)) {
             return true
         }
-        val ipv4 = parseIpv4Bytes(clean)
-        if (ipv4 != null) {
-            val b0 = ipv4[0].toInt() and 0xFF
-            val b1 = ipv4[1].toInt() and 0xFF
-            return when {
-                b0 == 10 -> true // 10.0.0.0/8
-                b0 == 127 -> true // 127.0.0.0/8
-                b0 == 169 && b1 == 254 -> true // 169.254.0.0/16
-                b0 == 172 && b1 in 16..31 -> true // 172.16.0.0/12
-                b0 == 192 && b1 == 168 -> true // 192.168.0.0/16
-                else -> false
-            }
-        }
+        val clean = host.trim().lowercase().removePrefix("[").removeSuffix("]")
+        if (clean.isBlank()) return false
         return runCatching {
             val addr = InetAddress.getByName(clean)
-            addr.isSiteLocalAddress || addr.isLoopbackAddress || addr.isLinkLocalAddress
+            com.anuj.obsidian.data.model.TrackSourceResolver.isPrivateOrLocalInetAddress(addr)
         }.getOrDefault(false)
     }
 
@@ -104,11 +91,15 @@ object LanHttpTransport {
             return executeUrlConnection(url, method, headers, bodyBytes, timeoutMs)
         }
 
-        // For LAN HTTP (e.g., 192.168.x.x), try HttpURLConnection first; if blocked by OS policy,
-        // fall back transparently to direct RFC1918 TCP HTTP/1.1 socket.
+        // For LAN HTTP (e.g., 192.168.x.x), try HttpURLConnection first; if blocked by Android's
+        // OS cleartext policy (which cannot express arbitrary RFC1918/ULA subnets in XML), fall
+        // back transparently to verified private-LAN TCP HTTP/1.1.
         return try {
             executeUrlConnection(url, method, headers, bodyBytes, timeoutMs)
         } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException || e is VirtualMachineError || e is LinkageError) {
+                throw e
+            }
             executeRawLanHttp(url, method, headers, bodyBytes, timeoutMs)
         }
     }
@@ -156,6 +147,11 @@ object LanHttpTransport {
         bodyBytes: ByteArray?,
         timeoutMs: Int
     ): LanHttpResponse {
+        val cleanHost = url.host.removePrefix("[").removeSuffix("]")
+        val resolvedAddr = InetAddress.getByName(cleanHost)
+        if (!com.anuj.obsidian.data.model.TrackSourceResolver.isPrivateOrLocalInetAddress(resolvedAddr)) {
+            throw SecurityException("Cleartext HTTP blocked: host '${url.host}' resolved to non-private address")
+        }
         val port = if (url.port > 0) url.port else 80
         val path = buildString {
             append(url.path.ifEmpty { "/" })
@@ -165,15 +161,23 @@ object LanHttpTransport {
         }
         Socket().use { socket ->
             socket.soTimeout = timeoutMs
-            socket.connect(InetSocketAddress(url.host, port), timeoutMs)
+            socket.connect(InetSocketAddress(resolvedAddr, port), timeoutMs)
 
             val out = socket.getOutputStream()
+            fun sanitizeHeaderToken(raw: String): String = raw.replace("\r", "").replace("\n", "")
+            val safeMethod = sanitizeHeaderToken(method)
+            val safePath = sanitizeHeaderToken(path)
+            val safeHost = sanitizeHeaderToken(url.host)
             val reqHead = buildString {
-                append("$method $path HTTP/1.1\r\n")
-                val hostHeader = if (port == 80) url.host else "${url.host}:$port"
+                append("$safeMethod $safePath HTTP/1.1\r\n")
+                val hostHeader = if (port == 80) safeHost else "$safeHost:$port"
                 append("Host: $hostHeader\r\n")
                 append("Connection: close\r\n")
-                headers.forEach { (k, v) -> append("$k: $v\r\n") }
+                headers.forEach { (k, v) ->
+                    val sk = sanitizeHeaderToken(k)
+                    val sv = sanitizeHeaderToken(v)
+                    if (sk.isNotBlank()) append("$sk: $sv\r\n")
+                }
                 if (bodyBytes != null) {
                     append("Content-Length: ${bodyBytes.size}\r\n")
                 }

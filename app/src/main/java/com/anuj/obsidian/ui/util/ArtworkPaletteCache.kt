@@ -13,6 +13,7 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+@androidx.compose.runtime.Immutable
 data class ExtractedTrackColors(
     val primary: Color,
     val secondary: Color,
@@ -29,13 +30,21 @@ object ArtworkPaletteCache {
         return h
     }
 
-    fun clear() {
+    fun trimMemory(evictAll: Boolean = false) {
         try {
-            inFlight.clear()
-            cache.evictAll()
+            if (evictAll) {
+                inFlight.clear()
+                cache.evictAll()
+            } else {
+                cache.trimToSize((cache.maxSize() / 2).coerceAtLeast(16))
+            }
         } catch (e: Exception) {
-            com.anuj.obsidian.ObsidianCrashLogger.logWarning("ArtworkPaletteCache", "Failed to clear cache: ${e.message}")
+            com.anuj.obsidian.ObsidianCrashLogger.logWarning("ArtworkPaletteCache", "Failed to trim cache: ${e.message}")
         }
+    }
+
+    fun clear() {
+        trimMemory(evictAll = true)
     }
 
     fun getCachedColors(track: DownloadedTrack?): ExtractedTrackColors? {

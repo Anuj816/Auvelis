@@ -89,6 +89,36 @@ class WrappedAndGitHubUpdatesTest {
     }
 
     @Test
+    fun gitHubSelectBestApkAsset_excludesDebugAndPrefersReleaseApk() {
+        // 1. Even if a debug APK matches the primary ABI, never select it; redirect to the release APK
+        val debugAndGenericRelease = listOf(
+            GitHubReleaseAsset("auvelis-arm64-v8a-debug.apk", "https://github.com/a/b/releases/download/v2.8.0/auvelis-arm64-v8a-debug.apk", 22_000_000),
+            GitHubReleaseAsset("app-debug-androidTest.apk", "https://github.com/a/b/releases/download/v2.8.0/app-debug-androidTest.apk", 5_000_000),
+            GitHubReleaseAsset("AuvelisDebug.apk", "https://github.com/a/b/releases/download/v2.8.0/AuvelisDebug.apk", 22_000_000),
+            GitHubReleaseAsset("auvelis-universal-release.apk", "https://github.com/a/b/releases/download/v2.8.0/auvelis-universal-release.apk", 31_000_000)
+        )
+        val pickedRelease = GitHubUpdateManager.selectBestApkAsset(debugAndGenericRelease, arrayOf("arm64-v8a"))
+        assertEquals("auvelis-universal-release.apk", pickedRelease?.name)
+
+        // 2. Explicit release APK beats untagged APK for the same ABI
+        val explicitBeatsUntagged = listOf(
+            GitHubReleaseAsset("auvelis-arm64-v8a.apk", "https://github.com/a/b/releases/download/v2.8.0/auvelis-arm64-v8a.apk", 20_000_000),
+            GitHubReleaseAsset("auvelis-arm64-v8a-release.apk", "https://github.com/a/b/releases/download/v2.8.0/auvelis-arm64-v8a-release.apk", 20_000_000)
+        )
+        assertEquals(
+            "auvelis-arm64-v8a-release.apk",
+            GitHubUpdateManager.selectBestApkAsset(explicitBeatsUntagged, arrayOf("arm64-v8a"))?.name
+        )
+
+        // 3. Only debug/androidTest APKs attached -> must return null instead of offering a debug APK
+        val onlyDebugAssets = listOf(
+            GitHubReleaseAsset("app-debug.apk", "https://github.com/a/b/releases/download/v2.8.0/app-debug.apk", 24_000_000),
+            GitHubReleaseAsset("app-arm64-v8a-debug.apk", "https://github.com/a/b/releases/download/v2.8.0/app-arm64-v8a-debug.apk", 20_000_000)
+        )
+        assertNull(GitHubUpdateManager.selectBestApkAsset(onlyDebugAssets, arrayOf("arm64-v8a")))
+    }
+
+    @Test
     fun gitHubParseReleasesArray_skipsDraftsAndRespectsPreReleaseFlag() {
         val raw = """
             [

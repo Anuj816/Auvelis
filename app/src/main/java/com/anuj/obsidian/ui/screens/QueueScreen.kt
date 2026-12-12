@@ -345,6 +345,8 @@ fun QueueScreen(
                 )
             }
 
+            val activeChipBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.55f) }
+            val neutralChipBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -355,9 +357,9 @@ fun QueueScreen(
                         Surface(
                             shape = CircleShape,
                             color = if (showQueueSearch) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(
-                                1.dp,
-                                if (showQueueSearch) appColors.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                            border = obsidianOutlineBorder(
+                                color = if (showQueueSearch) activeChipBorderColor else neutralChipBorderColor,
+                                width = 1.dp
                             ),
                             modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
                         ) {
@@ -385,9 +387,9 @@ fun QueueScreen(
                     Surface(
                         shape = CircleShape,
                         color = if (isQueueLocked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(
-                            1.dp,
-                            if (isQueueLocked) appColors.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                        border = obsidianOutlineBorder(
+                            color = if (isQueueLocked) activeChipBorderColor else neutralChipBorderColor,
+                            width = 1.dp
                         ),
                         modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
                     ) {
@@ -447,9 +449,9 @@ fun QueueScreen(
                         Surface(
                             shape = CircleShape,
                             color = if (isShuffleOn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                            border = BorderStroke(
-                                1.dp,
-                                if (isShuffleOn) appColors.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                            border = obsidianOutlineBorder(
+                                color = if (isShuffleOn) activeChipBorderColor else neutralChipBorderColor,
+                                width = 1.dp
                             ),
                             modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
                         ) {
@@ -695,9 +697,10 @@ fun QueueScreen(
                                 )
                             }
                             if (queueTracks.isNotEmpty() || upcomingTracks.isNotEmpty()) {
+                                val errorTint = MaterialTheme.colorScheme.error
                                 DropdownMenuItem(
-                                    text = { Text("Clear All Queue & Upcoming", color = Color(0xFFFF5252)) },
-                                    leadingIcon = { Icon(Icons.Default.ClearAll, contentDescription = null, tint = Color(0xFFFF5252)) },
+                                    text = { Text("Clear All Queue & Upcoming", color = errorTint) },
+                                    leadingIcon = { Icon(Icons.Default.ClearAll, contentDescription = null, tint = errorTint) },
                                     onClick = {
                                         showOptionsMenu = false
                                         viewModel.clearAllQueueAndUpcoming()
@@ -912,6 +915,88 @@ fun QueueScreen(
                 }
                 val stableOnReorderDraggingChanged = remember { { dragging: Boolean -> isQueueReorderDragging = dragging } }
 
+                val latestLocked by androidx.compose.runtime.rememberUpdatedState(isQueueLocked)
+                val latestAutoplayMode by androidx.compose.runtime.rememberUpdatedState(playerState.autoplayMode)
+                val stableOnCycleRepeat = remember(viewModel, context) {
+                    {
+                        val nextMode = when (latestAutoplayMode) {
+                            com.anuj.obsidian.ui.AutoplayMode.REPEAT_ALL -> com.anuj.obsidian.ui.AutoplayMode.REPEAT_ONE
+                            com.anuj.obsidian.ui.AutoplayMode.REPEAT_ONE -> com.anuj.obsidian.ui.AutoplayMode.STOP_AFTER_TRACK
+                            else -> com.anuj.obsidian.ui.AutoplayMode.REPEAT_ALL
+                        }
+                        viewModel.setAutoplayMode(nextMode)
+                        val label = when (nextMode) {
+                            com.anuj.obsidian.ui.AutoplayMode.REPEAT_ALL -> "Repeat All"
+                            com.anuj.obsidian.ui.AutoplayMode.REPEAT_ONE -> "Repeat One"
+                            else -> "Repeat Off"
+                        }
+                        Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
+                    }
+                }
+                val stableOnToggleInfinity = remember(viewModel, context) {
+                    {
+                        val nextMode = if (latestAutoplayMode == com.anuj.obsidian.ui.AutoplayMode.AUTOPLAY_LIBRARY) {
+                            com.anuj.obsidian.ui.AutoplayMode.STOP_AFTER_TRACK
+                        } else {
+                            com.anuj.obsidian.ui.AutoplayMode.AUTOPLAY_LIBRARY
+                        }
+                        viewModel.setAutoplayMode(nextMode)
+                        val msg = if (nextMode == com.anuj.obsidian.ui.AutoplayMode.AUTOPLAY_LIBRARY) {
+                            "∞ Autoplay On • Playing similar songs"
+                        } else {
+                            "∞ Autoplay Off"
+                        }
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                    }
+                }
+                val stableOnRemoveQueueTrack = remember(viewModel, context) {
+                    { index: Int ->
+                        if (latestLocked) {
+                            Toast.makeText(context, "Unlock queue first to remove tracks", Toast.LENGTH_SHORT).show()
+                        } else {
+                            viewModel.removeTrackFromQueueAtIndex(index)
+                        }
+                    }
+                }
+                val stableOnRemoveQueueEntries = remember<(Set<String>) -> Unit>(viewModel, context) {
+                    { entryIds ->
+                        if (latestLocked) {
+                            Toast.makeText(context, "Unlock queue first to remove tracks", Toast.LENGTH_SHORT).show()
+                        } else {
+                            viewModel.removeQueueEntriesByIds(entryIds)
+                        }
+                    }
+                }
+                val stableOnPromoteUpcoming = remember(viewModel, context) {
+                    { track: DownloadedTrack ->
+                        if (latestLocked) {
+                            Toast.makeText(context, "Unlock queue first to edit Play Next", Toast.LENGTH_SHORT).show()
+                        } else {
+                            viewModel.playNextInQueue(track)
+                            Toast.makeText(context, "Moved \"${track.title}\" to Play Next", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+                val stableOnClearAll = remember(viewModel, context) {
+                    {
+                        if (latestLocked) {
+                            Toast.makeText(context, "Unlock queue first to clear tracks", Toast.LENGTH_SHORT).show()
+                        } else {
+                            viewModel.clearAllQueueAndUpcoming()
+                            Toast.makeText(context, "Cleared queue", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+                val stableOnAddSongsClick = remember(context) {
+                    {
+                        if (latestLocked) {
+                            Toast.makeText(context, "Unlock queue first to add tracks", Toast.LENGTH_SHORT).show()
+                        } else {
+                            showAddSongsSheet = true
+                        }
+                    }
+                }
+
                 com.anuj.obsidian.ui.components.ObsidianInlineQueueView(
                     currentTrack = currentTrack,
                     isPlaying = isPlaying,
@@ -929,77 +1014,19 @@ fun QueueScreen(
                     onToggleAudioMix = stableOnToggleAudioMix,
                     onToggleShuffle = stableOnToggleShuffle,
                     onLongClickShuffle = stableOnLongClickShuffle,
-                    onCycleRepeat = {
-                        val nextMode = when (playerState.autoplayMode) {
-                            com.anuj.obsidian.ui.AutoplayMode.REPEAT_ALL -> com.anuj.obsidian.ui.AutoplayMode.REPEAT_ONE
-                            com.anuj.obsidian.ui.AutoplayMode.REPEAT_ONE -> com.anuj.obsidian.ui.AutoplayMode.STOP_AFTER_TRACK
-                            else -> com.anuj.obsidian.ui.AutoplayMode.REPEAT_ALL
-                        }
-                        viewModel.setAutoplayMode(nextMode)
-                        val label = when (nextMode) {
-                            com.anuj.obsidian.ui.AutoplayMode.REPEAT_ALL -> "Repeat All"
-                            com.anuj.obsidian.ui.AutoplayMode.REPEAT_ONE -> "Repeat One"
-                            else -> "Repeat Off"
-                        }
-                        Toast.makeText(context, label, Toast.LENGTH_SHORT).show()
-                    },
-                    onToggleInfinityAutoplay = {
-                        val nextMode = if (playerState.autoplayMode == com.anuj.obsidian.ui.AutoplayMode.AUTOPLAY_LIBRARY) {
-                            com.anuj.obsidian.ui.AutoplayMode.STOP_AFTER_TRACK
-                        } else {
-                            com.anuj.obsidian.ui.AutoplayMode.AUTOPLAY_LIBRARY
-                        }
-                        viewModel.setAutoplayMode(nextMode)
-                        val msg = if (nextMode == com.anuj.obsidian.ui.AutoplayMode.AUTOPLAY_LIBRARY) {
-                            "∞ Autoplay On • Playing similar songs"
-                        } else {
-                            "∞ Autoplay Off"
-                        }
-                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                    },
+                    onCycleRepeat = stableOnCycleRepeat,
+                    onToggleInfinityAutoplay = stableOnToggleInfinity,
                     onPlayQueueIndex = stableOnPlayQueueIndex,
                     onPlayUpcomingTrack = stableOnPlayUpcomingTrack,
                     onMoveQueueTrack = stableOnMoveQueueTrack,
                     onReorderUpcomingTrack = stableOnReorderUpcomingTrack,
                     onCommitQueueOrder = stableOnCommitQueueOrder,
                     onCommitUpcomingOrder = stableOnCommitUpcomingOrder,
-                    onRemoveQueueTrack = { index ->
-                        if (isQueueLocked) {
-                            Toast.makeText(context, "Unlock queue first to remove tracks", Toast.LENGTH_SHORT).show()
-                        } else {
-                            viewModel.removeTrackFromQueueAtIndex(index)
-                        }
-                    },
-                    onRemoveQueueEntries = { entryIds ->
-                        if (isQueueLocked) {
-                            Toast.makeText(context, "Unlock queue first to remove tracks", Toast.LENGTH_SHORT).show()
-                        } else {
-                            viewModel.removeQueueEntriesByIds(entryIds)
-                        }
-                    },
-                    onPromoteUpcomingToPlayNext = { track ->
-                        if (isQueueLocked) {
-                            Toast.makeText(context, "Unlock queue first to edit Play Next", Toast.LENGTH_SHORT).show()
-                        } else {
-                            viewModel.playNextInQueue(track)
-                            Toast.makeText(context, "Moved \"${track.title}\" to Play Next", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    onClearAll = {
-                        if (isQueueLocked) {
-                            Toast.makeText(context, "Unlock queue first to clear tracks", Toast.LENGTH_SHORT).show()
-                        } else {
-                            viewModel.clearAllQueueAndUpcoming()
-                            Toast.makeText(context, "Cleared queue", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    onAddSongsClick = {
-                        if (isQueueLocked) {
-                            Toast.makeText(context, "Unlock queue first to add tracks", Toast.LENGTH_SHORT).show()
-                        } else {
-                            showAddSongsSheet = true
-                        }
-                    },
+                    onRemoveQueueTrack = stableOnRemoveQueueTrack,
+                    onRemoveQueueEntries = stableOnRemoveQueueEntries,
+                    onPromoteUpcomingToPlayNext = stableOnPromoteUpcoming,
+                    onClearAll = stableOnClearAll,
+                    onAddSongsClick = stableOnAddSongsClick,
                     onReshuffle = stableOnReshuffle,
                     shuffleModeLabel = activeShuffleLabel,
                     estimatedFinishTime = staticFinishLabel.ifBlank { null },

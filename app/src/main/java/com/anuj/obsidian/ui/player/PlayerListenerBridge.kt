@@ -322,10 +322,20 @@ internal object PlayerListenerBridge {
                 getBufferingWatchdogJob()?.cancel()
                 setCurrentLoadingType(PlaybackLoadingType.NONE)
                 getOnLoadingStateCallback()?.invoke(PlaybackLoadingType.NONE)
+                val readyTrackSnapshot = currentPlayingTrackProvider()
+                if (readyTrackSnapshot != null) {
+                    errorRecoveryHandlerProvider().resetForTrackSuccess(readyTrackSnapshot.id)
+                    val providerSourceHint = readyTrackSnapshot.providerSource.ifBlank { readyTrackSnapshot.localFilePath }
+                    if (providerSourceHint.isNotBlank()) {
+                        com.anuj.obsidian.data.remote.unified.ProviderPerformanceTracker.recordPlaybackStartSuccess(
+                            com.anuj.obsidian.data.remote.unified.ProviderPerformanceTracker.inferProviderId(providerSourceHint)
+                        )
+                    }
+                }
                 val playerDurMs = exoPlayerProvider()?.duration ?: 0L
                 if (playerDurMs > 0L) {
                     setLastKnownDurationSec((playerDurMs / 1000L).toInt())
-                    currentPlayingTrackProvider()?.let { readyTrack ->
+                    readyTrackSnapshot?.let { readyTrack ->
                         val curPosMs = exoPlayerProvider()?.currentPosition?.coerceAtLeast(0L) ?: 0L
                         ObsidianWidgetProvider.updateProgressTickIfNeeded(
                             context = context,
