@@ -468,25 +468,61 @@ internal object PlaybackQueueResolutionHelper {
         // 1. Fully-downloaded local file on disk or direct URI
         val shouldCheckAlac = track.format.equals("ALAC", true) ||
             !AlacAudioDecoder.isDefinitelyNonAlacFormat(track.format)
+
+        suspend fun resolveLocalPlayableUri(sourcePathOrUri: String, directUri: Uri): Uri? {
+            if (!shouldCheckAlac) return directUri
+            val isExplicitAlacHint = track.format.equals("ALAC", true) ||
+                sourcePathOrUri.substringBefore('?').endsWith(".alac", ignoreCase = true) ||
+                sourcePathOrUri.substringBefore('?').endsWith(".caf", ignoreCase = true)
+
+            return when (val inspection = AlacAudioDecoder.inspectAlacFile(context, sourcePathOrUri)) {
+                is com.anuj.obsidian.util.AlacInspectResult.Alac -> {
+                    val job = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]
+                    when (
+                        val decodeRes = AlacAudioDecoder.decodeAlacWithDiagnostics(
+                            context = context,
+                            sourcePath = sourcePathOrUri,
+                            isCancelled = { job?.isActive == false }
+                        )
+                    ) {
+                        is com.anuj.obsidian.util.AlacDecodeResult.Success -> Uri.fromFile(decodeRes.wavFile)
+                        is com.anuj.obsidian.util.AlacDecodeResult.Failure -> {
+                            Log.e(TAG, "ALAC decode failed for '${track.title}': ${decodeRes.reason}")
+                            // Do not hand a corrupt/unplayable ALAC file to ExoPlayer only to loop in recovery.
+                            null
+                        }
+                    }
+                }
+
+                is com.anuj.obsidian.util.AlacInspectResult.NotAlac -> {
+                    // Confirmed non-ALAC (e.g. AAC M4A or LPCM CAF): play directly via Media3.
+                    directUri
+                }
+
+                is com.anuj.obsidian.util.AlacInspectResult.Invalid -> {
+                    if (isExplicitAlacHint || inspection.reason.contains("ALAC", ignoreCase = true)) {
+                        Log.e(TAG, "Invalid ALAC source for '${track.title}': ${inspection.reason}")
+                        // Record diagnostic against both resolved URI and track.localFilePath for UI reporting
+                        AlacAudioDecoder.decodeAlacWithDiagnostics(context, sourcePathOrUri)
+                        null
+                    } else {
+                        directUri
+                    }
+                }
+            }
+        }
+
         if (path.isNotBlank() && !path.endsWith(".downloading")) {
             if (path.startsWith("content://") ||
                 path.startsWith("file://") ||
                 path.startsWith("android.resource://") ||
                 path.startsWith("asset://")
             ) {
-                if (shouldCheckAlac && (track.format.equals("ALAC", true) || AlacAudioDecoder.isAlacFile(context, path))) {
-                    val decoded = AlacAudioDecoder.decodeAlacToWav(context, path)
-                    if (decoded != null && decoded.exists()) return Uri.fromFile(decoded)
-                }
-                return Uri.parse(path)
+                return resolveLocalPlayableUri(path, Uri.parse(path))
             } else if (path.startsWith("/")) {
                 val f = File(path)
                 if (f.exists() && f.length() > 0L) {
-                    if (shouldCheckAlac && (track.format.equals("ALAC", true) || AlacAudioDecoder.isAlacFile(context, path))) {
-                        val decoded = AlacAudioDecoder.decodeAlacToWav(context, path)
-                        if (decoded != null && decoded.exists()) return Uri.fromFile(decoded)
-                    }
-                    return Uri.fromFile(f)
+                    return resolveLocalPlayableUri(path, Uri.fromFile(f))
                 }
                 // Try querying MediaStore by DATA path or DISPLAY_NAME for Scoped Storage resilience
                 try {
@@ -502,12 +538,7 @@ internal object PlaybackQueueResolutionHelper {
                         if (it.moveToFirst()) {
                             val mediaId = it.getLong(0)
                             val mediaUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId)
-                            val mediaUriStr = mediaUri.toString()
-                            if (shouldCheckAlac && (track.format.equals("ALAC", true) || AlacAudioDecoder.isAlacFile(context, mediaUriStr))) {
-                                val decoded = AlacAudioDecoder.decodeAlacToWav(context, mediaUriStr)
-                                if (decoded != null && decoded.exists()) return Uri.fromFile(decoded)
-                            }
-                            return mediaUri
+                            return resolveLocalPlayableUri(mediaUri.toString(), mediaUri)
                         }
                     }
                 } catch (ce: CancellationException) {
@@ -523,12 +554,7 @@ internal object PlaybackQueueResolutionHelper {
             val mediaStoreUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, track.id)
             try {
                 context.contentResolver.openFileDescriptor(mediaStoreUri, "r")?.use {
-                    val uriStr = mediaStoreUri.toString()
-                    if (shouldCheckAlac && (track.format.equals("ALAC", true) || AlacAudioDecoder.isAlacFile(context, uriStr))) {
-                        val decoded = AlacAudioDecoder.decodeAlacToWav(context, uriStr)
-                        if (decoded != null && decoded.exists()) return Uri.fromFile(decoded)
-                    }
-                    return mediaStoreUri
+                    return resolveLocalPlayableUri(mediaStoreUri.toString(), mediaStoreUri)
                 }
             } catch (ce: CancellationException) {
                 throw ce

@@ -554,8 +554,11 @@ object AudioMetadataExtractor {
         }
 
         val mayBeAlac = ext in ALAC_CANDIDATE_EXTS
-        val isAlacDetected = ext == "alac" ||
-                (mayBeAlac && AlacAudioDecoder.isAlacFile(context, if (localFilePath != null && File(localFilePath).exists()) localFilePath else uri.toString()))
+        val alacProbeSource = if (localFilePath != null && File(localFilePath).exists()) localFilePath else uri.toString()
+        val inspectedAlacInfo = if (mayBeAlac) {
+            (AlacAudioDecoder.inspectAlacFile(context, alacProbeSource) as? com.anuj.obsidian.util.AlacInspectResult.Alac)?.info
+        } else null
+        val isAlacDetected = inspectedAlacInfo != null || (ext == "alac" && localFilePath == null)
 
         val detectedFormat = when {
             isAlacDetected -> "ALAC"
@@ -566,7 +569,18 @@ object AudioMetadataExtractor {
         val isCompressed = !isAlacDetected && (ext == "m4a" || ext == "aac" || ext == "mp3" || ext == "ogg" || ext == "opus" || ext == "3gp")
         val isLossless = isAlacDetected || ext == "flac" || ext == "alac" || ext == "wav" || ext == "aiff" || ext == "aif" || ext == "dsf" || ext == "dff"
 
-        if (isCompressed) {
+        if (inspectedAlacInfo != null) {
+            val cfg = inspectedAlacInfo.config
+            bitDepth = "${cfg.bitDepth}-bit"
+            sampleRate = if (cfg.sampleRate >= 1000) {
+                "${com.anuj.obsidian.util.formatFixed(cfg.sampleRate / 1000.0, 1)} kHz"
+            } else {
+                "${cfg.sampleRate} Hz"
+            }
+            if (durationSeconds <= 0 && inspectedAlacInfo.durationMs > 0L) {
+                durationSeconds = (inspectedAlacInfo.durationMs / 1000L).toInt()
+            }
+        } else if (isCompressed) {
             bitDepth = "" // Lossy compressed audio formats do NOT have a bit depth
             if (sampleRate.isBlank() || sampleRate.contains("96") || sampleRate.contains("192")) {
                 sampleRate = when (ext) {

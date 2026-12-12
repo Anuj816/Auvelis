@@ -490,12 +490,14 @@ object JaudiotaggerHelper {
 
             // Only probe for ALAC when the container/extension can actually hold ALAC (never on MP3/FLAC/WAV)
             val mayBeAlacContainer = ext in ALAC_CANDIDATE_EXTS
-            val isAlac = ext == "alac" ||
+            val inspectedAlacInfo = if (mayBeAlacContainer) {
+                (AlacAudioDecoder.inspectAlacFile(context, fileToRead.absolutePath) as? com.anuj.obsidian.util.AlacInspectResult.Alac)?.info
+            } else null
+            val isAlac = inspectedAlacInfo != null ||
                 rawFormat.contains("ALAC", ignoreCase = true) ||
                 rawFormat.contains("Apple Lossless", ignoreCase = true) ||
                 rawEncoding.contains("ALAC", ignoreCase = true) ||
-                rawEncoding.contains("Apple Lossless", ignoreCase = true) ||
-                (mayBeAlacContainer && AlacAudioDecoder.isAlacFile(context, fileToRead.absolutePath))
+                rawEncoding.contains("Apple Lossless", ignoreCase = true)
 
             // Audio Header & Codec info
             val formatName = when {
@@ -510,10 +512,12 @@ object JaudiotaggerHelper {
                 else -> ext.uppercase()
             }
             val encodingType = if (isAlac) "Apple Lossless (ALAC)" else rawEncoding.ifBlank { formatName }
-            val sampleRateHz = try { header?.sampleRateAsNumber ?: 44100 } catch (_: Exception) { 44100 }
+            val sampleRateHz = inspectedAlacInfo?.config?.sampleRate
+                ?: try { header?.sampleRateAsNumber ?: 44100 } catch (_: Exception) { 44100 }
             val sampleRateFormatted = formatSampleRateKhz(sampleRateHz)
 
-            var bitsPerSample = try { header?.bitsPerSample ?: 16 } catch (_: Exception) { 16 }
+            var bitsPerSample = inspectedAlacInfo?.config?.bitDepth
+                ?: try { header?.bitsPerSample ?: 16 } catch (_: Exception) { 16 }
             var md5Sig = ""
             val vendorStr = ""
 
@@ -526,7 +530,15 @@ object JaudiotaggerHelper {
 
             val isLossless = (formatName == "FLAC" || formatName == "ALAC" || formatName == "WAV" || isAlac)
             val bitDepthFormatted = if (isLossless) (if (bitsPerSample > 0) "$bitsPerSample-bit" else "16-bit") else ""
-            val channelMode = try {
+            val channelMode = inspectedAlacInfo?.config?.numChannels?.let { chCount ->
+                when (chCount) {
+                    1 -> "1.0 Mono"
+                    2 -> "2.0 Stereo"
+                    6 -> "5.1 Surround"
+                    8 -> "7.1 Surround"
+                    else -> "$chCount Channels"
+                }
+            } ?: try {
                 val ch = header?.channels
                 if (ch == "1") "1.0 Mono" else if (ch == "2") "2.0 Stereo" else if (!ch.isNullOrBlank()) "$ch Channels" else "2.0 Stereo"
             } catch (_: Exception) {

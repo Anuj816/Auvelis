@@ -19,6 +19,16 @@ enum class YtDlpErrorKind(val code: String, val isRetryableWithFallback: Boolean
         true,
         "Rate limited by server (HTTP 429). Please wait and retry."
     ),
+    HTTP_5XX(
+        "http_5xx",
+        true,
+        "Audio server returned a temporary error (HTTP 5xx). Retrying with another source."
+    ),
+    CLIENT_RELOAD_REQUIRED(
+        "client_reload_required",
+        true,
+        "YouTube rejected the player session and requested a reload. Trying another client or provider."
+    ),
     CONNECTION_TIMEOUT(
         "connection_timeout",
         true,
@@ -116,6 +126,8 @@ enum class YtDlpErrorKind(val code: String, val isRetryableWithFallback: Boolean
             HTTP_403 -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.HTTP_403
             HTTP_404 -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.HTTP_404
             HTTP_429 -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.HTTP_429
+            HTTP_5XX -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.HTTP_5XX
+            CLIENT_RELOAD_REQUIRED -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.CLIENT_RELOAD_REQUIRED
             CONNECTION_TIMEOUT, NETWORK_ERROR -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.CONNECTION_TIMEOUT
             DNS_FAILURE -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.DNS_FAILURE
             INVALID_MEDIA_URL -> com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.INVALID_MEDIA_URL
@@ -149,9 +161,20 @@ enum class YtDlpErrorKind(val code: String, val isRetryableWithFallback: Boolean
                 "enospc" in lower || "no space left" in lower || "disk full" in lower || "insufficient storage" in lower -> INSUFFICIENT_STORAGE
                 "age-restricted" in lower || "age restricted" in lower || "confirm your age" in lower -> AGE_RESTRICTED
                 "po token" in lower || "potoken" in lower || "gvs po" in lower -> PO_TOKEN_REQUIRED
+                "the page needs to be reloaded" in lower || "page needs to be reloaded" in lower ||
+                    "please reload" in lower || "reload the page" in lower ||
+                    "this content isn't available" in lower || "content isn't available" in lower ||
+                    "content not available" in lower -> CLIENT_RELOAD_REQUIRED
                 "http error 403" in lower || "403 forbidden" in lower || "http 403" in lower || "status 403" in lower -> HTTP_403
                 "http error 404" in lower || "404 not found" in lower || "http 404" in lower || "status 404" in lower -> HTTP_404
                 "http error 429" in lower || "429 too many" in lower || "too many requests" in lower || "status 429" in lower -> HTTP_429
+                "http error 504" in lower || "504 gateway timeout" in lower || "gateway timeout" in lower -> CONNECTION_TIMEOUT
+                "http error 500" in lower || "http error 502" in lower || "http error 503" in lower ||
+                    "http 500" in lower || "http 502" in lower || "http 503" in lower ||
+                    "status 500" in lower || "status 502" in lower || "status 503" in lower ||
+                    "500 internal server error" in lower || "502 bad gateway" in lower ||
+                    "503 service unavailable" in lower || "bad gateway" in lower ||
+                    "service unavailable" in lower || "internal server error" in lower -> HTTP_5XX
                 "not a bot" in lower || "sign in" in lower || "login" in lower || "members-only" in lower -> AUTH_REQUIRED
                 "private" in lower || "unavailable" in lower || "removed" in lower -> PRIVATE_OR_UNAVAILABLE
                 "country" in lower || "geo" in lower -> GEO_RESTRICTED
@@ -159,7 +182,8 @@ enum class YtDlpErrorKind(val code: String, val isRetryableWithFallback: Boolean
                 "live" in lower || "premiere" in lower -> LIVE_UNSUPPORTED
                 "challenge" in lower || "signature" in lower || "nsig" in lower -> JS_CHALLENGE_FAILED
                 "requested format is not available" in lower || "unsupported format" in lower -> UNSUPPORTED_FORMAT
-                "invalid url" in lower || "unsupported url" in lower || "410 gone" in lower || "expired" in lower -> INVALID_MEDIA_URL
+                "invalid url" in lower || "unsupported url" in lower || "410 gone" in lower || "expired" in lower ||
+                    "text/html" in lower || "html error page" in lower || "invalid content type" in lower -> INVALID_MEDIA_URL
                 "name resolution" in lower || "getaddrinfo" in lower || "unknownhost" in lower || "dns" in lower -> DNS_FAILURE
                 "timed out" in lower || "timeout" in lower -> CONNECTION_TIMEOUT
                 "network" in lower || "connection" in lower -> NETWORK_ERROR
@@ -224,7 +248,10 @@ data class YtDlpExtractResponse(
     val errorKind: YtDlpErrorKind = YtDlpErrorKind.NONE,
     val errorMessage: String = "",
     val failureStage: String = "",
-    val httpStatus: Int = 0
+    val httpStatus: Int = 0,
+    val extractorVersion: String = "",
+    val ejsVersion: String = "",
+    val clientProfile: String = ""
 )
 
 data class YtDlpDownloadProgress(
@@ -255,7 +282,10 @@ data class YtDlpDownloadResult(
     val errorMessage: String = "",
     val failureStage: String = "",
     val httpStatus: Int = 0,
-    val failedUrls: List<String> = emptyList()
+    val failedUrls: List<String> = emptyList(),
+    val extractorVersion: String = "",
+    val ejsVersion: String = "",
+    val clientProfile: String = ""
 )
 
 @Immutable

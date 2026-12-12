@@ -3,9 +3,11 @@ package com.anuj.obsidian.ui.components
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -136,6 +138,7 @@ internal fun ObsidianQueueSongRow(
     val swipeRemoveEnabled = onRemove != null && !isDragging && !inSelectionMode
     val removeThresholdPx = remember(density) { with(density) { 80.dp.toPx() } }
     val removeMaxPx = remember(density) { with(density) { 126.dp.toPx() } }
+    val dragHandleGuardPx = remember(density) { with(density) { 56.dp.toPx() } }
     val swipeOffsetState = remember { mutableFloatStateOf(0f) }
     var isSwipeEngaged by remember { mutableStateOf(false) }
     val rawDragAccum = remember { mutableFloatStateOf(0f) }
@@ -151,6 +154,9 @@ internal fun ObsidianQueueSongRow(
         }
     }
     val latestOnRemove by rememberUpdatedState(onRemove)
+    val latestSwipeRemoveEnabled by rememberUpdatedState(swipeRemoveEnabled)
+    val latestIsDragging by rememberUpdatedState(isDragging)
+    val latestShowDragHandle by rememberUpdatedState(showDragHandle && !inSelectionMode)
 
     Box(
         modifier = modifier
@@ -209,109 +215,101 @@ internal fun ObsidianQueueSongRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(
-                    if (swipeRemoveEnabled) {
-                        Modifier
-                            .then(
-                                if (isSwipeEngaged) {
-                                    Modifier.graphicsLayer {
-                                        val ox = swipeOffsetState.floatValue
-                                        if (ox != 0f) translationX = ox
-                                    }
-                                } else {
-                                    Modifier
+                .graphicsLayer {
+                    val ox = swipeOffsetState.floatValue
+                    if (ox != 0f) translationX = ox
+                }
+                .pointerInput(Unit) {
+                    val slop = viewConfiguration.touchSlop * 1.35f
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        // Never intercept touches on the right-side drag handle or while dragging/locked
+                        if (!latestSwipeRemoveEnabled || latestIsDragging) return@awaitEachGesture
+                        if (latestShowDragHandle && down.position.x >= size.width - dragHandleGuardPx) {
+                            return@awaitEachGesture
+                        }
+                        var totalDx = 0f
+                        var totalDy = 0f
+                        var leftSwipeLocked = false
+                        var cancelled = false
+                        var activePointerId = down.id
+
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == activePointerId }
+                                ?: event.changes.firstOrNull()
+                                ?: break
+                            activePointerId = change.id
+
+                            if (!change.pressed) {
+                                break
+                            }
+                            if (change.isConsumed || latestIsDragging || !latestSwipeRemoveEnabled) {
+                                cancelled = true
+                                break
+                            }
+
+                            val delta = change.positionChange()
+                            totalDx += delta.x
+                            totalDy += delta.y
+
+                            if (!leftSwipeLocked) {
+                                val absX = abs(totalDx)
+                                val absY = abs(totalDy)
+                                if ((absY > slop && absY >= absX) || (totalDx > slop && absX > absY * 1.25f)) {
+                                    // Vertical scroll or right-swipe (global tab swipe) wins cleanly
+                                    cancelled = true
+                                    break
                                 }
-                            )
-                            .pointerInput(swipeRemoveEnabled) {
-                                val slop = viewConfiguration.touchSlop * 1.35f
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false)
-                                    var totalDx = 0f
-                                    var totalDy = 0f
-                                    var leftSwipeLocked = false
-                                    var cancelled = false
-                                    var activePointerId = down.id
-
-                                    while (true) {
-                                        val event = awaitPointerEvent()
-                                        val change = event.changes.firstOrNull { it.id == activePointerId }
-                                            ?: event.changes.firstOrNull()
-                                            ?: break
-                                        activePointerId = change.id
-
-                                        if (!change.pressed) {
-                                            break
-                                        }
-                                        if (change.isConsumed) {
-                                            cancelled = true
-                                            break
-                                        }
-
-                                        val delta = change.positionChange()
-                                        totalDx += delta.x
-                                        totalDy += delta.y
-
-                                        if (!leftSwipeLocked) {
-                                            val absX = abs(totalDx)
-                                            val absY = abs(totalDy)
-                                            if ((absY > slop && absY >= absX) || (totalDx > slop && absX > absY * 1.25f)) {
-                                                // Vertical scroll or right-swipe (global tab swipe) wins cleanly
-                                                cancelled = true
-                                                break
-                                            }
-                                            if (totalDx < -slop && absX > absY * 1.4f) {
-                                                leftSwipeLocked = true
-                                                isSwipeEngaged = true
-                                                rawDragAccum.floatValue = swipeOffsetState.floatValue
-                                                removeDetentFired.value = false
-                                            }
-                                        }
-
-                                        if (leftSwipeLocked) {
-                                            change.consume()
-                                            rawDragAccum.floatValue = (rawDragAccum.floatValue + delta.x).coerceAtMost(0f)
-                                            val rubber = SwipeQueueActionMath.rubberBandOffset(
-                                                rawOffsetPx = rawDragAccum.floatValue,
-                                                thresholdPx = removeThresholdPx,
-                                                maxTravelPx = removeMaxPx
-                                            )
-                                            val crossed = rubber <= -removeThresholdPx
-                                            if (crossed && !removeDetentFired.value) {
-                                                removeDetentFired.value = true
-                                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                                            } else if (!crossed && removeDetentFired.value) {
-                                                removeDetentFired.value = false
-                                            }
-                                            swipeOffsetState.floatValue = rubber
-                                        }
-                                    }
-
-                                    if (leftSwipeLocked) {
-                                        val finalOffset = swipeOffsetState.floatValue
-                                        val shouldRemove = !cancelled && finalOffset <= -removeThresholdPx
-                                        rawDragAccum.floatValue = 0f
-                                        removeDetentFired.value = false
-                                        if (shouldRemove) {
-                                            latestOnRemove?.invoke()
-                                        }
-                                        scope.launch {
-                                            animate(
-                                                initialValue = finalOffset,
-                                                targetValue = 0f,
-                                                animationSpec = ObsidianMotion.GestureSettlingSpring
-                                            ) { value, _ ->
-                                                swipeOffsetState.floatValue = value
-                                            }
-                                            swipeOffsetState.floatValue = 0f
-                                            isSwipeEngaged = false
-                                        }
-                                    }
+                                if (totalDx < -slop && absX > absY * 1.4f) {
+                                    leftSwipeLocked = true
+                                    isSwipeEngaged = true
+                                    rawDragAccum.floatValue = swipeOffsetState.floatValue
+                                    removeDetentFired.value = false
                                 }
                             }
-                    } else {
-                        Modifier
+
+                            if (leftSwipeLocked) {
+                                change.consume()
+                                rawDragAccum.floatValue = (rawDragAccum.floatValue + delta.x).coerceAtMost(0f)
+                                val rubber = SwipeQueueActionMath.rubberBandOffset(
+                                    rawOffsetPx = rawDragAccum.floatValue,
+                                    thresholdPx = removeThresholdPx,
+                                    maxTravelPx = removeMaxPx
+                                )
+                                val crossed = rubber <= -removeThresholdPx
+                                if (crossed && !removeDetentFired.value) {
+                                    removeDetentFired.value = true
+                                    haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                } else if (!crossed && removeDetentFired.value) {
+                                    removeDetentFired.value = false
+                                }
+                                swipeOffsetState.floatValue = rubber
+                            }
+                        }
+
+                        if (leftSwipeLocked) {
+                            val finalOffset = swipeOffsetState.floatValue
+                            val shouldRemove = !cancelled && finalOffset <= -removeThresholdPx
+                            rawDragAccum.floatValue = 0f
+                            removeDetentFired.value = false
+                            if (shouldRemove) {
+                                latestOnRemove?.invoke()
+                            }
+                            scope.launch {
+                                animate(
+                                    initialValue = finalOffset,
+                                    targetValue = 0f,
+                                    animationSpec = ObsidianMotion.GestureSettlingSpring
+                                ) { value, _ ->
+                                    swipeOffsetState.floatValue = value
+                                }
+                                swipeOffsetState.floatValue = 0f
+                                isSwipeEngaged = false
+                            }
+                        }
                     }
-                )
+                }
                 .background(
                     color = rowBgColor,
                     shape = ObsidianShapes.Dp14
@@ -323,35 +321,40 @@ internal fun ObsidianQueueSongRow(
                         Modifier
                     }
                 )
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = onLongClick
-                )
                 .padding(horizontal = 6.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (isCurrent) {
-                Box(
-                    modifier = Modifier
-                        .width(3.dp)
-                        .height(26.dp)
-                        .background(accentColor, ObsidianShapes.Dp4)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .combinedClickable(
+                        onClick = onClick,
+                        onLongClick = onLongClick
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isCurrent) {
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height(26.dp)
+                            .background(accentColor, ObsidianShapes.Dp4)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+
+                QueueRowArtworkThumbnail(
+                    track = track,
+                    isPlaying = isPlaying,
+                    accentColor = accentColor,
+                    isScrollingProvider = isScrollingProvider,
+                    playbackArtRevision = playbackArtRevision,
+                    allowRgb565 = allowRgb565
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-            }
 
-            QueueRowArtworkThumbnail(
-                track = track,
-                isPlaying = isPlaying,
-                accentColor = accentColor,
-                isScrollingProvider = isScrollingProvider,
-                playbackArtRevision = playbackArtRevision,
-                allowRgb565 = allowRgb565
-            )
+                Spacer(modifier = Modifier.width(12.dp))
 
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = track.title,
                     color = if (isCurrent) accentColor else appColors.textPrimary,
@@ -426,11 +429,14 @@ internal fun ObsidianQueueSongRow(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                }
             }
 
             if (inSelectionMode) {
                 Box(
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable(onClick = onClick),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -637,6 +643,7 @@ internal fun ObsidianQueueSongRow(
                     Box(
                         modifier = Modifier
                             .size(48.dp)
+                            .systemGestureExclusion()
                             .then(dragHandleModifier)
                             .testTag("queue_row_drag_handle_${track.id}"),
                         contentAlignment = Alignment.Center
@@ -644,7 +651,7 @@ internal fun ObsidianQueueSongRow(
                         Icon(
                             imageVector = Icons.Default.DragHandle,
                             contentDescription = "Reorder Song",
-                            tint = appColors.textSecondary.copy(alpha = 0.72f),
+                            tint = if (isDragging) accentColor else appColors.textSecondary.copy(alpha = 0.78f),
                             modifier = Modifier.size(22.dp)
                         )
                     }

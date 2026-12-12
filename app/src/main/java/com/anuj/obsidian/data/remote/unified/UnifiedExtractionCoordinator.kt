@@ -244,18 +244,26 @@ object UnifiedExtractionCoordinator {
         if (isNonRetryableAccessOrUnavailableError(errorKind, category, failureStage)) {
             return false
         }
+        // Respect provider rate limits: do not hammer the same provider with fresh extraction retries after HTTP 429;
+        // fail over immediately to an alternate provider instead.
+        if (errorKind == YtDlpErrorKind.HTTP_429 || category == DownloadErrorCategory.HTTP_429) {
+            return false
+        }
         if (category == DownloadErrorCategory.EXTRACTION_FAILURE) {
             return failureStage.equals("download", ignoreCase = true)
         }
         return category == DownloadErrorCategory.HTTP_403 ||
             category == DownloadErrorCategory.HTTP_404 ||
+            category == DownloadErrorCategory.HTTP_5XX ||
+            category == DownloadErrorCategory.CLIENT_RELOAD_REQUIRED ||
             category == DownloadErrorCategory.INVALID_MEDIA_URL ||
             category == DownloadErrorCategory.UNSUPPORTED_FORMAT ||
             category == DownloadErrorCategory.CONNECTION_TIMEOUT ||
             category == DownloadErrorCategory.DNS_FAILURE ||
-            category == DownloadErrorCategory.HTTP_429 ||
             errorKind == YtDlpErrorKind.HTTP_403 ||
             errorKind == YtDlpErrorKind.HTTP_404 ||
+            errorKind == YtDlpErrorKind.HTTP_5XX ||
+            errorKind == YtDlpErrorKind.CLIENT_RELOAD_REQUIRED ||
             errorKind == YtDlpErrorKind.JS_CHALLENGE_FAILED
     }
 
@@ -365,11 +373,17 @@ object UnifiedExtractionCoordinator {
         val maxAttemptsForError = when {
             initialKind == YtDlpErrorKind.HTTP_404 ||
                 initialCategory == DownloadErrorCategory.HTTP_404 ||
+                initialKind == YtDlpErrorKind.HTTP_5XX ||
+                initialCategory == DownloadErrorCategory.HTTP_5XX ||
+                initialKind == YtDlpErrorKind.CLIENT_RELOAD_REQUIRED ||
+                initialCategory == DownloadErrorCategory.CLIENT_RELOAD_REQUIRED ||
                 initialCategory == DownloadErrorCategory.DNS_FAILURE ||
                 initialCategory == DownloadErrorCategory.EXTRACTION_FAILURE -> MAX_HTTP_404_FRESH_ATTEMPTS
             else -> MAX_FRESH_EXTRACTION_ATTEMPTS
         }
 
+        val engineVer = primary.extractorVersion.ifBlank { ytDlpEngine.status.value.ytDlpVersion }
+        val ejsVer = primary.ejsVersion.ifBlank { ytDlpEngine.status.value.ytDlpEjsVersion }
         var lastKind = initialKind
         var lastCategory = initialCategory
         var lastMessage = initialSanitizedMsg
@@ -380,20 +394,18 @@ object UnifiedExtractionCoordinator {
         for (attempt in 1..maxAttemptsForError) {
             currentCoroutineContext().ensureActive()
             recoveryAttempts = attempt
-            val delayMs = if (lastCategory == DownloadErrorCategory.HTTP_429) {
-                DownloadErrorClassifier.computeBackoffMs(attempt, baseDelayMs = 900L, maxDelayMs = 4_500L)
-            } else {
-                DownloadErrorClassifier.computeBackoffMs(attempt)
-            }
+            val delayMs = DownloadErrorClassifier.computeBackoffMs(attempt)
             Log.i(
                 TAG,
-                "yt-dlp recovery attempt $attempt/$maxAttemptsForError after ${lastCategory.code} (stage=${lastStage.ifBlank { "download" }}, http=$lastHttpStatus, backoff=${delayMs}ms)"
+                "yt-dlp recovery attempt=$attempt/$maxAttemptsForError provider=yt-dlp stage=${lastStage.ifBlank { "download" }} " +
+                    "category=${lastCategory.code} http=$lastHttpStatus ytDlp=$engineVer ejs=$ejsVer " +
+                    "clientProfile=${primary.clientProfile.ifBlank { "default" }} backoffMs=$delayMs"
             )
             backoffDelayFn(delayMs)
             currentCoroutineContext().ensureActive()
 
             val freshExtract = try {
-                ytDlpEngine.extractInfo(ytUrl, audioQualityId)
+                ytDlpEngine.extractInfoFresh(ytUrl, audioQualityId)
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
@@ -402,7 +414,7 @@ object UnifiedExtractionCoordinator {
                 lastKind = YtDlpErrorKind.fromCode(cat.code, t.message)
                 lastMessage = DownloadErrorClassifier.formatUserError(cat, t.message)
                 lastStage = "metadata"
-                if (!cat.isRetryable) break
+                if (!cat.isRetryable || cat == DownloadErrorCategory.HTTP_429) break
                 continue
             }
 
@@ -426,7 +438,16 @@ object UnifiedExtractionCoordinator {
                 lastStage = errStage
                 lastHttpStatus = freshExtract.httpStatus
                 lastMessage = DownloadErrorClassifier.formatUserError(errCat, freshExtract.errorMessage)
-                if (!errCat.isRetryable || isNonRetryableAccessOrUnavailableError(errKind, errCat, errStage)) break
+                Log.w(
+                    TAG,
+                    "yt-dlp fresh extract failed provider=yt-dlp stage=$errStage kind=${errKind.code} " +
+                        "http=${freshExtract.httpStatus} ytDlp=${freshExtract.extractorVersion.ifBlank { engineVer }} " +
+                        "ejs=${freshExtract.ejsVersion.ifBlank { ejsVer }} clientProfile=${freshExtract.clientProfile}"
+                )
+                if (!errCat.isRetryable ||
+                    errCat == DownloadErrorCategory.HTTP_429 ||
+                    isNonRetryableAccessOrUnavailableError(errKind, errCat, errStage)
+                ) break
                 continue
             }
 
@@ -534,13 +555,19 @@ object UnifiedExtractionCoordinator {
         catalogStreamOverride: (suspend (SearchResultItem) -> String)? = null,
         urlTransferOverride: (suspend (String, Map<String, String>, File, (Long, Long, Float) -> Unit) -> FlacStreamBufferManager.StreamDownloadAttemptResult)? = null,
         backoffDelayOverride: (suspend (Long) -> Unit)? = null,
-        excludedUrls: Set<String> = emptySet()
+        excludedUrls: Set<String> = emptySet(),
+        excludedProviders: Set<String> = emptySet()
     ): PlaybackResolution = withContext(Dispatchers.IO) {
         val totalStartNs = System.nanoTime()
         currentCoroutineContext().ensureActive()
         val enabledIds = enabledIdsOverride ?: MusicApiService.getEnabledExtensionIds()
         val catalogStreamEnabled = "jiosaavn" in enabledIds || "soundcloud" in enabledIds
         val ytDlpEnabled = "ytmusic-spotiflac" in enabledIds || "yt-dlp" in enabledIds
+        val normalizedExcludedProviders = excludedProviders
+            .map { ProviderPerformanceTracker.inferProviderId(it) }
+            .toSet()
+        val attemptedProviders = LinkedHashSet<String>(normalizedExcludedProviders)
+        val engineStatus = ytDlpEngine.status.value
 
         val candStartNs = System.nanoTime()
         val candidates = candidateStore.getCandidatesForItem(item)
@@ -635,6 +662,10 @@ object UnifiedExtractionCoordinator {
 
         suspend fun tryCatalogPlayback(): PlaybackResolution.Success? {
             currentCoroutineContext().ensureActive()
+            if (!attemptedProviders.add(ProviderPerformanceTracker.PROVIDER_CATALOG)) {
+                Log.d(TAG, "resolveForPlayback(trackId=${item.id}): skipping already-attempted/excluded provider=catalog")
+                return null
+            }
             if (catalogStreamOverride != null) {
                 val overridden = catalogStreamOverride.invoke(item).trim()
                 if (overridden.isNotBlank() &&
@@ -742,6 +773,10 @@ object UnifiedExtractionCoordinator {
         suspend fun tryYtDlpPlayback(): PlaybackResolution.Success? {
             if (!ytDlpEnabled) return null
             currentCoroutineContext().ensureActive()
+            if (!attemptedProviders.add(ProviderPerformanceTracker.PROVIDER_YT_DLP)) {
+                Log.d(TAG, "resolveForPlayback(trackId=${item.id}): skipping already-attempted/excluded provider=yt-dlp")
+                return null
+            }
 
             val searchStartNs = System.nanoTime()
             val targetsToTry = resolveTargetYouTubeCandidates(
@@ -871,27 +906,72 @@ object UnifiedExtractionCoordinator {
             return null
         }
 
-        // Order depends on origin, direct playable URL presence, and historical provider health/speed,
-        // always preserving full bidirectional fallback cleanly.
+        // Order depends on origin, direct playable URL presence, active rate-limit cooldowns, and
+        // historical provider health/speed, always preserving full bidirectional fallback cleanly
+        // without ever retrying a provider that already failed for this request.
         val hasDirectCatalogUrl = (directCatalogCandidate != null && directCatalogCandidate.directStreamUrls.any { isUsablePlaybackStreamUrl(it) }) ||
             item.streamUrl.split(",").any { u ->
                 val t = u.trim()
                 t.isNotBlank() && !UnifiedTrackNormalizer.isYouTubeUrl(t) && isUsablePlaybackStreamUrl(t)
             }
+        val ytRateLimited = ProviderPerformanceTracker.isProviderRateLimited(ProviderPerformanceTracker.PROVIDER_YT_DLP)
+        val catalogRateLimited = ProviderPerformanceTracker.isProviderRateLimited(ProviderPerformanceTracker.PROVIDER_CATALOG)
         val preferYtByHealth = !hasDirectCatalogUrl &&
             ytDlpEnabled &&
             ytCandidates.isNotEmpty() &&
-            !ProviderPerformanceTracker.shouldPreferProvider(
+            !ytRateLimited &&
+            (catalogRateLimited || !ProviderPerformanceTracker.shouldPreferProvider(
                 ProviderPerformanceTracker.PROVIDER_CATALOG,
                 ProviderPerformanceTracker.PROVIDER_YT_DLP
-            )
+            ))
 
-        if ((itemOriginatedFromYt || preferYtByHealth) && ytDlpEnabled) {
-            tryYtDlpPlayback()?.let { return@withContext it }
-            tryCatalogPlayback()?.let { return@withContext it }
+        val tryYtFirst = when {
+            ytRateLimited && !catalogRateLimited && (catalogStreamEnabled || catalogStreamOverride != null || hasDirectCatalogUrl) -> false
+            catalogRateLimited && !ytRateLimited && ytDlpEnabled -> true
+            else -> (itemOriginatedFromYt || preferYtByHealth) && ytDlpEnabled
+        }
+
+        if (tryYtFirst) {
+            tryYtDlpPlayback()?.let {
+                Log.i(
+                    TAG,
+                    "resolveForPlayback(trackId=${item.id}, provider=${it.providerLabel}, stage=resolve, " +
+                        "ytDlp=${engineStatus.ytDlpVersion}, ejs=${engineStatus.ytDlpEjsVersion}, outcome=success, fromCache=${it.fromCache})"
+                )
+                return@withContext it
+            }
+            Log.i(
+                TAG,
+                "resolveForPlayback(trackId=${item.id}, provider=yt-dlp, stage=fallback, category=${lastErrorCategory.code}, " +
+                    "ytDlp=${engineStatus.ytDlpVersion}, ejs=${engineStatus.ytDlpEjsVersion}, decision=try_catalog)"
+            )
+            tryCatalogPlayback()?.let {
+                Log.i(
+                    TAG,
+                    "resolveForPlayback(trackId=${item.id}, provider=${it.providerLabel}, stage=fallback_resolve, outcome=success)"
+                )
+                return@withContext it
+            }
         } else {
-            tryCatalogPlayback()?.let { return@withContext it }
-            tryYtDlpPlayback()?.let { return@withContext it }
+            tryCatalogPlayback()?.let {
+                Log.i(
+                    TAG,
+                    "resolveForPlayback(trackId=${item.id}, provider=${it.providerLabel}, stage=resolve, outcome=success, fromCache=${it.fromCache})"
+                )
+                return@withContext it
+            }
+            Log.i(
+                TAG,
+                "resolveForPlayback(trackId=${item.id}, provider=catalog, stage=fallback, category=${lastErrorCategory.code}, decision=try_ytdlp)"
+            )
+            tryYtDlpPlayback()?.let {
+                Log.i(
+                    TAG,
+                    "resolveForPlayback(trackId=${item.id}, provider=${it.providerLabel}, stage=fallback_resolve, " +
+                        "ytDlp=${engineStatus.ytDlpVersion}, ejs=${engineStatus.ytDlpEjsVersion}, outcome=success, fromCache=${it.fromCache})"
+                )
+                return@withContext it
+            }
         }
 
         val finalMsg = lastErrorMessage.ifBlank {
@@ -901,6 +981,13 @@ object UnifiedExtractionCoordinator {
                 DownloadErrorClassifier.formatUserError(lastErrorCategory)
             }
         }
+        Log.w(
+            TAG,
+            "resolveForPlayback(trackId=${item.id}, stage=terminal_failure, category=${lastErrorCategory.code}, " +
+                "kind=${lastErrorKind.code}, attemptedProviders=$attemptedProviders, " +
+                "ytDlp=${engineStatus.ytDlpVersion}, ejs=${engineStatus.ytDlpEjsVersion}, " +
+                "reason='${DownloadErrorClassifier.sanitizeDiagnosticMessage(finalMsg)}')"
+        )
         recordProfile(providerLabel = "Failed")
         PlaybackResolution.Failure(
             errorKind = lastErrorKind,

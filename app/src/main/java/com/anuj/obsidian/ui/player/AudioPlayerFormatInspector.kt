@@ -64,20 +64,28 @@ internal object AudioPlayerFormatInspector {
             sampleMime.contains("vorbis", ignoreCase = true) ||
             sampleMime.contains("ogg", ignoreCase = true) ||
             sampleMime.contains("mpeg", ignoreCase = true) ||
-            sampleMime.contains("mp3", ignoreCase = true) ||
-            sampleMime.contains("raw", ignoreCase = true) ||
-            sampleMime.contains("wav", ignoreCase = true)
+            sampleMime.contains("mp3", ignoreCase = true)
+        val mimeIsDecodedPcm = sampleMime.contains("raw", ignoreCase = true) || sampleMime.contains("wav", ignoreCase = true)
+        val inspectedAlac = if (!mimeSuggestsKnownNonAlac &&
+            !AlacAudioDecoder.isDefinitelyNonAlacFormat(track.format) &&
+            track.localFilePath.isNotBlank() &&
+            !track.localFilePath.startsWith("http", ignoreCase = true)
+        ) {
+            (AlacAudioDecoder.inspectAlacFile(context, track.localFilePath) as? com.anuj.obsidian.util.AlacInspectResult.Alac)?.info
+        } else null
+
         val isAlacTrack = when {
-            sampleMime.contains("alac", ignoreCase = true) || track.format.equals("ALAC", true) -> true
+            sampleMime.contains("alac", ignoreCase = true) -> true
+            inspectedAlac != null -> true
             mimeSuggestsKnownNonAlac || AlacAudioDecoder.isDefinitelyNonAlacFormat(track.format) -> false
-            else -> AlacAudioDecoder.isAlacFile(context, track.localFilePath)
+            track.format.equals("ALAC", true) && mimeIsDecodedPcm -> true
+            else -> false
         }
 
         val realFormat = when {
             isAlacTrack -> "ALAC"
             sampleMime.contains("flac", ignoreCase = true) -> "FLAC"
-            sampleMime.contains("alac", ignoreCase = true) -> "ALAC"
-            sampleMime.contains("raw", ignoreCase = true) || sampleMime.contains("wav", ignoreCase = true) -> if (isAlacTrack) "ALAC" else "WAV"
+            mimeIsDecodedPcm -> "WAV"
             sampleMime.contains("opus", ignoreCase = true) -> "OPUS"
             sampleMime.contains("vorbis", ignoreCase = true) || sampleMime.contains("ogg", ignoreCase = true) -> "OGG"
             sampleMime.contains("mpeg", ignoreCase = true) || sampleMime.contains("mp3", ignoreCase = true) -> "MP3"
@@ -88,11 +96,12 @@ internal object AudioPlayerFormatInspector {
 
         val isLossless = realFormat.equals("FLAC", true) || realFormat.equals("ALAC", true) || realFormat.equals("WAV", true)
         val realBitDepth = if (isLossless) {
-            when (pcmEncoding) {
-                C.ENCODING_PCM_16BIT -> "16-bit"
-                C.ENCODING_PCM_24BIT -> "24-bit"
-                C.ENCODING_PCM_32BIT -> "32-bit"
-                C.ENCODING_PCM_FLOAT -> "32-bit Float"
+            when {
+                inspectedAlac != null -> "${inspectedAlac.config.bitDepth}-bit"
+                pcmEncoding == C.ENCODING_PCM_16BIT -> "16-bit"
+                pcmEncoding == C.ENCODING_PCM_24BIT -> "24-bit"
+                pcmEncoding == C.ENCODING_PCM_32BIT -> "32-bit"
+                pcmEncoding == C.ENCODING_PCM_FLOAT -> "32-bit Float"
                 else -> track.bitDepth.takeIf { it.isNotBlank() && !it.equals("UNKNOWN", true) } ?: "16-bit"
             }
         } else {

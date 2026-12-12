@@ -24,6 +24,9 @@
 -keep class com.anuj.obsidian.ui.visualizer.ProjectMNative {
     native <methods>;
 }
+-keep class com.anuj.obsidian.util.AlacNativeDecoder {
+    native <methods>;
+}
 -keepclasseswithmembernames class * {
     native <methods>;
 }

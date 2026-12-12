@@ -38,8 +38,20 @@ object FlacStreamBufferManager {
         val httpCode: Int = 0,
         val errorCategory: com.anuj.obsidian.data.remote.unified.DownloadErrorCategory =
             com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.NONE,
-        val diagnosticMessage: String = ""
+        val diagnosticMessage: String = "",
+        val contentType: String = ""
     )
+
+    fun isDisallowedNonAudioContentType(contentType: String?): Boolean {
+        val lower = contentType?.trim()?.lowercase().orEmpty()
+        if (lower.isBlank()) return false
+        return lower.contains("text/html") ||
+            lower.contains("application/xhtml") ||
+            lower.contains("application/json") ||
+            lower.contains("application/xml") ||
+            lower.contains("text/xml") ||
+            lower.contains("text/plain")
+    }
 
     private val httpClient: OkHttpClient by lazy {
         ObsidianHttpClient.newBuilder()
@@ -278,21 +290,34 @@ object FlacStreamBufferManager {
                 try {
                     val completedCleanly = call.execute().use { response ->
                         lastHttpCode = response.code
+                        val respContentType = response.header("Content-Type").orEmpty().trim()
                         if (!response.isSuccessful) {
                             val cat = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.classifyHttpStatus(response.code)
-                            Log.w(TAG, "HTTP ${response.code} (${cat.code}) for $safeLogUrl")
+                            Log.w(TAG, "HTTP ${response.code} (${cat.code}, contentType='${respContentType.ifBlank { "none" }}') for $safeLogUrl")
                             return@withContext StreamDownloadAttemptResult(
                                 success = false,
                                 httpCode = response.code,
                                 errorCategory = cat,
-                                diagnosticMessage = "HTTP Error ${response.code}: ${response.message.ifBlank { cat.shortBannerLabel }}"
+                                diagnosticMessage = "HTTP Error ${response.code}: ${response.message.ifBlank { cat.shortBannerLabel }}",
+                                contentType = respContentType
+                            )
+                        }
+                        if (isDisallowedNonAudioContentType(respContentType)) {
+                            Log.w(TAG, "Rejected non-audio stream response (HTTP ${response.code}, contentType='$respContentType') for $safeLogUrl")
+                            return@withContext StreamDownloadAttemptResult(
+                                success = false,
+                                httpCode = response.code,
+                                errorCategory = com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.INVALID_MEDIA_URL,
+                                diagnosticMessage = "Invalid content type ($respContentType): non-audio response received instead of audio stream",
+                                contentType = respContentType
                             )
                         }
                         val body = response.body ?: return@withContext StreamDownloadAttemptResult(
                             success = false,
                             httpCode = response.code,
                             errorCategory = com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.EXTRACTION_FAILURE,
-                            diagnosticMessage = "Empty audio response body"
+                            diagnosticMessage = "Empty audio response body",
+                            contentType = respContentType
                         )
                         val isPartialAppend = resumeOffset > 0L && response.code == 206
                         val contentLen = body.contentLength().coerceAtLeast(0L)

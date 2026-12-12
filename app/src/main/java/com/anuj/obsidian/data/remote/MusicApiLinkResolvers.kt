@@ -682,6 +682,7 @@ internal object MusicApiLinkResolvers {
             } else null
         }
 
+        val videoId = com.anuj.obsidian.data.remote.unified.UnifiedTrackNormalizer.extractYouTubeVideoId(url)
         if (ytEnabled && activeEngine != null) {
             val extracted = com.anuj.obsidian.util.runCatchingCancellable {
                 kotlinx.coroutines.withTimeoutOrNull(14_000L) {
@@ -693,19 +694,30 @@ internal object MusicApiLinkResolvers {
                     tracks = extracted.tracks,
                     enabledIds = enabledIds
                 )
-                Log.i(TAG, "resolveYouTubeMusicLink(yt-dlp): extracted ${mapped.size} item(s) (playlist=${extracted.isPlaylist})")
+                Log.i(
+                    TAG,
+                    "resolveYouTubeMusicLink(trackId=${videoId.ifBlank { "playlist" }}, provider=yt-dlp, stage=link_extract, " +
+                        "outcome=success, items=${mapped.size}, playlist=${extracted.isPlaylist}, " +
+                        "ytDlp=${extracted.extractorVersion}, ejs=${extracted.ejsVersion}, clientProfile=${extracted.clientProfile})"
+                )
                 if (mapped.isNotEmpty()) return@withContext mapped
+            } else if (extracted != null) {
+                Log.w(
+                    TAG,
+                    "resolveYouTubeMusicLink(trackId=${videoId.ifBlank { "unknown" }}, provider=yt-dlp, stage=link_extract, " +
+                        "outcome=fallback_oembed, errorKind=${extracted.errorKind.code}, http=${extracted.httpStatus}, " +
+                        "ytDlp=${extracted.extractorVersion}, ejs=${extracted.ejsVersion}, clientProfile=${extracted.clientProfile})"
+                )
             }
         }
 
         // Fallback to oEmbed metadata while still attaching YouTube URL candidate for on-demand extraction
         val oembed = resolveYouTubeOEmbedWithArtwork(url)
-        val videoId = com.anuj.obsidian.data.remote.unified.UnifiedTrackNormalizer.extractYouTubeVideoId(url)
         val title = oembed?.title?.ifBlank { "YouTube Track" } ?: "YouTube Track"
         val artist = oembed?.artist?.ifBlank { "YouTube Music" } ?: "YouTube Music"
         val coverUrl = oembed?.thumbnailUrl.orEmpty()
 
-        Log.i(TAG, "resolveYouTubeMusicLink(fallback): title='$title' artist='$artist' canResolve=$canResolve")
+        Log.i(TAG, "resolveYouTubeMusicLink(trackId=${videoId.ifBlank { "unknown" }}, stage=oembed_fallback, title='$title', artist='$artist', canResolve=$canResolve)")
 
         val stableId = if (videoId.isNotBlank()) "yt_$videoId" else "ytm_${System.currentTimeMillis()}_${Random.nextInt(1000, 9999)}"
         val result = SearchResultItem(

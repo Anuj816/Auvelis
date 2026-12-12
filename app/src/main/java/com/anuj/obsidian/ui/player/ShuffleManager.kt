@@ -855,28 +855,69 @@ class ShuffleManager {
     }
 
     @Synchronized
-    fun replaceUpcomingEntries(newUpcoming: List<QueueEntry>) {
-        if (shuffleTraversal.isEnabled && shuffledEntries.isNotEmpty()) {
-            val splitIndex = (shuffleTraversal.shufflePosition + 1).coerceIn(0, shuffledEntries.size)
-            val combined = ArrayList<QueueEntry>(splitIndex + newUpcoming.size).apply {
-                addAll(shuffledEntries.subList(0, splitIndex))
+    fun replaceUpcomingEntries(
+        newUpcoming: List<QueueEntry>,
+        currentTrack: DownloadedTrack? = null
+    ) {
+        val upcomingEntryIds = HashSet<String>((newUpcoming.size * 2).coerceAtLeast(8))
+        val upcomingTrackKeys = HashSet<String>((newUpcoming.size * 2).coerceAtLeast(8))
+        for (i in newUpcoming.indices) {
+            val entry = newUpcoming[i]
+            upcomingEntryIds.add(entry.entryId)
+            upcomingTrackKeys.add(autoplayExclusionKey(entry.track))
+        }
+
+        fun buildDeduplicatedOrder(
+            existing: List<QueueEntry>,
+            currentPos: Int
+        ): Pair<List<QueueEntry>, Int> {
+            val hasAnchor = currentPos in existing.indices
+            val anchor = if (hasAnchor) existing[currentPos] else currentTrack?.toQueueEntry()
+            val playedEnd = if (hasAnchor) currentPos else 0
+            val dedupedPlayed = ArrayList<QueueEntry>(playedEnd)
+            for (i in 0 until playedEnd) {
+                val entry = existing[i]
+                if (entry.entryId !in upcomingEntryIds &&
+                    autoplayExclusionKey(entry.track) !in upcomingTrackKeys
+                ) {
+                    dedupedPlayed.add(entry)
+                }
+            }
+            val combined = ArrayList<QueueEntry>(dedupedPlayed.size + (if (anchor != null) 1 else 0) + newUpcoming.size).apply {
+                addAll(dedupedPlayed)
+                if (anchor != null) add(anchor)
                 addAll(newUpcoming)
             }
+            val newPos = if (anchor != null) dedupedPlayed.size else -1
+            return combined to newPos
+        }
+
+        if (shuffleTraversal.isEnabled) {
+            val (combined, newPos) = buildDeduplicatedOrder(
+                existing = shuffledEntries,
+                currentPos = shuffleTraversal.shufflePosition
+            )
+            if (combined.isEmpty() && shuffledEntries.isEmpty()) return
             commitShuffledOrder(
                 newOrder = combined,
                 advMode = shuffleTraversal.mode,
-                position = shuffleTraversal.shufflePosition,
+                position = newPos,
                 bumpReshuffle = false
             )
             bumpRevision()
             return
         }
-        if (playbackContext.entries.isNotEmpty()) {
-            val splitIndex = (playbackContext.contextPosition + 1).coerceIn(0, playbackContext.entries.size)
-            val prefix = playbackContext.entries.subList(0, splitIndex).toList()
-            playbackContext = playbackContext.copy(entries = prefix + newUpcoming)
-            bumpRevision()
-        }
+
+        val (combined, newPos) = buildDeduplicatedOrder(
+            existing = playbackContext.entries,
+            currentPos = playbackContext.contextPosition
+        )
+        if (combined.isEmpty() && playbackContext.entries.isEmpty()) return
+        playbackContext = playbackContext.copy(
+            entries = combined,
+            contextPosition = newPos
+        )
+        bumpRevision()
     }
 
     @Synchronized

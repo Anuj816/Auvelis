@@ -63,3 +63,34 @@ target_link_libraries(
         ${log-lib}
         ${GLES3-lib}
         ${EGL-lib})
+
+# Official Apple Open Source ALAC Reference Decoder (Apache License 2.0)
+add_library(
+        obsidian_alac
+        SHARED
+        obsidian_alac_jni.cpp
+        alac/ALACDecoder.cpp
+        alac/ALACBitUtilities.c
+        alac/EndianPortable.c
+        alac/ag_dec.c
+        alac/dp_dec.c
+        alac/matrix_dec.c)
+
+set_target_properties(obsidian_alac PROPERTIES
+        OUTPUT_NAME "obsidian_alac"
+        DEBUG_POSTFIX "")
+
+target_include_directories(obsidian_alac PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/alac)
+
+target_link_options(obsidian_alac PRIVATE
+        "-Wl,-z,max-page-size=16384"
+        "-Wl,-z,common-page-size=16384"
+        "-Wl,--gc-sections"
+        "-Wl,--icf=safe"
+        "-Wl,--exclude-libs,ALL")
+
+target_link_libraries(
+        obsidian_alac
+        ${log-lib})
+

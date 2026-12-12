@@ -1,1033 +1,973 @@
 package com.anuj.obsidian.util
 
 import android.content.Context
+import android.media.AudioFormat
+import android.media.MediaCodec
+import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.net.Uri
+import android.os.Build
+import android.provider.DocumentsContract
+import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.util.Log
+import com.anuj.obsidian.ObsidianCrashLogger
+import kotlinx.coroutines.CancellationException
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.io.InputStream
+import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.security.MessageDigest
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.locks.ReentrantLock
 
+/**
+ * Structured outcome of an ALAC decode operation, carrying full audio format telemetry on success
+ * or an explicit diagnostic reason on failure.
+ */
+sealed class AlacDecodeResult {
+    data class Success(
+        val wavFile: File,
+        val sampleRate: Int,
+        val channels: Int,
+        val sourceBitDepth: Int,
+        val outputBitDepth: Int,
+        val totalFrames: Long,
+        val decoderUsed: String,
+        val fromCache: Boolean
+    ) : AlacDecodeResult()
+
+    data class Failure(
+        val reason: String,
+        val isNotAlac: Boolean = false,
+        val cause: Throwable? = null
+    ) : AlacDecodeResult()
+}
+
+/**
+ * Production ALAC (Apple Lossless Audio Codec) detection, inspection, and lossless PCM/WAV
+ * decoding pipeline.
+ *
+ * Pipeline architecture:
+ * 1. Strict container-level identification via [AlacContainerParser] (ISO-BMFF `stsd -> alac`
+ *    and Apple CAF `desc == 'alac'` + `kuki`). Never relies on raw `"alac"` byte scans,
+ *    `.m4a` extension assumptions, or `csd-0` size heuristics.
+ * 2. Optional Android `MediaCodec` (`audio/alac`) fast-path for MP4/M4A when available AND
+ *    verified to preserve the source sample rate, channel count, and bit depth without
+ *    downsampling, downmixing, or silent 24-bit -> 16-bit truncation, with strict EOS validation.
+ * 3. Proven Apple Open Source ALAC Reference Decoder (Apache License 2.0):
+ *    - Primary: Native C/C++ `libobsidian_alac.so` via [AlacNativeDecoder] JNI bridge.
+ *    - Fallback / JVM: Bit-identical Kotlin port [AppleAlacReferenceDecoder].
+ * 4. Atomic `.tmp` -> `.wav` caching in `cacheDir/alac_pcm` with per-source single-flight
+ *    deduplication, source-modification invalidation, and structural WAV verification.
+ */
 object AlacAudioDecoder {
     private const val TAG = "AlacAudioDecoder"
+    private const val CACHE_SUBDIR = "alac_pcm"
+    private const val CACHE_SCHEMA_VERSION = "v3"
+    private const val MAX_CACHE_BYTES = 256L * 1024L * 1024L // 256 MB LRU budget
+    private const val MAX_WAV_DATA_BYTES = 0xFFFF_FF00L // 32-bit RIFF/WAVE data chunk ceiling
+    private const val PCM_24BIT_PACKED_ENCODING = 21 // AudioFormat.ENCODING_PCM_24BIT_PACKED (API 31)
+    private const val PCM_32BIT_ENCODING = 22 // AudioFormat.ENCODING_PCM_32BIT (API 31)
+    private const val MAX_MEDIACODEC_EMPTY_RETRIES = 400
+    private const val MAX_DIAGNOSTIC_ENTRIES = 64
 
-    private val NON_ALAC_EXTENSIONS = setOf(
-        "mp3", "flac", "wav", "ogg", "oga", "opus", "aac", "wma",
-        "aiff", "aif", "aifc", "dsf", "dff", "ape", "wv", "mpc", "webm",
-        "mka", "ac3", "eac3", "dts", "3gp", "amr", "mid", "midi", "spx"
+    private val DEFINITELY_NON_ALAC_FORMATS = setOf(
+        "FLAC", "MP3", "WAV", "OGG", "OPUS", "WEBM", "AAC", "AIFF", "AIF", "DSF", "DFF", "WMA", "APE"
     )
 
-    private val ALAC_CONTAINER_EXTENSIONS = setOf(
-        "alac", "m4a", "mp4", "m4b", "m4p", "caf", "mov"
-    )
-
-    @JvmStatic
-    internal fun isDefinitelyNonAlacFormat(format: String?): Boolean {
-        val clean = format?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return false
-        return clean in NON_ALAC_EXTENSIONS
+    private class LockEntry {
+        val lock = ReentrantLock()
+        val refCount = AtomicInteger(0)
     }
 
-    fun isAlacFile(context: Context? = null, filePathOrUri: String): Boolean {
-        if (filePathOrUri.isBlank() || filePathOrUri.startsWith("http://") || filePathOrUri.startsWith("https://")) return false
-        val lower = filePathOrUri.lowercase()
-        val ext = lower.substringBefore('?').substringAfterLast('.', "")
-        if (ext == "alac") return true
-        // Never invoke file scans or native MediaExtractor on formats that cannot carry ALAC
-        if (ext in NON_ALAC_EXTENSIONS) return false
+    private val inFlightLocks = ConcurrentHashMap<String, LockEntry>()
+    private val lastFailureDiagnostics = ConcurrentHashMap<String, String>()
 
-        val isContentUri = filePathOrUri.startsWith("content://") || filePathOrUri.startsWith("file://")
-        val canContainAlacByExt = ext in ALAC_CONTAINER_EXTENSIONS || ext.isBlank() || isContentUri
-        if (!canContainAlacByExt) return false
+    @Volatile
+    private var cachedSystemAlacCodecAvailable: Boolean? = null
 
-        // Fast container inspection for 'alac' atom in MP4/CAF/M4A (head & tail scan)
-        var looksLikeMp4OrCaf = ext in ALAC_CONTAINER_EXTENSIONS
-        try {
-            if (isContentUri && context != null) {
-                context.contentResolver.openInputStream(android.net.Uri.parse(filePathOrUri))?.use { stream ->
-                    val headerCheck = scanStreamHeaderAndAlacFourCc(stream)
-                    if (headerCheck.first) return true
-                    looksLikeMp4OrCaf = looksLikeMp4OrCaf || headerCheck.second
-                }
-            } else if (filePathOrUri.startsWith("/")) {
-                val f = File(filePathOrUri)
-                if (!f.exists() || f.length() <= 32L) return false
-                val headerCheck = scanFileHeaderAndAlacFourCc(f)
-                if (headerCheck.first) return true
-                looksLikeMp4OrCaf = headerCheck.second
+    fun isDefinitelyNonAlacFormat(format: String?): Boolean {
+        val normalized = format?.trim()?.uppercase() ?: return false
+        return normalized in DEFINITELY_NON_ALAC_FORMATS
+    }
+
+    fun getLastFailureDiagnostic(sourcePath: String): String? {
+        if (sourcePath.isBlank()) return null
+        return lastFailureDiagnostics[sourcePath.trim()]
+    }
+
+    fun clearLastFailureDiagnostic(sourcePath: String) {
+        if (sourcePath.isBlank()) return
+        lastFailureDiagnostics.remove(sourcePath.trim())
+    }
+
+    private fun recordFailureDiagnostic(sourcePath: String, reason: String) {
+        val key = sourcePath.trim()
+        if (key.isEmpty()) return
+        if (lastFailureDiagnostics.size >= MAX_DIAGNOSTIC_ENTRIES) {
+            lastFailureDiagnostics.clear()
+        }
+        lastFailureDiagnostics[key] = reason
+    }
+
+    /**
+     * Inspects a local file path, `file://` URI, or SAF/MediaStore `content://` URI using strict
+     * container parsing (MP4/M4A/MOV `stsd->alac` and CAF `desc=='alac'`).
+     */
+    fun inspectAlacFile(context: Context, filePathOrUri: String): AlacInspectResult {
+        if (filePathOrUri.isBlank()) {
+            return AlacInspectResult.Invalid("Empty audio source path")
+        }
+        if (filePathOrUri.startsWith("http://", ignoreCase = true) ||
+            filePathOrUri.startsWith("https://", ignoreCase = true)
+        ) {
+            return AlacInspectResult.NotAlac()
+        }
+        return AlacContainerParser.inspect(context, filePathOrUri)
+    }
+
+    /**
+     * Strictly determines whether [filePathOrUri] contains a valid ALAC audio track.
+     * Returns `false` for AAC `.m4a` files (even if metadata/lyrics contain the text `"alac"`),
+     * LPCM `.caf` files, and corrupt/truncated files.
+     */
+    fun isAlacFile(context: Context, filePathOrUri: String): Boolean {
+        return inspectAlacFile(context, filePathOrUri) is AlacInspectResult.Alac
+    }
+
+    /**
+     * Extracts and validates the canonical 24-byte `ALACSpecificConfig` from an MP4/M4A/MOV or
+     * CAF ALAC file/URI using real container atom/chunk parsing.
+     */
+    fun extractAlacCookie(context: Context, sourcePath: String): ByteArray? {
+        val res = inspectAlacFile(context, sourcePath)
+        return (res as? AlacInspectResult.Alac)?.info?.config?.rawCookie?.copyOf()
+    }
+
+    /**
+     * Checks whether the Android device exposes a system `MediaCodec` decoder for `audio/alac`.
+     */
+    fun isSystemAlacCodecAvailable(): Boolean {
+        cachedSystemAlacCodecAvailable?.let { return it }
+        val available = try {
+            val codecList = MediaCodecList(MediaCodecList.ALL_CODECS)
+            codecList.codecInfos.any { info ->
+                !info.isEncoder && info.supportedTypes.any { it.equals("audio/alac", ignoreCase = true) }
             }
-        } catch (e: Throwable) {
-            Log.d(TAG, "Magic byte inspection failed: ${e.message}")
+        } catch (_: Throwable) {
+            false
+        }
+        cachedSystemAlacCodecAvailable = available
+        return available
+    }
+
+    /**
+     * Backward-compatible convenience entry point returning the decoded lossless WAV [File],
+     * or `null` on failure (with full diagnostic stored in [getLastFailureDiagnostic]).
+     */
+    fun decodeAlacToWav(context: Context, sourcePath: String): File? {
+        return when (val result = decodeAlacWithDiagnostics(context, sourcePath)) {
+            is AlacDecodeResult.Success -> result.wavFile
+            is AlacDecodeResult.Failure -> null
+        }
+    }
+
+    /**
+     * Decodes an ALAC source (local file, `file://`, or SAF/MediaStore `content://` URI) to a
+     * verified, lossless WAV file preserving the exact source sample rate, channel layout, and
+     * bit depth (16/20->24/24/32-bit).
+     *
+     * Thread-safe and cancellation-aware: concurrent calls for the same source coalesce behind
+     * a per-source lock and share the atomically committed WAV cache entry.
+     */
+    fun decodeAlacWithDiagnostics(
+        context: Context,
+        sourcePath: String,
+        allowMediaCodec: Boolean = true,
+        preferNative: Boolean = true,
+        isCancelled: () -> Boolean = { false }
+    ): AlacDecodeResult {
+        val trimmed = sourcePath.trim()
+        if (trimmed.isBlank()) {
+            return AlacDecodeResult.Failure("Empty ALAC source path").also {
+                recordFailureDiagnostic(trimmed, it.reason)
+            }
+        }
+        if (isCancelled() || Thread.currentThread().isInterrupted) {
+            return AlacDecodeResult.Failure("ALAC decode cancelled")
         }
 
-        // Only open a native MediaExtractor if the container actually has an MP4 ('ftyp') or CAF ('caff') signature
-        if (!looksLikeMp4OrCaf) return false
+        // 1. Open source & perform strict container inspection
+        val source = AlacContainerParser.openSource(context, trimmed)
+        if (source == null) {
+            val msg = "Unable to open ALAC audio source"
+            recordFailureDiagnostic(trimmed, msg)
+            return AlacDecodeResult.Failure(msg)
+        }
 
-        var extractor: MediaExtractor? = null
-        return try {
-            val extMedia = MediaExtractor()
-            extractor = extMedia
-            if (isContentUri && context != null) {
-                extMedia.setDataSource(context, android.net.Uri.parse(filePathOrUri), null)
-            } else if (filePathOrUri.startsWith("/")) {
-                val file = File(filePathOrUri)
-                if (!file.exists() || !file.canRead()) return false
-                extMedia.setDataSource(filePathOrUri)
-            } else {
-                return false
+        val inspectResult = try {
+            AlacContainerParser.inspect(source)
+        } catch (ce: CancellationException) {
+            source.close()
+            throw ce
+        } catch (t: Throwable) {
+            if (t is VirtualMachineError || t is LinkageError) {
+                source.close()
+                throw t
+            }
+            source.close()
+            val msg = "Failed to inspect ALAC container: ${t.message ?: t.javaClass.simpleName}"
+            recordFailureDiagnostic(trimmed, msg)
+            return AlacDecodeResult.Failure(msg, cause = t)
+        }
+
+        val trackInfo = when (inspectResult) {
+            is AlacInspectResult.Alac -> inspectResult.info
+            is AlacInspectResult.NotAlac -> {
+                source.close()
+                val codecDesc = inspectResult.detectedCodec?.let { " (codec: $it)" }.orEmpty()
+                val msg = "Audio source is not ALAC$codecDesc"
+                return AlacDecodeResult.Failure(msg, isNotAlac = true)
             }
 
-            var isAlac = false
-            for (i in 0 until extMedia.trackCount) {
-                val format = extMedia.getTrackFormat(i)
-                val mime = format.getString(MediaFormat.KEY_MIME) ?: ""
-                val codecs = if (format.containsKey("codecs-string")) format.getString("codecs-string") ?: "" else ""
-                val csd0 = if (format.containsKey("csd-0")) format.getByteBuffer("csd-0") else null
+            is AlacInspectResult.Invalid -> {
+                source.close()
+                recordFailureDiagnostic(trimmed, inspectResult.reason)
+                return AlacDecodeResult.Failure(inspectResult.reason)
+            }
+        }
 
-                if (mime.equals("audio/alac", ignoreCase = true) ||
-                    mime.contains("alac", ignoreCase = true) ||
-                    codecs.contains("alac", ignoreCase = true) ||
-                    (mime.startsWith("audio/") && csd0 != null && csd0.remaining() in 24..48 && !mime.contains("mp4a", ignoreCase = true))
-                ) {
-                    isAlac = true
+        val config = trackInfo.config
+        val cacheDir = File(context.cacheDir, CACHE_SUBDIR).apply { mkdirs() }
+        val sourceStamp = resolveSourceCacheIdentity(context, trimmed, trackInfo.sourceSizeBytes)
+        val cacheKey = buildCacheKey(sourceStamp, config)
+        val cachedWav = File(cacheDir, "alac_dec_$cacheKey.wav")
+
+        // Acquire per-source single-flight lock so concurrent requests decode only once
+        val lockEntry = acquireLockEntry(cacheKey)
+        try {
+            lockEntry.lock.lock()
+            try {
+                source.use { openSource ->
+                    if (isCancelled() || Thread.currentThread().isInterrupted) {
+                        return AlacDecodeResult.Failure("ALAC decode cancelled")
+                    }
+
+                    // 2. Fast cache hit (structurally verified against current source identity)
+                    if (isValidCachedWav(cachedWav, config)) {
+                        cachedWav.setLastModified(System.currentTimeMillis())
+                        clearLastFailureDiagnostic(trimmed)
+                        val totalFrames = computeWavFrameCount(cachedWav, config)
+                        return AlacDecodeResult.Success(
+                            wavFile = cachedWav,
+                            sampleRate = config.sampleRate,
+                            channels = config.numChannels,
+                            sourceBitDepth = config.bitDepth,
+                            outputBitDepth = config.outputPcmBitDepth,
+                            totalFrames = totalFrames,
+                            decoderUsed = "cache",
+                            fromCache = true
+                        )
+                    } else if (cachedWav.exists()) {
+                        runCatching { cachedWav.delete() }
+                    }
+
+                    // 3. Optional MediaCodec path (MP4/M4A only, strictly quality-verified)
+                    if (allowMediaCodec &&
+                        trackInfo.containerType == AlacContainerType.MP4_M4A &&
+                        isSystemAlacCodecAvailable()
+                    ) {
+                        val mcTempFile = File(cacheDir, "alac_mc_${cacheKey}_${UUID.randomUUID()}.tmp")
+                        try {
+                            val mcOutcome = tryDecodeWithMediaCodec(
+                                context = context,
+                                sourcePath = trimmed,
+                                config = config,
+                                outFile = mcTempFile,
+                                isCancelled = isCancelled
+                            )
+                            if (mcOutcome != null) {
+                                val committed = commitValidatedWav(
+                                    tempFile = mcTempFile,
+                                    targetFile = cachedWav,
+                                    expectedSampleRate = mcOutcome.sampleRate,
+                                    expectedChannels = mcOutcome.channels,
+                                    expectedBitDepth = mcOutcome.outputBitDepth
+                                )
+                                if (committed) {
+                                    clearLastFailureDiagnostic(trimmed)
+                                    pruneCacheIfNeeded(cacheDir, protectedFile = cachedWav)
+                                    return AlacDecodeResult.Success(
+                                        wavFile = cachedWav,
+                                        sampleRate = mcOutcome.sampleRate,
+                                        channels = mcOutcome.channels,
+                                        sourceBitDepth = config.bitDepth,
+                                        outputBitDepth = mcOutcome.outputBitDepth,
+                                        totalFrames = mcOutcome.totalFrames,
+                                        decoderUsed = "mediacodec-alac",
+                                        fromCache = false
+                                    )
+                                }
+                            }
+                        } catch (ce: CancellationException) {
+                            runCatching { mcTempFile.delete() }
+                            throw ce
+                        } catch (t: Throwable) {
+                            if (t is VirtualMachineError || t is LinkageError) {
+                                runCatching { mcTempFile.delete() }
+                                throw t
+                            }
+                            runCatching { Log.w(TAG, "MediaCodec ALAC path failed, falling back to Apple ALAC decoder: ${t.message}") }
+                        } finally {
+                            if (mcTempFile.exists()) {
+                                runCatching { mcTempFile.delete() }
+                            }
+                        }
+                    }
+
+                    if (isCancelled() || Thread.currentThread().isInterrupted) {
+                        return AlacDecodeResult.Failure("ALAC decode cancelled")
+                    }
+
+                    // 4. Verified Apple Open Source ALAC Reference Decoder (JNI native or Kotlin port)
+                    val refTempFile = File(cacheDir, "alac_ref_${cacheKey}_${UUID.randomUUID()}.tmp")
+                    try {
+                        val refOutcome = decodeWithAppleReferenceDecoder(
+                            source = openSource,
+                            info = trackInfo,
+                            outFile = refTempFile,
+                            preferNative = preferNative,
+                            isCancelled = isCancelled
+                        )
+                        when (refOutcome) {
+                            is RefDecodeOutcome.Decoded -> {
+                                val committed = commitValidatedWav(
+                                    tempFile = refTempFile,
+                                    targetFile = cachedWav,
+                                    expectedSampleRate = config.sampleRate,
+                                    expectedChannels = config.numChannels,
+                                    expectedBitDepth = config.outputPcmBitDepth
+                                )
+                                if (!committed) {
+                                    val msg = "Decoded ALAC WAV failed structural verification"
+                                    recordFailureDiagnostic(trimmed, msg)
+                                    return AlacDecodeResult.Failure(msg)
+                                }
+                                clearLastFailureDiagnostic(trimmed)
+                                pruneCacheIfNeeded(cacheDir, protectedFile = cachedWav)
+                                return AlacDecodeResult.Success(
+                                    wavFile = cachedWav,
+                                    sampleRate = config.sampleRate,
+                                    channels = config.numChannels,
+                                    sourceBitDepth = config.bitDepth,
+                                    outputBitDepth = config.outputPcmBitDepth,
+                                    totalFrames = refOutcome.totalFrames,
+                                    decoderUsed = refOutcome.decoderName,
+                                    fromCache = false
+                                )
+                            }
+
+                            is RefDecodeOutcome.Failed -> {
+                                recordFailureDiagnostic(trimmed, refOutcome.reason)
+                                return AlacDecodeResult.Failure(refOutcome.reason, cause = refOutcome.cause)
+                            }
+                        }
+                    } finally {
+                        if (refTempFile.exists()) {
+                            runCatching { refTempFile.delete() }
+                        }
+                    }
+                }
+            } finally {
+                lockEntry.lock.unlock()
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            if (t is VirtualMachineError || t is LinkageError) throw t
+            runCatching { ObsidianCrashLogger.logException(t, "AlacAudioDecoder.decodeAlacWithDiagnostics") }
+            val msg = "ALAC decode failed: ${t.message ?: t.javaClass.simpleName}"
+            recordFailureDiagnostic(trimmed, msg)
+            return AlacDecodeResult.Failure(msg, cause = t)
+        } finally {
+            releaseLockEntry(cacheKey, lockEntry)
+        }
+    }
+
+    // ============================================================================================
+    // Verified Apple Open Source ALAC Reference Decoder Stage
+    // ============================================================================================
+
+    private sealed class RefDecodeOutcome {
+        data class Decoded(val totalFrames: Long, val decoderName: String) : RefDecodeOutcome()
+        data class Failed(val reason: String, val cause: Throwable? = null) : RefDecodeOutcome()
+    }
+
+    private fun decodeWithAppleReferenceDecoder(
+        source: SeekableByteSource,
+        info: AlacTrackInfo,
+        outFile: File,
+        preferNative: Boolean,
+        isCancelled: () -> Boolean
+    ): RefDecodeOutcome {
+        val config = info.config
+        val decoder = AlacNativeDecoder.open(config, config.rawCookie, preferNative = preferNative)
+            ?: return RefDecodeOutcome.Failed("Failed to initialize Apple ALAC decoder for config (${config.bitDepth}-bit, ${config.sampleRate} Hz, ${config.numChannels}ch)")
+
+        val bytesPerFrame = config.numChannels * config.outputBytesPerSample
+        val maxPacketOutBytes = config.frameLength.toLong() * bytesPerFrame.toLong()
+        if (bytesPerFrame <= 0 || maxPacketOutBytes <= 0L || maxPacketOutBytes > 64L * 1024L * 1024L) {
+            decoder.close()
+            return RefDecodeOutcome.Failed("ALAC frame buffer size out of bounds ($maxPacketOutBytes bytes)")
+        }
+
+        val pcmBuffer = ByteArray(maxPacketOutBytes.toInt())
+        var remainingPriming = info.primingFrames.coerceAtLeast(0L)
+        val maxValidFrames = if (info.totalValidFrames > 0L) info.totalValidFrames else Long.MAX_VALUE
+        var totalWrittenFrames = 0L
+        var totalWrittenBytes = 0L
+        var decodedPackets = 0
+
+        try {
+            decoder.use { activeDecoder ->
+                BufferedOutputStream(FileOutputStream(outFile), 65_536).use { out ->
+                    // Reserve 44-byte RIFF/WAVE header (patched on completion)
+                    out.write(ByteArray(44))
+
+                    AlacContainerParser.forEachPacket(
+                        source = source,
+                        info = info,
+                        isCancelled = isCancelled
+                    ) { packetData, packetLength, packetIndex ->
+                        if (isCancelled() || Thread.currentThread().isInterrupted) {
+                            throw IOException("ALAC decode cancelled")
+                        }
+                        val framesInPacket = activeDecoder.decodePacket(
+                            packetData = packetData,
+                            packetLength = packetLength,
+                            outPcm = pcmBuffer,
+                            maxFrames = config.frameLength
+                        )
+                        if (framesInPacket <= 0 || framesInPacket > config.frameLength) {
+                            throw IOException(
+                                "Corrupt or unsupported ALAC frame at packet #$packetIndex (code=$framesInPacket)"
+                            )
+                        }
+                        decodedPackets++
+
+                        var startFrame = 0
+                        var framesToWrite = framesInPacket
+                        if (remainingPriming > 0L) {
+                            val skip = minOf(remainingPriming, framesToWrite.toLong()).toInt()
+                            startFrame += skip
+                            framesToWrite -= skip
+                            remainingPriming -= skip.toLong()
+                        }
+
+                        if (framesToWrite > 0 && totalWrittenFrames < maxValidFrames) {
+                            val allowed = minOf(framesToWrite.toLong(), maxValidFrames - totalWrittenFrames).toInt()
+                            if (allowed > 0) {
+                                val byteOffset = startFrame * bytesPerFrame
+                                val byteLen = allowed * bytesPerFrame
+                                if (totalWrittenBytes + byteLen.toLong() > MAX_WAV_DATA_BYTES) {
+                                    throw IOException("Decoded ALAC PCM exceeds 4 GB WAV container limit")
+                                }
+                                out.write(pcmBuffer, byteOffset, byteLen)
+                                totalWrittenFrames += allowed.toLong()
+                                totalWrittenBytes += byteLen.toLong()
+                            }
+                        }
+                    }
+
+                    out.flush()
+                }
+
+                if (isCancelled() || Thread.currentThread().isInterrupted) {
+                    return RefDecodeOutcome.Failed("ALAC decode cancelled")
+                }
+                if (decodedPackets != info.totalPackets) {
+                    return RefDecodeOutcome.Failed(
+                        "Incomplete ALAC decode: decoded $decodedPackets of ${info.totalPackets} packets"
+                    )
+                }
+                if (totalWrittenFrames <= 0L || totalWrittenBytes <= 0L) {
+                    return RefDecodeOutcome.Failed("ALAC decoder produced zero audio samples")
+                }
+
+                patchWavHeader(
+                    wavFile = outFile,
+                    audioFormatTag = 1, // PCM
+                    channels = config.numChannels,
+                    sampleRate = config.sampleRate,
+                    bitsPerSample = config.outputPcmBitDepth,
+                    dataBytes = totalWrittenBytes
+                )
+                return RefDecodeOutcome.Decoded(totalWrittenFrames, activeDecoder.decoderName)
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            if (t is VirtualMachineError || t is LinkageError) throw t
+            return RefDecodeOutcome.Failed(
+                reason = t.message ?: "ALAC software decode error",
+                cause = t
+            )
+        }
+    }
+
+    // ============================================================================================
+    // Repaired Android MediaCodec Fast-Path (Quality-Preserving, Strict EOS)
+    // ============================================================================================
+
+    private data class MediaCodecOutcome(
+        val sampleRate: Int,
+        val channels: Int,
+        val outputBitDepth: Int,
+        val totalFrames: Long
+    )
+
+    private fun mapAndroidPcmEncoding(pcmEncoding: Int): Pair<Int, Int>? {
+        return when (pcmEncoding) {
+            AudioFormat.ENCODING_PCM_16BIT -> 1 to 16
+            PCM_24BIT_PACKED_ENCODING -> 1 to 24
+            PCM_32BIT_ENCODING -> 1 to 32
+            AudioFormat.ENCODING_PCM_FLOAT -> 3 to 32
+            else -> null
+        }
+    }
+
+    private fun tryDecodeWithMediaCodec(
+        context: Context,
+        sourcePath: String,
+        config: AlacSpecificConfig,
+        outFile: File,
+        isCancelled: () -> Boolean
+    ): MediaCodecOutcome? {
+        var extractor: MediaExtractor? = null
+        var codec: MediaCodec? = null
+        try {
+            extractor = MediaExtractor()
+            if (sourcePath.startsWith("content://", ignoreCase = true) ||
+                sourcePath.startsWith("file://", ignoreCase = true)
+            ) {
+                extractor.setDataSource(context, Uri.parse(sourcePath), null)
+            } else {
+                extractor.setDataSource(sourcePath)
+            }
+
+            var alacTrackIdx = -1
+            var trackFormat: MediaFormat? = null
+            for (i in 0 until extractor.trackCount) {
+                val fmt = extractor.getTrackFormat(i)
+                val mime = fmt.getString(MediaFormat.KEY_MIME)
+                if (mime != null && mime.equals("audio/alac", ignoreCase = true)) {
+                    alacTrackIdx = i
+                    trackFormat = fmt
                     break
                 }
             }
-            isAlac
-        } catch (_: Throwable) {
-            lower.endsWith(".alac")
-        } finally {
-            try { extractor?.release() } catch (e: Throwable) {
-                Log.d(TAG, "Extractor release failed: ${e.message}")
-            }
-        }
-    }
+            if (alacTrackIdx < 0 || trackFormat == null) return null
 
-    private fun hasMp4OrCafMagic(buf: ByteArray, len: Int): Boolean {
-        if (len < 12) return false
-        val isFtyp = buf[4] == 0x66.toByte() && buf[5] == 0x74.toByte() && buf[6] == 0x79.toByte() && buf[7] == 0x70.toByte()
-        val isCaff = buf[0] == 0x63.toByte() && buf[1] == 0x61.toByte() && buf[2] == 0x66.toByte() && buf[3] == 0x66.toByte()
-        return isFtyp || isCaff
-    }
-
-    private fun scanStreamHeaderAndAlacFourCc(stream: InputStream): Pair<Boolean, Boolean> {
-        val buf = ByteArray(32 * 1024)
-        var totalRead = 0
-        var isMp4OrCaf = false
-        while (totalRead < 256 * 1024) {
-            val read = if (totalRead == 0) {
-                var filled = 0
-                while (filled < 12) {
-                    val n = stream.read(buf, filled, buf.size - filled)
-                    if (n <= 0) break
-                    filled += n
+            // Request full-precision PCM encoding on Android 7+ when available
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                val desiredEncoding = when (config.bitDepth) {
+                    16 -> AudioFormat.ENCODING_PCM_16BIT
+                    20, 24 -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PCM_24BIT_PACKED_ENCODING else AudioFormat.ENCODING_PCM_FLOAT
+                    32 -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PCM_32BIT_ENCODING else AudioFormat.ENCODING_PCM_FLOAT
+                    else -> AudioFormat.ENCODING_PCM_16BIT
                 }
-                filled
-            } else {
-                stream.read(buf)
+                trackFormat.setInteger(MediaFormat.KEY_PCM_ENCODING, desiredEncoding)
             }
-            if (read < 4) break
-            if (totalRead == 0) {
-                isMp4OrCaf = hasMp4OrCafMagic(buf, read)
-                if (!isMp4OrCaf) return false to false
-            }
-            for (j in 0 until (read - 3)) {
-                if (buf[j] == 0x61.toByte() && buf[j + 1] == 0x6C.toByte() && buf[j + 2] == 0x61.toByte() && buf[j + 3] == 0x63.toByte()) {
-                    return true to true
+
+            extractor.selectTrack(alacTrackIdx)
+            codec = MediaCodec.createDecoderByType("audio/alac")
+            codec.configure(trackFormat, null, null, 0)
+            codec.start()
+
+            var activeSampleRate = config.sampleRate
+            var activeChannels = config.numChannels
+            var activeAudioFormatTag = 1
+            var activeBitsPerSample = 16
+            var formatLocked = false
+
+            fun inspectOutputFormat(fmt: MediaFormat): Boolean {
+                val sr = if (fmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                    fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                } else {
+                    config.sampleRate
                 }
-            }
-            totalRead += read
-        }
-        return false to isMp4OrCaf
-    }
-
-    private fun scanFileHeaderAndAlacFourCc(file: File): Pair<Boolean, Boolean> {
-        try {
-            RandomAccessFile(file, "r").use { raf ->
-                val len = raf.length()
-                val buf = ByteArray(32 * 1024)
-                val headRead = raf.read(buf)
-                if (headRead < 12) return false to false
-                val isMp4OrCaf = hasMp4OrCafMagic(buf, headRead)
-                if (!isMp4OrCaf) return false to false
-                for (j in 0 until (headRead - 3)) {
-                    if (buf[j] == 0x61.toByte() && buf[j + 1] == 0x6C.toByte() && buf[j + 2] == 0x61.toByte() && buf[j + 3] == 0x63.toByte()) {
-                        return true to true
-                    }
+                val ch = if (fmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                    fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                } else {
+                    config.numChannels
                 }
-                if (len > 64 * 1024) {
-                    val tailOffset = (len - 32 * 1024).coerceAtLeast(0L)
-                    raf.seek(tailOffset)
-                    val tailRead = raf.read(buf)
-                    if (tailRead >= 4) {
-                        for (j in 0 until (tailRead - 3)) {
-                            if (buf[j] == 0x61.toByte() && buf[j + 1] == 0x6C.toByte() && buf[j + 2] == 0x61.toByte() && buf[j + 3] == 0x63.toByte()) {
-                                return true to true
-                            }
-                        }
-                    }
+                val enc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                    fmt.containsKey(MediaFormat.KEY_PCM_ENCODING)
+                ) {
+                    fmt.getInteger(MediaFormat.KEY_PCM_ENCODING)
+                } else {
+                    AudioFormat.ENCODING_PCM_16BIT
                 }
-                return false to true
-            }
-        } catch (e: Throwable) {
-            Log.d(TAG, "File fourcc scan failed: ${e.message}")
-            return false to false
-        }
-    }
+                val mapped = mapAndroidPcmEncoding(enc) ?: return false
+                val (tag, bits) = mapped
 
-    fun isAlacFile(filePath: String): Boolean = isAlacFile(null, filePath)
+                // Strict lossless quality gate: reject resampling, channel downmixing, or bit-depth downgrade
+                if (sr != config.sampleRate) return false
+                if (ch != config.numChannels) return false
+                if (bits < config.bitDepth) return false
 
-    private fun scanStreamForAlacFourCc(stream: InputStream): Boolean {
-        val buf = ByteArray(64 * 1024)
-        var totalRead = 0
-        while (totalRead < 512 * 1024) {
-            val read = stream.read(buf)
-            if (read < 4) break
-            for (j in 0 until (read - 3)) {
-                if (buf[j] == 0x61.toByte() && buf[j + 1] == 0x6C.toByte() && buf[j + 2] == 0x61.toByte() && buf[j + 3] == 0x63.toByte()) {
-                    return true
-                }
-            }
-            totalRead += read
-        }
-        return false
-    }
-
-    private fun scanFileForAlacFourCc(file: File): Boolean {
-        try {
-            RandomAccessFile(file, "r").use { raf ->
-                val len = raf.length()
-                val buf = ByteArray(64 * 1024)
-
-                // 1. Scan head
-                val headRead = raf.read(buf)
-                if (headRead >= 4) {
-                    for (j in 0 until (headRead - 3)) {
-                        if (buf[j] == 0x61.toByte() && buf[j + 1] == 0x6C.toByte() && buf[j + 2] == 0x61.toByte() && buf[j + 3] == 0x63.toByte()) {
-                            return true
-                        }
-                    }
-                }
-
-                // 2. Scan tail if file is large (in case moov atom is at the end)
-                if (len > 128 * 1024) {
-                    val tailOffset = (len - 64 * 1024).coerceAtLeast(0L)
-                    raf.seek(tailOffset)
-                    val tailRead = raf.read(buf)
-                    if (tailRead >= 4) {
-                        for (j in 0 until (tailRead - 3)) {
-                            if (buf[j] == 0x61.toByte() && buf[j + 1] == 0x6C.toByte() && buf[j + 2] == 0x61.toByte() && buf[j + 3] == 0x63.toByte()) {
-                                return true
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (e: Throwable) {
-            Log.d(TAG, "File fourcc scan failed: ${e.message}")
-        }
-        return false
-    }
-
-    /**
-     * Checks if the system has a working MediaCodec decoder for audio/alac
-     */
-    fun isSystemAlacCodecAvailable(): Boolean {
-        try {
-            val list = android.media.MediaCodecList(android.media.MediaCodecList.ALL_CODECS)
-            for (info in list.codecInfos) {
-                if (!info.isEncoder) {
-                    for (type in info.supportedTypes) {
-                        if (type.equals("audio/alac", ignoreCase = true)) {
-                            return true
-                        }
-                    }
-                }
-            }
-        } catch (e: Throwable) {
-            Log.w(TAG, "Error checking MediaCodecList for ALAC: ${e.message}")
-        }
-        return false
-    }
-
-    private fun pruneCacheIfNeeded(cacheDir: File, maxSizeBytes: Long = 500 * 1024 * 1024L) {
-        try {
-            val files = cacheDir.listFiles() ?: return
-            var totalSize = files.sumOf { it.length() }
-            if (totalSize > maxSizeBytes) {
-                val sortedFiles = files.sortedBy { it.lastModified() }
-                for (file in sortedFiles) {
-                    if (totalSize <= maxSizeBytes) break
-                    val len = file.length()
-                    if (file.delete()) {
-                        totalSize -= len
-                    }
-                }
-            }
-        } catch (e: Throwable) {
-            com.anuj.obsidian.ObsidianCrashLogger.logException(e, "AlacAudioDecoder.pruneCacheIfNeeded")
-        }
-    }
-
-    /**
-     * Attempts to extract the 24-byte ALAC specific config / cookie directly from the audio container.
-     */
-    fun extractAlacCookie(context: Context, sourcePath: String): ByteArray? {
-        val isContentUri = sourcePath.startsWith("content://") || sourcePath.startsWith("file://")
-        try {
-            if (isContentUri) {
-                context.contentResolver.openInputStream(android.net.Uri.parse(sourcePath))?.use { inStream ->
-                    val buf = ByteArray(64 * 1024)
-                    var totalRead = 0
-                    while (totalRead < 2 * 1024 * 1024) {
-                        val read = inStream.read(buf)
-                        if (read <= 32) break
-                        for (i in 0 until read - 32) {
-                            if (buf[i] == 0x61.toByte() && buf[i + 1] == 0x6C.toByte() && buf[i + 2] == 0x61.toByte() && buf[i + 3] == 0x63.toByte()) {
-                                // In MP4 'alac' box: 4 bytes size, 4 bytes 'alac', 4 bytes flags/version (0), 24 bytes cookie
-                                val cookieStart = i + 8
-                                if (cookieStart + 24 <= read) {
-                                    val cookie = ByteArray(24)
-                                    System.arraycopy(buf, cookieStart, cookie, 0, 24)
-                                    return cookie
-                                }
-                            }
-                        }
-                        totalRead += read
-                    }
-                }
-            } else if (sourcePath.startsWith("/")) {
-                val f = File(sourcePath)
-                if (f.exists() && f.length() > 32L) {
-                    RandomAccessFile(f, "r").use { raf ->
-                        val len = raf.length()
-                        val buf = ByteArray(64 * 1024)
-
-                        // Scan head
-                        val headRead = raf.read(buf)
-                        if (headRead > 32) {
-                            for (i in 0 until headRead - 32) {
-                                if (buf[i] == 0x61.toByte() && buf[i + 1] == 0x6C.toByte() && buf[i + 2] == 0x61.toByte() && buf[i + 3] == 0x63.toByte()) {
-                                    val cookieStart = i + 8
-                                    if (cookieStart + 24 <= headRead) {
-                                        val cookie = ByteArray(24)
-                                        System.arraycopy(buf, cookieStart, cookie, 0, 24)
-                                        return cookie
-                                    }
-                                }
-                            }
-                        }
-
-                        // Scan tail
-                        if (len > 128 * 1024) {
-                            val tailOffset = (len - 64 * 1024).coerceAtLeast(0L)
-                            raf.seek(tailOffset)
-                            val tailRead = raf.read(buf)
-                            if (tailRead > 32) {
-                                for (i in 0 until tailRead - 32) {
-                                    if (buf[i] == 0x61.toByte() && buf[i + 1] == 0x6C.toByte() && buf[i + 2] == 0x61.toByte() && buf[i + 3] == 0x63.toByte()) {
-                                        val cookieStart = i + 8
-                                        if (cookieStart + 24 <= tailRead) {
-                                            val cookie = ByteArray(24)
-                                            System.arraycopy(buf, cookieStart, cookie, 0, 24)
-                                            return cookie
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (e: Throwable) {
-            Log.d(TAG, "extractAlacCookie failed: ${e.message}")
-        }
-        return null
-    }
-
-    /**
-     * Decodes an ALAC file to a temporary PCM WAV file for bit-perfect, crash-free playback.
-     * Returns the File of the decoded WAV, or null if decoding failed.
-     */
-    fun decodeAlacToWav(context: Context, sourcePath: String): File? {
-        if (sourcePath.isBlank()) return null
-
-        val safeSourcePath = if (sourcePath.startsWith("http://", ignoreCase = true)) {
-            com.anuj.obsidian.data.model.TrackSourceResolver.upgradePublicHttpToHttps(sourcePath)
-        } else {
-            sourcePath
-        }
-
-        val isHttp = safeSourcePath.startsWith("https://", ignoreCase = true) ||
-            safeSourcePath.startsWith("http://", ignoreCase = true)
-        val isContentUri = safeSourcePath.startsWith("content://") || safeSourcePath.startsWith("file://")
-        val sourceFile = when {
-            safeSourcePath.startsWith("file://") -> runCatching {
-                android.net.Uri.parse(safeSourcePath).path?.let(::File)
-            }.getOrNull()
-            !isContentUri && !isHttp -> File(safeSourcePath)
-            else -> null
-        }
-
-        val fileLength = when {
-            isContentUri -> {
-                try {
-                    context.contentResolver.openFileDescriptor(android.net.Uri.parse(safeSourcePath), "r")?.use { it.statSize } ?: 0L
-                } catch (_: Throwable) { 0L }
-            }
-            isHttp -> {
-                var conn: java.net.HttpURLConnection? = null
-                try {
-                    val url = java.net.URL(safeSourcePath)
-                    conn = (url.openConnection() as java.net.HttpURLConnection).apply {
-                        setRequestProperty("User-Agent", com.anuj.obsidian.data.remote.MusicApiService.BROWSER_USER_AGENT)
-                        requestMethod = "HEAD"
-                        connectTimeout = 3000
-                        readTimeout = 3000
-                    }
-                    val len = conn.contentLengthLong
-                    if (len > 0) len else 1024 * 1024L
-                } catch (_: Throwable) {
-                    1024 * 1024L
-                } finally {
-                    conn?.disconnect()
-                }
-            }
-            else -> {
-                if (sourceFile != null && sourceFile.exists()) sourceFile.length() else 0L
-            }
-        }
-
-        if (fileLength == 0L) return null
-
-        val cacheDir = File(context.cacheDir, "alac_pcm")
-        if (!cacheDir.exists()) cacheDir.mkdirs()
-
-        pruneCacheIfNeeded(cacheDir)
-
-        val fileHash = (safeSourcePath + "_" + fileLength + "_" + (sourceFile?.lastModified() ?: 0L)).hashCode().toString()
-        val targetWavFile = File(cacheDir, "alac_$fileHash.wav")
-
-        if (targetWavFile.exists() && targetWavFile.length() > 44L) {
-            Log.d(TAG, "Using existing cached ALAC-to-WAV file: ${targetWavFile.absolutePath}")
-            return targetWavFile
-        }
-
-        val tempWavFile = File(cacheDir, "alac_$fileHash.tmp")
-        if (tempWavFile.exists()) tempWavFile.delete()
-
-        var extractor: MediaExtractor? = null
-        try {
-            extractor = MediaExtractor()
-            if (isContentUri) {
-                extractor.setDataSource(context, android.net.Uri.parse(safeSourcePath), null)
-            } else if (isHttp) {
-                extractor.setDataSource(safeSourcePath, null)
-            } else {
-                extractor.setDataSource(safeSourcePath)
-            }
-
-            var audioTrackIndex = -1
-            var format: MediaFormat? = null
-
-            for (i in 0 until extractor.trackCount) {
-                val f = extractor.getTrackFormat(i)
-                val m = f.getString(MediaFormat.KEY_MIME) ?: ""
-                val codecs = if (f.containsKey("codecs-string")) f.getString("codecs-string") else ""
-                val csd0 = if (f.containsKey("csd-0")) f.getByteBuffer("csd-0") else null
-
-                if (m.startsWith("audio/") || m.contains("alac", ignoreCase = true)) {
-                    audioTrackIndex = i
-                    format = f
-                    if (m.equals("audio/alac", ignoreCase = true) ||
-                        m.contains("alac", ignoreCase = true) ||
-                        codecs?.contains("alac", ignoreCase = true) == true ||
-                        (csd0 != null && csd0.remaining() in 24..48)
+                if (formatLocked) {
+                    if (sr != activeSampleRate || ch != activeChannels ||
+                        tag != activeAudioFormatTag || bits != activeBitsPerSample
                     ) {
-                        break
+                        return false
                     }
+                } else {
+                    activeSampleRate = sr
+                    activeChannels = ch
+                    activeAudioFormatTag = tag
+                    activeBitsPerSample = bits
                 }
+                return true
             }
 
-            if (audioTrackIndex < 0 || format == null) {
-                Log.e(TAG, "No audio track found in $sourcePath")
+            // Inspect initial output format before decoding starts
+            if (!inspectOutputFormat(codec.outputFormat)) {
                 return null
             }
 
-            extractor.selectTrack(audioTrackIndex)
+            val bufferInfo = MediaCodec.BufferInfo()
+            var inputDone = false
+            var outputEosReceived = false
+            var emptyOutputSpins = 0
+            var totalPcmBytes = 0L
+            var copyBuf = ByteArray(65_536)
 
-            var sampleRate = (if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) format.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 44100).coerceAtLeast(8000)
-            var channelCount = (if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else 2).coerceIn(1, 8)
+            BufferedOutputStream(FileOutputStream(outFile), 65_536).use { out ->
+                out.write(ByteArray(44))
 
-            // Stage 1: Try hardware/system MediaCodec decoder for audio/alac if available
-            var mediaCodecDecodedBytes = 0L
-            val mimeType = format.getString(MediaFormat.KEY_MIME) ?: ""
-            if (isSystemAlacCodecAvailable() || mimeType.equals("audio/alac", ignoreCase = true)) {
-                var codec: android.media.MediaCodec? = null
-                try {
-                    val dec = android.media.MediaCodec.createDecoderByType(if (mimeType.isNotBlank()) mimeType else "audio/alac")
-                    codec = dec
-                    dec.configure(format, null, null, 0)
-                    dec.start()
+                while (!outputEosReceived) {
+                    if (isCancelled() || Thread.currentThread().isInterrupted) {
+                        return null
+                    }
 
-                    val bufferInfo = android.media.MediaCodec.BufferInfo()
-                    var inputEOS = false
-                    var isEOS = false
-                    var idleIterations = 0
-                    val maxDecodeMs = 45_000L
-                    val decodeStartMs = System.currentTimeMillis()
+                    if (!inputDone) {
+                        val inIdx = codec.dequeueInputBuffer(10_000L)
+                        if (inIdx >= 0) {
+                            val inBuf = codec.getInputBuffer(inIdx) ?: return null
+                            inBuf.clear()
+                            val sampleSize = extractor.readSampleData(inBuf, 0)
+                            if (sampleSize < 0) {
+                                codec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputDone = true
+                            } else {
+                                val pts = extractor.sampleTime.coerceAtLeast(0L)
+                                codec.queueInputBuffer(inIdx, 0, sampleSize, pts, 0)
+                                extractor.advance()
+                            }
+                        }
+                    }
 
-                    BufferedOutputStream(FileOutputStream(tempWavFile), 64 * 1024).use { fos ->
-                        val headerPlaceholder = ByteArray(44)
-                        fos.write(headerPlaceholder)
-                        var mediaCodecChunk = ByteArray(32 * 1024)
-
-                        val timeoutUs = 10000L
-                        while (!isEOS && (System.currentTimeMillis() - decodeStartMs) < maxDecodeMs && idleIterations < 600) {
-                            var madeProgress = false
-                            if (!inputEOS) {
-                                val inIdx = codec.dequeueInputBuffer(timeoutUs)
-                                if (inIdx >= 0) {
-                                    val inputBuf = codec.getInputBuffer(inIdx)
-                                    if (inputBuf != null) {
-                                        val sampleSize = extractor.readSampleData(inputBuf, 0)
-                                        if (sampleSize < 0) {
-                                            codec.queueInputBuffer(inIdx, 0, 0, 0L, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                                            inputEOS = true
-                                        } else {
-                                            val presentationTimeUs = extractor.sampleTime.coerceAtLeast(0L)
-                                            codec.queueInputBuffer(inIdx, 0, sampleSize, presentationTimeUs, 0)
-                                            extractor.advance()
-                                        }
-                                        madeProgress = true
+                    val outIdx = codec.dequeueOutputBuffer(bufferInfo, 10_000L)
+                    when {
+                        outIdx >= 0 -> {
+                            emptyOutputSpins = 0
+                            try {
+                                val isConfig = (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
+                                if (!isConfig && bufferInfo.size > 0) {
+                                    if (!formatLocked) {
+                                        if (!inspectOutputFormat(codec.outputFormat)) return null
+                                        formatLocked = true
                                     }
-                                }
-                            }
-
-                            var outIdx = codec.dequeueOutputBuffer(bufferInfo, timeoutUs)
-                            if (outIdx == android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                                val outFmt = codec.outputFormat
-                                if (outFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
-                                    sampleRate = outFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(8000)
-                                }
-                                if (outFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
-                                    channelCount = outFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceIn(1, 8)
-                                }
-                                madeProgress = true
-                            }
-                            while (outIdx >= 0) {
-                                madeProgress = true
-                                val outBuf = codec.getOutputBuffer(outIdx)
-                                if (outBuf != null && bufferInfo.size > 0 && bufferInfo.offset >= 0 &&
-                                    bufferInfo.offset + bufferInfo.size <= outBuf.capacity()
-                                ) {
-                                    if (mediaCodecChunk.size < bufferInfo.size) {
-                                        mediaCodecChunk = ByteArray(bufferInfo.size + 8192)
+                                    val outBuf = codec.getOutputBuffer(outIdx) ?: return null
+                                    if (bufferInfo.offset < 0 ||
+                                        bufferInfo.offset + bufferInfo.size > outBuf.capacity()
+                                    ) {
+                                        return null
                                     }
                                     outBuf.position(bufferInfo.offset)
-                                    outBuf.get(mediaCodecChunk, 0, bufferInfo.size)
-                                    fos.write(mediaCodecChunk, 0, bufferInfo.size)
-                                    mediaCodecDecodedBytes += bufferInfo.size
+                                    outBuf.limit(bufferInfo.offset + bufferInfo.size)
+                                    if (copyBuf.size < bufferInfo.size) {
+                                        copyBuf = ByteArray(bufferInfo.size)
+                                    }
+                                    outBuf.get(copyBuf, 0, bufferInfo.size)
+                                    if (totalPcmBytes + bufferInfo.size.toLong() > MAX_WAV_DATA_BYTES) {
+                                        return null
+                                    }
+                                    out.write(copyBuf, 0, bufferInfo.size)
+                                    totalPcmBytes += bufferInfo.size.toLong()
                                 }
+                                if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                                    outputEosReceived = true
+                                }
+                            } finally {
                                 codec.releaseOutputBuffer(outIdx, false)
-                                if ((bufferInfo.flags and android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                                    isEOS = true
-                                    break
-                                }
-                                outIdx = codec.dequeueOutputBuffer(bufferInfo, 0L)
-                            }
-                            idleIterations = if (madeProgress) 0 else idleIterations + 1
-                        }
-                        fos.flush()
-                    }
-
-                    if (mediaCodecDecodedBytes > 44L) {
-                        writeWavHeader(tempWavFile, mediaCodecDecodedBytes, sampleRate, channelCount, 16)
-                        if (targetWavFile.exists()) targetWavFile.delete()
-                        if (tempWavFile.renameTo(targetWavFile)) {
-                            Log.d(TAG, "MediaCodec successfully decoded ALAC to WAV: ${targetWavFile.absolutePath}")
-                            return targetWavFile
-                        }
-                    }
-                } catch (e: Throwable) {
-                    Log.w(TAG, "System MediaCodec ALAC decode attempt failed, using software fallback: ${e.message}")
-                    if (tempWavFile.exists()) tempWavFile.delete()
-                } finally {
-                    try { codec?.stop() } catch (e: Throwable) {
-                        Log.d(TAG, "Codec stop exception: ${e.message}")
-                    }
-                    try { codec?.release() } catch (e: Throwable) {
-                        Log.d(TAG, "Codec release exception: ${e.message}")
-                    }
-                }
-            }
-
-            // Stage 2: Pure-Kotlin Software ALAC Decoder Fallback
-            // Extract csd-0 (ALAC Magic Cookie, 24-36 bytes)
-            var csd0Buffer = if (format.containsKey("csd-0")) format.getByteBuffer("csd-0") else null
-            var magicCookie = if (csd0Buffer != null && csd0Buffer.remaining() >= 24) {
-                val arr = ByteArray(csd0Buffer.remaining())
-                csd0Buffer.get(arr)
-                arr
-            } else {
-                extractAlacCookie(context, sourcePath)
-            }
-
-            // Read cookie parameters
-            var bitDepth = 16
-            var frameLength = 4096
-            var pb = 40
-            var mb = 10
-            var kb = 14
-            var parsedChannels = channelCount
-            var parsedSampleRate = sampleRate
-
-            if (magicCookie != null && magicCookie.size >= 24) {
-                try {
-                    val bb = ByteBuffer.wrap(magicCookie).order(ByteOrder.BIG_ENDIAN)
-                    val fl = bb.getInt(0)
-                    if (fl in 64..16384) frameLength = fl
-                    val bd = bb.get(5).toInt() and 0xFF
-                    if (bd in listOf(16, 20, 24, 32)) bitDepth = bd
-                    pb = bb.get(6).toInt() and 0xFF
-                    mb = bb.get(7).toInt() and 0xFF
-                    kb = bb.get(8).toInt() and 0xFF
-                    val ch = bb.get(9).toInt() and 0xFF
-                    if (ch in 1..8) parsedChannels = ch
-                    if (magicCookie.size >= 24) {
-                        val sr = bb.getInt(20)
-                        if (sr in 8000..384000) parsedSampleRate = sr
-                    }
-                } catch (e: Throwable) {
-                    Log.d(TAG, "Magic cookie parsing exception: ${e.message}")
-                }
-            }
-
-            val finalChannels = if (parsedChannels in 1..8) parsedChannels else channelCount.coerceIn(1, 2)
-            val finalSampleRate = if (parsedSampleRate in 8000..384000) parsedSampleRate else sampleRate.coerceIn(8000, 192000)
-
-            val decoder = AlacDecoderInstance(magicCookie, finalSampleRate, finalChannels, bitDepth, frameLength, pb, mb, kb)
-
-            val maxInputSize = if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 128 * 1024
-            val inputBuffer = ByteBuffer.allocateDirect(maxInputSize.coerceIn(64 * 1024, 4 * 1024 * 1024))
-            val pcmBuffer = IntArray(65536 * finalChannels)
-
-            var totalPcmBytesWritten = 0L
-            val bytesPerSample = when (bitDepth) {
-                16 -> 2
-                20, 24 -> 3
-                32 -> 4
-                else -> 2
-            }
-
-            // Preallocate reusable buffers for frame decoding to eliminate GC allocations
-            var reusableFrameData = ByteArray(64 * 1024)
-            var reusableOutBytes = ByteArray(65536 * finalChannels * bytesPerSample)
-
-            BufferedOutputStream(FileOutputStream(tempWavFile), 64 * 1024).use { fos ->
-                // Write placeholder WAV header (44 bytes)
-                val headerPlaceholder = ByteArray(44)
-                fos.write(headerPlaceholder)
-
-                while (true) {
-                    inputBuffer.clear()
-                    val sampleSize = extractor.readSampleData(inputBuffer, 0)
-                    if (sampleSize < 0) break
-
-                    if (reusableFrameData.size < sampleSize) {
-                        reusableFrameData = ByteArray(sampleSize + 16384)
-                    }
-                    inputBuffer.get(reusableFrameData, 0, sampleSize)
-
-                    val samplesDecoded = decoder.decodeFrame(reusableFrameData, sampleSize, pcmBuffer)
-                    if (samplesDecoded > 0) {
-                        val outBytesCount = samplesDecoded * finalChannels * bytesPerSample
-                        if (reusableOutBytes.size < outBytesCount) {
-                            reusableOutBytes = ByteArray(outBytesCount + 32768)
-                        }
-                        var outIdx = 0
-
-                        when (bitDepth) {
-                            20 -> {
-                                for (s in 0 until samplesDecoded * finalChannels) {
-                                    val v24 = pcmBuffer[s] shl 4 // Left align 20-bit signed into 24-bit PCM
-                                    reusableOutBytes[outIdx++] = (v24 and 0xFF).toByte()
-                                    reusableOutBytes[outIdx++] = ((v24 shr 8) and 0xFF).toByte()
-                                    reusableOutBytes[outIdx++] = ((v24 shr 16) and 0xFF).toByte()
-                                }
-                            }
-                            24 -> {
-                                for (s in 0 until samplesDecoded * finalChannels) {
-                                    val v = pcmBuffer[s]
-                                    reusableOutBytes[outIdx++] = (v and 0xFF).toByte()
-                                    reusableOutBytes[outIdx++] = ((v shr 8) and 0xFF).toByte()
-                                    reusableOutBytes[outIdx++] = ((v shr 16) and 0xFF).toByte()
-                                }
-                            }
-                            32 -> {
-                                for (s in 0 until samplesDecoded * finalChannels) {
-                                    val v = pcmBuffer[s]
-                                    reusableOutBytes[outIdx++] = (v and 0xFF).toByte()
-                                    reusableOutBytes[outIdx++] = ((v shr 8) and 0xFF).toByte()
-                                    reusableOutBytes[outIdx++] = ((v shr 16) and 0xFF).toByte()
-                                    reusableOutBytes[outIdx++] = ((v shr 24) and 0xFF).toByte()
-                                }
-                            }
-                            else -> { // 16-bit
-                                for (s in 0 until samplesDecoded * finalChannels) {
-                                    val v = pcmBuffer[s]
-                                    reusableOutBytes[outIdx++] = (v and 0xFF).toByte()
-                                    reusableOutBytes[outIdx++] = ((v shr 8) and 0xFF).toByte()
-                                }
                             }
                         }
 
-                        fos.write(reusableOutBytes, 0, outBytesCount)
-                        totalPcmBytesWritten += outBytesCount
-                    }
+                        outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                            emptyOutputSpins = 0
+                            if (!inspectOutputFormat(codec.outputFormat)) {
+                                return null
+                            }
+                        }
 
-                    extractor.advance()
-                }
-
-                fos.flush()
-            }
-
-            if (totalPcmBytesWritten > 0L) {
-                val headerBitsPerSample = if (bitDepth == 20) 24 else bitDepth
-                writeWavHeader(tempWavFile, totalPcmBytesWritten, finalSampleRate, finalChannels, headerBitsPerSample)
-
-                val finalFile = if (targetWavFile.exists() && !targetWavFile.delete()) {
-                    tempWavFile
-                } else if (tempWavFile.renameTo(targetWavFile)) {
-                    targetWavFile
-                } else {
-                    try {
-                        tempWavFile.copyTo(targetWavFile, overwrite = true)
-                        tempWavFile.delete()
-                        targetWavFile
-                    } catch (_: Exception) {
-                        tempWavFile
+                        outIdx == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                            emptyOutputSpins++
+                            if (inputDone && emptyOutputSpins >= MAX_MEDIACODEC_EMPTY_RETRIES) {
+                                // Never accept partial output without EOS
+                                return null
+                            }
+                        }
                     }
                 }
-
-                // Validate decoded file before handing to ExoPlayer
-                val validation = MediaFileValidator.validate(finalFile)
-                if (!validation.isStructurallyValid) {
-                    Log.e(TAG, "Decoded ALAC WAV validation failed: ${validation.failureReason}")
-                    finalFile.delete()
-                    return null
-                }
-
-                Log.d(TAG, "Successfully decoded ALAC to WAV: ${finalFile.absolutePath} (${finalFile.length()} bytes, $headerBitsPerSample-bit, ${finalSampleRate}Hz)")
-                return finalFile
+                out.flush()
             }
-            return null
 
-        } catch (e: Throwable) {
-            Log.e(TAG, "Failed to decode ALAC file $sourcePath", e)
-            com.anuj.obsidian.ObsidianCrashLogger.logException(e, "AlacAudioDecoder.decodeAlacToWav")
-            if (tempWavFile.exists()) tempWavFile.delete()
-            return null
+            // Strictly require both input & output EOS and complete frame-aligned PCM output
+            if (!inputDone || !outputEosReceived || totalPcmBytes <= 0L) {
+                return null
+            }
+            val bytesPerFrame = activeChannels * (activeBitsPerSample / 8)
+            if (bytesPerFrame <= 0 || totalPcmBytes % bytesPerFrame.toLong() != 0L) {
+                return null
+            }
+
+            patchWavHeader(
+                wavFile = outFile,
+                audioFormatTag = activeAudioFormatTag,
+                channels = activeChannels,
+                sampleRate = activeSampleRate,
+                bitsPerSample = activeBitsPerSample,
+                dataBytes = totalPcmBytes
+            )
+            return MediaCodecOutcome(
+                sampleRate = activeSampleRate,
+                channels = activeChannels,
+                outputBitDepth = activeBitsPerSample,
+                totalFrames = totalPcmBytes / bytesPerFrame.toLong()
+            )
         } finally {
-            try { 
-                extractor?.release() 
-            } catch (e: Exception) {
-                com.anuj.obsidian.ObsidianCrashLogger.logWarning(TAG, "Failed to release extractor: ${e.message}")
-            }
+            try { codec?.stop() } catch (_: Throwable) {}
+            try { codec?.release() } catch (_: Throwable) {}
+            try { extractor?.release() } catch (_: Throwable) {}
         }
     }
 
-    private fun writeWavHeader(file: File, pcmDataLength: Long, sampleRate: Int, channels: Int, bitDepth: Int) {
-        val actualBitsPerSample = when (bitDepth) {
-            16 -> 16
-            20, 24 -> 24
-            32 -> 32
-            else -> 16
-        }
-        val bytesPerSample = actualBitsPerSample / 8
-        val byteRate = sampleRate * channels * bytesPerSample
-        val blockAlign = channels * bytesPerSample
-        val totalDataLen = pcmDataLength + 36
+    // ============================================================================================
+    // WAV Header, Validation, Atomic Commit & Cache Management
+    // ============================================================================================
+
+    private fun patchWavHeader(
+        wavFile: File,
+        audioFormatTag: Int,
+        channels: Int,
+        sampleRate: Int,
+        bitsPerSample: Int,
+        dataBytes: Long
+    ) {
+        val blockAlign = channels * (bitsPerSample / 8)
+        val byteRate = sampleRate.toLong() * blockAlign.toLong()
+        val riffChunkSize = 36L + dataBytes
 
         val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
-        header.put("RIFF".toByteArray())
-        header.putInt(totalDataLen.toInt())
-        header.put("WAVE".toByteArray())
-        header.put("fmt ".toByteArray())
-        header.putInt(16) // Subchunk1Size for PCM
-        header.putShort(1.toShort()) // AudioFormat PCM = 1
+        header.put('R'.code.toByte()).put('I'.code.toByte()).put('F'.code.toByte()).put('F'.code.toByte())
+        header.putInt(riffChunkSize.toInt())
+        header.put('W'.code.toByte()).put('A'.code.toByte()).put('V'.code.toByte()).put('E'.code.toByte())
+        header.put('f'.code.toByte()).put('m'.code.toByte()).put('t'.code.toByte()).put(' '.code.toByte())
+        header.putInt(16)
+        header.putShort(audioFormatTag.toShort())
         header.putShort(channels.toShort())
         header.putInt(sampleRate)
-        header.putInt(byteRate)
+        header.putInt(byteRate.toInt())
         header.putShort(blockAlign.toShort())
-        header.putShort(actualBitsPerSample.toShort())
-        header.put("data".toByteArray())
-        header.putInt(pcmDataLength.toInt())
+        header.putShort(bitsPerSample.toShort())
+        header.put('d'.code.toByte()).put('a'.code.toByte()).put('t'.code.toByte()).put('a'.code.toByte())
+        header.putInt(dataBytes.toInt())
 
-        RandomAccessFile(file, "rw").use { raf ->
-            raf.seek(0)
+        RandomAccessFile(wavFile, "rw").use { raf ->
+            raf.seek(0L)
             raf.write(header.array())
+            raf.fd.sync()
         }
     }
-}
 
-class BitReaderEofException : Exception("Unexpected EOF while reading ALAC bitstream")
+    private fun commitValidatedWav(
+        tempFile: File,
+        targetFile: File,
+        expectedSampleRate: Int,
+        expectedChannels: Int,
+        expectedBitDepth: Int
+    ): Boolean {
+        val validation = MediaFileValidator.validate(tempFile)
+        if (!validation.isStructurallyValid ||
+            validation.container != "WAV" ||
+            validation.sampleRate != expectedSampleRate ||
+            validation.channels != expectedChannels ||
+            validation.bitDepth != expectedBitDepth ||
+            tempFile.length() <= 44L
+        ) {
+            runCatching { tempFile.delete() }
+            return false
+        }
 
-private class AlacDecoderInstance(
-    cookie: ByteArray?,
-    val sampleRate: Int,
-    val numChannels: Int,
-    val bitDepth: Int,
-    val frameLength: Int,
-    val pb: Int,
-    val mb: Int,
-    val kb: Int
-) {
-    private var activeBitDepth = bitDepth
-    private val bitReader = BitReader()
-    private val residualBuffers = Array(8) { IntArray(65536) }
-    private val mode0 = IntArray(8)
-    private val mode1 = IntArray(8)
-    private val mode2 = IntArray(8)
-    private val mode3 = IntArray(8)
-    private val coefsBuffers = Array(8) { IntArray(32) }
-    private val workingCoefs = IntArray(32)
+        if (tempFile.renameTo(targetFile)) {
+            return true
+        }
+        // Fallback when target already existed on a filesystem that disallows overwrite rename
+        if (targetFile.exists()) {
+            runCatching { targetFile.delete() }
+            if (tempFile.renameTo(targetFile)) {
+                return true
+            }
+        }
+        runCatching { tempFile.delete() }
+        return false
+    }
 
-    fun decodeFrame(frameData: ByteArray, frameLengthBytes: Int, outPcm: IntArray): Int {
-        if (frameLengthBytes <= 0) return 0
+    private fun isValidCachedWav(cachedWav: File, config: AlacSpecificConfig): Boolean {
+        if (!cachedWav.exists() || !cachedWav.isFile || cachedWav.length() <= 44L) return false
+        val validation = MediaFileValidator.validate(cachedWav)
+        return validation.isStructurallyValid &&
+            validation.container == "WAV" &&
+            validation.sampleRate == config.sampleRate &&
+            validation.channels == config.numChannels &&
+            (validation.bitDepth == config.outputPcmBitDepth || validation.bitDepth >= config.bitDepth)
+    }
+
+    private fun computeWavFrameCount(wavFile: File, config: AlacSpecificConfig): Long {
+        val dataBytes = (wavFile.length() - 44L).coerceAtLeast(0L)
+        val frameBytes = (config.numChannels * config.outputBytesPerSample).toLong()
+        return if (frameBytes > 0L) dataBytes / frameBytes else 0L
+    }
+
+    private fun resolveSourceCacheIdentity(
+        context: Context,
+        sourcePath: String,
+        inspectedSize: Long
+    ): String {
+        if (sourcePath.startsWith("content://", ignoreCase = true)) {
+            val uri = Uri.parse(sourcePath)
+            var queriedSize = inspectedSize
+            var queriedModified = 0L
+            try {
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(
+                        OpenableColumns.SIZE,
+                        DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                        MediaStore.MediaColumns.DATE_MODIFIED
+                    ),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                        if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                            queriedSize = cursor.getLong(sizeIdx)
+                        }
+                        val docModIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                        if (docModIdx >= 0 && !cursor.isNull(docModIdx)) {
+                            queriedModified = cursor.getLong(docModIdx)
+                        } else {
+                            val mediaModIdx = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
+                            if (mediaModIdx >= 0 && !cursor.isNull(mediaModIdx)) {
+                                queriedModified = cursor.getLong(mediaModIdx)
+                            }
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                // Provider may not expose optional columns; inspectedSize + URI still distinguishes entries
+            }
+            return "$sourcePath|$queriedSize|$queriedModified"
+        }
+
+        val file = if (sourcePath.startsWith("file://", ignoreCase = true)) {
+            Uri.parse(sourcePath).path?.let(::File)
+        } else {
+            File(sourcePath)
+        }
+        if (file != null && file.exists()) {
+            val canonical = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+            return "$canonical|${file.length()}|${file.lastModified()}"
+        }
+        return "$sourcePath|$inspectedSize|0"
+    }
+
+    private fun buildCacheKey(sourceStamp: String, config: AlacSpecificConfig): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val payload = "$CACHE_SCHEMA_VERSION|$sourceStamp|${config.sampleRate}|${config.numChannels}|${config.bitDepth}|${config.frameLength}"
+        val hash = digest.digest(payload.toByteArray(Charsets.UTF_8))
+        val sb = StringBuilder(24)
+        for (i in 0 until 12) {
+            val b = hash[i].toInt() and 0xFF
+            sb.append(HEX_CHARS[b ushr 4])
+            sb.append(HEX_CHARS[b and 0x0F])
+        }
+        return sb.toString()
+    }
+
+    private val HEX_CHARS = charArrayOf(
+        '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'
+    )
+
+    private fun acquireLockEntry(key: String): LockEntry {
+        while (true) {
+            val entry = inFlightLocks.computeIfAbsent(key) { LockEntry() }
+            val current = entry.refCount.get()
+            if (current >= 0 && entry.refCount.compareAndSet(current, current + 1)) {
+                return entry
+            }
+            // Entry is being evicted concurrently; retry
+        }
+    }
+
+    private fun releaseLockEntry(key: String, entry: LockEntry) {
+        if (entry.refCount.decrementAndGet() == 0) {
+            if (entry.refCount.compareAndSet(0, -1)) {
+                inFlightLocks.remove(key, entry)
+            }
+        }
+    }
+
+    private fun pruneCacheIfNeeded(cacheDir: File, protectedFile: File? = null) {
         try {
-            bitReader.reset(frameData, frameLengthBytes)
+            val files = cacheDir.listFiles() ?: return
+            val protectedCanonical = protectedFile?.let { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) }
 
-            val channels = bitReader.readBits(3) + 1
-            if (channels !in 1..8) return 0
-
-            bitReader.readBits(4) // unused
-            val isPartialFrame = bitReader.readBits(1)
-            bitReader.readBits(2) // unused
-            val isEscapeFrame = bitReader.readBits(1)
-
-            val currentFrameLength = if (isPartialFrame == 1) bitReader.readBits(32) else frameLength
-            if (currentFrameLength <= 0 || currentFrameLength > 65536 || outPcm.size < currentFrameLength * channels) return 0
-
-            if (isEscapeFrame == 1) {
-                // Uncompressed PCM frame
-                val uncompressedBitDepth = activeBitDepth
-                val totalSamples = currentFrameLength * channels
-                for (i in 0 until totalSamples) {
-                    outPcm[i] = bitReader.readBitsSigned(uncompressedBitDepth)
-                }
-                return currentFrameLength
-            }
-
-            // Compressed ALAC frame
-            val mixBits = bitReader.readBits(8)
-            val mixRes = bitReader.readBits(8)
-
-            for (c in 0 until channels) {
-                mode0[c] = bitReader.readBits(4)
-                mode1[c] = bitReader.readBits(4)
-                mode2[c] = bitReader.readBits(3)
-                val order = bitReader.readBits(5)
-                mode3[c] = order
-
-                if (order in 1..31) {
-                    val cBuf = coefsBuffers[c]
-                    for (i in 0 until order) {
-                        cBuf[i] = bitReader.readBitsSigned(16)
-                    }
+            // Clean up any abandoned .tmp files older than 10 minutes
+            val staleCutoff = System.currentTimeMillis() - 10L * 60L * 1000L
+            for (f in files) {
+                if (f.name.endsWith(".tmp") && f.lastModified() < staleCutoff) {
+                    runCatching { f.delete() }
                 }
             }
 
-            // Residual decoding per channel
-            for (c in 0 until channels) {
-                decodeResidual(bitReader, residualBuffers[c], currentFrameLength, pb, mb, kb, activeBitDepth)
-            }
+            val wavFiles = files.filter { it.isFile && it.name.endsWith(".wav") }
+            var totalBytes = wavFiles.sumOf { it.length() }
+            if (totalBytes <= MAX_CACHE_BYTES) return
 
-            // Apply predictor per channel
-            for (c in 0 until channels) {
-                val order = mode3[c]
-                if (order in 1..31) {
-                    unpredict(residualBuffers[c], coefsBuffers[c], order, currentFrameLength)
+            val sortedByAge = wavFiles.sortedBy { it.lastModified() }
+            for (candidate in sortedByAge) {
+                if (totalBytes <= MAX_CACHE_BYTES) break
+                val candCanonical = runCatching { candidate.canonicalPath }.getOrDefault(candidate.absolutePath)
+                if (candCanonical == protectedCanonical) continue
+                val len = candidate.length()
+                if (candidate.delete()) {
+                    totalBytes -= len
                 }
             }
-
-            // Channel unmixing
-            if (channels == 2) {
-                val ch0 = residualBuffers[0]
-                val ch1 = residualBuffers[1]
-                if (mixBits > 0) {
-                    for (i in 0 until currentFrameLength) {
-                        val u = ch0[i]
-                        val v = ch1[i]
-                        val left = u + v - ((v * mixBits) shr 8)
-                        val right = left - v
-                        outPcm[i * 2] = left
-                        outPcm[i * 2 + 1] = right
-                    }
-                } else {
-                    for (i in 0 until currentFrameLength) {
-                        outPcm[i * 2] = ch0[i]
-                        outPcm[i * 2 + 1] = ch1[i]
-                    }
-                }
-            } else {
-                val ch0 = residualBuffers[0]
-                for (i in 0 until currentFrameLength) {
-                    outPcm[i] = ch0[i]
-                }
-            }
-
-            return currentFrameLength
         } catch (e: Exception) {
-            Log.w("AlacDecoderInstance", "Failed to decode frame: ${e.message}")
-            return 0
+            runCatching { ObsidianCrashLogger.logException(e, "AlacAudioDecoder.pruneCacheIfNeeded") }
         }
-    }
-
-    private fun decodeScalar(br: BitReader, k: Int, bps: Int): Int {
-        var x = 0
-        while (x < 9) {
-            val bit = br.readBits(1)
-            if (bit == 1) break
-            x++
-        }
-        if (x > 8) {
-            return br.readBits(bps)
-        } else if (k != 1) {
-            val extraBits = br.peekBits(k)
-            x = (x shl k) - x
-            if (extraBits > 1) {
-                x += extraBits - 1
-                br.skipBits(k)
-            } else {
-                br.skipBits(k - 1)
-            }
-        }
-        return x
-    }
-
-    private fun decodeResidual(br: BitReader, out: IntArray, count: Int, pb: Int, mb: Int, kb: Int, bps: Int) {
-        var history = mb
-        for (i in 0 until count) {
-            var k = 31 - Integer.numberOfLeadingZeros((history shr 9) + 3)
-            if (k > kb) k = kb
-
-            val x = decodeScalar(br, k, bps)
-
-            // Rice sign un-mapping
-            val value = if ((x and 1) != 0) {
-                -((x + 1) ushr 1)
-            } else {
-                x ushr 1
-            }
-            out[i] = value
-
-            // Update Rice parameter history
-            if (x > 0xFFFF) {
-                history = 0xFFFF
-            } else {
-                history += x * pb - ((history * pb) shr 9)
-            }
-        }
-    }
-
-    private fun unpredict(residual: IntArray, coefs: IntArray, order: Int, count: Int) {
-        if (order <= 0) return
-        System.arraycopy(coefs, 0, workingCoefs, 0, order)
-
-        for (i in 0 until count) {
-            var pred = 0L
-            for (j in 0 until order) {
-                if (i - 1 - j >= 0) {
-                    pred += workingCoefs[j].toLong() * residual[i - 1 - j].toLong()
-                }
-            }
-            val resVal = residual[i]
-            val sampleVal = (resVal + (pred shr 9)).toInt()
-            residual[i] = sampleVal
-
-            // Adapt predictor coefficients using LMS
-            if (resVal != 0) {
-                val signRes = if (resVal > 0) 1 else -1
-                for (j in 0 until order) {
-                    if (i - 1 - j >= 0) {
-                        val prevSample = residual[i - 1 - j]
-                        val signPrev = if (prevSample > 0) 1 else if (prevSample < 0) -1 else 0
-                        workingCoefs[j] += signRes * signPrev
-                    }
-                }
-            }
-        }
-    }
-}
-
-private class BitReader {
-    private var buffer: ByteArray = ByteArray(0)
-    private var length = 0
-    private var byteIdx = 0
-    private var bitIdx = 0
-
-    fun reset(buf: ByteArray, len: Int) {
-        buffer = buf
-        length = len
-        byteIdx = 0
-        bitIdx = 0
-    }
-
-    fun readBits(count: Int): Int {
-        if (count <= 0) return 0
-        var result = 0
-        var bitsNeeded = count
-        while (bitsNeeded > 0) {
-            if (byteIdx >= length) {
-                throw BitReaderEofException()
-            }
-            val currentByte = buffer[byteIdx].toInt() and 0xFF
-            val bitsAvailable = 8 - bitIdx
-            val bitsToRead = Math.min(bitsNeeded, bitsAvailable)
-
-            val shift = bitsAvailable - bitsToRead
-            val mask = ((1 shl bitsToRead) - 1) shl shift
-            val chunk = (currentByte and mask) shr shift
-
-            result = (result shl bitsToRead) or chunk
-            bitIdx += bitsToRead
-            if (bitIdx >= 8) {
-                bitIdx = 0
-                byteIdx++
-            }
-            bitsNeeded -= bitsToRead
-        }
-        return result
-    }
-
-    fun peekBits(count: Int): Int {
-        if (count <= 0) return 0
-        val savedByteIdx = byteIdx
-        val savedBitIdx = bitIdx
-        try {
-            return readBits(count)
-        } finally {
-            byteIdx = savedByteIdx
-            bitIdx = savedBitIdx
-        }
-    }
-
-    fun skipBits(count: Int) {
-        if (count <= 0) return
-        bitIdx += count
-        byteIdx += bitIdx shr 3
-        bitIdx = bitIdx and 7
-    }
-
-    fun readBitsSigned(count: Int): Int {
-        if (count <= 0) return 0
-        val v = readBits(count)
-        if (count >= 32) return v
-        val shift = 32 - count
-        return (v shl shift) shr shift
     }
 }

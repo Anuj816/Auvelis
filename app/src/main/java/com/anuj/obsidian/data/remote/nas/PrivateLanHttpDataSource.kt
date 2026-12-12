@@ -265,6 +265,14 @@ class PrivateLanHttpDataSource(
                     )
                 }
 
+                val respContentType = parsed.firstHeader("content-type").orEmpty().trim()
+                if (respContentType.isNotBlank() &&
+                    com.anuj.obsidian.data.remote.FlacStreamBufferManager.isDisallowedNonAudioContentType(respContentType)
+                ) {
+                    runCatching { sock.close() }
+                    throw HttpDataSource.InvalidContentTypeException(respContentType, currentSpec)
+                }
+
                 val isChunked = parsed.firstHeader("transfer-encoding")
                     ?.contains("chunked", ignoreCase = true) == true
                 val contentLengthHeader = parsed.firstHeader("content-length")?.toLongOrNull()

@@ -18,6 +18,7 @@ object ProviderPerformanceTracker {
     private const val TRANSIENT_RECOVERY_DECAY_MS = 60_000L
     private const val RECOVERY_DECAY_MS = 120_000L
     private const val RATE_LIMIT_DECAY_MS = 180_000L
+    private const val RATE_LIMIT_COOLDOWN_MS = 30_000L
     private const val DEFAULT_LATENCY_MS = 900L
 
     data class ProviderMetricsSnapshot(
@@ -77,9 +78,27 @@ object ProviderPerformanceTracker {
             DownloadErrorCategory.HTTP_429 -> RATE_LIMIT_DECAY_MS
             DownloadErrorCategory.HTTP_403,
             DownloadErrorCategory.HTTP_404,
+            DownloadErrorCategory.HTTP_5XX,
+            DownloadErrorCategory.CLIENT_RELOAD_REQUIRED,
             DownloadErrorCategory.INVALID_MEDIA_URL,
             DownloadErrorCategory.CONNECTION_TIMEOUT -> TRANSIENT_RECOVERY_DECAY_MS
             else -> RECOVERY_DECAY_MS
+        }
+    }
+
+    /**
+     * Returns true when [providerId] recently hit HTTP 429 rate limiting and is still within
+     * its active cooldown window so callers respect provider rate limits and fail over cleanly.
+     */
+    fun isProviderRateLimited(providerId: String): Boolean {
+        val key = normalizeKey(providerId)
+        val state = states[key] ?: return false
+        val now = nowMsProvider()
+        return synchronized(state) {
+            state.consecutiveFailures > 0 &&
+                state.lastFailureCategory == DownloadErrorCategory.HTTP_429 &&
+                state.lastFailureAtMs > 0L &&
+                (now - state.lastFailureAtMs).coerceAtLeast(0L) < RATE_LIMIT_COOLDOWN_MS
         }
     }
 

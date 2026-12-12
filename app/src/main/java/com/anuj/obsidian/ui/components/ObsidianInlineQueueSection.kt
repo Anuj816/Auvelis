@@ -56,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -107,6 +108,25 @@ private fun distinctQueueEntriesFast(entries: List<QueueEntry>): List<QueueEntry
         if (seen.add(entry.entryId)) deduped.add(entry)
     }
     return deduped
+}
+
+private fun sameQueueOrder(a: List<QueueEntry>, b: List<QueueEntry>): Boolean {
+    if (a.size != b.size) return false
+    for (i in a.indices) {
+        val ea = a[i]
+        val eb = b[i]
+        if (ea.entryId == eb.entryId) continue
+        val ta = ea.track
+        val tb = eb.track
+        if (ta.id > 0L && tb.id > 0L) {
+            if (ta.id != tb.id) return false
+        } else if (ta.localFilePath.isNotBlank() && tb.localFilePath.isNotBlank()) {
+            if (ta.localFilePath != tb.localFilePath) return false
+        } else if (ta.title != tb.title || ta.artist != tb.artist) {
+            return false
+        }
+    }
+    return true
 }
 
 /**
@@ -174,8 +194,12 @@ fun ObsidianInlineQueueView(
     val safeQueueEntries = remember(queueEntries) { distinctQueueEntriesFast(queueEntries) }
     val safeUpcomingEntries = remember(upcomingEntries) { distinctQueueEntriesFast(upcomingEntries) }
 
-    var localQueue by remember { mutableStateOf(safeQueueEntries) }
-    var localUpcoming by remember { mutableStateOf(safeUpcomingEntries) }
+    val localQueueState = remember { mutableStateOf(safeQueueEntries) }
+    val localUpcomingState = remember { mutableStateOf(safeUpcomingEntries) }
+    var localQueue by localQueueState
+    var localUpcoming by localUpcomingState
+    val queueDragMutated = remember { mutableStateOf(false) }
+    val upcomingDragMutated = remember { mutableStateOf(false) }
     var activeDragSection by remember { mutableStateOf<String?>(null) }
     var awaitingQueueSync by remember { mutableStateOf(false) }
     var awaitingUpcomingSync by remember { mutableStateOf(false) }
@@ -234,30 +258,36 @@ fun ObsidianInlineQueueView(
     LaunchedEffect(safeQueueEntries, activeDragSection, awaitingQueueSync) {
         if (activeDragSection != "queue") {
             if (awaitingQueueSync) {
-                if (safeQueueEntries == localQueue) {
+                if (sameQueueOrder(safeQueueEntries, localQueueState.value)) {
                     awaitingQueueSync = false
+                    if (safeQueueEntries != localQueueState.value) {
+                        localQueueState.value = safeQueueEntries
+                    }
                 } else {
-                    delay(240L)
+                    delay(750L)
                     awaitingQueueSync = false
-                    localQueue = safeQueueEntries
+                    localQueueState.value = safeQueueEntries
                 }
             } else {
-                localQueue = safeQueueEntries
+                localQueueState.value = safeQueueEntries
             }
         }
     }
     LaunchedEffect(safeUpcomingEntries, activeDragSection, awaitingUpcomingSync) {
         if (activeDragSection != "upcoming") {
             if (awaitingUpcomingSync) {
-                if (safeUpcomingEntries == localUpcoming) {
+                if (sameQueueOrder(safeUpcomingEntries, localUpcomingState.value)) {
                     awaitingUpcomingSync = false
+                    if (safeUpcomingEntries != localUpcomingState.value) {
+                        localUpcomingState.value = safeUpcomingEntries
+                    }
                 } else {
-                    delay(240L)
+                    delay(750L)
                     awaitingUpcomingSync = false
-                    localUpcoming = safeUpcomingEntries
+                    localUpcomingState.value = safeUpcomingEntries
                 }
             } else {
-                localUpcoming = safeUpcomingEntries
+                localUpcomingState.value = safeUpcomingEntries
             }
         }
     }
@@ -305,8 +335,6 @@ fun ObsidianInlineQueueView(
             }
         }
     }
-    val latestLocalQueue by androidx.compose.runtime.rememberUpdatedState(localQueue)
-    val latestLocalUpcoming by androidx.compose.runtime.rememberUpdatedState(localUpcoming)
     val latestOnPlayQueueIndex by androidx.compose.runtime.rememberUpdatedState(onPlayQueueIndex)
     val latestOnRemoveQueueTrack by androidx.compose.runtime.rememberUpdatedState(onRemoveQueueTrack)
     val latestOnRemoveQueueEntries by androidx.compose.runtime.rememberUpdatedState(onRemoveQueueEntries)
@@ -323,7 +351,7 @@ fun ObsidianInlineQueueView(
     val reorderQueueEntryToIndex = remember {
         { entryId: String, targetIndexProvider: (currentIndex: Int, size: Int) -> Int ->
             if (!latestIsQueueLocked) {
-                val cur = latestLocalQueue
+                val cur = localQueueState.value
                 val fromIdx = cur.indexOfFirst { it.entryId == entryId }
                 if (fromIdx in cur.indices) {
                     val toIdx = targetIndexProvider(fromIdx, cur.size).coerceIn(0, cur.lastIndex)
@@ -331,7 +359,7 @@ fun ObsidianInlineQueueView(
                         val mut = cur.toMutableList()
                         val moved = mut.removeAt(fromIdx)
                         mut.add(toIdx, moved)
-                        localQueue = mut
+                        localQueueState.value = mut
                         val commit = latestOnCommitQueueOrder
                         if (commit != null) {
                             awaitingQueueSync = true
@@ -348,7 +376,7 @@ fun ObsidianInlineQueueView(
     val reorderUpcomingEntryToIndex = remember {
         { entryId: String, targetIndexProvider: (currentIndex: Int, size: Int) -> Int ->
             if (!latestIsQueueLocked) {
-                val cur = latestLocalUpcoming
+                val cur = localUpcomingState.value
                 val fromIdx = cur.indexOfFirst { it.entryId == entryId }
                 if (fromIdx in cur.indices) {
                     val toIdx = targetIndexProvider(fromIdx, cur.size).coerceIn(0, cur.lastIndex)
@@ -356,7 +384,7 @@ fun ObsidianInlineQueueView(
                         val mut = cur.toMutableList()
                         val moved = mut.removeAt(fromIdx)
                         mut.add(toIdx, moved)
-                        localUpcoming = mut
+                        localUpcomingState.value = mut
                         val commit = latestOnCommitUpcomingOrder
                         if (commit != null) {
                             awaitingUpcomingSync = true
@@ -377,8 +405,8 @@ fun ObsidianInlineQueueView(
                 if (batchRemove != null) {
                     batchRemove(setOf(entryId))
                 } else {
-                    val filtered = latestLocalUpcoming.filterNot { it.entryId == entryId }
-                    localUpcoming = filtered
+                    val filtered = localUpcomingState.value.filterNot { it.entryId == entryId }
+                    localUpcomingState.value = filtered
                     latestOnCommitUpcomingOrder?.let { commit ->
                         awaitingUpcomingSync = true
                         commit(filtered)
@@ -395,10 +423,10 @@ fun ObsidianInlineQueueView(
                 if (directPromote != null) {
                     directPromote(entry.track)
                 } else {
-                    val updatedUpcoming = latestLocalUpcoming.filterNot { it.entryId == entry.entryId }
-                    val updatedQueue = listOf(entry) + latestLocalQueue.filterNot { it.entryId == entry.entryId }
-                    localUpcoming = updatedUpcoming
-                    localQueue = updatedQueue
+                    val updatedUpcoming = localUpcomingState.value.filterNot { it.entryId == entry.entryId }
+                    val updatedQueue = listOf(entry) + localQueueState.value.filterNot { it.entryId == entry.entryId }
+                    localUpcomingState.value = updatedUpcoming
+                    localQueueState.value = updatedQueue
                     latestOnCommitQueueOrder?.let { commitQ ->
                         awaitingQueueSync = true
                         commitQ(updatedQueue)
@@ -422,42 +450,50 @@ fun ObsidianInlineQueueView(
             }
         }
     }
-    val onQueueDragStarted = remember(haptic) {
-        {
+    val onQueueDragStarted: (Offset) -> Unit = remember(haptic) {
+        { _ ->
             if (!latestIsQueueLocked) {
+                queueDragMutated.value = false
                 activeDragSection = "queue"
                 haptic.safePerform(HapticFeedbackType.LongPress)
             }
         }
     }
-    val onQueueDragStopped = remember {
+    val onQueueDragStopped: () -> Unit = remember {
         {
             if (activeDragSection == "queue") {
-                val commit = latestOnCommitQueueOrder
-                if (commit != null) {
-                    awaitingQueueSync = true
-                    commit(latestLocalQueue)
+                if (queueDragMutated.value) {
+                    val commit = latestOnCommitQueueOrder
+                    if (commit != null) {
+                        awaitingQueueSync = true
+                        commit(localQueueState.value)
+                    }
                 }
+                queueDragMutated.value = false
                 activeDragSection = null
             }
         }
     }
-    val onUpcomingDragStarted = remember(haptic) {
-        {
+    val onUpcomingDragStarted: (Offset) -> Unit = remember(haptic) {
+        { _ ->
             if (!latestIsQueueLocked) {
+                upcomingDragMutated.value = false
                 activeDragSection = "upcoming"
                 haptic.safePerform(HapticFeedbackType.LongPress)
             }
         }
     }
-    val onUpcomingDragStopped = remember {
+    val onUpcomingDragStopped: () -> Unit = remember {
         {
             if (activeDragSection == "upcoming") {
-                val commit = latestOnCommitUpcomingOrder
-                if (commit != null) {
-                    awaitingUpcomingSync = true
-                    commit(latestLocalUpcoming)
+                if (upcomingDragMutated.value) {
+                    val commit = latestOnCommitUpcomingOrder
+                    if (commit != null) {
+                        awaitingUpcomingSync = true
+                        commit(localUpcomingState.value)
+                    }
                 }
+                upcomingDragMutated.value = false
                 activeDragSection = null
             }
         }
@@ -471,6 +507,7 @@ fun ObsidianInlineQueueView(
     }
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose {
+            activeDragSection = null
             DevicePerformanceManager.setListScrolling(false)
         }
     }
@@ -483,32 +520,36 @@ fun ObsidianInlineQueueView(
         if (fromKey.startsWith("m_queue_") && toKey.startsWith("m_queue_")) {
             val fromId = fromKey.removePrefix("m_queue_")
             val toId = toKey.removePrefix("m_queue_")
-            val fromIdx = localQueue.indexOfFirst { it.entryId == fromId }
-            val toIdx = localQueue.indexOfFirst { it.entryId == toId }
-            if (fromIdx in localQueue.indices && toIdx in localQueue.indices && fromIdx != toIdx) {
-                val mut = localQueue.toMutableList()
+            val currentList = localQueueState.value
+            val fromIdx = currentList.indexOfFirst { it.entryId == fromId }
+            val toIdx = currentList.indexOfFirst { it.entryId == toId }
+            if (fromIdx in currentList.indices && toIdx in currentList.indices && fromIdx != toIdx) {
+                val mut = currentList.toMutableList()
                 val moved = mut.removeAt(fromIdx)
                 val safeTo = toIdx.coerceIn(0, mut.size)
                 mut.add(safeTo, moved)
-                localQueue = mut
-                if (onCommitQueueOrder == null) {
-                    onMoveQueueTrack(fromIdx, safeTo)
+                localQueueState.value = mut
+                queueDragMutated.value = true
+                if (latestOnCommitQueueOrder == null) {
+                    latestOnMoveQueueTrack(fromIdx, safeTo)
                 }
                 haptic.safePerform(HapticFeedbackType.TextHandleMove)
             }
         } else if (fromKey.startsWith("m_upcoming_") && toKey.startsWith("m_upcoming_")) {
             val fromId = fromKey.removePrefix("m_upcoming_")
             val toId = toKey.removePrefix("m_upcoming_")
-            val fromIdx = localUpcoming.indexOfFirst { it.entryId == fromId }
-            val toIdx = localUpcoming.indexOfFirst { it.entryId == toId }
-            if (fromIdx in localUpcoming.indices && toIdx in localUpcoming.indices && fromIdx != toIdx) {
-                val mut = localUpcoming.toMutableList()
+            val currentList = localUpcomingState.value
+            val fromIdx = currentList.indexOfFirst { it.entryId == fromId }
+            val toIdx = currentList.indexOfFirst { it.entryId == toId }
+            if (fromIdx in currentList.indices && toIdx in currentList.indices && fromIdx != toIdx) {
+                val mut = currentList.toMutableList()
                 val moved = mut.removeAt(fromIdx)
                 val safeTo = toIdx.coerceIn(0, mut.size)
                 mut.add(safeTo, moved)
-                localUpcoming = mut
-                if (onCommitUpcomingOrder == null) {
-                    onReorderUpcomingTrack(fromIdx, safeTo)
+                localUpcomingState.value = mut
+                upcomingDragMutated.value = true
+                if (latestOnCommitUpcomingOrder == null) {
+                    latestOnReorderUpcomingTrack(fromIdx, safeTo)
                 }
                 haptic.safePerform(HapticFeedbackType.TextHandleMove)
             }
@@ -566,8 +607,7 @@ fun ObsidianInlineQueueView(
     val visibleUpcomingCount = if (isSearchFiltering) filteredUpcomingIndexed.size else localUpcoming.size
     val totalRemainingCount = localQueue.size + localUpcoming.size
     val isReducedMotion = isObsidianReducedMotion()
-    val animateQueueRows = !isReducedMotion && !isSearchFiltering && activeDragSection == "queue" && visibleQueueCount <= 40
-    val animateUpcomingRows = !isReducedMotion && !isSearchFiltering && activeDragSection == "upcoming" && visibleUpcomingCount <= 40
+    val animateReorderRows = !isReducedMotion && !isSearchFiltering
     val shouldTrimQueueMemory = (visibleQueueCount + visibleUpcomingCount) > 80
     val canDragReorder = !isSearchFiltering && !isQueueLocked && !isSelectionMode
     val effectiveBottomPadding = if (isSelectionMode) bottomContentPadding + 84.dp else bottomContentPadding
@@ -810,19 +850,7 @@ fun ObsidianInlineQueueView(
                             trimOffscreenMemory = shouldTrimQueueMemory,
                             playbackArtRevision = playbackArtRevisionState.value,
                             allowRgb565 = allowRgb565,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .then(
-                                    if (animateQueueRows) {
-                                        Modifier.animateItem(
-                                            fadeInSpec = null,
-                                            fadeOutSpec = null,
-                                            placementSpec = MotionSpec.SpringSmoothIntOffset
-                                        )
-                                    } else {
-                                        Modifier
-                                    }
-                                )
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 } else {
@@ -846,7 +874,7 @@ fun ObsidianInlineQueueView(
                                 if (isSelectionModeState.value) {
                                     toggleEntrySelection(entryId)
                                 } else {
-                                    val idx = latestLocalQueue.indexOfFirst { it.entryId == entryId }
+                                    val idx = localQueueState.value.indexOfFirst { it.entryId == entryId }
                                     if (idx >= 0) {
                                         latestOnPlayQueueIndex(idx)
                                     }
@@ -861,7 +889,7 @@ fun ObsidianInlineQueueView(
                         }
                         val rowRemove = remember(entryId, haptic) {
                             {
-                                val idx = latestLocalQueue.indexOfFirst { it.entryId == entryId }
+                                val idx = localQueueState.value.indexOfFirst { it.entryId == entryId }
                                 if (idx >= 0) {
                                     haptic.safePerform(HapticFeedbackType.LongPress)
                                     latestOnRemoveQueueTrack(idx)
@@ -889,17 +917,23 @@ fun ObsidianInlineQueueView(
 
                         ReorderableItem(
                             state = reorderState,
-                            key = itemKey
-                        ) { isDragging ->
-                            val dragScaleState = if (isDragging) {
-                                animateFloatAsState(
-                                    targetValue = 1.028f,
-                                    animationSpec = MotionSpec.SpringMicro,
-                                    label = "queue_drag_scale"
+                            key = itemKey,
+                            enabled = canDragReorder && (activeDragSection == null || activeDragSection == "queue"),
+                            animateItemModifier = if (animateReorderRows) {
+                                Modifier.animateItem(
+                                    fadeInSpec = null,
+                                    fadeOutSpec = null,
+                                    placementSpec = MotionSpec.SpringSmoothIntOffset
                                 )
                             } else {
-                                null
+                                Modifier
                             }
+                        ) { isDragging ->
+                            val dragScale by animateFloatAsState(
+                                targetValue = if (isDragging) 1.028f else 1f,
+                                animationSpec = MotionSpec.SpringMicro,
+                                label = "queue_drag_scale"
+                            )
                             val currentQueuePos = queueIndexById[entryId] ?: -1
                             ObsidianQueueSongRow(
                                 track = track,
@@ -918,14 +952,11 @@ fun ObsidianInlineQueueView(
                                 onShare = rowShare,
                                 inSelectionMode = isSelectionMode,
                                 isSelected = isSelected,
-                                dragHandleModifier = if (canDragReorder) {
-                                    Modifier.draggableHandle(
-                                        onDragStarted = { onQueueDragStarted() },
-                                        onDragStopped = onQueueDragStopped
-                                    )
-                                } else {
-                                    Modifier
-                                },
+                                dragHandleModifier = Modifier.draggableHandle(
+                                    enabled = canDragReorder,
+                                    onDragStarted = onQueueDragStarted,
+                                    onDragStopped = onQueueDragStopped
+                                ),
                                 showDragHandle = canDragReorder,
                                 isScrollingProvider = isQueueScrollingProvider,
                                 trimOffscreenMemory = shouldTrimQueueMemory,
@@ -933,28 +964,12 @@ fun ObsidianInlineQueueView(
                                 allowRgb565 = allowRgb565,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(
-                                        if (animateQueueRows) {
-                                            Modifier.animateItem(
-                                                fadeInSpec = null,
-                                                fadeOutSpec = null,
-                                                placementSpec = MotionSpec.SpringSmoothIntOffset
-                                            )
-                                        } else {
-                                            Modifier
+                                    .graphicsLayer {
+                                        if (dragScale != 1f) {
+                                            scaleX = dragScale
+                                            scaleY = dragScale
                                         }
-                                    )
-                                    .then(
-                                        if (dragScaleState != null) {
-                                            Modifier.graphicsLayer {
-                                                val s = dragScaleState.value
-                                                scaleX = s
-                                                scaleY = s
-                                            }
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
+                                    }
                             )
                         }
                     }
@@ -1025,19 +1040,7 @@ fun ObsidianInlineQueueView(
                             trimOffscreenMemory = shouldTrimQueueMemory,
                             playbackArtRevision = playbackArtRevisionState.value,
                             allowRgb565 = allowRgb565,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .then(
-                                    if (animateQueueRows) {
-                                        Modifier.animateItem(
-                                            fadeInSpec = null,
-                                            fadeOutSpec = null,
-                                            placementSpec = MotionSpec.SpringSmoothIntOffset
-                                        )
-                                    } else {
-                                        Modifier
-                                    }
-                                )
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 } else {
@@ -1093,17 +1096,23 @@ fun ObsidianInlineQueueView(
 
                         ReorderableItem(
                             state = reorderState,
-                            key = itemKey
-                        ) { isDragging ->
-                            val dragScaleState = if (isDragging) {
-                                animateFloatAsState(
-                                    targetValue = 1.028f,
-                                    animationSpec = MotionSpec.SpringMicro,
-                                    label = "upcomingRowDragScale"
+                            key = itemKey,
+                            enabled = canDragReorder && (activeDragSection == null || activeDragSection == "upcoming"),
+                            animateItemModifier = if (animateReorderRows) {
+                                Modifier.animateItem(
+                                    fadeInSpec = null,
+                                    fadeOutSpec = null,
+                                    placementSpec = MotionSpec.SpringSmoothIntOffset
                                 )
                             } else {
-                                null
+                                Modifier
                             }
+                        ) { isDragging ->
+                            val dragScale by animateFloatAsState(
+                                targetValue = if (isDragging) 1.028f else 1f,
+                                animationSpec = MotionSpec.SpringMicro,
+                                label = "upcomingRowDragScale"
+                            )
                             val currentUpcomingPos = upcomingIndexById[entryId] ?: -1
                             ObsidianQueueSongRow(
                                 track = track,
@@ -1122,14 +1131,11 @@ fun ObsidianInlineQueueView(
                                 onShare = rowShare,
                                 inSelectionMode = isSelectionMode,
                                 isSelected = isSelected,
-                                dragHandleModifier = if (canDragReorder) {
-                                    Modifier.draggableHandle(
-                                        onDragStarted = { onUpcomingDragStarted() },
-                                        onDragStopped = onUpcomingDragStopped
-                                    )
-                                } else {
-                                    Modifier
-                                },
+                                dragHandleModifier = Modifier.draggableHandle(
+                                    enabled = canDragReorder,
+                                    onDragStarted = onUpcomingDragStarted,
+                                    onDragStopped = onUpcomingDragStopped
+                                ),
                                 showDragHandle = canDragReorder,
                                 isScrollingProvider = isQueueScrollingProvider,
                                 trimOffscreenMemory = shouldTrimQueueMemory,
@@ -1137,28 +1143,12 @@ fun ObsidianInlineQueueView(
                                 allowRgb565 = allowRgb565,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(
-                                        if (animateUpcomingRows) {
-                                            Modifier.animateItem(
-                                                fadeInSpec = null,
-                                                fadeOutSpec = null,
-                                                placementSpec = MotionSpec.SpringSmoothIntOffset
-                                            )
-                                        } else {
-                                            Modifier
+                                    .graphicsLayer {
+                                        if (dragScale != 1f) {
+                                            scaleX = dragScale
+                                            scaleY = dragScale
                                         }
-                                    )
-                                    .then(
-                                        if (dragScaleState != null) {
-                                            Modifier.graphicsLayer {
-                                                val s = dragScaleState.value
-                                                scaleX = s
-                                                scaleY = s
-                                            }
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
+                                    }
                             )
                         }
                     }

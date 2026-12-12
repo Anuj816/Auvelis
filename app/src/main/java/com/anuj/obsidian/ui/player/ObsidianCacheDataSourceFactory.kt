@@ -826,12 +826,24 @@ class ObsidianCacheDataSourceFactory(
             }
         }
 
+        /**
+         * Media3 HTTP Content-Type predicate ensuring HTML/JSON/XML/text error pages (e.g. CDN
+         * reload or consent pages returning HTTP 200) are rejected immediately before entering
+         * [SimpleCache] or the audio decoder.
+         */
+        fun isValidAudioContentType(contentType: String?): Boolean {
+            val trimmed = contentType?.trim().orEmpty()
+            if (trimmed.isBlank()) return true
+            return !com.anuj.obsidian.data.remote.FlacStreamBufferManager.isDisallowedNonAudioContentType(trimmed)
+        }
+
         fun buildDefaultUpstreamFactory(context: Context): DataSource.Factory {
             val defaultHttpFactory = DefaultHttpDataSource.Factory()
                 .setConnectTimeoutMs(20_000)
                 .setReadTimeoutMs(30_000)
                 .setAllowCrossProtocolRedirects(true)
                 .setKeepPostFor302Redirects(true)
+                .setContentTypePredicate { contentType -> isValidAudioContentType(contentType) }
                 .setUserAgent("ObsidianMusic/1.0 (Android; Media3)")
             val policyAwareHttpFactory = PrivateLanHttpDataSource.RoutingHttpFactory(
                 httpsAndPlatformHttpFactory = defaultHttpFactory,

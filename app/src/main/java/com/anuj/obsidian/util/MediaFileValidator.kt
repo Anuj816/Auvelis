@@ -51,7 +51,7 @@ object MediaFileValidator {
                     // MP4 / M4A / ALAC: 'ftyp' or 'styp' at offset 4
                     fourCcMatches(magic, 4, 'f', 't', 'y', 'p') ||
                         fourCcMatches(magic, 4, 's', 't', 'y', 'p') -> {
-                        validateM4a(raf, size)
+                        validateM4a(file, raf, size)
                     }
                     // WAV: 'RIFF' ... 'WAVE'
                     fourCcMatches(magic, 0, 'R', 'I', 'F', 'F') &&
@@ -66,7 +66,7 @@ object MediaFileValidator {
                     }
                     // Core Audio Format (CAF: PCM / ALAC): 'caff'
                     fourCcMatches(magic, 0, 'c', 'a', 'f', 'f') -> {
-                        validateCaf(raf, size)
+                        validateCaf(file, raf, size)
                     }
                     // OGG: 'OggS'
                     fourCcMatches(magic, 0, 'O', 'g', 'g', 'S') -> {
@@ -180,6 +180,7 @@ object MediaFileValidator {
                             ((fmtBuf[5].toInt() and 0xFF) shl 8) or
                             (fmtBuf[4].toInt() and 0xFF)
                         )
+                    val blockAlign = ((fmtBuf[13].toInt() and 0xFF) shl 8) or (fmtBuf[12].toInt() and 0xFF)
                     bitsPerSample = ((fmtBuf[15].toInt() and 0xFF) shl 8) or (fmtBuf[14].toInt() and 0xFF)
 
                     if (audioFormat != 1 && audioFormat != 3 && audioFormat != 65534) {
@@ -188,11 +189,15 @@ object MediaFileValidator {
                     if (numChannels !in 1..8) {
                         return MediaValidationResult("WAV", "audio/wav", fileSize = fileSize, isStructurallyValid = false, failureReason = "Invalid channel count ($numChannels)")
                     }
-                    if (sampleRate !in 8000..384000) {
+                    if (sampleRate !in 1000..768000) {
                         return MediaValidationResult("WAV", "audio/wav", fileSize = fileSize, isStructurallyValid = false, failureReason = "Invalid sample rate ($sampleRate)")
                     }
                     if (bitsPerSample !in intArrayOf(8, 16, 20, 24, 32)) {
                         return MediaValidationResult("WAV", "audio/wav", fileSize = fileSize, isStructurallyValid = false, failureReason = "Invalid bit depth ($bitsPerSample)")
+                    }
+                    val expectedBlockAlign = numChannels * ((bitsPerSample + 7) / 8)
+                    if (blockAlign <= 0 || blockAlign != expectedBlockAlign) {
+                        return MediaValidationResult("WAV", "audio/wav", fileSize = fileSize, isStructurallyValid = false, failureReason = "Invalid WAV blockAlign ($blockAlign != $expectedBlockAlign)")
                     }
                 } else if (fourCcMatches(buf, 0, 'd', 'a', 't', 'a')) {
                     hasData = true
@@ -205,9 +210,17 @@ object MediaFileValidator {
             if (!hasFmt || !hasData) {
                 return MediaValidationResult("WAV", "audio/wav", fileSize = fileSize, isStructurallyValid = false, failureReason = "Missing fmt or data chunk")
             }
+            if (dataSize <= 0L) {
+                return MediaValidationResult("WAV", "audio/wav", fileSize = fileSize, isStructurallyValid = false, failureReason = "Empty WAV data chunk")
+            }
             if (pos + 8L + dataSize > fileSize) {
                 return MediaValidationResult("WAV", "audio/wav", fileSize = fileSize, isStructurallyValid = false, failureReason = "Truncated WAV data chunk")
             }
+            val frameBytes = numChannels * ((bitsPerSample + 7) / 8)
+            if (frameBytes <= 0 || dataSize % frameBytes.toLong() != 0L) {
+                return MediaValidationResult("WAV", "audio/wav", fileSize = fileSize, isStructurallyValid = false, failureReason = "WAV data chunk not aligned to PCM frame boundary")
+            }
+            val durationMs = if (sampleRate > 0) ((dataSize / frameBytes.toLong()) * 1000L) / sampleRate.toLong() else 0L
 
             return MediaValidationResult(
                 container = "WAV",
@@ -215,6 +228,7 @@ object MediaFileValidator {
                 sampleRate = sampleRate,
                 channels = numChannels,
                 bitDepth = bitsPerSample,
+                durationMs = durationMs,
                 fileSize = fileSize,
                 isStructurallyValid = true
             )
@@ -274,10 +288,35 @@ object MediaFileValidator {
         }
     }
 
-    private fun validateCaf(raf: RandomAccessFile, fileSize: Long): MediaValidationResult {
+    private fun validateCaf(file: File, raf: RandomAccessFile, fileSize: Long): MediaValidationResult {
         return try {
             if (fileSize < 40L) {
                 return MediaValidationResult("CAF", "audio/x-caf", fileSize = fileSize, isStructurallyValid = false, failureReason = "CAF file too small (<40 bytes)")
+            }
+            when (val alacCheck = AlacContainerParser.inspect(file)) {
+                is AlacInspectResult.Alac -> {
+                    val cfg = alacCheck.info.config
+                    return MediaValidationResult(
+                        container = "ALAC",
+                        mimeType = "audio/alac",
+                        sampleRate = cfg.sampleRate,
+                        channels = cfg.numChannels,
+                        bitDepth = cfg.bitDepth,
+                        durationMs = alacCheck.info.durationMs,
+                        fileSize = fileSize,
+                        isStructurallyValid = true
+                    )
+                }
+
+                is AlacInspectResult.Invalid -> {
+                    if (alacCheck.reason.contains("ALAC", ignoreCase = true)) {
+                        return MediaValidationResult("CAF", "audio/x-caf", fileSize = fileSize, isStructurallyValid = false, failureReason = alacCheck.reason)
+                    }
+                }
+
+                is AlacInspectResult.NotAlac -> {
+                    // Non-ALAC CAF (e.g. LPCM): validate basic desc + data structure
+                }
             }
             var pos = 8L
             var hasDesc = false
@@ -441,7 +480,7 @@ object MediaFileValidator {
         }
     }
 
-    private fun validateM4a(raf: RandomAccessFile, fileSize: Long): MediaValidationResult {
+    private fun validateM4a(file: File, raf: RandomAccessFile, fileSize: Long): MediaValidationResult {
         try {
             if (fileSize < 32L) {
                 return MediaValidationResult("M4A", "audio/mp4", fileSize = fileSize, isStructurallyValid = false, failureReason = "M4A file too small (<32 bytes)")
@@ -501,6 +540,37 @@ object MediaFileValidator {
 
             if (!foundFtyp || !foundMediaBox) {
                 return MediaValidationResult("M4A", "audio/mp4", fileSize = fileSize, isStructurallyValid = false, failureReason = "Missing ftyp, moov, moof, or mdat box in ISO-BMFF container")
+            }
+
+            // Inspect ALAC tracks strictly without breaking minimal non-ALAC M4A containers
+            when (val alacCheck = AlacContainerParser.inspect(file)) {
+                is AlacInspectResult.Alac -> {
+                    val cfg = alacCheck.info.config
+                    return MediaValidationResult(
+                        container = "ALAC",
+                        mimeType = "audio/alac",
+                        sampleRate = cfg.sampleRate,
+                        channels = cfg.numChannels,
+                        bitDepth = cfg.bitDepth,
+                        durationMs = alacCheck.info.durationMs,
+                        fileSize = fileSize,
+                        isStructurallyValid = true
+                    )
+                }
+
+                is AlacInspectResult.Invalid -> {
+                    if (alacCheck.reason.contains("ALAC", ignoreCase = true)) {
+                        return MediaValidationResult(
+                            container = "ALAC",
+                            mimeType = "audio/alac",
+                            fileSize = fileSize,
+                            isStructurallyValid = false,
+                            failureReason = alacCheck.reason
+                        )
+                    }
+                }
+
+                is AlacInspectResult.NotAlac -> Unit
             }
 
             return MediaValidationResult(

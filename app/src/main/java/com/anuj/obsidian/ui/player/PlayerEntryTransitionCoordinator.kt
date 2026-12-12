@@ -254,9 +254,24 @@ internal class PlayerEntryTransitionCoordinator(
                     return@safeLaunch
                 }
                 if (uri == null) {
-                    Log.e(tag, "Failed to resolve Media URI for track: ${track.title} (streamUrl=EMPTY)")
+                    val alacDiagnostic = com.anuj.obsidian.util.AlacAudioDecoder.getLastFailureDiagnostic(track.localFilePath)
+                    Log.e(tag, "Failed to resolve Media URI for track: ${track.title} (alacDiag=$alacDiagnostic)")
                     withContext(Dispatchers.Main) {
                         if (activePlaybackRequestId.get() == requestId) {
+                            if (alacDiagnostic != null) {
+                                synchronized(playerLock) {
+                                    setTransitionFlagsLocked(false, PlaybackLoadingType.NONE, initialPosMs, null)
+                                }
+                                emitAuthoritativeState()
+                                getOnLoadingStateCallback()?.invoke(PlaybackLoadingType.NONE)
+                                getOnErrorMessageCallback()?.invoke("ALAC playback failed: $alacDiagnostic")
+                                getOnErrorCallback()?.invoke()
+                                withPlayer {
+                                    stop()
+                                    clearMediaItems()
+                                }
+                                return@withContext
+                            }
                             val errHandler = errorRecoveryHandlerProvider()
                             val shouldAutoSkip = synchronized(playerLock) {
                                 errHandler.consecutiveFailures++

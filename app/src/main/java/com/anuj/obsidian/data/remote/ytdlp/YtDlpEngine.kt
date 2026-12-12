@@ -212,6 +212,11 @@ interface YtDlpEngine {
         audioQualityId: String = "hi_res_96"
     ): YtDlpExtractResponse
 
+    suspend fun extractInfoFresh(
+        url: String,
+        audioQualityId: String = "hi_res_96"
+    ): YtDlpExtractResponse = extractInfo(url, audioQualityId)
+
     suspend fun downloadAudio(
         url: String,
         outputDir: File,
@@ -590,7 +595,17 @@ class ChaquopyYtDlpEngine(
         }
     }
 
-    override suspend fun extractInfo(url: String, audioQualityId: String): YtDlpExtractResponse = withContext(Dispatchers.IO) {
+    override suspend fun extractInfo(url: String, audioQualityId: String): YtDlpExtractResponse =
+        extractInfoInternal(url = url, audioQualityId = audioQualityId, bypassCache = false)
+
+    override suspend fun extractInfoFresh(url: String, audioQualityId: String): YtDlpExtractResponse =
+        extractInfoInternal(url = url, audioQualityId = audioQualityId, bypassCache = true)
+
+    private suspend fun extractInfoInternal(
+        url: String,
+        audioQualityId: String,
+        bypassCache: Boolean
+    ): YtDlpExtractResponse = withContext(Dispatchers.IO) {
         val cleanUrl = url.trim()
         if (cleanUrl.isBlank()) {
             return@withContext YtDlpExtractResponse(
@@ -604,7 +619,9 @@ class ChaquopyYtDlpEngine(
             return@withContext YtDlpExtractResponse(
                 ok = false,
                 errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE,
-                errorMessage = engineStatus.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage
+                errorMessage = engineStatus.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage,
+                extractorVersion = engineStatus.ytDlpVersion,
+                ejsVersion = engineStatus.ytDlpEjsVersion
             )
         }
 
@@ -615,7 +632,9 @@ class ChaquopyYtDlpEngine(
             return@withContext YtDlpExtractResponse(
                 ok = false,
                 errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE,
-                errorMessage = _status.value.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage
+                errorMessage = _status.value.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage,
+                extractorVersion = _status.value.ytDlpVersion,
+                ejsVersion = _status.value.ytDlpEjsVersion
             )
         }
         try {
@@ -624,7 +643,8 @@ class ChaquopyYtDlpEngine(
                     "extract_info",
                     cleanUrl,
                     audioQualityId,
-                    CancelSignalCallback(cancelFlag)
+                    CancelSignalCallback(cancelFlag),
+                    bypassCache
                 ).toString()
             }
             parseExtractResponse(rawJson)
@@ -634,7 +654,9 @@ class ChaquopyYtDlpEngine(
             YtDlpExtractResponse(
                 ok = false,
                 errorKind = YtDlpErrorKind.fromCode(null, t.message),
-                errorMessage = t.message ?: "YouTube extraction failed"
+                errorMessage = t.message ?: "YouTube extraction failed",
+                extractorVersion = _status.value.ytDlpVersion,
+                ejsVersion = _status.value.ytDlpEjsVersion
             )
         }
     }
@@ -749,6 +771,9 @@ class ChaquopyYtDlpEngine(
         val parsedStatus = obj.optInt("http_status", 0)
         val resolvedStatus = if (parsedStatus > 0) parsedStatus else inferHttpStatusFromKind(kind)
         val tracks = parseTracksArray(obj.optJSONArray("tracks"))
+        val extractorVersion = obj.optString("extractor_version", "").ifBlank { _status.value.ytDlpVersion }
+        val ejsVersion = obj.optString("ejs_version", "").ifBlank { _status.value.ytDlpEjsVersion }
+        val clientProfile = obj.optString("client_profile", "")
         return YtDlpExtractResponse(
             ok = ok,
             isPlaylist = obj.optBoolean("is_playlist", false),
@@ -757,7 +782,10 @@ class ChaquopyYtDlpEngine(
             errorKind = kind,
             errorMessage = errMsg,
             failureStage = failureStage,
-            httpStatus = resolvedStatus
+            httpStatus = resolvedStatus,
+            extractorVersion = extractorVersion,
+            ejsVersion = ejsVersion,
+            clientProfile = clientProfile
         )
     }
 
@@ -781,6 +809,9 @@ class ChaquopyYtDlpEngine(
         } else {
             emptyList()
         }
+        val extractorVersion = obj.optString("extractor_version", "").ifBlank { _status.value.ytDlpVersion }
+        val ejsVersion = obj.optString("ejs_version", "").ifBlank { _status.value.ytDlpEjsVersion }
+        val clientProfile = obj.optString("client_profile", "")
         return YtDlpDownloadResult(
             ok = ok,
             filePath = obj.optString("file_path", ""),
@@ -798,7 +829,10 @@ class ChaquopyYtDlpEngine(
             errorMessage = errMsg,
             failureStage = failureStage,
             httpStatus = resolvedStatus,
-            failedUrls = failedUrls
+            failedUrls = failedUrls,
+            extractorVersion = extractorVersion,
+            ejsVersion = ejsVersion,
+            clientProfile = clientProfile
         )
     }
 
@@ -806,6 +840,7 @@ class ChaquopyYtDlpEngine(
         YtDlpErrorKind.HTTP_403 -> 403
         YtDlpErrorKind.HTTP_404 -> 404
         YtDlpErrorKind.HTTP_429 -> 429
+        YtDlpErrorKind.HTTP_5XX -> 503
         else -> 0
     }
 

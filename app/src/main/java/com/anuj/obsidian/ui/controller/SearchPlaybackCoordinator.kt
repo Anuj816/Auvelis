@@ -71,7 +71,8 @@ class SearchPlaybackCoordinator {
 
     suspend fun resolveStreamUrl(
         item: SearchResultItem,
-        excludedUrls: Set<String> = emptySet()
+        excludedUrls: Set<String> = emptySet(),
+        excludedProviders: Set<String> = emptySet()
     ): String? = withContext(Dispatchers.IO) {
         lastResolutionError = null
         val normalizedExcluded = excludedUrls.map { it.trim() }.filter { it.isNotBlank() }.toSet()
@@ -88,7 +89,7 @@ class SearchPlaybackCoordinator {
                     withinTtl && UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(cached, nowMs / 1000L)
                 }
                 if (validCache) {
-                    Log.d("ObsidianApi", "SearchPlaybackCoordinator.resolveStreamUrl('${item.title}'): streamUrl=SET (cached)")
+                    Log.d("ObsidianApi", "SearchPlaybackCoordinator.resolveStreamUrl(trackId=${item.id}): streamUrl=SET (cached)")
                     return@withContext cached
                 } else {
                     streamCache.remove(cacheKey)
@@ -107,6 +108,7 @@ class SearchPlaybackCoordinator {
             }
 
         if (!immediateCandidate.isNullOrBlank() &&
+            excludedProviders.isEmpty() &&
             (immediateCandidate.contains("saavncdn.com") || immediateCandidate.contains("jamendo.com"))
         ) {
             putStreamCache(cacheKey, immediateCandidate)
@@ -117,19 +119,21 @@ class SearchPlaybackCoordinator {
             val outcome = UnifiedExtractionCoordinator.resolveForPlayback(
                 context = ObsidianApplication.instance,
                 item = item,
-                excludedUrls = normalizedExcluded
+                excludedUrls = normalizedExcluded,
+                excludedProviders = excludedProviders
             )
             when (outcome) {
                 is UnifiedExtractionCoordinator.PlaybackResolution.Success -> {
                     if (outcome.playableUriOrUrl.isNotBlank()) {
                         putStreamCache(cacheKey, outcome.playableUriOrUrl)
-                        Log.i("ObsidianApi", "SearchPlaybackCoordinator.resolveStreamUrl('${item.title}'): resolved via ${outcome.providerLabel} (cached=${outcome.fromCache})")
+                        Log.i("ObsidianApi", "SearchPlaybackCoordinator.resolveStreamUrl(trackId=${item.id}): resolved via ${outcome.providerLabel} (cached=${outcome.fromCache})")
                         return@withContext outcome.playableUriOrUrl
                     }
                 }
                 is UnifiedExtractionCoordinator.PlaybackResolution.Failure -> {
-                    lastResolutionError = outcome.message
-                    Log.w("ObsidianApi", "SearchPlaybackCoordinator.resolveStreamUrl('${item.title}') failed: ${outcome.message}")
+                    val safeMsg = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.sanitizeDiagnosticMessage(outcome.message)
+                    lastResolutionError = safeMsg.ifBlank { outcome.errorCategory.userMessage }
+                    Log.w("ObsidianApi", "SearchPlaybackCoordinator.resolveStreamUrl(trackId=${item.id}) failed (${outcome.errorCategory.code}): $lastResolutionError")
                     if (immediateCandidate.isNullOrBlank()) {
                         return@withContext null
                     }

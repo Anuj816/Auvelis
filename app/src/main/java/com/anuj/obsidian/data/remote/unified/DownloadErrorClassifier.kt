@@ -40,6 +40,18 @@ enum class DownloadErrorCategory(
         userMessage = "Provider rate limit reached (HTTP 429). Please wait and retry.",
         isRetryable = true
     ),
+    HTTP_5XX(
+        code = "http_5xx",
+        shortBannerLabel = "SERVER ERROR (5XX)",
+        userMessage = "Audio server returned a temporary error (HTTP 5xx). Trying alternate source.",
+        isRetryable = true
+    ),
+    CLIENT_RELOAD_REQUIRED(
+        code = "client_reload_required",
+        shortBannerLabel = "PROVIDER SESSION RESET",
+        userMessage = "Source provider rejected the session. Trying a fresh source or alternate provider.",
+        isRetryable = true
+    ),
     CONNECTION_TIMEOUT(
         code = "connection_timeout",
         shortBannerLabel = "CONNECTION TIMEOUT",
@@ -140,6 +152,7 @@ object DownloadErrorClassifier {
             404 -> DownloadErrorCategory.HTTP_404
             429 -> DownloadErrorCategory.HTTP_429
             408, 504 -> DownloadErrorCategory.CONNECTION_TIMEOUT
+            500, 502, 503, in 505..599 -> DownloadErrorCategory.HTTP_5XX
             400, 410, 414 -> DownloadErrorCategory.INVALID_MEDIA_URL
             415 -> DownloadErrorCategory.UNSUPPORTED_FORMAT
             else -> DownloadErrorCategory.EXTRACTION_FAILURE
@@ -180,6 +193,11 @@ object DownloadErrorClassifier {
             "peer timeout" in lower || "peer timed out" in lower || "peer unreachable" in lower ||
                 "party link timeout" in lower ->
                 DownloadErrorCategory.PEER_TIMEOUT
+            "the page needs to be reloaded" in lower || "page needs to be reloaded" in lower ||
+                "please reload" in lower || "reload the page" in lower ||
+                "this content isn't available" in lower || "content isn't available" in lower ||
+                "content not available" in lower ->
+                DownloadErrorCategory.CLIENT_RELOAD_REQUIRED
             "http error 403" in lower || "http 403" in lower || "403 forbidden" in lower ||
                 "status 403" in lower || "access denied (http 403)" in lower ->
                 DownloadErrorCategory.HTTP_403
@@ -189,6 +207,16 @@ object DownloadErrorClassifier {
             "http error 429" in lower || "http 429" in lower || "429 too many" in lower ||
                 "rate limit" in lower || "too many requests" in lower ->
                 DownloadErrorCategory.HTTP_429
+            "http error 504" in lower || "504 gateway timeout" in lower || "gateway timeout" in lower ->
+                DownloadErrorCategory.CONNECTION_TIMEOUT
+            "http error 500" in lower || "http error 502" in lower || "http error 503" in lower ||
+                "http 500" in lower || "http 502" in lower || "http 503" in lower ||
+                "status 500" in lower || "status 502" in lower || "status 503" in lower ||
+                "500 internal server error" in lower || "502 bad gateway" in lower ||
+                "503 service unavailable" in lower || "bad gateway" in lower ||
+                "service unavailable" in lower || "internal server error" in lower ||
+                "http 5xx" in lower ->
+                DownloadErrorCategory.HTTP_5XX
             "unknownhost" in lower || "name resolution" in lower || "dns" in lower ||
                 "unable to resolve host" in lower || "getaddrinfo" in lower || "nodename nor servname" in lower ->
                 DownloadErrorCategory.DNS_FAILURE
@@ -199,7 +227,9 @@ object DownloadErrorClassifier {
                 "container unsupported" in lower || "invalid audio container" in lower ->
                 DownloadErrorCategory.UNSUPPORTED_FORMAT
             "invalid url" in lower || "unsupported url" in lower || "invalid media url" in lower ||
-                "expired" in lower || "410 gone" in lower || "malformed url" in lower ->
+                "expired" in lower || "410 gone" in lower || "malformed url" in lower ||
+                "html error page" in lower || "text/html" in lower || "invalid content type" in lower ||
+                "non-audio response" in lower ->
                 DownloadErrorCategory.INVALID_MEDIA_URL
             "po token" in lower || "potoken" in lower || "gvs po" in lower ||
                 "extract" in lower || "signature" in lower || "challenge" in lower ||

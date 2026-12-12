@@ -148,7 +148,7 @@ internal class PlayerQueueOperationsHelper(
 
     fun replaceUpcomingOrder(entries: List<QueueEntry>) {
         val (queueSnapshot, cb) = synchronized(playerLock) {
-            shuffleManager.replaceUpcomingEntries(entries)
+            shuffleManager.replaceUpcomingEntries(entries, currentPlayingTrackProvider())
             shuffleManager.getExplicitQueue() to onQueueChangedCallbackProvider()
         }
         updateNextMediaItemInExoPlayer()

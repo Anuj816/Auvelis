@@ -600,11 +600,11 @@ internal object MusicApiStreamResolver {
                         contentType = contentType
                     )
                 }
-                val looksTextError = contentType.contains("text/html") ||
-                    contentType.contains("application/json") ||
-                    contentType.contains("application/xml") ||
-                    contentType.contains("text/plain")
-                if (looksTextError) {
+                if (FlacStreamBufferManager.isDisallowedNonAudioContentType(contentType)) {
+                    Log.w(
+                        TAG,
+                        "probeStreamUrlReachable rejected non-audio contentType='$contentType' http=$code url=${DownloadErrorClassifier.redactUrlForLog(url)}"
+                    )
                     return@executeCancellable StreamProbeResult(
                         reachable = false,
                         httpCode = code,
@@ -624,6 +624,10 @@ internal object MusicApiStreamResolver {
                 if (peek.isNotEmpty()) {
                     val startStr = String(peek, Charsets.ISO_8859_1).trimStart()
                     if (startStr.startsWith("<") || startStr.startsWith("{") || startStr.startsWith("[")) {
+                        Log.w(
+                            TAG,
+                            "probeStreamUrlReachable rejected HTML/JSON payload magic bytes http=$code contentType='$contentType' url=${DownloadErrorClassifier.redactUrlForLog(url)}"
+                        )
                         return@executeCancellable StreamProbeResult(
                             reachable = false,
                             httpCode = code,

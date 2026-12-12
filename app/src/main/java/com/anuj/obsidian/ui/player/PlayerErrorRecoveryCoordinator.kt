@@ -32,28 +32,37 @@ object PlayerErrorRecoveryCoordinator {
         cachedOrStreamUrl: String? = null
     ): Boolean {
         if (track == null) return false
-        if (track.format.equals("ALAC", ignoreCase = true)) return true
         if (AlacAudioDecoder.isDefinitelyNonAlacFormat(track.format)) return false
         val resolvedCandidate = resolveReadableAlacSourcePath(
             context = context,
             track = track,
             preferredPath = track.localFilePath,
             cachedOrStreamUrl = cachedOrStreamUrl
-        ) ?: return false
+        )
         // Remote HTTP(S) AAC/M4A streams should never be intercepted by local ALAC WAV decode.
-        if (resolvedCandidate.startsWith("http://", ignoreCase = true) ||
-            resolvedCandidate.startsWith("https://", ignoreCase = true)
+        if (resolvedCandidate != null && (
+                resolvedCandidate.startsWith("http://", ignoreCase = true) ||
+                    resolvedCandidate.startsWith("https://", ignoreCase = true)
+                )
         ) {
             return false
         }
-        val basePath = resolvedCandidate.substringBefore('?').substringBefore('#')
-        if (basePath.endsWith(".alac", ignoreCase = true) ||
-            basePath.endsWith(".caf", ignoreCase = true)
-        ) {
-            return true
+        // When a real readable file/URI can be opened on device, trust strict container inspection so
+        // AAC .m4a or LPCM .caf files are never misclassified as ALAC even with stale DB labels.
+        if (resolvedCandidate != null) {
+            when (AlacAudioDecoder.inspectAlacFile(context, resolvedCandidate)) {
+                is com.anuj.obsidian.util.AlacInspectResult.Alac -> return true
+                is com.anuj.obsidian.util.AlacInspectResult.NotAlac -> return false
+                is com.anuj.obsidian.util.AlacInspectResult.Invalid -> {
+                    // Fall through to metadata/extension hint if source is unavailable or corrupt ALAC
+                }
+            }
         }
-        // Only inspect actual local MP4/M4A/content containers using ALAC FourCC/MediaExtractor check.
-        return AlacAudioDecoder.isAlacFile(context, resolvedCandidate)
+        // Fallback metadata/extension hint when source isn't materialized/readable yet or is corrupt ALAC
+        if (track.format.equals("ALAC", ignoreCase = true)) return true
+        val basePath = resolvedCandidate?.substringBefore('?')?.substringBefore('#') ?: return false
+        return basePath.endsWith(".alac", ignoreCase = true) ||
+            basePath.endsWith(".caf", ignoreCase = true)
     }
 
     fun resolveReadableAlacSourcePath(
@@ -116,6 +125,46 @@ object PlayerErrorRecoveryCoordinator {
         return HTTP_CODE_REGEX.find(combined)?.groupValues?.getOrNull(1)?.toIntOrNull()
     }
 
+    @OptIn(UnstableApi::class)
+    fun extractInvalidContentType(error: PlaybackException): String? {
+        var cursor: Throwable? = error
+        var depth = 0
+        while (cursor != null && depth < 10) {
+            if (cursor is HttpDataSource.InvalidContentTypeException) {
+                return cursor.contentType
+            }
+            cursor = cursor.cause
+            depth++
+        }
+        return null
+    }
+
+    fun extractRootCauseSummary(error: PlaybackException): String {
+        var cursor: Throwable = error
+        var depth = 0
+        while (cursor.cause != null && depth < 10) {
+            cursor = cursor.cause!!
+            depth++
+        }
+        val cleanMsg = DownloadErrorClassifier.sanitizeDiagnosticMessage(cursor.message)
+        val typeName = cursor::class.java.simpleName
+        return if (cleanMsg.isBlank()) typeName else "$typeName: $cleanMsg"
+    }
+
+    fun formatDiagnosticSummary(
+        error: PlaybackException,
+        trackId: Long? = null,
+        provider: String? = null
+    ): String {
+        val status = extractHttpStatusCode(error) ?: 0
+        val contentType = extractInvalidContentType(error)?.ifBlank { "none" } ?: "none"
+        val category = classifyPlaybackError(error)
+        val rootCause = extractRootCauseSummary(error)
+        val safeProvider = provider?.trim()?.ifBlank { "unknown" } ?: "unknown"
+        return "trackId=${trackId ?: 0L} provider=$safeProvider media3Code=${error.errorCodeName}(${error.errorCode}) " +
+            "http=$status contentType=$contentType category=${category.code} rootCause='$rootCause'"
+    }
+
     fun classifyPlaybackError(error: PlaybackException): DownloadErrorCategory {
         val status = extractHttpStatusCode(error)
         if (status != null) {
@@ -123,6 +172,9 @@ object PlayerErrorRecoveryCoordinator {
                 401 -> DownloadErrorCategory.HTTP_403
                 else -> DownloadErrorClassifier.classifyHttpStatus(status)
             }
+        }
+        if (extractInvalidContentType(error) != null) {
+            return DownloadErrorCategory.INVALID_MEDIA_URL
         }
         var cursor: Throwable? = error.cause
         var depth = 0
@@ -180,11 +232,13 @@ object PlayerErrorRecoveryCoordinator {
     fun isRecoverableStreamSourceError(error: PlaybackException): Boolean {
         if (isCleartextPolicyError(error)) return false
         if (isHttp404Error(error)) return true
+        if (extractInvalidContentType(error) != null) return true
         val status = extractHttpStatusCode(error)
         if (status != null && status in setOf(401, 403, 404, 410, 415, 416, 429, 500, 502, 503, 504)) {
             return true
         }
         return when (error.errorCode) {
+            PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
             PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
             PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND,
             PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE,
@@ -199,7 +253,10 @@ object PlayerErrorRecoveryCoordinator {
             else -> {
                 val msg = "${error.message.orEmpty()} ${error.cause?.message.orEmpty()}".lowercase()
                 msg.contains("403") || msg.contains("404") || msg.contains("410") ||
-                    msg.contains("416") || msg.contains("429") || msg.contains("expired") ||
+                    msg.contains("416") || msg.contains("429") || msg.contains("500") ||
+                    msg.contains("502") || msg.contains("503") || msg.contains("504") ||
+                    msg.contains("expired") || msg.contains("reload") ||
+                    msg.contains("invalid content type") || msg.contains("text/html") ||
                     msg.contains("unexpected end of stream") || msg.contains("response code")
             }
         }
@@ -219,20 +276,31 @@ object PlayerErrorRecoveryCoordinator {
 
     fun toUserFriendlyMessage(error: PlaybackException): String {
         val status = extractHttpStatusCode(error)
+        val invalidContentType = extractInvalidContentType(error)
+        val category = classifyPlaybackError(error)
         return when {
             isCleartextPolicyError(error) ->
                 "Cleartext HTTP playback is only allowed on private local networks (use HTTPS for public servers)"
+            invalidContentType != null || error.errorCode == PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE ->
+                "Audio stream returned an invalid response instead of media"
             status == 429 -> "Provider rate limited (HTTP 429) — please try again shortly"
+            status == 403 || status == 401 -> "Stream access denied (HTTP $status)"
+            status == 404 -> "Audio source not found (HTTP 404)"
+            status != null && status in 500..599 -> "Audio server temporarily unavailable (HTTP $status)"
+            category == DownloadErrorCategory.CLIENT_RELOAD_REQUIRED ->
+                "Source provider session expired — please retry"
             error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ->
                 "Stream rejected by server (HTTP 403/404)"
             error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
             error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED ||
             error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ->
                 "Unsupported audio stream format"
-            classifyPlaybackError(error) == DownloadErrorCategory.DNS_FAILURE ->
+            category == DownloadErrorCategory.DNS_FAILURE ->
                 "Unable to reach audio server (DNS error)"
-            classifyPlaybackError(error) == DownloadErrorCategory.CONNECTION_TIMEOUT ->
+            category == DownloadErrorCategory.CONNECTION_TIMEOUT ->
                 "Audio stream timed out"
+            error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ->
+                "Unable to load audio stream — please retry"
             else ->
                 "Playback error (${error.errorCodeName})"
         }
