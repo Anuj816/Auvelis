@@ -62,6 +62,7 @@ internal class ViewModelStateSyncHelper(
     private val playbackSequenceFlow: MutableStateFlow<List<DownloadedTrack>>,
     private val isFetchingLyricsFlow: MutableStateFlow<Boolean>,
     private val currentTrackLyricsFlow: MutableStateFlow<String>,
+    private val lyricsStatusHintFlow: MutableStateFlow<String?>,
     private val playbackErrorMessageFlow: MutableStateFlow<String?>,
     private val visualizerFadeOpacityFlow: StateFlow<Float>,
     private val visualizerFadeModeFlow: StateFlow<VisualizerFadeController.FadeMode>,
@@ -84,6 +85,7 @@ internal class ViewModelStateSyncHelper(
     private val showToast: (String, Int) -> Unit
 ) {
     private var lyricsFetchJob: Job? = null
+    private val lyricsLookupGeneration = java.util.concurrent.atomic.AtomicLong(0L)
     private var lazyTagEnrichJob: Job? = null
     private var persistPlaybackContextJob: Job? = null
 
@@ -227,9 +229,6 @@ internal class ViewModelStateSyncHelper(
         scope.launch {
             playerManager.playbackStateFlow.collect { auth -> syncPlayerState(auth) }
         }
-        scope.launch {
-            coalescedTracksFlow.collect { syncPlayerState() }
-        }
         scope.launch(Dispatchers.IO) {
             repository.playedSongHistoryFlow.collect { history ->
                 latestPlayedSongHistory = history
@@ -262,9 +261,13 @@ internal class ViewModelStateSyncHelper(
             val isOnlineSeed = PlaybackQueueResolutionHelper.isOnlineTrack(seedTrack)
             val isOfflineMode = settingsFlow.value.offlineMode
             val recentIds = playerManager.getRecentAutoplayTrackIds()
-            val recentKeys = recentlyPlayedPersistentFlow.value
-                .take(4)
-                .mapTo(HashSet()) { PlayedSongHistory.buildSongKey(it.title, it.artist) }
+            val recentList = recentlyPlayedPersistentFlow.value
+            val recentLimit = minOf(4, recentList.size)
+            val recentKeys = HashSet<String>(recentLimit)
+            for (i in 0 until recentLimit) {
+                val recent = recentList[i]
+                recentKeys.add(PlayedSongHistory.buildSongKey(recent.title, recent.artist))
+            }
             if (isOnlineSeed && !isOfflineMode) {
                 val chartPool = cachedOnlineChartTracks
                 val onlineRecs = recommendedForYouFlow.value.filter { PlaybackQueueResolutionHelper.isOnlineTrack(it) }
@@ -279,16 +282,15 @@ internal class ViewModelStateSyncHelper(
                 )
             } else {
                 // Offline song playback: NEVER pull from online charts or online recommendations.
-                val offlineLibrary = tracksFlow.value.filterNot { PlaybackQueueResolutionHelper.isOnlineTrack(it) }
-                val offlineRecs = recommendedForYouFlow.value.filterNot { PlaybackQueueResolutionHelper.isOnlineTrack(it) }
                 RecommendationEngine.pickNextAutoplayTrack(
                     currentTrack = seedTrack,
-                    cachedRecommendations = offlineRecs,
+                    cachedRecommendations = recommendedForYouFlow.value,
                     history = latestPlayedSongHistory,
-                    libraryTracks = offlineLibrary,
+                    libraryTracks = tracksFlow.value,
                     recentTrackIds = recentIds,
-                    recentSongKeys = recentKeys
-                )?.takeUnless { PlaybackQueueResolutionHelper.isOnlineTrack(it) }
+                    recentSongKeys = recentKeys,
+                    excludeOnlineTracks = true
+                )
             }
         }
         val savedQueueReturn = com.anuj.obsidian.data.model.QueueReturnMode.entries.firstOrNull {
@@ -363,6 +365,10 @@ internal class ViewModelStateSyncHelper(
                 tracksByPathMap = byPath
                 if (list.isNotEmpty()) {
                     playerManager.setLibraryTracks(list)
+                } else {
+                    withContext(Dispatchers.Main) {
+                        syncPlayerState()
+                    }
                 }
             }
         }
@@ -619,7 +625,12 @@ internal class ViewModelStateSyncHelper(
             val curChanged = curTrack?.id != prevTrackId ||
                 curTrack?.localFilePath != currentSnapshot.currentTrack?.localFilePath
 
-            if (curTrack != null && curTrack.id != prevTrackId) {
+            val trackIdentityChanged = curTrack != null && (
+                curTrack.id != prevTrackId ||
+                    (curTrack.localFilePath != currentSnapshot.currentTrack?.localFilePath &&
+                        curTrack.title != currentSnapshot.currentTrack?.title)
+                )
+            if (curTrack != null && trackIdentityChanged) {
                 loadLyricsForTrack(curTrack)
             }
             if ((curChanged || prevChanged || nextChanged) && (curTrack != null || prev != null || next != null)) {
@@ -656,25 +667,43 @@ internal class ViewModelStateSyncHelper(
     }
 
     fun loadLyricsForTrack(track: DownloadedTrack, forceRefresh: Boolean = false) {
+        val lookupGen = lyricsLookupGeneration.incrementAndGet()
         lyricsFetchJob?.cancel()
         lyricsFetchJob = scope.launch {
             isFetchingLyricsFlow.value = true
+            lyricsStatusHintFlow.value = null
             try {
                 if (!forceRefresh && track.lyrics.isNotBlank()) {
-                    if (playerStateFlow.value.currentTrack?.id == track.id) {
+                    val cur = playerStateFlow.value.currentTrack
+                    if (lyricsLookupGeneration.get() == lookupGen &&
+                        cur?.id == track.id && cur.localFilePath == track.localFilePath
+                    ) {
                         currentTrackLyricsFlow.value = track.lyrics
                     }
                     playerManager.updateTrackLyrics(track.id, track.lyrics, track.title, track.artist)
                 } else {
-                    val fetched = repository.fetchAndSaveLyricsForTrack(track, forceRefresh)
-                    if (playerStateFlow.value.currentTrack?.id == track.id) {
+                    val result = repository.fetchAndSaveLyricsDetailed(track, forceRefresh)
+                    val fetched = result.lyrics
+                    val isStillCurrentGen = lyricsLookupGeneration.get() == lookupGen
+                    val curAfter = playerStateFlow.value.currentTrack
+                    val sameTrackStillPlaying = curAfter?.id == track.id &&
+                        curAfter.localFilePath == track.localFilePath
+                    if (isStillCurrentGen && sameTrackStillPlaying) {
                         currentTrackLyricsFlow.value = fetched
                         if (fetched.isNotBlank()) {
+                            lyricsStatusHintFlow.value = null
                             playerStateFlow.update { state ->
                                 val cur = state.currentTrack
-                                if (cur != null && cur.id == track.id) {
+                                if (cur != null && cur.id == track.id && cur.localFilePath == track.localFilePath) {
                                     state.copy(currentTrack = cur.copy(lyrics = fetched))
                                 } else state
+                            }
+                        } else {
+                            lyricsStatusHintFlow.value = when (result.status) {
+                                com.anuj.obsidian.data.remote.lyrics.LyricsDiscoveryStatus.OFFLINE ->
+                                    "You are offline. Reconnect to search lyrics online."
+                                else ->
+                                    "No verified lyrics found for \"${track.title}\". Try Retry or edit title/artist in Custom Search."
                             }
                         }
                     }
@@ -685,8 +714,15 @@ internal class ViewModelStateSyncHelper(
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 Log.w("ObsidianViewModel", "loadLyricsForTrack failed: ${e.message}")
+                if (lyricsLookupGeneration.get() == lookupGen &&
+                    playerStateFlow.value.currentTrack?.id == track.id
+                ) {
+                    lyricsStatusHintFlow.value = "Lyrics lookup interrupted. Tap Retry or try Custom Search."
+                }
             } finally {
-                isFetchingLyricsFlow.value = false
+                if (lyricsLookupGeneration.get() == lookupGen) {
+                    isFetchingLyricsFlow.value = false
+                }
             }
         }
     }

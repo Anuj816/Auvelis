@@ -212,7 +212,7 @@ internal object SmartShuffleAlgorithms {
                         chosen = top
                         break
                     } else {
-                        deferredMaxBuckets.add(maxRemainingQueue.poll())
+                        maxRemainingQueue.poll()?.let { deferredMaxBuckets.add(it) }
                         continue
                     }
                 }

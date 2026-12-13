@@ -743,7 +743,7 @@ class ShuffleManager {
         activeSmartShuffleMode = mode
         if (mode == ShuffleMode.OFF) {
             setShuffleEnabled(false, currentTrack)
-            if (com.anuj.obsidian.BuildConfig.DEBUG) Log.d(TAG, "Shuffle mode set to: $mode")
+            if (com.anuj.obsidian.BuildConfig.DEBUG) runCatching { Log.d(TAG, "Shuffle mode set to: $mode") }
             return
         }
         val advMode = resolveAdvancedModeForSmartMode(mode)
@@ -755,7 +755,7 @@ class ShuffleManager {
             commitShuffledOrder(emptyList(), advMode, position = -1, bumpReshuffle = false)
         }
         bumpRevision()
-        if (com.anuj.obsidian.BuildConfig.DEBUG) Log.d(TAG, "Shuffle mode set to: $mode")
+        if (com.anuj.obsidian.BuildConfig.DEBUG) runCatching { Log.d(TAG, "Shuffle mode set to: $mode") }
     }
 
     @Synchronized

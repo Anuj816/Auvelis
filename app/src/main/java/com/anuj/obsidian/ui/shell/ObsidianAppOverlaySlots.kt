@@ -498,6 +498,7 @@ internal fun ObsidianAppModalOverlays(
         if (activeLyricsTrack != null) {
             val isFetchingLyrics by viewModel.isFetchingLyrics.collectAsStateWithLifecycle()
             val currentTrackLyrics by viewModel.currentTrackLyrics.collectAsStateWithLifecycle()
+            val lyricsStatusHint by viewModel.lyricsStatusHint.collectAsStateWithLifecycle()
             ErrorBoundary(screenName = "Lyrics") {
                 LyricsSheet(
                     track = activeLyricsTrack,
@@ -506,6 +507,7 @@ internal fun ObsidianAppModalOverlays(
                     isPlaying = lyricsPlaybackSlice.second,
                     playbackSpeed = lyricsPlaybackSlice.third,
                     isFetchingOnline = isFetchingLyrics,
+                    lyricsStatusHint = lyricsStatusHint,
                     onFetchOnlineLyrics = { viewModel.fetchLyricsForCurrentTrack(forceRefresh = true) },
                     onSearchCustomLyrics = { customTitle, customArtist ->
                         viewModel.searchCustomLyricsForCurrentTrack(customTitle, customArtist)

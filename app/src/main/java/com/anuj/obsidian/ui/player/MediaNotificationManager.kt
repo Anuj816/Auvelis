@@ -120,7 +120,11 @@ class MediaNotificationManager(
                 currentBitmapIsFallback
             )
         }
-        lastPushedNotificationSignature = "$trackKey|$isPlayingNow|$isShuffleNow|${curTrack?.isFavorite ?: false}|${lastRenderedBaseSubtitle.orEmpty()}|$finalArtGen|$isFbAfter"
+        lastPushedNotificationSignature = if (finalArtGen == artGenBefore && isFbAfter == isFbBefore) {
+            sig
+        } else {
+            "$trackKey|$isPlayingNow|$isShuffleNow|${curTrack?.isFavorite ?: false}|${lastRenderedBaseSubtitle.orEmpty()}|$finalArtGen|$isFbAfter"
+        }
 
         val fallbackNoIcon: () -> MediaNotification = {
             buildNotificationInternal(
@@ -464,16 +468,19 @@ class MediaNotificationManager(
             val svcPinned = svc?.getPinnedArtworkBitmap(currentTrack)?.takeIf { !it.isRecycled }
             val svcIsFallback = svc?.isTrackPinnedFallback(currentTrack) == true
             val cached = (if (svcPinned != null && !svcIsFallback) svcPinned else null)
-                ?: FastAlbumArtHelper.getMemoryCachedBitmap(memKey)?.takeIf { !it.isRecycled }
+                ?: FastAlbumArtHelper.findWarmBitmapForNotification(context, currentTrack, 384)?.takeIf { !it.isRecycled }
             if (cached != null) {
                 synchronized(artworkLock) {
                     if (currentTrackKey == newKey) {
                         currentBitmap = cached
                         currentBitmapIsFallback = false
+                        lastPushedNotificationSignature = null
                     }
                 }
-                svc?.onTrackArtworkLoaded(currentTrack, cached, isFallback = false)
-            } else if (imageLoadJob?.isActive != true) {
+                if (svc != null && !svc.hasReadyEncodedArtworkFor(currentTrack)) {
+                    svc.onTrackArtworkLoaded(currentTrack, cached, isFallback = false)
+                }
+            } else if (imageLoadJob?.isActive != true && svc?.isArtworkLoadingFor(currentTrack) != true) {
                 shouldSeedFallback = svcPinned != null
                 if (shouldSeedFallback) {
                     synchronized(artworkLock) {
@@ -487,7 +494,9 @@ class MediaNotificationManager(
                 imageLoadJob = scope.launch {
                     try {
                         val (loadedBmp, resolvedBmp, preEncodedJpeg) = withContext(Dispatchers.IO) {
-                            val loaded = FastAlbumArtHelper.getArtworkBitmap(context, trackSnapshot, targetSize = 384)
+                            val loaded = FastAlbumArtHelper.findWarmBitmapForNotification(context, trackSnapshot, 384)
+                                ?.takeIf { !it.isRecycled }
+                                ?: FastAlbumArtHelper.getArtworkBitmap(context, trackSnapshot, targetSize = 384)
                                 ?.takeIf { !it.isRecycled }
                                 ?: run {
                                     val request = ImageRequest.Builder(context)
@@ -706,8 +715,7 @@ class MediaNotificationManager(
             }
         }
         if (bmp == null && currentTrack != null) {
-            val memKey = FastAlbumArtHelper.buildTrackCacheKey(currentTrack, "384")
-            bmp = FastAlbumArtHelper.getMemoryCachedBitmap(memKey)?.takeIf { !it.isRecycled }
+            bmp = FastAlbumArtHelper.findWarmBitmapForNotification(context, currentTrack, 384)?.takeIf { !it.isRecycled }
             if (bmp != null) {
                 synchronized(artworkLock) {
                     if (currentTrackKey == expectedTrackKey) {

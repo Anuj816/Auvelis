@@ -58,8 +58,7 @@ internal class PlaybackServiceBitmapLoader(
                     set(ensureSafeArgb8888(fromProvider))
                 }
             }
-            val memKey = FastAlbumArtHelper.buildTrackCacheKey(activeTrack, "384")
-            val cached = FastAlbumArtHelper.getMemoryCachedBitmap(memKey)?.takeIf { !it.isRecycled }
+            val cached = FastAlbumArtHelper.findWarmBitmapForNotification(context, activeTrack, 384)?.takeIf { !it.isRecycled }
             if (cached != null) {
                 artworkCoordinator.pinTrackArtwork(trackIdentity, cached, isFallback = false)
                 return SettableFuture.create<Bitmap>().apply {
@@ -160,7 +159,9 @@ internal class PlaybackServiceBitmapLoader(
                 )
                 val targetKey = "${targetTrack.id}_${targetTrack.localFilePath}_${targetTrack.title}_${targetTrack.artist}"
 
-                val fastBmp = FastAlbumArtHelper.getArtworkBitmap(context, targetTrack, targetSize = 384)
+                val fastBmp = FastAlbumArtHelper.findWarmBitmapForNotification(context, targetTrack, 384)
+                    ?.takeIf { !it.isRecycled }
+                    ?: FastAlbumArtHelper.getArtworkBitmap(context, targetTrack, targetSize = 384)
                 if (fastBmp != null && !fastBmp.isRecycled) {
                     val latest = ObsidianApplication.getPlayerManagerOrNull()?.getCurrentTrack()
                     val latestKey = latest?.let { "${it.id}_${it.localFilePath}_${it.title}_${it.artist}" }

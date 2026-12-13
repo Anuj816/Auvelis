@@ -120,7 +120,15 @@ class QueuePrefetchCacheManager(
         val prevTouch = lastAccessTouchMsByKey[key]
         if (prevTouch == null || now - prevTouch >= LRU_TOUCH_THROTTLE_MS) {
             if (lastAccessTouchMsByKey.size > 512) {
-                lastAccessTouchMsByKey.clear()
+                val it = lastAccessTouchMsByKey.entries.iterator()
+                var removed = 0
+                while (it.hasNext() && removed < 128) {
+                    val entry = it.next()
+                    if (now - entry.value >= LRU_TOUCH_THROTTLE_MS || lastAccessTouchMsByKey.size - removed > 512) {
+                        it.remove()
+                        removed++
+                    }
+                }
             }
             lastAccessTouchMsByKey[key] = now
             file.setLastModified(now)
@@ -188,7 +196,13 @@ class QueuePrefetchCacheManager(
         }
 
         if (knownMissingKeys.size > 512) {
-            knownMissingKeys.clear()
+            val it = knownMissingKeys.iterator()
+            var removed = 0
+            while (it.hasNext() && removed < 128) {
+                it.next()
+                it.remove()
+                removed++
+            }
         }
         knownMissingKeys.add(key)
         return null
@@ -272,7 +286,17 @@ class QueuePrefetchCacheManager(
         val nextCount = (prev?.failCount ?: 0) + 1
         val cooldownMs = BASE_PREFETCH_RETRY_COOLDOWN_MS * (1L shl (nextCount - 1).coerceAtMost(3))
         if (failureBackoffByTrackId.size > 256) {
-            failureBackoffByTrackId.clear()
+            val it = failureBackoffByTrackId.entries.iterator()
+            var removed = 0
+            while (it.hasNext() && removed < 64) {
+                val entry = it.next().value
+                if ((entry.failCount <= MAX_PREFETCH_FAIL_RETRIES && nowMs >= entry.retryAfterMs) ||
+                    failureBackoffByTrackId.size - removed > 256
+                ) {
+                    it.remove()
+                    removed++
+                }
+            }
         }
         failureBackoffByTrackId[trackId] = PrefetchFailureRecord(
             failCount = nextCount,
@@ -837,16 +861,21 @@ class QueuePrefetchCacheManager(
         progress: Float,
         cachedFilePath: String = ""
     ) {
+        val nextState = PrefetchTrackState(
+            trackId = trackId,
+            queueOrder = queueOrder,
+            status = status,
+            progress = progress,
+            cachedFilePath = cachedFilePath
+        )
         _prefetchStatusFlow.update { current ->
-            val mut = LinkedHashMap(current)
-            mut[trackId] = PrefetchTrackState(
-                trackId = trackId,
-                queueOrder = queueOrder,
-                status = status,
-                progress = progress,
-                cachedFilePath = cachedFilePath
-            )
-            mut
+            if (current[trackId] == nextState) {
+                current
+            } else {
+                val mut = LinkedHashMap(current)
+                mut[trackId] = nextState
+                mut
+            }
         }
     }
 

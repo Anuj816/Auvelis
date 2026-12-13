@@ -177,6 +177,7 @@ internal fun ObsidianViewModel.buildStateSyncHelper(): ViewModelStateSyncHelper 
         playbackSequenceFlow = _playbackSequence,
         isFetchingLyricsFlow = _isFetchingLyrics,
         currentTrackLyricsFlow = _currentTrackLyrics,
+        lyricsStatusHintFlow = _lyricsStatusHint,
         playbackErrorMessageFlow = _playbackErrorMessage,
         visualizerFadeOpacityFlow = _visualizerFadeOpacity,
         visualizerFadeModeFlow = _visualizerFadeMode,

@@ -35,9 +35,21 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
     private val COVER_TITLE_STRIP_REGEX = Regex("\\s*\\([^)]*\\)|\\s*\\[[^]]*]")
     private val APPLE_RES_REGEX = Regex("""/\d{2,4}x\d{2,4}(bb|cc|sr|bf|mv)?\.(jpg|jpeg|png|webp)""", RegexOption.IGNORE_CASE)
     private val SAAVN_RES_REGEX = Regex("""(50x50|150x150)(\.(jpg|jpeg|png|webp))?""", RegexOption.IGNORE_CASE)
-    private val TIDAL_RES_REGEX = Regex("""/(80x80|160x160|320x320|640x640|750x750)\.(jpg|jpeg|png)""", RegexOption.IGNORE_CASE)
-    private val DEEZER_RES_REGEX = Regex("""/(56x56|120x120|250x250|500x500)-""", RegexOption.IGNORE_CASE)
+    private val TIDAL_RES_REGEX = Regex("""/(80x80|160x160|320x320|640x640|750x750|1080x1080|1280x1280)\.(jpg|jpeg|png)""", RegexOption.IGNORE_CASE)
+    private val DEEZER_RES_REGEX = Regex("""/(56x56|120x120|250x250|500x500|1000x1000)-""", RegexOption.IGNORE_CASE)
     private val SOUNDCLOUD_RES_REGEX = Regex("""-(large|t300x300|badge|small|tiny)\.(jpg|jpeg|png)""", RegexOption.IGNORE_CASE)
+    private val YOUTUBE_THUMB_REGEX = Regex(
+        """^https?://(?:i\d*|img)\.(?:ytimg|youtube)\.com/(?:vi|vi_webp)/([A-Za-z0-9_-]{11})/(?:maxresdefault|sddefault|hq720|hqdefault|mqdefault|default|0)(_live)?\.(?:jpg|webp)(?:\?.*)?$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val GOOGLE_USER_CONTENT_SIZE_REGEX = Regex(
+        """=(?:w\d+-h\d+|s\d+)[^?#/\s]*$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val SPOTIFY_IMAGE_SIZE_REGEX = Regex(
+        """/image/ab67616d0000(?:4851|1e02)([0-9a-f]+)""",
+        RegexOption.IGNORE_CASE
+    )
 
     private val onlineCoverLookupLimiter = Semaphore(4, true)
     private val onlineCoverQueryCache: MutableMap<String, String> = Collections.synchronizedMap(
@@ -53,22 +65,62 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
 
     fun clearOnlineCoverCache() {
         onlineCoverQueryCache.clear()
+        fallbackNotificationBitmap = null
     }
+
+    private fun isYouTubeImageHost(url: String): Boolean =
+        url.contains("ytimg.com", ignoreCase = true) || url.contains("img.youtube.com", ignoreCase = true)
+
+    private fun isGoogleArtworkHost(url: String): Boolean =
+        url.contains("googleusercontent.com", ignoreCase = true) || url.contains("yt3.ggpht.com", ignoreCase = true)
 
     fun upgradeArtworkUrlToMaxQuality(url: String): String {
         val trimmed = url.trim()
         if (trimmed.isEmpty() || (!trimmed.startsWith("http://", ignoreCase = true) && !trimmed.startsWith("https://", ignoreCase = true))) {
             return trimmed
         }
+        val tightMemory = runCatching {
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.runtimeThrottleLevel >= 2
+        }.getOrDefault(false)
         var upgraded = if (trimmed.startsWith("http://", ignoreCase = true)) {
             "https://" + trimmed.substring(7)
         } else {
             trimmed
         }
+        if (isYouTubeImageHost(upgraded)) {
+            val ytMatch = YOUTUBE_THUMB_REGEX.find(upgraded)
+            if (ytMatch != null) {
+                val vid = ytMatch.groupValues[1]
+                val liveSuffix = ytMatch.groupValues[2]
+                val ytFile = if (tightMemory) "sddefault" else "maxresdefault"
+                return "https://i.ytimg.com/vi/$vid/$ytFile$liveSuffix.jpg"
+            }
+        }
+        if (isGoogleArtworkHost(upgraded)) {
+            if (GOOGLE_USER_CONTENT_SIZE_REGEX.containsMatchIn(upgraded)) {
+                val isAvatarLike = upgraded.contains("-c-k-", ignoreCase = true) || upgraded.contains("=s", ignoreCase = true)
+                val replacement = when {
+                    isAvatarLike && tightMemory -> "=s600"
+                    isAvatarLike -> "=s1200"
+                    tightMemory -> "=w600-h600-l90-rj"
+                    else -> "=w1200-h1200-l90-rj"
+                }
+                upgraded = GOOGLE_USER_CONTENT_SIZE_REGEX.replace(upgraded, replacement)
+            }
+            return upgraded
+        }
+        if (upgraded.contains("i.scdn.co", ignoreCase = true)) {
+            if (!tightMemory) {
+                upgraded = SPOTIFY_IMAGE_SIZE_REGEX.replace(upgraded) { match ->
+                    "/image/ab67616d0000b273${match.groupValues[1]}"
+                }
+            }
+        }
         if (upgraded.contains("mzstatic.com", ignoreCase = true)) {
+            val appleTarget = if (tightMemory) "600x600bb" else "1200x1200bb"
             upgraded = APPLE_RES_REGEX.replace(upgraded) { match ->
                 val ext = match.groupValues[2].ifEmpty { "jpg" }
-                "/600x600bb.$ext"
+                "/$appleTarget.$ext"
             }
         }
         if (upgraded.contains("saavncdn.com", ignoreCase = true) || upgraded.contains("jiosaavn", ignoreCase = true)) {
@@ -78,13 +130,15 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
             }
         }
         if (upgraded.contains("tidal.com", ignoreCase = true)) {
+            val tidalTarget = if (tightMemory) "640x640" else "1280x1280"
             upgraded = TIDAL_RES_REGEX.replace(upgraded) { match ->
                 val ext = match.groupValues[2].ifEmpty { "jpg" }
-                "/640x640.$ext"
+                "/$tidalTarget.$ext"
             }
         }
         if (upgraded.contains("dzcdn.net", ignoreCase = true)) {
-            upgraded = DEEZER_RES_REGEX.replace(upgraded, "/500x500-")
+            val deezerTarget = if (tightMemory) "/500x500-" else "/1000x1000-"
+            upgraded = DEEZER_RES_REGEX.replace(upgraded, deezerTarget)
         }
         if (upgraded.contains("sndcdn.com", ignoreCase = true)) {
             upgraded = SOUNDCLOUD_RES_REGEX.replace(upgraded) { match ->
@@ -105,10 +159,27 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
         } else {
             trimmed
         }
+        if (isYouTubeImageHost(sized)) {
+            val ytMatch = YOUTUBE_THUMB_REGEX.find(sized)
+            if (ytMatch != null) {
+                val vid = ytMatch.groupValues[1]
+                val liveSuffix = ytMatch.groupValues[2]
+                // sddefault (640x480) is crisp for thumbnails without downloading full 720p frames on every row
+                return "https://i.ytimg.com/vi/$vid/sddefault$liveSuffix.jpg"
+            }
+        }
+        if (isGoogleArtworkHost(sized)) {
+            if (GOOGLE_USER_CONTENT_SIZE_REGEX.containsMatchIn(sized)) {
+                val isAvatarLike = sized.contains("-c-k-", ignoreCase = true) || sized.contains("=s", ignoreCase = true)
+                val replacement = if (isAvatarLike) "=s480" else "=w480-h480-l90-rj"
+                sized = GOOGLE_USER_CONTENT_SIZE_REGEX.replace(sized, replacement)
+            }
+            return sized
+        }
         if (sized.contains("mzstatic.com", ignoreCase = true)) {
             sized = APPLE_RES_REGEX.replace(sized) { match ->
                 val ext = match.groupValues[2].ifEmpty { "jpg" }
-                "/300x300bb.$ext"
+                "/400x400bb.$ext"
             }
         }
         if (sized.contains("saavncdn.com", ignoreCase = true) || sized.contains("jiosaavn", ignoreCase = true)) {
@@ -120,11 +191,11 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
         if (sized.contains("tidal.com", ignoreCase = true)) {
             sized = TIDAL_RES_REGEX.replace(sized) { match ->
                 val ext = match.groupValues[2].ifEmpty { "jpg" }
-                "/320x320.$ext"
+                "/640x640.$ext"
             }
         }
         if (sized.contains("dzcdn.net", ignoreCase = true)) {
-            sized = DEEZER_RES_REGEX.replace(sized, "/250x250-")
+            sized = DEEZER_RES_REGEX.replace(sized, "/500x500-")
         }
         if (sized.contains("sndcdn.com", ignoreCase = true)) {
             sized = SOUNDCLOUD_RES_REGEX.replace(sized) { match ->
@@ -133,6 +204,39 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
             }
         }
         return sized
+    }
+
+    /**
+     * Ordered resolution fallback candidates for URLs where maximum resolution (e.g. YouTube `maxresdefault.jpg`)
+     * may return 404 on older uploads and should step down gracefully (`sddefault.jpg` -> `hqdefault.jpg`).
+     */
+    fun buildArtworkFallbackUrls(url: String): List<String> {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty() || (!trimmed.startsWith("http://", ignoreCase = true) && !trimmed.startsWith("https://", ignoreCase = true))) {
+            return emptyList()
+        }
+        val httpsUrl = if (trimmed.startsWith("http://", ignoreCase = true)) {
+            "https://" + trimmed.substring(7)
+        } else {
+            trimmed
+        }
+        val candidates = LinkedHashSet<String>(4)
+        val ytMatch = if (isYouTubeImageHost(httpsUrl)) YOUTUBE_THUMB_REGEX.find(httpsUrl) else null
+        if (ytMatch != null) {
+            val vid = ytMatch.groupValues[1]
+            val liveSuffix = ytMatch.groupValues[2]
+            candidates.add("https://i.ytimg.com/vi/$vid/maxresdefault$liveSuffix.jpg")
+            candidates.add("https://i.ytimg.com/vi/$vid/sddefault$liveSuffix.jpg")
+            candidates.add("https://i.ytimg.com/vi/$vid/hqdefault$liveSuffix.jpg")
+            candidates.add(httpsUrl)
+        } else {
+            val maxUrl = upgradeArtworkUrlToMaxQuality(httpsUrl)
+            val thumbUrl = upgradeArtworkUrlForThumbnail(httpsUrl)
+            candidates.add(maxUrl)
+            candidates.add(thumbUrl)
+            candidates.add(httpsUrl)
+        }
+        return candidates.toList()
     }
 
     fun calculateSampleSize(outWidth: Int, outHeight: Int, targetSize: Int): Int {
@@ -267,11 +371,69 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
         }
     }
 
+    /**
+     * Synchronously probes all warm in-memory bitmap caches (FastAlbumArtHelper 384/512/1440
+     * and Coil UI/player memory cache keys) so notification & lockscreen artwork renders on frame 0
+     * with zero disk/network round-trip whenever the UI or preloader already decoded the cover.
+     */
+    fun findWarmBitmapForNotification(
+        context: Context,
+        track: DownloadedTrack,
+        targetSize: Int = 384
+    ): Bitmap? {
+        for (sizeTag in arrayOf(targetSize.toString(), "384", "512", "1440")) {
+            val cached = FastAlbumArtHelper.getMemoryCachedBitmap(
+                FastAlbumArtHelper.buildTrackCacheKey(track, sizeTag)
+            )?.takeIf { !it.isRecycled }
+            if (cached != null) {
+                val bounded = if (sizeTag == targetSize.toString() && cached.config == Bitmap.Config.ARGB_8888 && !cached.isMutable && cached.width <= targetSize && cached.height <= targetSize) {
+                    cached
+                } else {
+                    com.anuj.obsidian.ui.player.SafeArtworkBitmapHelper.ensureBoundedArgb8888(cached, targetSize)
+                }
+                if (bounded != null && !bounded.isRecycled) {
+                    if (sizeTag != targetSize.toString()) {
+                        FastAlbumArtHelper.putMemoryCachedBitmap(
+                            FastAlbumArtHelper.buildTrackCacheKey(track, targetSize.toString()),
+                            bounded
+                        )
+                    }
+                    return bounded
+                }
+            }
+        }
+
+        val memCache = runCatching { coil.Coil.imageLoader(context.applicationContext).memoryCache }.getOrNull()
+            ?: return null
+        val candidateKeys = arrayOf(
+            "notif_art_${track.id}_${track.albumArtUrl.hashCode()}",
+            "hero_art_${track.id}_${track.localFilePath.hashCode()}_${track.albumArtUrl.hashCode()}_512",
+            "mini_art_${track.id}_${track.albumArtUrl.hashCode()}",
+            "peek_art_${track.id}_${track.albumArtUrl.hashCode()}_192",
+            "vinyl_art_${track.id}_${track.albumArtUrl.hashCode()}"
+        )
+        for (keyStr in candidateKeys) {
+            val rawBmp = memCache[coil.memory.MemoryCache.Key(keyStr)]?.bitmap?.takeIf { !it.isRecycled } ?: continue
+            val bounded = com.anuj.obsidian.ui.player.SafeArtworkBitmapHelper.ensureBoundedArgb8888(rawBmp, targetSize)
+            if (bounded != null && !bounded.isRecycled) {
+                FastAlbumArtHelper.putMemoryCachedBitmap(
+                    FastAlbumArtHelper.buildTrackCacheKey(track, targetSize.toString()),
+                    bounded
+                )
+                return bounded
+            }
+        }
+        return null
+    }
+
     fun getArtworkBitmap(context: Context, track: DownloadedTrack, targetSize: Int = 512): Bitmap? {
         val cacheKey = FastAlbumArtHelper.buildTrackCacheKey(track, targetSize.toString())
         val memBmp = FastAlbumArtHelper.getMemoryCachedBitmap(cacheKey)
         if (memBmp != null && !memBmp.isRecycled) {
             return memBmp
+        }
+        if (targetSize <= 384) {
+            findWarmBitmapForNotification(context, track, targetSize)?.let { return it }
         }
 
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -346,13 +508,12 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
                     }
                 } else null
             } else if (artPath.startsWith("http://", ignoreCase = true) || artPath.startsWith("https://", ignoreCase = true)) {
-                val rawUpgraded = upgradeArtworkUrlToMaxQuality(artPath)
-                val upgradedUrl = if (rawUpgraded.startsWith("http://", ignoreCase = true)) {
-                    "https://" + rawUpgraded.substring(7)
-                } else rawUpgraded
+                val candidateUrls = buildArtworkFallbackUrls(artPath)
+                    .ifEmpty { listOf(upgradeArtworkUrlToMaxQuality(artPath)) }
+                val primaryUrl = candidateUrls.first()
                 val artCacheDir = FastAlbumArtHelper.getArtCacheDirInternal(context)
-                val artHash = "${track.id}_${upgradedUrl}".hashCode()
-                val cachedThumb = File(artCacheDir, "art_${artHash}.jpg")
+                val artHash = "${track.id}_${primaryUrl}".hashCode()
+                val cachedThumb = File(artCacheDir, "art_hq_${artHash}.jpg")
                 if (cachedThumb.exists() && cachedThumb.length() > 64L) {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeFile(cachedThumb.absolutePath, bounds)
@@ -369,35 +530,38 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
                     }
                 } else {
                     var downloadedBmp: Bitmap? = null
-                    try {
-                        val req = Request.Builder()
-                            .url(upgradedUrl)
-                            .header("User-Agent", MusicApiService.BROWSER_USER_AGENT)
-                            .header("Accept", "image/webp,image/jpeg,image/png,image/*,*/*;q=0.8")
-                            .build()
-                        MusicApiService.apiClient.newCall(req).execute().use { resp ->
-                            if (resp.isSuccessful) {
-                                resp.body?.byteStream()?.use { input ->
-                                    val bytes = FastAlbumArtHelper.readBytesBoundedInternal(input)
-                                    if (bytes != null && bytes.isNotEmpty()) {
-                                        AudioMetadataExtractor.saveOptimizedAlbumArt(bytes, cachedThumb)
-                                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                                        if (bounds.outWidth > 0 && bounds.outHeight > 0) {
-                                            val sample = calculateSampleSize(bounds.outWidth, bounds.outHeight, targetSize)
-                                            val opt = BitmapFactory.Options().apply {
-                                                inSampleSize = sample
-                                                inPreferredConfig = Bitmap.Config.ARGB_8888
-                                                inScaled = false
+                    for (candidateUrl in candidateUrls) {
+                        try {
+                            val req = Request.Builder()
+                                .url(candidateUrl)
+                                .header("User-Agent", MusicApiService.BROWSER_USER_AGENT)
+                                .header("Accept", "image/webp,image/jpeg,image/png,image/*,*/*;q=0.8")
+                                .build()
+                            MusicApiService.apiClient.newCall(req).execute().use { resp ->
+                                if (resp.isSuccessful) {
+                                    resp.body?.byteStream()?.use { input ->
+                                        val bytes = FastAlbumArtHelper.readBytesBoundedInternal(input)
+                                        if (bytes != null && bytes.isNotEmpty()) {
+                                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                                            if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                                                AudioMetadataExtractor.saveOptimizedAlbumArt(bytes, cachedThumb)
+                                                val sample = calculateSampleSize(bounds.outWidth, bounds.outHeight, targetSize)
+                                                val opt = BitmapFactory.Options().apply {
+                                                    inSampleSize = sample
+                                                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                                                    inScaled = false
+                                                }
+                                                downloadedBmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opt)
                                             }
-                                            downloadedBmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opt)
                                         }
                                     }
                                 }
                             }
+                            if (downloadedBmp != null) break
+                        } catch (e: Exception) {
+                            ObsidianCrashLogger.logException(e, "FastAlbumArtHelper.getArtworkBitmap.httpFetch")
                         }
-                    } catch (e: Exception) {
-                        ObsidianCrashLogger.logException(e, "FastAlbumArtHelper.getArtworkBitmap.httpFetch")
                     }
                     downloadedBmp
                 }

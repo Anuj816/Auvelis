@@ -436,14 +436,39 @@ def _base_ydl_opts(logger: _SilentLogger) -> dict:
     return opts
 
 
+_YT_IMG_UPGRADE_RE = re.compile(
+    r"^https?://(?:i\d*|img)\.(?:ytimg|youtube)\.com/(?:vi|vi_webp)/([A-Za-z0-9_-]{11})/(?:maxresdefault|sddefault|hq720|hqdefault|mqdefault|default|0)(_live)?\.(?:jpg|webp)(?:\?.*)?$",
+    re.IGNORECASE,
+)
+_GUC_SIZE_RE = re.compile(r"=(?:w\d+-h\d+|s\d+)[^?#/\s]*$", re.IGNORECASE)
+
+
+def _upgrade_thumbnail_url(url: str, vid: str = "") -> str:
+    u = (url or "").strip()
+    if u.startswith("http://"):
+        u = "https://" + u[7:]
+    if u:
+        m = _YT_IMG_UPGRADE_RE.match(u)
+        if m:
+            matched_vid = m.group(1)
+            live_suffix = m.group(2) or ""
+            return f"https://i.ytimg.com/vi/{matched_vid}/maxresdefault{live_suffix}.jpg"
+        if ("googleusercontent.com" in u.lower() or "yt3.ggpht.com" in u.lower()) and _GUC_SIZE_RE.search(u):
+            if "=s" in u.lower() or "-c-k-" in u.lower():
+                return _GUC_SIZE_RE.sub("=s1200", u)
+            return _GUC_SIZE_RE.sub("=w1200-h1200-l90-rj", u)
+        return u
+    if isinstance(vid, str) and len(vid) == 11:
+        return f"https://i.ytimg.com/vi/{vid}/maxresdefault.jpg"
+    return ""
+
+
 def _pick_best_thumbnail(entry: dict) -> str:
-    thumb = entry.get("thumbnail") or ""
-    if isinstance(thumb, str) and thumb.startswith("http"):
-        return thumb
+    vid = entry.get("id") or ""
     thumbs = entry.get("thumbnails")
+    best_url = ""
+    best_score = -1
     if isinstance(thumbs, list):
-        best_url = ""
-        best_score = -1
         for item in thumbs:
             if not isinstance(item, dict):
                 continue
@@ -453,16 +478,23 @@ def _pick_best_thumbnail(entry: dict) -> str:
             w = int(item.get("width") or 0)
             h = int(item.get("height") or 0)
             pref = int(item.get("preference") or 0)
-            score = (w * h) + pref * 1000
+            lower_u = u.lower()
+            quality_bonus = 0
+            if "maxresdefault" in lower_u:
+                quality_bonus += 2_000_000
+            elif "sddefault" in lower_u or "hq720" in lower_u:
+                quality_bonus += 900_000
+            if "?sqp=" in lower_u:
+                quality_bonus -= 200_000
+            if w > 0 and h > 0 and abs(w - h) <= 4:
+                quality_bonus += 400_000
+            score = (w * h) + (pref * 1000) + quality_bonus
             if score > best_score:
                 best_score = score
                 best_url = u
-        if best_url:
-            return best_url
-    vid = entry.get("id") or ""
-    if isinstance(vid, str) and len(vid) == 11:
-        return f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
-    return ""
+    thumb = entry.get("thumbnail") or ""
+    chosen = best_url if best_url else (thumb if isinstance(thumb, str) and thumb.startswith("http") else "")
+    return _upgrade_thumbnail_url(chosen, vid if isinstance(vid, str) else "")
 
 
 def _resolve_artist(entry: dict) -> str:

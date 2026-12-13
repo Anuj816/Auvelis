@@ -48,12 +48,62 @@ object RecommendationEngine {
         RegexOption.IGNORE_CASE
     )
 
+    private val tasteProfileLock = Any()
+
+    private class CachedTasteProfile(
+        val historySize: Int,
+        val structuralFingerprint: Long,
+        val tzOffsetMs: Long,
+        val circadianBucket: Int,
+        val cachedNowMs: Long,
+        val profile: TasteProfile
+    )
+
+    @Volatile
+    private var cachedTasteProfile: CachedTasteProfile? = null
+
+    fun trimMemoryCache() {
+        synchronized(tasteProfileLock) {
+            cachedTasteProfile = null
+        }
+    }
+
+    private fun computeHistoryFingerprint(history: List<PlayedSongHistory>): Long {
+        var h = history.size.toLong() * 31L
+        for (i in 0 until history.size) {
+            val e = history[i]
+            h = h * 31L + e.songKey.hashCode().toLong()
+            h = h * 31L + e.playCount.toLong()
+            h = h * 31L + e.completedCount.toLong()
+            h = h * 31L + e.skipCount.toLong()
+            h = h * 31L + e.lastPlayedTimestamp
+        }
+        return h
+    }
+
     fun buildTasteProfile(
         history: List<PlayedSongHistory>,
         nowMs: Long = System.currentTimeMillis()
     ): TasteProfile {
         if (history.isEmpty()) {
             return TasteProfile()
+        }
+
+        val tzOffsetMs = TimeZone.getDefault().getOffset(nowMs).toLong()
+        val currentCircadianBucket = circadianBucket(nowMs, tzOffsetMs)
+        val fingerprint = computeHistoryFingerprint(history)
+
+        synchronized(tasteProfileLock) {
+            val cached = cachedTasteProfile
+            if (cached != null &&
+                cached.historySize == history.size &&
+                cached.structuralFingerprint == fingerprint &&
+                cached.tzOffsetMs == tzOffsetMs &&
+                cached.circadianBucket == currentCircadianBucket &&
+                abs(nowMs - cached.cachedNowMs) < 60_000L
+            ) {
+                return cached.profile
+            }
         }
 
         val artistScores = HashMap<String, Float>(history.size * 2)
@@ -67,8 +117,6 @@ object RecommendationEngine {
         var durationWeightTotal = 0.0
         var bestSeedTrack: PlayedSongHistory? = null
         var bestSeedScore = Float.NEGATIVE_INFINITY
-        val tzOffsetMs = TimeZone.getDefault().getOffset(nowMs).toLong()
-        val currentCircadianBucket = circadianBucket(nowMs, tzOffsetMs)
 
         for (entry in history) {
             val key = entry.songKey
@@ -157,7 +205,7 @@ object RecommendationEngine {
             else -> "Tailored from your listening history"
         }
 
-        return TasteProfile(
+        val built = TasteProfile(
             artistWeights = artistScores,
             genreWeights = genreScores,
             albumWeights = albumScores,
@@ -168,6 +216,17 @@ object RecommendationEngine {
             preferredDurationSec = avgPrefDuration,
             recommendationSubtitle = subtitle
         )
+        synchronized(tasteProfileLock) {
+            cachedTasteProfile = CachedTasteProfile(
+                historySize = history.size,
+                structuralFingerprint = fingerprint,
+                tzOffsetMs = tzOffsetMs,
+                circadianBucket = currentCircadianBucket,
+                cachedNowMs = nowMs,
+                profile = built
+            )
+        }
+        return built
     }
 
     fun generateRecommendations(
@@ -198,7 +257,8 @@ object RecommendationEngine {
         currentlyPlaying: DownloadedTrack?,
         excludeSongKeys: Set<String>,
         maxResults: Int,
-        nowMs: Long
+        nowMs: Long,
+        excludeOnlineTracks: Boolean = false
     ): RecommendationResult {
         val currentKey = currentlyPlaying?.let { PlayedSongHistory.buildSongKey(it.title, it.artist) }
 
@@ -206,12 +266,14 @@ object RecommendationEngine {
         val deduplicatedCandidates = LinkedHashMap<String, DownloadedTrack>(libraryTracks.size + onlineCandidates.size)
         for (track in onlineCandidates) {
             if (track.title.isBlank()) continue
+            if (excludeOnlineTracks && com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.isOnlineTrack(track)) continue
             val key = PlayedSongHistory.buildSongKey(track.title, track.artist)
             if (key == currentKey || excludeSongKeys.contains(key)) continue
             deduplicatedCandidates.putIfAbsent(key, track)
         }
         for (track in libraryTracks) {
             if (track.title.isBlank()) continue
+            if (excludeOnlineTracks && com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.isOnlineTrack(track)) continue
             if (!track.hasPlayableSource() && track.localFilePath.isBlank()) continue
             val key = PlayedSongHistory.buildSongKey(track.title, track.artist)
             if (key == currentKey || excludeSongKeys.contains(key)) continue
@@ -371,7 +433,12 @@ object RecommendationEngine {
         val deferred = ArrayList<DownloadedTrack>()
 
         for ((track, _) in scored) {
-            val primaryNorm = normalizeText(splitArtists(track.artist).firstOrNull().orEmpty())
+            val primaryRaw = if (mayContainArtistDelimiter(track.artist)) {
+                splitArtists(track.artist).firstOrNull().orEmpty()
+            } else {
+                track.artist
+            }
+            val primaryNorm = normalizeText(primaryRaw)
             val count = artistAppearances[primaryNorm] ?: 0
             if (count < 2 || primaryNorm.isBlank()) {
                 finalSelection.add(track)
@@ -407,7 +474,8 @@ object RecommendationEngine {
         libraryTracks: List<DownloadedTrack>,
         recentTrackIds: Set<Long> = emptySet(),
         recentSongKeys: Set<String> = emptySet(),
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        excludeOnlineTracks: Boolean = false
     ): DownloadedTrack? {
         val currentKey = currentTrack?.let { PlayedSongHistory.buildSongKey(it.title, it.artist) }
         val excludedKeys = HashSet<String>(recentSongKeys.size + 1).apply {
@@ -419,6 +487,7 @@ object RecommendationEngine {
         val playedLookup = profile.playedKeys
 
         fun isEligibleNonRecent(cand: DownloadedTrack, key: String): Boolean {
+            if (excludeOnlineTracks && com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.isOnlineTrack(cand)) return false
             if (cand.id != 0L && cand.id == currentTrack?.id) return false
             if (excludedKeys.contains(key)) return false
             if (cand.id != 0L && recentTrackIds.contains(cand.id)) return false
@@ -437,7 +506,8 @@ object RecommendationEngine {
             currentlyPlaying = currentTrack,
             excludeSongKeys = excludedKeys,
             maxResults = 16,
-            nowMs = nowMs
+            nowMs = nowMs,
+            excludeOnlineTracks = excludeOnlineTracks
         ).tracks
 
         ranked.firstOrNull { track ->
@@ -448,9 +518,15 @@ object RecommendationEngine {
         // Fallback if all tracks were played within hard cooldown window: still obey session exclusions
         return ranked.firstOrNull { track ->
             val key = PlayedSongHistory.buildSongKey(track.title, track.artist)
-            track.id != currentTrack?.id && !excludedKeys.contains(key) && !recentTrackIds.contains(track.id)
-        } ?: ranked.firstOrNull { it.id != currentTrack?.id }
-            ?: cachedRecommendations.firstOrNull { it.id != currentTrack?.id && !recentTrackIds.contains(it.id) }
+            (!excludeOnlineTracks || !com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.isOnlineTrack(track)) &&
+                track.id != currentTrack?.id && !excludedKeys.contains(key) && !recentTrackIds.contains(track.id)
+        } ?: ranked.firstOrNull {
+            it.id != currentTrack?.id &&
+                (!excludeOnlineTracks || !com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.isOnlineTrack(it))
+        } ?: cachedRecommendations.firstOrNull {
+            it.id != currentTrack?.id && !recentTrackIds.contains(it.id) &&
+                (!excludeOnlineTracks || !com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.isOnlineTrack(it))
+        }
     }
 
     fun splitArtists(rawArtist: String): List<String> {

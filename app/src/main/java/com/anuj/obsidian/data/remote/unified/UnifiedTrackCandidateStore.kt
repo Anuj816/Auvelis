@@ -363,9 +363,11 @@ object UnifiedTrackCandidateStore {
         val watchUrl = track.webpageUrl.ifBlank {
             if (track.videoId.isNotBlank()) "https://www.youtube.com/watch?v=${track.videoId}" else ""
         }
-        val cleanThumb = track.thumbnailUrl.ifBlank {
-            if (track.videoId.isNotBlank()) "https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg" else ""
-        }
+        val cleanThumb = com.anuj.obsidian.data.local.FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(
+            track.thumbnailUrl.ifBlank {
+                if (track.videoId.isNotBlank()) "https://i.ytimg.com/vi/${track.videoId}/maxresdefault.jpg" else ""
+            }
+        )
         val itemId = if (track.videoId.isNotBlank()) "yt_${track.videoId}" else "yt_${watchUrl.hashCode()}"
         val item = SearchResultItem(
             id = itemId,

@@ -122,6 +122,9 @@ object FastAlbumArtHelper {
     fun upgradeArtworkUrlForThumbnail(url: String): String =
         FastAlbumArtOnlineAndFallbackHelper.upgradeArtworkUrlForThumbnail(url)
 
+    fun findWarmBitmapForNotification(context: Context, track: DownloadedTrack, targetSize: Int = 384): Bitmap? =
+        FastAlbumArtOnlineAndFallbackHelper.findWarmBitmapForNotification(context, track, targetSize)
+
     private val COMPANION_COVER_NAMES = listOf(
         "cover.jpg", "cover.png", "cover.jpeg", "cover.webp",
         "folder.jpg", "folder.png", "folder.jpeg",
@@ -310,6 +313,36 @@ object FastAlbumArtHelper {
 
                     if (resolvedPath.isNotBlank()) {
                         resolvedAnyTrack = true
+                        // Push live notification art FIRST for current/next track before queuing secondary Coil sizes
+                        if (isCurrent || track.id == nextTrack?.id) {
+                            val bmpKey = buildTrackCacheKey(track, "384")
+                            val bmp = findWarmBitmapForNotification(appCtx, track, targetSize = 384)
+                                ?: runCatching { getArtworkBitmap(appCtx, track, targetSize = 384) }.getOrNull()
+                            if (bmp != null && !bmp.isRecycled) {
+                                putMemoryCachedBitmap(bmpKey, bmp)
+                                if (isCurrent) {
+                                    val preJpeg = runCatching {
+                                        val bounded = com.anuj.obsidian.ui.player.SafeArtworkBitmapHelper.ensureBoundedArgb8888(
+                                            source = bmp,
+                                            maxDimPx = com.anuj.obsidian.ui.player.SafeArtworkBitmapHelper.MAX_NOTIFICATION_ART_PX
+                                        )
+                                        bounded?.let { b ->
+                                            val baos = ByteArrayOutputStream()
+                                            if (b.compress(Bitmap.CompressFormat.JPEG, 90, baos)) baos.toByteArray().takeIf { it.isNotEmpty() } else null
+                                        }
+                                    }.getOrNull()
+                                    runCatching {
+                                        com.anuj.obsidian.ui.player.ObsidianPlaybackService.instance
+                                            ?.onTrackArtworkLoaded(
+                                                track = track,
+                                                bitmap = bmp,
+                                                isFallback = false,
+                                                preEncodedJpegBytes = preJpeg
+                                            )
+                                    }
+                                }
+                            }
+                        }
                         if (imageLoader != null) {
                             val memCache = imageLoader.memoryCache
                             val heroKeyStr = "hero_art_${track.id}_${track.localFilePath.hashCode()}_${track.albumArtUrl.hashCode()}_$heroDecodeSizePx"
@@ -365,18 +398,6 @@ object FastAlbumArtHelper {
                                             .crossfade(false)
                                             .build()
                                     )
-                                }
-                            }
-                        }
-                        // Warm compact notification bitmap for current & immediate next track and push live notification art
-                        if (isCurrent || track.id == nextTrack?.id) {
-                            val bmpKey = buildTrackCacheKey(track, "384")
-                            val bmp = getMemoryCachedBitmap(bmpKey)?.takeIf { !it.isRecycled }
-                                ?: runCatching { getArtworkBitmap(appCtx, track, targetSize = 384) }.getOrNull()
-                            if (isCurrent && bmp != null && !bmp.isRecycled) {
-                                runCatching {
-                                    com.anuj.obsidian.ui.player.ObsidianPlaybackService.instance
-                                        ?.onTrackArtworkLoaded(track = track, bitmap = bmp, isFallback = false)
                                 }
                             }
                         }

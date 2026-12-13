@@ -124,6 +124,17 @@ internal class PlaybackServiceArtworkCoordinator(
         }
     }
 
+    fun hasReadyEncodedArtworkFor(track: DownloadedTrack?): Boolean {
+        if (track == null) return false
+        val identity = buildTrackArtIdentity(track)
+        return synchronized(stateLock) {
+            !cachedArtIsFallback &&
+                cachedArtTrackIdentity == identity &&
+                cachedArtJpegBytes?.isNotEmpty() == true &&
+                (cachedArtJpegKey?.startsWith("${identity}_") == true)
+        }
+    }
+
     fun isOwnFallbackJpegBytes(track: DownloadedTrack?, bytes: ByteArray?): Boolean {
         if (track == null || bytes == null) return false
         val identity = buildTrackArtIdentity(track)
@@ -242,7 +253,9 @@ internal class PlaybackServiceArtworkCoordinator(
         previousJob?.cancel()
         val launched = serviceScope.launch(Dispatchers.IO) {
             try {
-                var loadedBmp = FastAlbumArtHelper.getArtworkBitmap(context, cur, targetSize = 384)
+                var loadedBmp = FastAlbumArtHelper.findWarmBitmapForNotification(context, cur, 384)
+                    ?.takeIf { !it.isRecycled }
+                    ?: FastAlbumArtHelper.getArtworkBitmap(context, cur, targetSize = 384)
                     ?.takeIf { !it.isRecycled }
                 if (loadedBmp == null) {
                     val req = ImageRequest.Builder(context)
@@ -329,35 +342,63 @@ internal class PlaybackServiceArtworkCoordinator(
             preParsedLines = preParsed
         )
         val trackIdentity = buildTrackArtIdentity(cur)
-        val memKey = FastAlbumArtHelper.buildTrackCacheKey(cur, "384")
 
-        val pinnedBmp = getPinnedArtworkBitmap(cur)
-        val providerBmp = provider?.getCurrentArtworkBitmap(cur)?.takeIf { !it.isRecycled }
-        val memBmp = FastAlbumArtHelper.getMemoryCachedBitmap(memKey)?.takeIf { !it.isRecycled }
-        val isCurrentlyFallbackSnapshot = synchronized(stateLock) { cachedArtIsFallback }
-        val bestRealBmp = when {
-            pinnedBmp != null && !isCurrentlyFallbackSnapshot -> pinnedBmp
-            providerBmp != null -> pinTrackArtwork(trackIdentity, providerBmp, isFallback = false)
-            memBmp != null -> pinTrackArtwork(trackIdentity, memBmp, isFallback = false)
-            else -> pinnedBmp
-        }
-
-        val (jpegBytes, artGenTag, isFallbackNow, shouldScheduleEncode) = synchronized(stateLock) {
+        val fastCachedReal = synchronized(stateLock) {
             val bytes = cachedArtJpegBytes?.takeIf { candidate ->
                 candidate.isNotEmpty() &&
+                    !cachedArtIsFallback &&
                     cachedArtTrackIdentity == trackIdentity &&
                     (cachedArtJpegKey?.startsWith("${trackIdentity}_") == true)
             }
-            var encodeTag: String? = null
-            if (bytes == null && bestRealBmp != null) {
-                val candidateTag = "${trackIdentity}_${if (cachedArtIsFallback) "fb" else "real"}_${bestRealBmp.generationId}"
-                if (pendingArtJpegKey != candidateTag) {
-                    pendingArtJpegKey = candidateTag
-                    encodeTag = candidateTag
-                }
+            if (bytes != null) {
+                bytes to cachedArtJpegKey.orEmpty()
+            } else null
+        }
+
+        val bestRealBmp: Bitmap?
+        val jpegBytes: ByteArray?
+        val artGenTag: String
+        val isFallbackNow: Boolean
+        val shouldScheduleEncode: String?
+        if (fastCachedReal != null) {
+            bestRealBmp = null
+            jpegBytes = fastCachedReal.first
+            artGenTag = fastCachedReal.second
+            isFallbackNow = false
+            shouldScheduleEncode = null
+        } else {
+            val pinnedBmp = getPinnedArtworkBitmap(cur)
+            val providerBmp = provider?.getCurrentArtworkBitmap(cur)?.takeIf { !it.isRecycled }
+            val memBmp = FastAlbumArtHelper.findWarmBitmapForNotification(context, cur, 384)?.takeIf { !it.isRecycled }
+            val isCurrentlyFallbackSnapshot = synchronized(stateLock) { cachedArtIsFallback }
+            bestRealBmp = when {
+                pinnedBmp != null && !isCurrentlyFallbackSnapshot -> pinnedBmp
+                providerBmp != null -> pinTrackArtwork(trackIdentity, providerBmp, isFallback = false)
+                memBmp != null -> pinTrackArtwork(trackIdentity, memBmp, isFallback = false)
+                else -> pinnedBmp
             }
-            val gen = if (bytes != null) cachedArtJpegKey.orEmpty() else "noart"
-            QuadTuple(bytes, gen, cachedArtIsFallback, encodeTag)
+
+            val quad = synchronized(stateLock) {
+                val bytes = cachedArtJpegBytes?.takeIf { candidate ->
+                    candidate.isNotEmpty() &&
+                        cachedArtTrackIdentity == trackIdentity &&
+                        (cachedArtJpegKey?.startsWith("${trackIdentity}_") == true)
+                }
+                var encodeTag: String? = null
+                if (bytes == null && bestRealBmp != null) {
+                    val candidateTag = "${trackIdentity}_${if (cachedArtIsFallback) "fb" else "real"}_${bestRealBmp.generationId}"
+                    if (pendingArtJpegKey != candidateTag) {
+                        pendingArtJpegKey = candidateTag
+                        encodeTag = candidateTag
+                    }
+                }
+                val gen = if (bytes != null) cachedArtJpegKey.orEmpty() else "noart"
+                QuadTuple(bytes, gen, cachedArtIsFallback, encodeTag)
+            }
+            jpegBytes = quad.first
+            artGenTag = quad.second
+            isFallbackNow = quad.third
+            shouldScheduleEncode = quad.fourth
         }
         if (shouldScheduleEncode != null && bestRealBmp != null) {
             val bmpSnapshot = bestRealBmp

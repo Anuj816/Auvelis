@@ -100,10 +100,14 @@ class AudioPlayerManager(
             }
         }
         staleCreated?.let { stale ->
-            runCatching {
-                stale.removeAnalyticsListener(analyticsListener)
-                stale.release()
-            }.onFailure { err -> Log.w(TAG, "Failed releasing superseded ExoPlayer: ${err.message}") }
+            try {
+                runCatching {
+                    stale.removeAnalyticsListener(analyticsListener)
+                    stale.release()
+                }.onFailure { err -> Log.w(TAG, "Failed releasing superseded ExoPlayer: ${err.message}") }
+            } finally {
+                ObsidianCacheDataSourceFactory.unregisterActivePlayer(stale)
+            }
         }
         return winner
     }

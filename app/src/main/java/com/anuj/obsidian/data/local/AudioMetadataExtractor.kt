@@ -100,8 +100,8 @@ object AudioMetadataExtractor {
         return inferExtensionFromAudioMime(mimeType) != null
     }
 
-    private const val MAX_ARTWORK_DIM = 1024
-    private const val MAX_RAW_ARTWORK_PASSTHROUGH_BYTES = 2 * 1024 * 1024
+    private const val MAX_ARTWORK_DIM = 1440
+    private const val MAX_RAW_ARTWORK_PASSTHROUGH_BYTES = 3 * 1024 * 1024
     private const val MAX_EMBEDDED_ARTWORK_BYTES = 12 * 1024 * 1024
     private const val MAX_COMPANION_LYRICS_BYTES = 512L * 1024L
     private const val MAX_FLAC_VORBIS_BLOCK_BYTES = 4 * 1024 * 1024
@@ -192,7 +192,7 @@ object AudioMetadataExtractor {
                     rawPic.size,
                     BitmapFactory.Options().apply {
                         inSampleSize = sampleSize
-                        inPreferredConfig = Bitmap.Config.RGB_565
+                        inPreferredConfig = Bitmap.Config.ARGB_8888
                         inScaled = false
                     }
                 )
@@ -214,7 +214,7 @@ object AudioMetadataExtractor {
             if (decoded != null) {
                 try {
                     java.io.BufferedOutputStream(FileOutputStream(tmpFile), 32 * 1024).use { out ->
-                        decoded.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                        decoded.compress(Bitmap.CompressFormat.JPEG, 92, out)
                         out.flush()
                     }
                 } finally {

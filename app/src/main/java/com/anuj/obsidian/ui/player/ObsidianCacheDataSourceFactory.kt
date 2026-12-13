@@ -137,7 +137,7 @@ class ObsidianCacheDataSourceFactory(
             val source = CacheDataSource.Factory()
                 .setCache(cache)
                 .setUpstreamDataSourceFactory(resolvedUpstreamFactory)
-                .setCacheReadDataSourceFactory(FileDataSource.Factory())
+                .setCacheReadDataSourceFactory(FILE_READ_DATA_SOURCE_FACTORY)
                 .setCacheWriteDataSinkFactory(sinkFactory)
                 .setCacheKeyFactory(OBSIDIAN_CACHE_KEY_FACTORY)
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
@@ -254,7 +254,7 @@ class ObsidianCacheDataSourceFactory(
             CacheDataSource.Factory()
                 .setCache(cache)
                 .setUpstreamDataSourceFactory(prioritizedUpstream)
-                .setCacheReadDataSourceFactory(FileDataSource.Factory())
+                .setCacheReadDataSourceFactory(FILE_READ_DATA_SOURCE_FACTORY)
                 .setCacheWriteDataSinkFactory(sinkFactory)
                 .setCacheKeyFactory(OBSIDIAN_CACHE_KEY_FACTORY)
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
@@ -320,6 +320,7 @@ class ObsidianCacheDataSourceFactory(
         private const val PRECACHE_COPY_BUFFER_BYTES = 64 * 1024 // 64 KB CacheWriter copy buffer
         private const val MIN_COMPLETE_FALLBACK_BYTES = 64 * 1024L
         private val NON_ALNUM_REGEX = Regex("[^a-z0-9]")
+        private val FILE_READ_DATA_SOURCE_FACTORY = FileDataSource.Factory()
 
         @JvmStatic
         internal fun shouldUseDiskCacheForUri(uri: Uri?): Boolean {

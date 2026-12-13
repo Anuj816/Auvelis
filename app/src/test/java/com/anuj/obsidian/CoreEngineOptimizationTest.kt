@@ -252,8 +252,17 @@ class CoreEngineOptimizationTest {
         )
         assertTrue(com.anuj.obsidian.ui.player.PlayerErrorRecoveryCoordinator.isHttp404Error(http404Error))
         assertEquals(
-            "Stream rejected by server (HTTP 403/404)",
+            "Audio source not found (HTTP 404)",
             com.anuj.obsidian.ui.player.PlayerErrorRecoveryCoordinator.toUserFriendlyMessage(http404Error)
+        )
+        val genericBadHttpError = androidx.media3.common.PlaybackException(
+            "Unexpected server rejection",
+            null,
+            androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+        )
+        assertEquals(
+            "Stream rejected by server (HTTP 403/404)",
+            com.anuj.obsidian.ui.player.PlayerErrorRecoveryCoordinator.toUserFriendlyMessage(genericBadHttpError)
         )
 
         // 4. VolumeNormalizationController bounds

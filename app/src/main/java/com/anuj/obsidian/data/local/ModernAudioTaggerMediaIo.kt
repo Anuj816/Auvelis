@@ -263,28 +263,32 @@ internal object ModernAudioTaggerMediaIo {
         if (urlOrPath.isBlank()) return null
         return when {
             urlOrPath.startsWith("http://", ignoreCase = true) || urlOrPath.startsWith("https://", ignoreCase = true) -> {
-                val rawUpgraded = FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(urlOrPath)
-                val upgradedUrl = if (rawUpgraded.startsWith("http://", ignoreCase = true)) {
-                    "https://" + rawUpgraded.substring(7)
-                } else rawUpgraded
-                for (attempt in 1..2) {
-                    try {
-                        val request = Request.Builder()
-                            .url(upgradedUrl)
-                            .header("User-Agent", MusicApiService.BROWSER_USER_AGENT)
-                            .header("Accept", "image/jpeg,image/png,image/webp,image/*;q=0.9")
-                            .build()
-                        val data = MusicApiService.apiClient.newCall(request).execute().use { response ->
-                            if (response.isSuccessful) response.body?.bytes() else null
+                val candidateUrls = FastAlbumArtOnlineAndFallbackHelper.buildArtworkFallbackUrls(urlOrPath)
+                    .ifEmpty {
+                        val rawUpgraded = FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(urlOrPath)
+                        listOf(if (rawUpgraded.startsWith("http://", ignoreCase = true)) "https://" + rawUpgraded.substring(7) else rawUpgraded)
+                    }
+                for (candidateUrl in candidateUrls) {
+                    for (attempt in 1..2) {
+                        try {
+                            val request = Request.Builder()
+                                .url(candidateUrl)
+                                .header("User-Agent", MusicApiService.BROWSER_USER_AGENT)
+                                .header("Accept", "image/jpeg,image/png,image/webp,image/*;q=0.9")
+                                .build()
+                            val data = MusicApiService.apiClient.newCall(request).execute().use { response ->
+                                if (response.isSuccessful) response.body?.bytes() else null
+                            }
+                            if (data != null && data.isNotEmpty()) return data
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Fetch artwork attempt $attempt failed for $candidateUrl: ${e.message}")
                         }
-                        if (data != null && data.isNotEmpty()) return data
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Fetch artwork attempt $attempt failed for $upgradedUrl: ${e.message}")
                     }
                 }
+                val fallbackUrl = candidateUrls.firstOrNull() ?: return null
                 var conn: HttpURLConnection? = null
                 try {
-                    val url = URL(upgradedUrl)
+                    val url = URL(fallbackUrl)
                     conn = (url.openConnection() as HttpURLConnection).apply {
                         connectTimeout = 8000
                         readTimeout = 8000

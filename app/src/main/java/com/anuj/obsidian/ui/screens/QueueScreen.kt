@@ -264,7 +264,7 @@ fun QueueScreen(
     val currentTrack = playerState.currentTrack
     val isPlaying = playerState.isPlaying
 
-    val totalQueueDuration = remember(queueTracks, upcomingTracks, currentTrack) {
+    val totalQueueDuration = remember(queueTracks, upcomingTracks, currentTrack?.durationSeconds) {
         val qSum = queueTracks.sumOf { it.track.durationSeconds }
         val upSum = upcomingTracks.sumOf { it.track.durationSeconds }
         val curSum = currentTrack?.durationSeconds ?: 0
@@ -997,6 +997,9 @@ fun QueueScreen(
                     }
                 }
 
+                val latestTopHeaderContent by androidx.compose.runtime.rememberUpdatedState(queueTopHeaderContent)
+                val stableTopHeaderSlot = remember { @Composable { latestTopHeaderContent() } }
+
                 com.anuj.obsidian.ui.components.ObsidianInlineQueueView(
                     currentTrack = currentTrack,
                     isPlaying = isPlaying,
@@ -1033,7 +1036,7 @@ fun QueueScreen(
                     searchQuery = if (showQueueSearch) queueSearchQuery else "",
                     listState = explicitLazyListState,
                     onReorderDraggingChanged = stableOnReorderDraggingChanged,
-                    topHeaderSlot = queueTopHeaderContent,
+                    topHeaderSlot = stableTopHeaderSlot,
                     bottomContentPadding = 132.dp,
                     isQueueLocked = isQueueLocked,
                     modifier = Modifier.fillMaxSize()

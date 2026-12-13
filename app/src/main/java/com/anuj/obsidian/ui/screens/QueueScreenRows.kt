@@ -110,8 +110,9 @@ fun NowPlayingQueueCard(
                 val nowMemKey = remember(track.id, track.albumArtUrl, track.localFilePath) {
                     "queue_now_${track.id}_${track.localFilePath.hashCode()}_${track.albumArtUrl.hashCode()}"
                 }
-                val nowInitiallyCached = remember(nowMemKey) {
-                    coil.Coil.imageLoader(context).memoryCache?.get(coil.memory.MemoryCache.Key(nowMemKey)) != null
+                val nowImageLoader = remember(context) { coil.Coil.imageLoader(context) }
+                val nowInitiallyCached = remember(nowMemKey, nowImageLoader) {
+                    nowImageLoader.memoryCache?.get(coil.memory.MemoryCache.Key(nowMemKey)) != null
                 }
                 var nowArtLoaded by remember(nowMemKey) { mutableStateOf(nowInitiallyCached) }
                 var nowArtFailed by remember(nowMemKey) { mutableStateOf(false) }
@@ -304,8 +305,9 @@ fun ClassicQueueTrackRow(
             val rowMemKey = remember(track.id, track.albumArtUrl, track.localFilePath) {
                 "queue_thumb_${track.id}_${track.localFilePath.hashCode()}_${track.albumArtUrl.hashCode()}"
             }
-            val rowInitiallyCached = remember(rowMemKey) {
-                coil.Coil.imageLoader(context).memoryCache?.get(coil.memory.MemoryCache.Key(rowMemKey)) != null
+            val rowImageLoader = remember(context) { coil.Coil.imageLoader(context) }
+            val rowInitiallyCached = remember(rowMemKey, rowImageLoader) {
+                rowImageLoader.memoryCache?.get(coil.memory.MemoryCache.Key(rowMemKey)) != null
             }
             var rowArtLoaded by remember(rowMemKey) { mutableStateOf(rowInitiallyCached) }
             var rowArtFailed by remember(rowMemKey) { mutableStateOf(false) }

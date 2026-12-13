@@ -86,6 +86,7 @@ fun LyricsSheet(
     isPlaying: Boolean = true,
     playbackSpeed: Float = 1.0f,
     isFetchingOnline: Boolean = false,
+    lyricsStatusHint: String? = null,
     onFetchOnlineLyrics: () -> Unit = {},
     onSearchCustomLyrics: (String, String) -> Unit = { _, _ -> },
     onSeek: (Float, Boolean) -> Unit = { _, _ -> },
@@ -468,6 +469,7 @@ fun LyricsSheet(
                 if (parsedLines.isEmpty()) {
                     LyricsEmptyState(
                         isFetchingOnline = isFetchingOnline,
+                        statusHint = lyricsStatusHint,
                         onFetchOnlineLyrics = onFetchOnlineLyrics,
                         onOpenCustomSearch = {
                             searchTitleInput = track.title

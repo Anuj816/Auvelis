@@ -720,8 +720,16 @@ object MusicApiService {
         title: String,
         artist: String,
         album: String = "",
-        durationSeconds: Int = 0
-    ): String = MusicApiLyricsModule.fetchLyrics(title, artist, album, durationSeconds)
+        durationSeconds: Int = 0,
+        isrc: String = "",
+        forceRefresh: Boolean = false
+    ): String = MusicApiLyricsModule.fetchLyrics(title, artist, album, durationSeconds, isrc, forceRefresh)
+
+    suspend fun discoverLyrics(
+        input: com.anuj.obsidian.data.remote.lyrics.LyricsTrackInput,
+        forceRefresh: Boolean = false
+    ): com.anuj.obsidian.data.remote.lyrics.LyricsDiscoveryResult =
+        MusicApiLyricsModule.discoverLyrics(input, forceRefresh)
 
     suspend fun downloadAudioStream(
         title: String,

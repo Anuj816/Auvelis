@@ -201,6 +201,9 @@ class ObsidianPlaybackService : MediaLibraryService() {
     internal fun isTrackPinnedFallback(track: DownloadedTrack?): Boolean =
         track != null && artworkCoordinator.getPinnedArtworkBitmap(track) != null && artworkCoordinator.cachedArtIsFallback
 
+    internal fun hasReadyEncodedArtworkFor(track: DownloadedTrack?): Boolean =
+        artworkCoordinator.hasReadyEncodedArtworkFor(track)
+
     internal fun isArtworkLoadingFor(track: DownloadedTrack): Boolean =
         artworkCoordinator.isArtworkLoadingFor(track)
 

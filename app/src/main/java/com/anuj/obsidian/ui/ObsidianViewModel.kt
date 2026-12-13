@@ -364,6 +364,9 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     internal val _currentTrackLyrics = MutableStateFlow("")
     val currentTrackLyrics: StateFlow<String> = _currentTrackLyrics.asStateFlow()
 
+    internal val _lyricsStatusHint = MutableStateFlow<String?>(null)
+    val lyricsStatusHint: StateFlow<String?> = _lyricsStatusHint.asStateFlow()
+
     // Sleep Timer
     internal val _sleepTimerMinutes = MutableStateFlow(0)
     val sleepTimerMinutes: StateFlow<Int> = _sleepTimerMinutes.asStateFlow()

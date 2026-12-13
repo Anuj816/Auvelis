@@ -464,6 +464,7 @@ internal fun LyricsLanguageToggleBar(
 @Composable
 internal fun LyricsEmptyState(
     isFetchingOnline: Boolean,
+    statusHint: String? = null,
     onFetchOnlineLyrics: () -> Unit,
     onOpenCustomSearch: () -> Unit,
     modifier: Modifier = Modifier
@@ -485,14 +486,22 @@ internal fun LyricsEmptyState(
                 modifier = Modifier.size(48.dp)
             )
             Text(
-                text = "No synchronized lyrics found locally.",
+                text = if (!statusHint.isNullOrBlank() && !isFetchingOnline) {
+                    "Lyrics not available"
+                } else {
+                    "No lyrics loaded yet."
+                },
                 color = appColors.textSecondary,
                 textAlign = TextAlign.Center,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium
             )
             Text(
-                text = "Search online for time-synchronized LRC lyrics and karaoke timing.",
+                text = if (!statusHint.isNullOrBlank() && !isFetchingOnline) {
+                    statusHint
+                } else {
+                    "Search online for verified time-synced LRC or plain lyrics."
+                },
                 color = appColors.textMuted,
                 textAlign = TextAlign.Center,
                 fontSize = 12.sp,

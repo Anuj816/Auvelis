@@ -256,7 +256,7 @@ internal object MusicApiProviderSearch {
                         val durationSec = (durationMs / 1000L).toInt().coerceAtLeast(0)
                         val artwork100 = item.optString("artworkUrl100", "")
                         val coverUrl = com.anuj.obsidian.data.local.FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(
-                            artwork100.replace("100x100bb", "600x600bb")
+                            artwork100.replace("100x100bb", "1200x1200bb")
                         )
                         val releaseYear = item.optString("releaseDate", "2024").take(4).ifBlank { "2024" }
                         val explicit = item.optString("trackExplicitness", "").equals("explicit", ignoreCase = true)

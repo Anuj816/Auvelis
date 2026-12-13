@@ -491,8 +491,12 @@ internal fun LibrarySongsTab(
                         val rowKey = remember(track.id, track.localFilePath, track.title) {
                             trackSelectionKey(track)
                         }
-                        val rowSelected by remember(rowKey, isSelectionMode, selectedKeysProvider) {
-                            derivedStateOf { isSelectionMode && rowKey in selectedKeysProvider() }
+                        val rowSelected = if (!isSelectionMode) {
+                            false
+                        } else {
+                            remember(rowKey, selectedKeysProvider) {
+                                derivedStateOf { rowKey in selectedKeysProvider() }
+                            }.value
                         }
                         ObsidianSongCard(
                             track = track,

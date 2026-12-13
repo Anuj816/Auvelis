@@ -84,6 +84,25 @@ class TrackArtworkInterceptor(private val context: Context) : Interceptor {
             return effectiveChain.proceed(newRequest)
         }
 
+        suspend fun proceedWithFallbackUrls(
+            primaryUrl: String,
+            isThumbnailRequest: Boolean
+        ): ImageResult {
+            val primaryResult = proceedOptimized(primaryUrl, isThumbnailRequest)
+            if (primaryResult !is coil.request.ErrorResult || isOffline) {
+                return primaryResult
+            }
+            val fallbacks = FastAlbumArtOnlineAndFallbackHelper.buildArtworkFallbackUrls(primaryUrl)
+            for (candidate in fallbacks) {
+                if (candidate == primaryUrl) continue
+                val retryResult = proceedOptimized(candidate, isThumbnailRequest)
+                if (retryResult !is coil.request.ErrorResult) {
+                    return retryResult
+                }
+            }
+            return primaryResult
+        }
+
         if (data is DownloadedTrack) {
             val memKey = request.memoryCacheKey?.key.orEmpty()
             // Current, previous, next player artwork, palette, and notification requests (memKey empty or notif_art_)
@@ -227,15 +246,10 @@ class TrackArtworkInterceptor(private val context: Context) : Interceptor {
                 ""
             }
 
-            val primaryResult = proceedOptimized(finalData, isCompactThumbSize)
-            if (primaryResult is coil.request.ErrorResult && !isOffline && finalData is String && finalData.startsWith("http", ignoreCase = true)) {
-                val thumbFallback = FastAlbumArtHelper.upgradeArtworkUrlForThumbnail(finalData)
-                if (thumbFallback.isNotBlank() && thumbFallback != finalData) {
-                    val retryResult = proceedOptimized(thumbFallback, isCompactThumbSize)
-                    if (retryResult !is coil.request.ErrorResult) {
-                        return retryResult
-                    }
-                }
+            val primaryResult = if (finalData is String && (finalData.startsWith("http://", ignoreCase = true) || finalData.startsWith("https://", ignoreCase = true))) {
+                proceedWithFallbackUrls(finalData, isCompactThumbSize)
+            } else {
+                proceedOptimized(finalData, isCompactThumbSize)
             }
             return primaryResult
         } else if (data is SearchResultItem) {
@@ -270,7 +284,11 @@ class TrackArtworkInterceptor(private val context: Context) : Interceptor {
                     finalCover = resolvedOnline
                 }
             }
-            val result = proceedOptimized(finalCover, isThumb)
+            val result = if (finalCover.startsWith("http://", ignoreCase = true) || finalCover.startsWith("https://", ignoreCase = true)) {
+                proceedWithFallbackUrls(finalCover, isThumb)
+            } else {
+                proceedOptimized(finalCover, isThumb)
+            }
             if (result is coil.request.ErrorResult && !isOffline && data.title.isNotBlank()) {
                 val fallbackOnline = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val url = FastAlbumArtHelper.fetchOnlineCoverArtUrlQuick(
@@ -286,7 +304,7 @@ class TrackArtworkInterceptor(private val context: Context) : Interceptor {
                     } else ""
                 }
                 if (fallbackOnline.isNotBlank()) {
-                    return proceedOptimized(fallbackOnline, isThumb)
+                    return proceedWithFallbackUrls(fallbackOnline, isThumb)
                 }
             }
             return result
@@ -322,7 +340,7 @@ class TrackArtworkInterceptor(private val context: Context) : Interceptor {
             } else {
                 FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(data)
             }
-            return proceedOptimized(upgraded, isThumb)
+            return proceedWithFallbackUrls(upgraded, isThumb)
         } else if (data is Uri && (data.scheme.equals("http", ignoreCase = true) || data.scheme.equals("https", ignoreCase = true))) {
             val upgraded = FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(data.toString())
             return proceedOptimized(upgraded)

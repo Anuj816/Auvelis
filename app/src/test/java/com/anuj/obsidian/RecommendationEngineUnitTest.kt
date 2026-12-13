@@ -373,4 +373,73 @@ class RecommendationEngineUnitTest {
         assertTrue(freshIdx < chronicIdx)
         assertTrue(matchedIdx < chronicIdx)
     }
+
+    @Test
+    fun `buildTasteProfile caches repeated identical calls and trimMemoryCache resets it`() {
+        val now = 1_800_000_000_000L
+        val history = listOf(
+            PlayedSongHistory(
+                songKey = PlayedSongHistory.buildSongKey("Time", "Pink Floyd"),
+                title = "Time",
+                artist = "Pink Floyd",
+                album = "DSOTM",
+                genre = "Prog Rock",
+                durationSeconds = 413,
+                playCount = 6,
+                completedCount = 5,
+                skipCount = 0,
+                lastPlayedTimestamp = now - 3_600_000L
+            )
+        )
+        RecommendationEngine.trimMemoryCache()
+        val first = RecommendationEngine.buildTasteProfile(history, now)
+        val second = RecommendationEngine.buildTasteProfile(history, now + 5_000L)
+        assertTrue("Identical history within 60s window must reuse cached TasteProfile", first === second)
+
+        RecommendationEngine.trimMemoryCache()
+        val afterTrim = RecommendationEngine.buildTasteProfile(history, now + 5_000L)
+        assertFalse("trimMemoryCache must release cached TasteProfile instance", first === afterTrim)
+        assertEquals(first.topSeedArtists, afterTrim.topSeedArtists)
+    }
+
+    @Test
+    fun `pickNextAutoplayTrack with excludeOnlineTracks skips online sources cleanly`() {
+        val now = 1_800_000_000_000L
+        val current = DownloadedTrack(
+            id = 1L,
+            title = "Offline Seed",
+            artist = "Artist A",
+            album = "Album A",
+            durationSeconds = 200,
+            localFilePath = "/storage/emulated/0/Music/seed.flac"
+        )
+        val onlineCandidate = DownloadedTrack(
+            id = -900L,
+            title = "Stream Only",
+            artist = "Artist A",
+            album = "Album A",
+            durationSeconds = 210,
+            localFilePath = "https://stream.example.com/song.m4a",
+            providerSource = "YouTube"
+        )
+        val offlineCandidate = DownloadedTrack(
+            id = 2L,
+            title = "Local Followup",
+            artist = "Artist A",
+            album = "Album A",
+            durationSeconds = 205,
+            localFilePath = "/storage/emulated/0/Music/followup.flac"
+        )
+
+        val picked = RecommendationEngine.pickNextAutoplayTrack(
+            currentTrack = current,
+            cachedRecommendations = listOf(onlineCandidate),
+            history = emptyList(),
+            libraryTracks = listOf(current, onlineCandidate, offlineCandidate),
+            nowMs = now,
+            excludeOnlineTracks = true
+        )
+        assertNotNull(picked)
+        assertEquals(offlineCandidate.id, picked!!.id)
+    }
 }

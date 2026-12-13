@@ -301,6 +301,12 @@ class ObsidianRepository(
     suspend fun fetchAndSaveLyricsForTrack(track: DownloadedTrack, forceRefresh: Boolean = false): String =
         lyricsRepository.fetchAndSaveLyricsForTrack(track, forceRefresh)
 
+    suspend fun fetchAndSaveLyricsDetailed(
+        track: DownloadedTrack,
+        forceRefresh: Boolean = false
+    ): com.anuj.obsidian.data.remote.lyrics.LyricsDiscoveryResult =
+        lyricsRepository.fetchAndSaveLyricsDetailed(track, forceRefresh)
+
     suspend fun updateTrackLyrics(trackId: Long, lyrics: String) {
         if (trackId > 0) {
             trackDao.updateLyrics(trackId, lyrics)
