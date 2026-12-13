@@ -1,0 +1,180 @@
+@file:Suppress("UnsafeOptInUsageError", "DEPRECATION")
+
+
+package com.anuj.obsidian.ui.dsp
+
+import android.content.Context
+import android.media.audiofx.BassBoost
+import android.media.audiofx.EnvironmentalReverb
+import android.media.audiofx.Equalizer
+import android.media.audiofx.Virtualizer
+import android.os.Build
+import android.util.Log
+import com.anuj.obsidian.data.model.OBSIDIAN_DDC_PROFILES
+import com.anuj.obsidian.data.model.OBSIDIAN_IMPULSE_RESPONSES
+import com.anuj.obsidian.data.model.ObsidianDspState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * Obsidian4Android In-App DSP Audio Processing Engine (Non-Root).
+ * 
+ * Directly binds to Android AudioSessionId to process all audio in real-time with
+ * hardware-accelerated DSP filters:
+ * - Obsidian-DDC Headphone Acoustic Correction
+ * - Obsidian Dynamic Bass & Sub-Woofer Synthesizer
+ * - Obsidian Clarity (X-HiFi / Ozone+ transient enhancer)
+ * - Obsidian Tube Simulator (Vacuum tube harmonic saturation)
+ * - Convolver (Impulse Response Room & Vintage Console emulation)
+ * - Field Surround & Haas Differential Stereo Widener
+ * - Dynamic System Peak Limiter & Multi-band protection
+ * - 10-Band Audiophile Equalizer
+ */
+object ObsidianDspEngine {
+    private const val TAG = "ObsidianDspEngine"
+
+    val pcmDspProcessor = ObsidianPcmDspAudioProcessor()
+    private val registeredProcessors = java.util.concurrent.CopyOnWriteArrayList<ObsidianPcmDspAudioProcessor>()
+
+    fun createPcmAudioProcessor(): ObsidianPcmDspAudioProcessor {
+        val proc = ObsidianPcmDspAudioProcessor()
+        val state = _dspState.value
+        proc.updateStateAndBands(state, state.eqBandMode)
+        registeredProcessors.add(proc)
+        return proc
+    }
+
+    fun unregisterPcmAudioProcessor(proc: ObsidianPcmDspAudioProcessor?) {
+        if (proc != null) {
+            registeredProcessors.remove(proc)
+        }
+    }
+
+    private val _dspState = MutableStateFlow(ObsidianDspState())
+    val dspState: StateFlow<ObsidianDspState> = _dspState.asStateFlow()
+
+    private val _fftData = MutableStateFlow(ByteArray(0))
+    val fftData: StateFlow<ByteArray> = _fftData.asStateFlow()
+
+    private var currentSessionId: Int = 0
+    private var equalizer: Equalizer? = null
+    private var bassBoost: BassBoost? = null
+    private var virtualizer: Virtualizer? = null
+    private var environmentalReverb: EnvironmentalReverb? = null
+    private var dynamicsProcessingHelper: ObsidianDynamicsProcessingHelper? = null
+
+    val dspLock = Any()
+    private val dspScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + com.anuj.obsidian.ObsidianCrashLogger.coroutineExceptionHandler("ObsidianDspEngine")
+    )
+
+    fun attachAudioSession(sessionId: Int) {
+        if (sessionId <= 0) return
+        val shouldAttach = synchronized(dspLock) {
+            if (sessionId == currentSessionId) {
+                false
+            } else {
+                currentSessionId = sessionId
+                true
+            }
+        }
+        if (!shouldAttach) return
+
+        dspScope.launch {
+            synchronized(dspLock) {
+                if (currentSessionId == sessionId) {
+                    // Release any legacy HAL effects so pcmDspProcessor remains the single
+                    // bit-accurate 32-bit float DSP stage without double EQ/bass/reverb stacking.
+                    releaseLegacyEffectsLocked()
+                    applyCurrentDspState()
+                }
+            }
+        }
+    }
+
+    fun updateDspState(newState: ObsidianDspState) {
+        synchronized(dspLock) {
+            _dspState.value = newState
+            applyCurrentDspState()
+        }
+    }
+
+    fun updateState(transform: (ObsidianDspState) -> ObsidianDspState) {
+        synchronized(dspLock) {
+            val updated = transform(_dspState.value)
+            _dspState.value = updated
+            applyCurrentDspState()
+        }
+    }
+
+    private fun applyCurrentDspState() {
+        val state = _dspState.value
+        try {
+            pcmDspProcessor.updateStateAndBands(state, state.eqBandMode)
+        } catch (e: Throwable) {
+            Log.w(TAG, "Exception applying Obsidian DSP settings: ${e.message}")
+            com.anuj.obsidian.ObsidianCrashLogger.logException(e, "ObsidianDspEngine.applyCurrentDspState")
+        }
+        for (proc in registeredProcessors) {
+            try {
+                proc.updateStateAndBands(state, state.eqBandMode)
+            } catch (e: Throwable) {
+                Log.w(TAG, "Exception applying DSP state to deck processor: ${e.message}")
+            }
+        }
+    }
+
+    fun hasActiveProcessing(state: ObsidianDspState = _dspState.value): Boolean {
+        if (!state.isMasterEnabled) return false
+        val hasEqChange = state.isEqEnabled && (
+            kotlin.math.abs(state.preampGainDb) > 0.05f ||
+                state.eqGains.any { kotlin.math.abs(it) > 0.05f }
+            )
+        val hasParametricChange = state.isParametricEqEnabled && state.parametricBands.any {
+            it.enabled && (kotlin.math.abs(it.gainDb) > 0.05f ||
+                it.type == com.anuj.obsidian.data.model.ParametricFilterType.LOW_PASS ||
+                it.type == com.anuj.obsidian.data.model.ParametricFilterType.HIGH_PASS)
+        }
+        return hasEqChange ||
+            hasParametricChange ||
+            state.isDdcEnabled ||
+            state.isBassEnabled ||
+            state.isClarityEnabled ||
+            state.isTubeEnabled ||
+            state.isConvolverEnabled ||
+            state.isFieldSurroundEnabled ||
+            state.isDynamicSystemEnabled
+    }
+
+    fun detachAudioSession() {
+        releaseAudioEffects()
+    }
+
+    private fun releaseLegacyEffectsLocked() {
+        try { equalizer?.release() } catch (e: Throwable) { Log.d(TAG, "Equalizer release note: ${e.message}") }
+        try { bassBoost?.release() } catch (e: Throwable) { Log.d(TAG, "BassBoost release note: ${e.message}") }
+        try { virtualizer?.release() } catch (e: Throwable) { Log.d(TAG, "Virtualizer release note: ${e.message}") }
+        try { environmentalReverb?.release() } catch (e: Throwable) { Log.d(TAG, "Reverb release note: ${e.message}") }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try { dynamicsProcessingHelper?.release() } catch (e: Throwable) { Log.d(TAG, "DynamicsProcessing release note: ${e.message}") }
+        }
+
+        equalizer = null
+        bassBoost = null
+        virtualizer = null
+        environmentalReverb = null
+        dynamicsProcessingHelper = null
+    }
+
+    fun releaseAudioEffects() {
+        synchronized(dspLock) {
+            releaseLegacyEffectsLocked()
+            currentSessionId = 0
+        }
+    }
+}

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Custom MilkDrop preset sharing via FileProvider -->
+    <files-path
+        name="custom_presets"
+        path="presets/" />
+    <!-- Exported diagnostic crash logs subfolder -->
+    <files-path
+        name="shared_logs"
+        path="logs/" />
+    <!-- App-internal fallback Music folder for track sharing -->
+    <files-path
+        name="internal_music"
+        path="Music/" />
+    <!-- App-external Music folder for downloaded track sharing -->
+    <external-files-path
+        name="external_music_files"
+        path="Music/" />
+    <!-- Exported lyric quote cards -->
+    <cache-path
+        name="shared_lyric_cards"
+        path="shared_lyric_cards/" />
+    <!-- Outbound staged copies of external local audio files for sharing -->
+    <cache-path
+        name="shared_tracks"
+        path="shared_tracks/" />
+    <!-- Cached temporary & prefetched audio files -->
+    <cache-path
+        name="temp_music"
+        path="TempMusic/" />
+    <cache-path
+        name="prefetch_audio"
+        path="PrefetchAudioCache/" />
+</paths>

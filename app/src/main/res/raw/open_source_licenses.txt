@@ -1,0 +1,34 @@
+Obsidian Open Source Licenses
+============================
+
+• projectM (v4.1.7)
+  License: GNU Lesser General Public License v2.1 (LGPL-2.1)
+  Purpose: Hardware-accelerated MilkDrop (.milk) visualizer rendering engine.
+  Source path: app/src/main/cpp/projectm-4.1.7
+
+• JAudioTagger (3.0.1)
+  License: GNU Lesser General Public License v2.1 (LGPL-2.1)
+  Purpose: Lossless audio metadata tag reading & writing (FLAC, MP3, MP4/M4A, OGG).
+
+• AndroidX Media3 (ExoPlayer, Session, HLS, DASH)
+  License: Apache License 2.0
+
+• Jetpack Compose, Room, Lifecycle, WorkManager, Palette
+  License: Apache License 2.0
+
+• Coil Image Loading Library
+  License: Apache License 2.0
+
+• OkHttp Networking Client
+  License: Apache License 2.0
+
+• Reorderable (sh.calvin.reorderable)
+  License: Apache License 2.0
+
+• Bundled MilkDrop Procedural Textures (assets/milkdrop_textures/)
+  Files: caustics.png, cells.png, clouds.png, grad.png, grad2.png, grad3.png,
+  lichen.png, noise.png, noise_hq.png, noise_lq.png, noise_mq.png, perlin.png,
+  pic.png, plasma.png, radial_glow.png, shub1.png, sky.png, star.png,
+  vortex.png, worms.png, wrenches.png
+  License: CC0 1.0 Universal (Public Domain Dedication)
+  Origin: Procedurally generated original textures bundled for projectM MilkDrop presets.

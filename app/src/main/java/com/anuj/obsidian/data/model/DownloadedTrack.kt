@@ -1,0 +1,86 @@
+package com.anuj.obsidian.data.model
+
+import androidx.compose.runtime.Immutable
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import kotlin.math.abs
+
+@Immutable
+@Entity(
+    tableName = "downloaded_tracks",
+    indices = [
+        Index(value = ["localFilePath"]),
+        Index(value = ["title", "artist"]),
+        Index(value = ["album"]),
+        Index(value = ["isFavorite"]),
+        Index(value = ["tagsLoaded"]),
+        Index(value = ["dateAddedTimestamp"]),
+        Index(value = ["artist"]),
+        Index(value = ["genre"])
+    ]
+)
+data class DownloadedTrack(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val durationSeconds: Int,
+    val format: String = "FLAC",
+    val bitDepth: String = "16-bit",
+    val sampleRate: String = "44.1 kHz",
+    val bitrateKbps: Int = 1411,
+    val albumArtUrl: String = "",
+    val localFilePath: String = "",
+    val fileSizeMb: Float = 35f,
+    val lyrics: String = "",
+    val isrc: String = "",
+    val releaseDate: String = "2024",
+    val genre: String = "Lossless",
+    val trackNumber: Int = 1,
+    val discNumber: Int = 1,
+    val providerSource: String = "Local",
+    val isFavorite: Boolean = false,
+    val dateAddedTimestamp: Long = System.currentTimeMillis(),
+    val tagsLoaded: Boolean = true,
+    val isVirtualCueTrack: Boolean = false,
+    val cueStartOffsetMs: Long = 0L,
+    val cueDurationMs: Long = 0L,
+    val cueSheetPath: String = "",
+    val loudnessLufs: Float? = null,
+    val truePeakDb: Float? = null,
+    val bpm: Float? = null,
+    val musicalKey: String = ""
+) {
+    fun hasPlayableSource(): Boolean {
+        val raw = localFilePath.trim()
+        if (raw.isBlank()) return false
+        if (raw.startsWith("https://", ignoreCase = true) || raw.startsWith("http://", ignoreCase = true)) {
+            return true
+        }
+        if (raw.startsWith("content://", ignoreCase = true) || raw.startsWith("android.resource://", ignoreCase = true)) {
+            return true
+        }
+        val cleanPath = if (raw.startsWith("file://", ignoreCase = true)) {
+            android.net.Uri.parse(raw).path ?: raw.removePrefix("file://")
+        } else {
+            raw
+        }
+        if (cleanPath.isBlank()) return false
+        return try {
+            val f = java.io.File(cleanPath)
+            f.exists() && f.isFile && f.length() > 0L
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    companion object {
+        fun generatePseudoId(title: String, artist: String, key: String = ""): Long {
+            val combined = "${title.trim().lowercase()}|${artist.trim().lowercase()}|${key.trim().lowercase()}"
+            val hash = combined.hashCode().toLong()
+            return -(abs(hash).coerceAtLeast(1000L))
+        }
+    }
+}
+

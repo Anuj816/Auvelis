@@ -1,0 +1,112 @@
+# Curated Baseline Profile for Obsidian (cold start, Home/Library scrolling, Full Player, Queue, Visualizer)
+# Compiled ahead-of-time by ART via androidx.profileinstaller so first-run transitions avoid JIT stalls.
+
+# Startup & DI
+HPLcom/anuj/obsidian/ObsidianApplication;->**(**)**
+HPLcom/anuj/obsidian/MainActivity;->**(**)**
+HPLcom/anuj/obsidian/MainActivityKt;->**(**)**
+HPLcom/anuj/obsidian/ui/ObsidianViewModel;->**(**)**
+
+# Core playback & audio pipeline
+HPLcom/anuj/obsidian/ui/player/AudioPlayerManager;->**(**)**
+HPLcom/anuj/obsidian/ui/player/AudioFocusCoordinator;->**(**)**
+HPLcom/anuj/obsidian/data/repository/ObsidianRepository;->**(**)**
+
+# Hot UI screens & navigation
+HPLcom/anuj/obsidian/ui/screens/HomeScreenKt;->**(**)**
+HPLcom/anuj/obsidian/ui/screens/LibraryScreenKt;->**(**)**
+HPLcom/anuj/obsidian/ui/components/ObsidianBottomNavBarKt;->**(**)**
+
+# Player sheet, artwork carousel, waveform, mini player & queue
+HPLcom/anuj/obsidian/ui/components/FullPlayerSheetKt;->**(**)**
+HPLcom/anuj/obsidian/ui/components/MiniPlayerBarKt;->**(**)**
+HPLcom/anuj/obsidian/ui/components/ArtworkCarouselKt;->**(**)**
+HPLcom/anuj/obsidian/ui/components/WaveformSeekbarKt;->**(**)**
+HPLcom/anuj/obsidian/ui/components/ObsidianInlineQueueSectionKt;->**(**)**
+
+# Motion, theme & shimmer primitives
+HPLcom/anuj/obsidian/ui/animation/MotionSpec;->**(**)**
+HPLcom/anuj/obsidian/ui/animation/ObsidianMotion;->**(**)**
+HPLcom/anuj/obsidian/ui/components/ShimmerSkeletonKt;->**(**)**
+HPLcom/anuj/obsidian/ui/theme/ThemeKt;->**(**)**
+
+# Visualizer & projectM bridge
+HPLcom/anuj/obsidian/ui/visualizer/ObsidianGpuVisualizerKt;->**(**)**
+HPLcom/anuj/obsidian/ui/visualizer/ProjectMVisualizerKt;->**(**)**
+HPLcom/anuj/obsidian/ui/visualizer/ProjectMGLSurfaceView;->**(**)**
+HPLcom/anuj/obsidian/ui/visualizer/ProjectMNative;->**(**)**
+HPLcom/anuj/obsidian/ui/visualizer/MilkdropGpuViewKt;->**(**)**
+HPLcom/anuj/obsidian/ui/visualizer/DevicePerformanceManager;->**(**)**
+
+# Host shell, secondary screens & scoped ViewModels
+HPLcom/anuj/obsidian/ObsidianPrimaryContentHostKt;->**(**)**
+HPLcom/anuj/obsidian/ui/screens/QueueScreenKt;->**(**)**
+HPLcom/anuj/obsidian/ui/screens/AnalyticsScreenKt;->**(**)**
+HPLcom/anuj/obsidian/ui/screens/SettingsScreenKt;->**(**)**
+HPLcom/anuj/obsidian/ui/viewmodel/AnalyticsViewModel;->**(**)**
+HPLcom/anuj/obsidian/ui/viewmodel/FolderBrowserViewModel;->**(**)**
+HPLcom/anuj/obsidian/ui/viewmodel/ViewModelDerivedLibraryState;->**(**)**
+HPLcom/anuj/obsidian/ui/viewmodel/ViewModelLibraryFlows;->**(**)**
+HPLcom/anuj/obsidian/ui/viewmodel/ViewModelStateSyncHelper;->**(**)**
+HPLcom/anuj/obsidian/ui/viewmodel/ViewModelGlobalSearchCoordinator;->**(**)**
+
+# Artwork, queue resolution, smart playlists & real-time audio/DSP
+HPLcom/anuj/obsidian/data/local/FastAlbumArtHelper;->**(**)**
+HPLcom/anuj/obsidian/data/local/FastAlbumArtHelper$TrackPathCacheKey;->**(**)**
+HPLcom/anuj/obsidian/data/local/TrackArtworkInterceptor;->**(**)**
+HPLcom/anuj/obsidian/data/repository/SmartPlaylistEngine;->**(**)**
+HPLcom/anuj/obsidian/ui/player/PlaybackQueueResolutionHelper;->**(**)**
+HPLcom/anuj/obsidian/ui/player/ObsidianMediaLibraryTree;->**(**)**
+HPLcom/anuj/obsidian/ui/player/ObsidianPlaybackService;->**(**)**
+HPLcom/anuj/obsidian/ui/player/MediaNotificationManager;->**(**)**
+HPLcom/anuj/obsidian/ui/dsp/ObsidianPcmDspAudioProcessor;->**(**)**
+HPLcom/anuj/obsidian/ui/dsp/ObsidianDspSnapshotCompiler;->**(**)**
+HPLcom/anuj/obsidian/ui/dsp/ObsidianBiquadFilter;->**(**)**
+HPLcom/anuj/obsidian/ui/dsp/ObsidianConvolutionEngine;->**(**)**
+HPLcom/anuj/obsidian/ui/visualizer/AudioAnalysisEngine;->**(**)**
+HPLcom/anuj/obsidian/ui/visualizer/HardwareVisualizerBuffer;->**(**)**
+HPLcom/anuj/obsidian/ui/components/ObsidianFastScrollerKt;->**(**)**
+HPLcom/anuj/obsidian/ui/components/QualityBadgeKt;->**(**)**
+HPLcom/anuj/obsidian/ui/components/ObsidianQueueRowsKt;->**(**)**
+HPLcom/anuj/obsidian/ui/screens/LibraryCategoryViewsKt;->**(**)**
+HPLcom/anuj/obsidian/ui/screens/LibraryArtistGenreViewsKt;->**(**)**
+HPLcom/anuj/obsidian/ui/screens/FolderHierarchyScreenKt;->**(**)**
+HPLcom/anuj/obsidian/audio/dualdeck/ObsidianDualDeckEngine;->**(**)**
+HPLcom/anuj/obsidian/audio/dj/HarmonicAutomixEngine;->**(**)**
+HPLcom/anuj/obsidian/data/remote/unified/**;->**(**)**
+HPLcom/anuj/obsidian/data/remote/ytdlp/**;->**(**)**
+
+# Modularized screen & sheet hot paths, ComposableSingletons, and synthetic Kotlin lambda classes
+HPLcom/anuj/obsidian/ui/screens/**;->**(**)**
+HPLcom/anuj/obsidian/ui/screens/home/**;->**(**)**
+HPLcom/anuj/obsidian/ui/screens/library/**;->**(**)**
+HPLcom/anuj/obsidian/ui/screens/settings/**;->**(**)**
+HPLcom/anuj/obsidian/ui/components/**;->**(**)**
+HPLcom/anuj/obsidian/ui/components/player/**;->**(**)**
+HPLcom/anuj/obsidian/ui/components/lyrics/**;->**(**)**
+HPLcom/anuj/obsidian/ui/animation/**;->**(**)**
+HPLcom/anuj/obsidian/ui/visualizer/**;->**(**)**
+HPLcom/anuj/obsidian/ui/player/**;->**(**)**
+HPLcom/anuj/obsidian/ui/viewmodel/**;->**(**)**
+HPLcom/anuj/obsidian/**ComposableSingletons**;->**(**)**
+HPLcom/anuj/obsidian/**$lambda**;->**(**)**
+HPLcom/anuj/obsidian/**$$ExternalSyntheticLambda**;->**(**)**
+
+# Jetpack Compose runtime, slot table, snapshot state, layout, lazy lists & animation core
+HPLandroidx/compose/runtime/ComposerImpl;->**(**)**
+HPLandroidx/compose/runtime/Recomposer;->**(**)**
+HPLandroidx/compose/runtime/SlotTable;->**(**)**
+HPLandroidx/compose/runtime/SlotWriter;->**(**)**
+HPLandroidx/compose/runtime/SlotReader;->**(**)**
+HPLandroidx/compose/runtime/snapshots/SnapshotKt;->**(**)**
+HPLandroidx/compose/runtime/snapshots/SnapshotStateObserver;->**(**)**
+HPLandroidx/compose/ui/node/LayoutNode;->**(**)**
+HPLandroidx/compose/ui/node/NodeChain;->**(**)**
+HPLandroidx/compose/ui/node/NodeCoordinator;->**(**)**
+HPLandroidx/compose/foundation/lazy/LazyListMeasureKt;->**(**)**
+HPLandroidx/compose/foundation/lazy/LazyListState;->**(**)**
+HPLandroidx/compose/foundation/lazy/layout/LazyLayoutItemAnimation;->**(**)**
+HPLandroidx/compose/animation/core/Animatable;->**(**)**
+HPLandroidx/compose/animation/core/SuspendAnimationKt;->**(**)**
+HPLandroidx/compose/animation/core/InfiniteTransition;->**(**)**
+

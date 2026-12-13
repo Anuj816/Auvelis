@@ -1,0 +1,817 @@
+package com.anuj.obsidian.ui.components
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.anuj.obsidian.data.model.AlbumInfo
+import com.anuj.obsidian.data.model.ArtistInfo
+import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.data.model.GenreInfo
+import com.anuj.obsidian.data.model.GlobalSearchFilter
+import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.ObsidianMotion
+import com.anuj.obsidian.ui.animation.bounceClickable
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
+import com.anuj.obsidian.ui.animation.pressSpring
+import com.anuj.obsidian.ui.theme.ObsidianShapes
+import com.anuj.obsidian.ui.theme.ObsidianTheme
+import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
+import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+private val SearchInputShape = ObsidianShapes.Dp28
+private val SearchCardShape = ObsidianShapes.Dp14
+private val SearchAlbumArtShape = ObsidianShapes.Dp10
+private val SearchFilterChipShape = ObsidianShapes.Dp10
+private val SearchTrackRowShape = ObsidianShapes.Dp12
+private val SearchTrackArtShape = ObsidianShapes.Dp8
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GlobalSearchBarOverlay(
+    viewModel: ObsidianViewModel,
+    onDismiss: () -> Unit
+) {
+    val appColors = ObsidianTheme.colors
+    val context = LocalContext.current
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+
+    val query by viewModel.globalSearchQuery.collectAsStateWithLifecycle()
+    val searchState by viewModel.globalSearchResults.collectAsStateWithLifecycle()
+    val activeFilter = searchState.selectedFilter
+    val isReducedMotion = isObsidianReducedMotion()
+    val resultsListState = rememberLazyListState()
+
+    LaunchedEffect(resultsListState) {
+        snapshotFlow { resultsListState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { scrolling -> DevicePerformanceManager.setListScrolling(scrolling) }
+    }
+    DisposableEffect(Unit) {
+        onDispose { DevicePerformanceManager.setListScrolling(false) }
+    }
+
+    BackHandler {
+        onDismiss()
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            focusRequester.requestFocus()
+        } catch (e: Exception) {
+            android.util.Log.w("GlobalSearchBar", "Focus request ignored: ${e.message}")
+        }
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .testTag("global_search_overlay"),
+        color = appColors.background
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = 8.dp)
+            ) {
+            // Search Input Row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("global_search_back_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = appColors.textPrimary
+                    )
+                }
+
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { viewModel.setGlobalSearchQuery(it) },
+                    placeholder = {
+                        Text(
+                            text = "Search tracks, artists, albums, genres...",
+                            color = appColors.textMuted,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = appColors.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    trailingIcon = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (query.isNotBlank()) {
+                                IconButton(
+                                    onClick = { viewModel.setGlobalSearchQuery("") },
+                                    modifier = Modifier.size(48.dp).testTag("global_search_clear_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Clear,
+                                        contentDescription = "Clear",
+                                        tint = appColors.textSecondary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = {
+                                    onDismiss()
+                                    viewModel.showSongRecognition(true)
+                                },
+                                modifier = Modifier.size(48.dp).testTag("global_search_mic_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.GraphicEq,
+                                    contentDescription = "Song Recognizer",
+                                    tint = appColors.goldAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                    shape = SearchInputShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        focusedBorderColor = appColors.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                        focusedTextColor = appColors.textPrimary,
+                        unfocusedTextColor = appColors.textPrimary
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusRequester(focusRequester)
+                        .testTag("global_search_input")
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Filter Chips Row
+            val filterEntries = remember { GlobalSearchFilter.entries }
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(
+                    items = filterEntries,
+                    key = { it.name },
+                    contentType = { "search_filter" }
+                ) { filter ->
+                    val isSelected = activeFilter == filter
+                    val badgeCount = when (filter) {
+                        GlobalSearchFilter.ALL -> searchState.totalCount
+                        GlobalSearchFilter.TRACKS -> searchState.matchingTracks.size
+                        GlobalSearchFilter.ALBUMS -> searchState.matchingAlbums.size
+                        GlobalSearchFilter.ARTISTS -> searchState.matchingArtists.size
+                        GlobalSearchFilter.GENRES -> searchState.matchingGenres.size
+                    }
+
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { viewModel.setGlobalSearchFilter(filter) },
+                        label = {
+                            Text(
+                                text = if (query.isNotBlank()) "${filter.label} ($badgeCount)" else filter.label,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = appColors.primary.copy(alpha = 0.2f),
+                            selectedLabelColor = appColors.primary,
+                            containerColor = appColors.surfaceCard,
+                            labelColor = appColors.textSecondary
+                        ),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isSelected) appColors.primary.copy(alpha = 0.6f) else appColors.surfaceBorder
+                        ),
+                        shape = SearchFilterChipShape,
+                        modifier = Modifier
+                            .pressSpring(scaleDown = 0.94f, shape = SearchFilterChipShape)
+                            .testTag("filter_chip_${filter.name.lowercase()}")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Search Results Content with smooth spring state transitions
+            val isQueryPending = query.isNotBlank() && query != searchState.query
+            val contentPhase = when {
+                query.isBlank() -> 0
+                searchState.isLoading || (isQueryPending && searchState.totalCount == 0) -> 1
+                searchState.totalCount == 0 -> 2
+                else -> 3
+            }
+            AnimatedContent(
+                targetState = contentPhase,
+                transitionSpec = {
+                    if (isReducedMotion) {
+                        ObsidianMotion.Sheets.ReducedFadeIn togetherWith ObsidianMotion.Sheets.ReducedFadeOut
+                    } else {
+                        (fadeIn(ObsidianMotion.PlayerFadeEnterSpring) +
+                            scaleIn(initialScale = 0.97f, animationSpec = MotionSpec.SpringSmooth)) togetherWith
+                            (fadeOut(ObsidianMotion.PlayerFadeExitSpring) +
+                                scaleOut(targetScale = 0.98f, animationSpec = MotionSpec.SpringMicro))
+                    }
+                },
+                label = "global_search_phase",
+                modifier = Modifier.weight(1f)
+            ) { phase ->
+            when (phase) {
+                0 -> GlobalSearchEmptyState(
+                    onSuggestionClick = { suggestion ->
+                        viewModel.setGlobalSearchQuery(suggestion)
+                    },
+                    onEnrichClick = {
+                        onDismiss()
+                        viewModel.showEnrichmentSheet(true)
+                    }
+                )
+                1 -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = appColors.primary, modifier = Modifier.size(36.dp))
+                }
+                2 -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = null,
+                            tint = appColors.textMuted,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "No results found for '$query'",
+                            color = appColors.textPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Try searching by another title, artist, album, or genre.",
+                            color = appColors.textSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+                else -> LazyColumn(
+                    state = resultsListState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Artists Section
+                    if ((activeFilter == GlobalSearchFilter.ALL || activeFilter == GlobalSearchFilter.ARTISTS) && searchState.matchingArtists.isNotEmpty()) {
+                        item(key = "header_artists", contentType = "section_header") {
+                            SectionHeader(title = "ARTISTS (${searchState.matchingArtists.size})")
+                        }
+                        item(key = "row_artists", contentType = "artists_row") {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(horizontal = 2.dp)
+                            ) {
+                                itemsIndexed(
+                                    items = searchState.matchingArtists,
+                                    key = { index, artist -> "search_artist_${artist.stableKey}_$index" },
+                                    contentType = { _, _ -> "search_artist_card" }
+                                ) { _, artist ->
+                                    ArtistSearchCard(
+                                        artist = artist,
+                                        modifier = if (isReducedMotion) Modifier else Modifier.animateItem(placementSpec = MotionSpec.SpringSmoothIntOffset),
+                                        onClick = {
+                                            viewModel.startArtistRadio(artist.name, "")
+                                            onDismiss()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Albums Section
+                    if ((activeFilter == GlobalSearchFilter.ALL || activeFilter == GlobalSearchFilter.ALBUMS) && searchState.matchingAlbums.isNotEmpty()) {
+                        item(key = "header_albums", contentType = "section_header") {
+                            SectionHeader(title = "ALBUMS (${searchState.matchingAlbums.size})")
+                        }
+                        item(key = "row_albums", contentType = "albums_row") {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                contentPadding = PaddingValues(horizontal = 2.dp)
+                            ) {
+                                itemsIndexed(
+                                    items = searchState.matchingAlbums,
+                                    key = { index, album -> "search_album_${album.stableKey}_$index" },
+                                    contentType = { _, _ -> "search_album_card" }
+                                ) { _, album ->
+                                    AlbumSearchCard(
+                                        album = album,
+                                        modifier = if (isReducedMotion) Modifier else Modifier.animateItem(placementSpec = MotionSpec.SpringSmoothIntOffset),
+                                        onClick = {
+                                            album.tracks.firstOrNull()?.let { firstTrack ->
+                                                viewModel.playTrack(firstTrack)
+                                                onDismiss()
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Tracks Section
+                    if ((activeFilter == GlobalSearchFilter.ALL || activeFilter == GlobalSearchFilter.TRACKS) && searchState.matchingTracks.isNotEmpty()) {
+                        item(key = "header_tracks", contentType = "section_header") {
+                            SectionHeader(title = "TRACKS (${searchState.matchingTracks.size})")
+                        }
+                        itemsIndexed(
+                            items = searchState.matchingTracks,
+                            key = { index, track ->
+                                if (track.id > 0L) "search_track_${track.id}_$index" else "search_track_${track.localFilePath.ifBlank { "${track.title}_${track.artist}" }}_$index"
+                            },
+                            contentType = { _, _ -> "search_track_row" }
+                        ) { _, track ->
+                            TrackSearchRow(
+                                track = track,
+                                modifier = if (isReducedMotion) Modifier else Modifier.animateItem(placementSpec = MotionSpec.SpringSmoothIntOffset),
+                                onPlay = {
+                                    viewModel.playTrack(track)
+                                    onDismiss()
+                                },
+                                onPlayNext = {
+                                    viewModel.playNextInQueue(track)
+                                },
+                                onInspectTags = {
+                                    onDismiss()
+                                    viewModel.openTagInspector(track)
+                                }
+                            )
+                        }
+                    }
+
+                    // Bottom padding
+                    item(key = "search_bottom_spacer", contentType = "bottom_spacer") {
+                        Spacer(modifier = Modifier.height(100.dp))
+                    }
+                }
+            }
+            }
+        }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        color = ObsidianTheme.colors.primary,
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.sp,
+        modifier = Modifier.padding(vertical = 4.dp, horizontal = 2.dp)
+    )
+}
+
+@Composable
+private fun ArtistSearchCard(
+    artist: ArtistInfo,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val appColors = ObsidianTheme.colors
+
+    Surface(
+        onClick = onClick,
+        shape = SearchCardShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = obsidianOutlineBorder(),
+        tonalElevation = 1.dp,
+        modifier = modifier
+            .width(130.dp)
+            .pressSpring(scaleDown = 0.95f, shape = SearchCardShape)
+            .testTag("artist_card_${artist.name}")
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .graphicsLayer {
+                        shape = CircleShape
+                        clip = true
+                    }
+                    .background(appColors.primary.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Person,
+                    contentDescription = null,
+                    tint = appColors.primary,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = artist.name,
+                color = appColors.textPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "${artist.tracks.size} tracks",
+                color = appColors.textSecondary,
+                fontSize = 10.5.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun AlbumSearchCard(
+    album: AlbumInfo,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val appColors = ObsidianTheme.colors
+
+    Surface(
+        onClick = onClick,
+        shape = SearchCardShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = obsidianOutlineBorder(),
+        tonalElevation = 1.dp,
+        modifier = modifier
+            .width(130.dp)
+            .pressSpring(scaleDown = 0.95f, shape = SearchCardShape)
+            .testTag("album_card_${album.title}")
+    ) {
+        Column(modifier = Modifier.padding(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(114.dp)
+                    .graphicsLayer {
+                        shape = SearchAlbumArtShape
+                        clip = true
+                    }
+                    .background(appColors.surfaceElevated),
+                contentAlignment = Alignment.Center
+            ) {
+                if (album.coverArtUrl.isNotBlank()) {
+                    val context = LocalContext.current
+                    val albumArtRequest = remember(context, album.coverArtUrl) {
+                        ImageRequest.Builder(context)
+                            .data(album.coverArtUrl)
+                            .memoryCacheKey("search_album_${album.coverArtUrl}")
+                            .size(256)
+                            .precision(coil.size.Precision.INEXACT)
+                            .allowRgb565(true)
+                            .crossfade(false)
+                            .build()
+                    }
+                    AsyncImage(
+                        model = albumArtRequest,
+                        contentDescription = album.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Album,
+                        contentDescription = null,
+                        tint = appColors.goldAccent,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = album.title,
+                color = appColors.textPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = album.artist,
+                color = appColors.textSecondary,
+                fontSize = 10.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrackSearchRow(
+    track: DownloadedTrack,
+    modifier: Modifier = Modifier,
+    onPlay: () -> Unit,
+    onPlayNext: () -> Unit,
+    onInspectTags: () -> Unit
+) {
+    val appColors = ObsidianTheme.colors
+
+    Surface(
+        onClick = onPlay,
+        shape = SearchTrackRowShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = obsidianOutlineBorder(),
+        tonalElevation = 0.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .pressSpring(scaleDown = 0.97f, shape = SearchTrackRowShape)
+            .testTag("search_track_row_${track.id}")
+    ) {
+        Row(
+            modifier = Modifier.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .graphicsLayer {
+                        shape = SearchTrackArtShape
+                        clip = true
+                    }
+                    .background(appColors.surfaceElevated),
+                contentAlignment = Alignment.Center
+            ) {
+                if (track.albumArtUrl.isNotBlank()) {
+                    val context = LocalContext.current
+                    val trackArtRequest = remember(context, track.id, track.albumArtUrl) {
+                        ImageRequest.Builder(context)
+                            .data(track.albumArtUrl)
+                            .memoryCacheKey("search_track_${track.id}_${track.albumArtUrl}")
+                            .size(128)
+                            .precision(coil.size.Precision.INEXACT)
+                            .allowRgb565(true)
+                            .crossfade(false)
+                            .build()
+                    }
+                    AsyncImage(
+                        model = trackArtRequest,
+                        contentDescription = track.title,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = appColors.primary)
+                }
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = track.title,
+                    color = appColors.textPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "${track.artist} • ${track.album}",
+                        color = appColors.textSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = track.format,
+                        color = appColors.goldAccent,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            IconButton(
+                onClick = onPlay,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = "Play",
+                    tint = appColors.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlobalSearchEmptyState(
+    onSuggestionClick: (String) -> Unit,
+    onEnrichClick: () -> Unit
+) {
+    val appColors = ObsidianTheme.colors
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+    ) {
+        Text(
+            text = "QUICK SUGGESTIONS",
+            color = appColors.textMuted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        val suggestions = remember { listOf("FLAC", "Hi-Res", "Lossless", "Rock", "Pop", "Jazz", "Electronic") }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(
+                items = suggestions,
+                key = { it },
+                contentType = { "search_suggestion" }
+            ) { tag ->
+                Surface(
+                    onClick = { onSuggestionClick(tag) },
+                    shape = SearchFilterChipShape,
+                    color = appColors.surfaceCard,
+                    border = BorderStroke(1.dp, appColors.surfaceBorder),
+                    modifier = Modifier.pressSpring(scaleDown = 0.94f, shape = SearchFilterChipShape)
+                ) {
+                    Text(
+                        text = tag,
+                        color = appColors.primary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Auto-Enrich Callout
+        Surface(
+            onClick = onEnrichClick,
+            shape = SearchCardShape,
+            color = appColors.primary.copy(alpha = 0.12f),
+            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.35f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .pressSpring(scaleDown = 0.97f, shape = SearchCardShape)
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = appColors.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Identify Missing Library Tags",
+                        color = appColors.textPrimary,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Scan audio acoustic peaks to fix unknown artists and fetch Hi-Res covers.",
+                        color = appColors.textSecondary,
+                        fontSize = 11.5.sp
+                    )
+                }
+            }
+        }
+    }
+}
