@@ -37,6 +37,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -47,6 +48,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -504,73 +506,26 @@ fun ObsidianSlidingBottomNavBar(
                         clampedActive
                     }
 
+                    val tabRipple = remember { ripple(bounded = true) }
+
                     Row(
                         modifier = Modifier.fillMaxSize(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         items.forEachIndexed { index, item ->
                             val isSelected = (!isSearchActive || isDraggingBar) && index == visualSelectedIndex
-                            val contentTint by animateColorAsState(
-                                targetValue = if (isSelected) appColors.primary else colorScheme.onSurfaceVariant,
-                                animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
-                                label = "m3_nav_tint_${item.testTag}"
-                            )
-                            val iconScaleState = animateFloatAsState(
-                                targetValue = if (isSelected) 1.07f else 1f,
-                                animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringMicro,
-                                label = "m3_nav_scale_${item.testTag}"
-                            )
-                            val interactionSource = remember { MutableInteractionSource() }
-
-                            Column(
+                            ObsidianNavTabItem(
+                                item = item,
+                                isSelected = isSelected,
+                                selectedColor = appColors.primary,
+                                unselectedColor = colorScheme.onSurfaceVariant,
+                                isReducedMotion = isReducedMotion,
+                                indication = tabRipple,
+                                onSelectTab = onSelectTab,
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .graphicsLayer {
-                                        shape = ObsidianShapes.Dp22
-                                        clip = true
-                                    }
-                                    .semantics(mergeDescendants = true) {
-                                        selected = isSelected
-                                    }
-                                    .clickable(
-                                        interactionSource = interactionSource,
-                                        indication = ripple(bounded = true),
-                                        role = Role.Tab,
-                                        onClick = {
-                                            haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                                            onSelectTab(item.tab)
-                                        }
-                                    )
-                                    .testTag(item.testTag),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-                                    contentDescription = item.label,
-                                    tint = contentTint,
-                                    modifier = Modifier
-                                        .size(21.dp)
-                                        .graphicsLayer {
-                                            val s = iconScaleState.value
-                                            scaleX = s
-                                            scaleY = s
-                                        }
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = item.label,
-                                    color = contentTint,
-                                    fontFamily = ObsidianTheme.bodyFont,
-                                    fontSize = 10.5.sp,
-                                    letterSpacing = 0.1.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            )
                         }
                     }
                 }
@@ -579,40 +534,161 @@ fun ObsidianSlidingBottomNavBar(
 
         // Dedicated Material 3 Search Button
         if (onOpenSearch != null) {
-            val searchBg by animateColorAsState(
-                targetValue = if (isSearchActive) colorScheme.primaryContainer else colorScheme.surfaceContainer,
-                animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
-                label = "m3_search_btn_bg"
+            ObsidianNavSearchOrb(
+                isSearchActive = isSearchActive,
+                activeBgColor = colorScheme.primaryContainer,
+                inactiveBgColor = colorScheme.surfaceContainer,
+                activeTintColor = appColors.primary,
+                inactiveTintColor = colorScheme.onSurface,
+                activeBorder = activeSearchBorder,
+                inactiveBorder = dockBorder,
+                isReducedMotion = isReducedMotion,
+                onOpenSearch = onOpenSearch
             )
-            val searchTint by animateColorAsState(
-                targetValue = if (isSearchActive) appColors.primary else colorScheme.onSurface,
-                animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
-                label = "m3_search_btn_tint"
-            )
+        }
+    }
+}
 
-            Surface(
-                onClick = {
-                    haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                    onOpenSearch()
-                },
-                shape = CircleShape,
-                color = searchBg,
-                tonalElevation = 4.dp,
-                shadowElevation = 2.dp,
-                border = if (isSearchActive) activeSearchBorder else dockBorder,
-                modifier = Modifier
-                    .size(56.dp)
-                    .testTag("nav_search_orb")
-            ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = if (isSearchActive) "Close search" else "Search music",
-                        tint = searchTint,
-                        modifier = Modifier.size(23.dp)
-                    )
-                }
+@Composable
+private fun ObsidianNavTabItem(
+    item: ObsidianNavItem,
+    isSelected: Boolean,
+    selectedColor: Color,
+    unselectedColor: Color,
+    isReducedMotion: Boolean,
+    indication: androidx.compose.foundation.Indication,
+    onSelectTab: (AppTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    val contentTintState = animateColorAsState(
+        targetValue = if (isSelected) selectedColor else unselectedColor,
+        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
+        label = "m3_nav_tint_${item.testTag}"
+    )
+    val iconScaleState = animateFloatAsState(
+        targetValue = if (isSelected) 1.07f else 1f,
+        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringMicro,
+        label = "m3_nav_scale_${item.testTag}"
+    )
+    val interactionSource = remember { MutableInteractionSource() }
+    val handleClick = remember(haptic, onSelectTab, item.tab) {
+        {
+            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+            onSelectTab(item.tab)
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .graphicsLayer {
+                shape = ObsidianShapes.Dp22
+                clip = true
             }
+            .semantics(mergeDescendants = true) {
+                selected = isSelected
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = indication,
+                role = Role.Tab,
+                onClick = handleClick
+            )
+            .testTag(item.testTag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        ObsidianNavTabContentLeaf(
+            item = item,
+            isSelected = isSelected,
+            contentTintState = contentTintState,
+            iconScaleState = iconScaleState
+        )
+    }
+}
+
+@Composable
+private fun ObsidianNavTabContentLeaf(
+    item: ObsidianNavItem,
+    isSelected: Boolean,
+    contentTintState: State<Color>,
+    iconScaleState: State<Float>
+) {
+    val contentTint = contentTintState.value
+    Icon(
+        imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
+        contentDescription = item.label,
+        tint = contentTint,
+        modifier = Modifier
+            .size(21.dp)
+            .graphicsLayer {
+                val s = iconScaleState.value
+                scaleX = s
+                scaleY = s
+            }
+    )
+    Spacer(modifier = Modifier.height(2.dp))
+    Text(
+        text = item.label,
+        color = contentTint,
+        fontFamily = ObsidianTheme.bodyFont,
+        fontSize = 10.5.sp,
+        letterSpacing = 0.1.sp,
+        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
+private fun ObsidianNavSearchOrb(
+    isSearchActive: Boolean,
+    activeBgColor: Color,
+    inactiveBgColor: Color,
+    activeTintColor: Color,
+    inactiveTintColor: Color,
+    activeBorder: BorderStroke,
+    inactiveBorder: BorderStroke,
+    isReducedMotion: Boolean,
+    onOpenSearch: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val searchBg by animateColorAsState(
+        targetValue = if (isSearchActive) activeBgColor else inactiveBgColor,
+        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
+        label = "m3_search_btn_bg"
+    )
+    val searchTintState = animateColorAsState(
+        targetValue = if (isSearchActive) activeTintColor else inactiveTintColor,
+        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
+        label = "m3_search_btn_tint"
+    )
+    val handleClick = remember(haptic, onOpenSearch) {
+        {
+            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+            onOpenSearch()
+        }
+    }
+
+    Surface(
+        onClick = handleClick,
+        shape = CircleShape,
+        color = searchBg,
+        tonalElevation = 4.dp,
+        shadowElevation = 2.dp,
+        border = if (isSearchActive) activeBorder else inactiveBorder,
+        modifier = Modifier
+            .size(56.dp)
+            .testTag("nav_search_orb")
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = if (isSearchActive) "Close search" else "Search music",
+                tint = searchTintState.value,
+                modifier = Modifier.size(23.dp)
+            )
         }
     }
 }

@@ -204,6 +204,10 @@ fun ArtistRowCard(
     isScrollingProvider: () -> Boolean = { false }
 ) {
     val appColors = ObsidianTheme.colors
+    val cardBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.14f) }
+    val subtitleText = remember(artist.tracks.size, artist.albumCount) {
+        "${artist.tracks.size} songs • ${artist.albumCount} album${if (artist.albumCount > 1) "s" else ""}"
+    }
 
     Row(
         modifier = modifier
@@ -213,7 +217,7 @@ fun ArtistRowCard(
                 clip = true
             }
             .background(appColors.surfaceCard, ArtistCardShape)
-            .border(0.75.dp, appColors.primary.copy(alpha = 0.14f), ArtistCardShape)
+            .border(0.75.dp, cardBorderColor, ArtistCardShape)
             .clickable(onClick = onClick)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -250,7 +254,7 @@ fun ArtistRowCard(
             )
             Spacer(modifier = Modifier.height(3.dp))
             Text(
-                text = "${artist.tracks.size} songs • ${artist.albumCount} album${if (artist.albumCount > 1) "s" else ""}",
+                text = subtitleText,
                 color = appColors.textSecondary,
                 fontSize = 12.sp,
                 maxLines = 1,
@@ -275,20 +279,23 @@ private fun ArtistRowArtwork(
     primaryColor: Color,
     isScrollingProvider: () -> Boolean
 ) {
+    val placeholderTint = remember(primaryColor) { primaryColor.copy(alpha = 0.7f) }
+    val deferredTint = remember(primaryColor) { primaryColor.copy(alpha = 0.55f) }
     val representativeTrack = artist.primaryArtTrack
     if (representativeTrack == null || !hasRealArtwork(representativeTrack)) {
         Icon(
             imageVector = Icons.Default.Person,
             contentDescription = null,
-            tint = primaryColor.copy(alpha = 0.7f),
+            tint = placeholderTint,
             modifier = Modifier.size(28.dp)
         )
         return
     }
     val context = LocalContext.current
+    val imageLoader = remember(context) { coil.Coil.imageLoader(context) }
     val memKey = remember(representativeTrack.id) { "artist_row_${representativeTrack.id}" }
-    var shouldLoadArt by remember(memKey) {
-        val cached = coil.Coil.imageLoader(context).memoryCache?.get(coil.memory.MemoryCache.Key(memKey)) != null
+    var shouldLoadArt by remember(memKey, imageLoader) {
+        val cached = imageLoader.memoryCache?.get(coil.memory.MemoryCache.Key(memKey)) != null
         mutableStateOf(cached)
     }
     val loadNow by remember(memKey, isScrollingProvider) {
@@ -322,7 +329,7 @@ private fun ArtistRowArtwork(
         Icon(
             imageVector = Icons.Default.Person,
             contentDescription = null,
-            tint = primaryColor.copy(alpha = 0.55f),
+            tint = deferredTint,
             modifier = Modifier.size(28.dp)
         )
     }
@@ -401,6 +408,9 @@ fun ArtistDetailView(
         }
 
         val isReducedMotion = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()
+        val activeRowBg = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
+        val activeRowBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.42f) }
+        val inactiveRowBorder = remember(appColors.surfaceBorder) { appColors.surfaceBorder.copy(alpha = 0.50f) }
 
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             LazyColumn(
@@ -574,8 +584,29 @@ fun ArtistDetailView(
                     contentType = { _, _ -> "artist_track_item" }
                 ) { _, track ->
                     val isCurrentlyPlaying = currentPlayingTrackId != null && currentPlayingTrackId == track.id
-                    val rowBg = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.16f) else appColors.surfaceCard
-                    val rowBorder = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.42f) else appColors.surfaceBorder.copy(alpha = 0.50f)
+                    val rowBg = if (isCurrentlyPlaying) activeRowBg else appColors.surfaceCard
+                    val rowBorder = if (isCurrentlyPlaying) activeRowBorder else inactiveRowBorder
+                    val trackMetaText = remember(track.album, track.durationSeconds, track.format) {
+                        "${track.album.ifBlank { "Single" }} • ${formatSecToTime(track.durationSeconds)} • ${track.format}"
+                    }
+                    val onPlayTrack = remember(viewModel, track, artist.tracks, artist.name) {
+                        {
+                            viewModel.playTrackFromList(
+                                track,
+                                artist.tracks,
+                                sourceType = com.anuj.obsidian.data.model.PlaybackSourceType.ARTIST,
+                                sourceId = artist.name,
+                                sourceTitle = artist.name
+                            )
+                        }
+                    }
+                    val onToggleFav = remember(viewModel, track) { { viewModel.toggleFavorite(track) } }
+                    val onAddToQueue = remember(viewModel, track, context) {
+                        {
+                            viewModel.addToQueue(track)
+                            Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -596,15 +627,7 @@ fun ArtistDetailView(
                             }
                             .background(rowBg, CategoryTrackRowShape)
                             .border(0.75.dp, rowBorder, CategoryTrackRowShape)
-                            .clickable {
-                                viewModel.playTrackFromList(
-                                    track,
-                                    artist.tracks,
-                                    sourceType = com.anuj.obsidian.data.model.PlaybackSourceType.ARTIST,
-                                    sourceId = artist.name,
-                                    sourceTitle = artist.name
-                                )
-                            }
+                            .clickable(onClick = onPlayTrack)
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -619,13 +642,13 @@ fun ArtistDetailView(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "${track.album.ifBlank { "Single" }} • ${formatSecToTime(track.durationSeconds)} • ${track.format}",
+                                text = trackMetaText,
                                 color = appColors.textMuted,
                                 fontSize = 11.5.sp
                             )
                         }
 
-                        IconButton(onClick = { viewModel.toggleFavorite(track) }) {
+                        IconButton(onClick = onToggleFav) {
                             Icon(
                                 imageVector = if (track.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 contentDescription = "Favorite",
@@ -634,10 +657,7 @@ fun ArtistDetailView(
                             )
                         }
 
-                        IconButton(onClick = {
-                            viewModel.addToQueue(track)
-                            Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
-                        }) {
+                        IconButton(onClick = onAddToQueue) {
                             Icon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = "Add to Queue",
@@ -734,6 +754,7 @@ fun GenreGrid(
         val effectiveGenreBundle = syncGenreBundle ?: asyncGenreBundle
         val genreKeys = effectiveGenreBundle.first
         val genreSections = effectiveGenreBundle.second
+        val isReducedMotion = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()
         Box(modifier = modifier.fillMaxSize()) {
             LazyVerticalGrid(
                 state = gridState,
@@ -754,7 +775,6 @@ fun GenreGrid(
                     contentType = { _, _ -> "genre_grid_card" }
                 ) { _, genre ->
                     val onGenreClick = remember(genre, onSelectGenre) { { onSelectGenre(genre) } }
-                    val isReducedMotion = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()
                     GenreCard(
                         genre = genre,
                         onClick = onGenreClick,
@@ -795,6 +815,9 @@ fun GenreCard(
     modifier: Modifier = Modifier
 ) {
     val appColors = ObsidianTheme.colors
+    val cardBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.14f) }
+    val badgeBgColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.15f) }
+    val trackCountText = remember(genre.tracks.size) { "${genre.tracks.size} tracks" }
 
     Column(
         modifier = modifier
@@ -804,7 +827,7 @@ fun GenreCard(
                 clip = true
             }
             .background(appColors.surfaceCard, GenreCardShape)
-            .border(0.75.dp, appColors.primary.copy(alpha = 0.14f), GenreCardShape)
+            .border(0.75.dp, cardBorderColor, GenreCardShape)
             .clickable(onClick = onClick)
             .padding(16.dp)
     ) {
@@ -815,7 +838,7 @@ fun GenreCard(
                     shape = GenreIconBadgeShape
                     clip = true
                 }
-                .background(appColors.primary.copy(alpha = 0.15f)),
+                .background(badgeBgColor),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -841,7 +864,7 @@ fun GenreCard(
         Spacer(modifier = Modifier.height(3.dp))
 
         Text(
-            text = "${genre.tracks.size} tracks",
+            text = trackCountText,
             color = appColors.textSecondary,
             fontSize = 12.sp,
             maxLines = 1,
@@ -923,6 +946,9 @@ fun GenreDetailView(
         }
 
         val isReducedMotion = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()
+        val activeRowBg = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
+        val activeRowBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.42f) }
+        val inactiveRowBorder = remember(appColors.surfaceBorder) { appColors.surfaceBorder.copy(alpha = 0.50f) }
 
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             LazyColumn(
@@ -1007,8 +1033,19 @@ fun GenreDetailView(
                     contentType = { _, _ -> "genre_track_item" }
                 ) { _, track ->
                     val isCurrentlyPlaying = currentPlayingTrackId != null && currentPlayingTrackId == track.id
-                    val rowBg = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.16f) else appColors.surfaceCard
-                    val rowBorder = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.42f) else appColors.surfaceBorder.copy(alpha = 0.50f)
+                    val rowBg = if (isCurrentlyPlaying) activeRowBg else appColors.surfaceCard
+                    val rowBorder = if (isCurrentlyPlaying) activeRowBorder else inactiveRowBorder
+                    val onPlayTrack = remember(viewModel, track, genre.tracks, genre.name) {
+                        {
+                            viewModel.playTrackFromList(
+                                track,
+                                genre.tracks,
+                                sourceType = com.anuj.obsidian.data.model.PlaybackSourceType.GENRE,
+                                sourceId = genre.name,
+                                sourceTitle = genre.name
+                            )
+                        }
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1029,15 +1066,7 @@ fun GenreDetailView(
                             }
                             .background(rowBg, CategoryTrackRowShape)
                             .border(0.75.dp, rowBorder, CategoryTrackRowShape)
-                            .clickable {
-                                viewModel.playTrackFromList(
-                                    track,
-                                    genre.tracks,
-                                    sourceType = com.anuj.obsidian.data.model.PlaybackSourceType.GENRE,
-                                    sourceId = genre.name,
-                                    sourceTitle = genre.name
-                                )
-                            }
+                            .clickable(onClick = onPlayTrack)
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

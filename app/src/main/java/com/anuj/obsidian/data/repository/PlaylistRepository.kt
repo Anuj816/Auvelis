@@ -14,6 +14,7 @@ class PlaylistRepository(
     private val playlistDao: PlaylistDao
 ) {
     val allPlaylists: Flow<List<Playlist>> = playlistDao.getAllPlaylists()
+    val allPlaylistTrackIds: Flow<List<Long>> = playlistDao.getAllPlaylistTrackIds()
 
     fun getTrackIdsForPlaylist(playlistId: Long): Flow<List<Long>> {
         return playlistDao.getTrackIdsForPlaylist(playlistId)

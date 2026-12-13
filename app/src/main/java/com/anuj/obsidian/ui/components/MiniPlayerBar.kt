@@ -511,9 +511,10 @@ fun MiniPlayerBar(
                     val currentArtCacheKey = remember(currentTrack.id, currentTrack.albumArtUrl, currentTrack.localFilePath) {
                         coil.memory.MemoryCache.Key("mini_art_${currentTrack.id}_${currentTrack.albumArtUrl.hashCode()}")
                     }
-                    val warmSharedPlaceholder = remember(currentTrack.id, currentArtCacheKey, playbackArtRevision) {
+                    val miniImageLoader = remember(context) { coil.Coil.imageLoader(context) }
+                    val warmSharedPlaceholder = remember(currentTrack.id, currentArtCacheKey, playbackArtRevision, miniImageLoader) {
                         val candidate = SharedArtworkCacheRegistry.getWarmPlaceholder(currentTrack.id)
-                        val memCache = coil.Coil.imageLoader(context).memoryCache
+                        val memCache = miniImageLoader.memoryCache
                         when {
                             memCache?.get(currentArtCacheKey) != null -> currentArtCacheKey
                             candidate != null && memCache?.get(candidate) != null -> candidate

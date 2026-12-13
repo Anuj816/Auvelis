@@ -246,8 +246,40 @@ class ListeningStatsRepository(
         )
     }.flowOn(Dispatchers.Default)
 
-    suspend fun recordTrackPlayed(trackId: Long) = withContext(Dispatchers.IO) {
+    private val callbackDedupLock = Any()
+    private val lastTrackPlayedAtMs = HashMap<Long, Long>()
+    private val lastSongStartedAtMs = HashMap<String, Long>()
+    private val lastSongCompletedAtMs = HashMap<String, Long>()
+    private val lastSongSkippedAtMs = HashMap<String, Long>()
+
+    private fun shouldAcceptTrackPlayEvent(trackId: Long, nowMs: Long): Boolean = synchronized(callbackDedupLock) {
+        val prev = lastTrackPlayedAtMs[trackId]
+        if (prev != null && nowMs - prev in 0L until COMPLETION_DEDUP_WINDOW_MS) {
+            return false
+        }
+        if (lastTrackPlayedAtMs.size > 128) lastTrackPlayedAtMs.clear()
+        lastTrackPlayedAtMs[trackId] = nowMs
+        true
+    }
+
+    private fun shouldAcceptSongEvent(
+        cache: HashMap<String, Long>,
+        songKey: String,
+        windowMs: Long,
+        nowMs: Long
+    ): Boolean = synchronized(callbackDedupLock) {
+        val prev = cache[songKey]
+        if (prev != null && nowMs - prev in 0L until windowMs) {
+            return false
+        }
+        if (cache.size > 128) cache.clear()
+        cache[songKey] = nowMs
+        true
+    }
+
+    suspend fun recordTrackPlayed(trackId: Long, nowMs: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
         if (trackId <= 0L) return@withContext
+        if (!shouldAcceptTrackPlayEvent(trackId, nowMs)) return@withContext
         try {
             val updated = listeningStatsDao.incrementPlayCount(trackId)
             if (updated == 0) {
@@ -255,7 +287,7 @@ class ListeningStatsRepository(
                     TrackListeningStat(
                         trackId = trackId,
                         playCount = 1,
-                        lastPlayedTimestamp = System.currentTimeMillis()
+                        lastPlayedTimestamp = nowMs
                     )
                 )
             }
@@ -264,55 +296,77 @@ class ListeningStatsRepository(
         }
     }
 
-    suspend fun recordSongStarted(track: DownloadedTrack) = withContext(Dispatchers.IO) {
+    suspend fun recordSongStarted(track: DownloadedTrack, nowMs: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
         if (track.title.isBlank()) return@withContext
         val dao = playedSongHistoryDao ?: return@withContext
         try {
-            val now = System.currentTimeMillis()
             val key = PlayedSongHistory.buildSongKey(track.title, track.artist)
+            if (!shouldAcceptSongEvent(lastSongStartedAtMs, key, START_DEDUP_WINDOW_MS, nowMs)) {
+                return@withContext
+            }
             val updated = dao.incrementPlayStart(
                 songKey = key,
                 trackId = track.id,
                 albumArtUrl = track.albumArtUrl.trim(),
                 localFilePath = track.localFilePath.trim(),
                 genre = track.genre.trim(),
-                timestamp = now
+                timestamp = nowMs
             )
             if (updated == 0) {
-                dao.upsert(PlayedSongHistory.fromTrack(track, timestamp = now))
+                dao.upsert(PlayedSongHistory.fromTrack(track, timestamp = nowMs))
             }
         } catch (e: Exception) {
             Log.e("ListeningStatsRepo", "Failed to record song start '${track.title}': ${e.message}")
         }
     }
 
-    suspend fun recordSongCompleted(track: DownloadedTrack) = withContext(Dispatchers.IO) {
+    suspend fun recordSongCompleted(track: DownloadedTrack, nowMs: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        if (track.title.isBlank()) return@withContext
+        val key = PlayedSongHistory.buildSongKey(track.title, track.artist)
+        if (!shouldAcceptSongEvent(lastSongCompletedAtMs, key, COMPLETION_DEDUP_WINDOW_MS, nowMs)) {
+            return@withContext
+        }
         if (track.id > 0L) {
-            recordTrackPlayed(track.id)
+            recordTrackPlayed(track.id, nowMs)
         }
         val dao = playedSongHistoryDao ?: return@withContext
-        if (track.title.isBlank()) return@withContext
         try {
-            val now = System.currentTimeMillis()
-            val key = PlayedSongHistory.buildSongKey(track.title, track.artist)
-            val updated = dao.incrementCompleted(key, now)
+            val updated = dao.incrementCompleted(key, nowMs)
             if (updated == 0) {
-                dao.upsert(PlayedSongHistory.fromTrack(track, timestamp = now).copy(completedCount = 1))
+                dao.upsert(PlayedSongHistory.fromTrack(track, timestamp = nowMs).copy(completedCount = 1))
             }
         } catch (e: Exception) {
             Log.e("ListeningStatsRepo", "Failed to record song completion '${track.title}': ${e.message}")
         }
     }
 
-    suspend fun recordSongSkipped(track: DownloadedTrack) = withContext(Dispatchers.IO) {
+    suspend fun recordSongSkipped(track: DownloadedTrack, nowMs: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
         val dao = playedSongHistoryDao ?: return@withContext
         if (track.title.isBlank()) return@withContext
         try {
             val key = PlayedSongHistory.buildSongKey(track.title, track.artist)
-            dao.incrementSkip(key)
+            if (!shouldAcceptSongEvent(lastSongSkippedAtMs, key, SKIP_DEDUP_WINDOW_MS, nowMs)) {
+                return@withContext
+            }
+            val updated = dao.incrementSkip(key)
+            if (updated == 0) {
+                dao.upsert(
+                    PlayedSongHistory.fromTrack(track, timestamp = nowMs).copy(
+                        playCount = 1,
+                        completedCount = 0,
+                        skipCount = 1
+                    )
+                )
+            }
         } catch (e: Exception) {
             Log.e("ListeningStatsRepo", "Failed to record song skip '${track.title}': ${e.message}")
         }
+    }
+
+    companion object {
+        private const val START_DEDUP_WINDOW_MS = 8_000L
+        private const val COMPLETION_DEDUP_WINDOW_MS = 15_000L
+        private const val SKIP_DEDUP_WINDOW_MS = 5_000L
     }
 
     suspend fun getPlayedHistorySnapshot(limit: Int = 100): List<PlayedSongHistory> = withContext(Dispatchers.IO) {

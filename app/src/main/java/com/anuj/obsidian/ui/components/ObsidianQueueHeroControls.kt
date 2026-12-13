@@ -122,6 +122,9 @@ internal fun InlineQueueCompactNowPlayingHeader(
     val perfBudget = DevicePerformanceManager.currentBudget
     val playbackArtRevision by ArtworkAvailabilityCache.playbackArtworkRevision.collectAsStateWithLifecycle()
 
+    val headerArtBorderColor = remember(appColors.surfaceBorder) {
+        appColors.surfaceBorder.copy(alpha = 0.65f)
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -136,7 +139,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                     clip = true
                 }
                 .background(appColors.surfaceElevated)
-                .border(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.65f), ObsidianHeaderArtShape)
+                .border(0.75.dp, headerArtBorderColor, ObsidianHeaderArtShape)
                 .pressSpring(scaleDown = 0.92f, shape = ObsidianHeaderArtShape)
                 .clickable {
                     haptic.safePerform(HapticFeedbackType.TextHandleMove)
@@ -245,10 +248,13 @@ internal fun InlineQueueCompactNowPlayingHeader(
         Spacer(modifier = Modifier.width(6.dp))
 
         Box {
+            val moreBorderColor = remember(colorScheme.outlineVariant) {
+                colorScheme.outlineVariant.copy(alpha = 0.55f)
+            }
             Surface(
                 shape = CircleShape,
                 color = colorScheme.surfaceContainerHigh,
-                border = obsidianOutlineBorder(color = colorScheme.outlineVariant.copy(alpha = 0.55f), width = 1.dp),
+                border = obsidianOutlineBorder(color = moreBorderColor, width = 1.dp),
                 modifier = Modifier
                     .size(48.dp)
                     .graphicsLayer {
@@ -271,48 +277,50 @@ internal fun InlineQueueCompactNowPlayingHeader(
                 }
             }
 
-            DropdownMenu(
-                expanded = showHeaderMenu,
-                onDismissRequest = { onShowHeaderMenuChange(false) },
-                modifier = Modifier.background(appColors.surfaceElevated)
-            ) {
-                DropdownMenuItem(
-                    text = { Text("AudioMix Crossfade Settings", color = appColors.textPrimary) },
-                    leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null, tint = accentColor) },
-                    onClick = {
-                        onShowHeaderMenuChange(false)
-                        onOpenAudioMixDialog()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Share Song", color = appColors.textPrimary) },
-                    leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, tint = accentColor) },
-                    onClick = {
-                        onShowHeaderMenuChange(false)
-                        if (onShareTrack != null) {
-                            onShareTrack(currentTrack)
-                        } else {
-                            com.anuj.obsidian.util.TrackShareHelper.shareTrack(context, currentTrack)
-                        }
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Track Info & Tags", color = appColors.textPrimary) },
-                    leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, tint = appColors.textSecondary) },
-                    onClick = {
-                        onShowHeaderMenuChange(false)
-                        onOpenTagInspector(currentTrack)
-                    }
-                )
-                if (onAddSongsClick != null) {
+            if (showHeaderMenu) {
+                DropdownMenu(
+                    expanded = true,
+                    onDismissRequest = { onShowHeaderMenuChange(false) },
+                    modifier = Modifier.background(appColors.surfaceElevated)
+                ) {
                     DropdownMenuItem(
-                        text = { Text("Add Songs to Queue", color = appColors.textPrimary) },
-                        leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, tint = accentColor) },
+                        text = { Text("AudioMix Crossfade Settings", color = appColors.textPrimary) },
+                        leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null, tint = accentColor) },
                         onClick = {
                             onShowHeaderMenuChange(false)
-                            onAddSongsClick()
+                            onOpenAudioMixDialog()
                         }
                     )
+                    DropdownMenuItem(
+                        text = { Text("Share Song", color = appColors.textPrimary) },
+                        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, tint = accentColor) },
+                        onClick = {
+                            onShowHeaderMenuChange(false)
+                            if (onShareTrack != null) {
+                                onShareTrack(currentTrack)
+                            } else {
+                                com.anuj.obsidian.util.TrackShareHelper.shareTrack(context, currentTrack)
+                            }
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Track Info & Tags", color = appColors.textPrimary) },
+                        leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, tint = appColors.textSecondary) },
+                        onClick = {
+                            onShowHeaderMenuChange(false)
+                            onOpenTagInspector(currentTrack)
+                        }
+                    )
+                    if (onAddSongsClick != null) {
+                        DropdownMenuItem(
+                            text = { Text("Add Songs to Queue", color = appColors.textPrimary) },
+                            leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, tint = accentColor) },
+                            onClick = {
+                                onShowHeaderMenuChange(false)
+                                onAddSongsClick()
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -776,8 +784,10 @@ fun ObsidianHeroSwitchPill(
         animationSpec = MotionSpec.SpringColor,
         label = "obsidian_pill_bg"
     )
+    val selectedBorder = remember(accentColor) { accentColor.copy(alpha = 0.78f) }
+    val unselectedBorder = remember(colorScheme.outlineVariant) { colorScheme.outlineVariant.copy(alpha = 0.55f) }
     val borderColorState = animateColorAsState(
-        targetValue = if (isSelected) accentColor.copy(alpha = 0.78f) else colorScheme.outlineVariant.copy(alpha = 0.55f),
+        targetValue = if (isSelected) selectedBorder else unselectedBorder,
         animationSpec = MotionSpec.SpringColor,
         label = "obsidian_pill_border"
     )

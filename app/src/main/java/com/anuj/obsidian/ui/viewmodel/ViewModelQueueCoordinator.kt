@@ -237,6 +237,12 @@ internal class ViewModelQueueCoordinator(
         }
         scope.launch {
             val saved = repository.toggleFavorite(track)
+            if (saved.isFavorite) {
+                repository.personalizationFeedbackStore.recordSessionInteraction(
+                    track = saved,
+                    interaction = com.anuj.obsidian.data.repository.discovery.SessionInteractionType.FAVORITED
+                )
+            }
             playerManager.updateTrackMetadataOnly(saved)
             invalidateUpcomingCache()
             syncPlayerState()
@@ -262,6 +268,14 @@ internal class ViewModelQueueCoordinator(
         }
         scope.launch {
             val savedList = repository.setFavoriteTracksBatch(tracksToUpdate, isFavorite)
+            if (isFavorite) {
+                savedList.forEach { saved ->
+                    repository.personalizationFeedbackStore.recordSessionInteraction(
+                        track = saved,
+                        interaction = com.anuj.obsidian.data.repository.discovery.SessionInteractionType.FAVORITED
+                    )
+                }
+            }
             savedList.forEach { playerManager.updateTrackMetadataOnly(it) }
             invalidateUpcomingCache()
             syncPlayerState()

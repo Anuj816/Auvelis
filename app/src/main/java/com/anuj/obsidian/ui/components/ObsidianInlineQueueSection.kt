@@ -129,6 +129,30 @@ private fun sameQueueOrder(a: List<QueueEntry>, b: List<QueueEntry>): Boolean {
     return true
 }
 
+private val EmptyFilteredQueuePair: Pair<List<IndexedQueueEntry>, List<IndexedQueueEntry>> =
+    Pair(emptyList(), emptyList())
+
+private fun findEntryPairIndices(
+    list: List<QueueEntry>,
+    firstId: String,
+    secondId: String
+): Long {
+    var firstIdx = -1
+    var secondIdx = -1
+    for (i in list.indices) {
+        val id = list[i].entryId
+        if (firstIdx < 0 && id == firstId) {
+            firstIdx = i
+            if (secondIdx >= 0) break
+        }
+        if (secondIdx < 0 && id == secondId) {
+            secondIdx = i
+            if (firstIdx >= 0) break
+        }
+    }
+    return (firstIdx.toLong() shl 32) or (secondIdx.toLong() and 0xFFFFFFFFL)
+}
+
 /**
  * Obsidian Inline Queue & 4-Pill Material 3 Hero Controls Row:
  * - Optional scrollable top header slot (used by QueueScreen so its title, action buttons, and search bar scroll with the list)
@@ -520,10 +544,11 @@ fun ObsidianInlineQueueView(
             val fromId = fromKey.removePrefix("m_queue_")
             val toId = toKey.removePrefix("m_queue_")
             val currentList = localQueueState.value
-            val fromIdx = currentList.indexOfFirst { it.entryId == fromId }
-            val toIdx = currentList.indexOfFirst { it.entryId == toId }
+            val packed = findEntryPairIndices(currentList, fromId, toId)
+            val fromIdx = (packed shr 32).toInt()
+            val toIdx = packed.toInt()
             if (fromIdx in currentList.indices && toIdx in currentList.indices && fromIdx != toIdx) {
-                val mut = currentList.toMutableList()
+                val mut = ArrayList<QueueEntry>(currentList)
                 val moved = mut.removeAt(fromIdx)
                 val safeTo = toIdx.coerceIn(0, mut.size)
                 mut.add(safeTo, moved)
@@ -538,10 +563,11 @@ fun ObsidianInlineQueueView(
             val fromId = fromKey.removePrefix("m_upcoming_")
             val toId = toKey.removePrefix("m_upcoming_")
             val currentList = localUpcomingState.value
-            val fromIdx = currentList.indexOfFirst { it.entryId == fromId }
-            val toIdx = currentList.indexOfFirst { it.entryId == toId }
+            val packed = findEntryPairIndices(currentList, fromId, toId)
+            val fromIdx = (packed shr 32).toInt()
+            val toIdx = packed.toInt()
             if (fromIdx in currentList.indices && toIdx in currentList.indices && fromIdx != toIdx) {
-                val mut = currentList.toMutableList()
+                val mut = ArrayList<QueueEntry>(currentList)
                 val moved = mut.removeAt(fromIdx)
                 val safeTo = toIdx.coerceIn(0, mut.size)
                 mut.add(safeTo, moved)
@@ -573,7 +599,7 @@ fun ObsidianInlineQueueView(
     val useAsyncQueueFilter = isSearchFiltering && (localQueue.size + localUpcoming.size > 150)
     val syncFilteredPair = remember(localQueue, localUpcoming, searchQuery, isSearchFiltering, useAsyncQueueFilter) {
         if (!isSearchFiltering || useAsyncQueueFilter) {
-            Pair(emptyList<IndexedQueueEntry>(), emptyList<IndexedQueueEntry>())
+            EmptyFilteredQueuePair
         } else {
             Pair(
                 QueueFilterHelper.filterIndexed(localQueue, searchQuery),
@@ -582,14 +608,14 @@ fun ObsidianInlineQueueView(
         }
     }
     val asyncFilteredPair by produceState(
-        initialValue = Pair(emptyList<IndexedQueueEntry>(), emptyList<IndexedQueueEntry>()),
+        initialValue = EmptyFilteredQueuePair,
         localQueue,
         localUpcoming,
         searchQuery,
         useAsyncQueueFilter
     ) {
         value = if (!useAsyncQueueFilter) {
-            Pair(emptyList(), emptyList())
+            EmptyFilteredQueuePair
         } else {
             withContext(Dispatchers.Default) {
                 Pair(
@@ -634,24 +660,20 @@ fun ObsidianInlineQueueView(
         // 1. Obsidian Compact Now-Playing Header (scrolls seamlessly with queue)
         if (showCompactHeader && currentTrack != null) {
             item(key = "queue_compact_now_playing", contentType = "queue_compact_now_playing") {
+                val stableOnShowHeaderMenuChange = remember { { show: Boolean -> showHeaderMenu = show } }
+                val stableOnOpenAudioMixDialog = remember { { showAudioMixDialog = true } }
                 InlineQueueCompactNowPlayingHeader(
                     currentTrack = currentTrack,
                     isPlaying = isPlaying,
                     accentColor = accentColor,
                     isQueueScrollingProvider = isQueueScrollingProvider,
                     showHeaderMenu = showHeaderMenu,
-                    onShowHeaderMenuChange = { showHeaderMenu = it },
+                    onShowHeaderMenuChange = stableOnShowHeaderMenuChange,
                     onHeaderArtworkClick = onHeaderArtworkClick,
                     onToggleFavorite = onToggleFavorite,
-                    onOpenAudioMixDialog = { showAudioMixDialog = true },
+                    onOpenAudioMixDialog = stableOnOpenAudioMixDialog,
                     onOpenTagInspector = onOpenTagInspector,
-                    onShareTrack = { trackToShare ->
-                        if (onShareTracks != null) {
-                            onShareTracks(listOf(trackToShare))
-                        } else {
-                            TrackShareHelper.shareTrack(context, trackToShare)
-                        }
-                    },
+                    onShareTrack = shareSingleQueueTrack,
                     onAddSongsClick = onAddSongsClick,
                     onCloseInlineQueue = onCloseInlineQueue
                 )
@@ -660,6 +682,7 @@ fun ObsidianInlineQueueView(
 
         // 2. Obsidian 4-Pill Material 3 Hero Switch Row: [AudioMix] [Shuffle] [Repeat] [Infinity ∞]
         item(key = "queue_four_pill_controls", contentType = "queue_four_pill_controls") {
+            val stableOnOpenAudioMixDialog = remember { { showAudioMixDialog = true } }
             ObsidianFourPillControlStrip(
                 isAudioMixEnabled = isAudioMixEnabled,
                 audioMixDurationSec = audioMixDurationSec,
@@ -667,7 +690,7 @@ fun ObsidianInlineQueueView(
                 autoplayMode = autoplayMode,
                 accentColor = accentColor,
                 onToggleAudioMix = onToggleAudioMix,
-                onOpenAudioMixDialog = { showAudioMixDialog = true },
+                onOpenAudioMixDialog = stableOnOpenAudioMixDialog,
                 onToggleShuffle = onToggleShuffle,
                 onLongClickShuffle = onLongClickShuffle,
                 onCycleRepeat = onCycleRepeat,
@@ -677,6 +700,29 @@ fun ObsidianInlineQueueView(
 
         // 3. "Continue Playing" Section Header + Song Count + Shuffle/Autoplay Status + Actions
         item(key = "queue_continue_header", contentType = "queue_continue_header") {
+            val stableOnToggleSelection = remember {
+                {
+                    if (isSelectionModeState.value) {
+                        selectedIdsState.value = emptySet()
+                        isSelectionModeState.value = false
+                    } else {
+                        isSelectionModeState.value = true
+                    }
+                }
+            }
+            val stableOnReshuffleClick = remember(onReshuffle, sectionCoroutineScope, lazyListState) {
+                if (onReshuffle != null) {
+                    {
+                        onReshuffle()
+                        sectionCoroutineScope.launch {
+                            runCatching { lazyListState.scrollToItem(0) }
+                        }
+                        Unit
+                    }
+                } else {
+                    null
+                }
+            }
             InlineQueueContinueHeader(
                 isShuffle = isShuffle,
                 autoplayMode = autoplayMode,
@@ -686,24 +732,8 @@ fun ObsidianInlineQueueView(
                 estimatedFinishTimeState = estimatedFinishTimeState,
                 accentColor = accentColor,
                 isSelectionMode = isSelectionMode,
-                onToggleSelectionMode = {
-                    if (isSelectionMode) {
-                        selectedEntryIds = emptySet()
-                        isSelectionMode = false
-                    } else {
-                        isSelectionMode = true
-                    }
-                },
-                onReshuffleClick = if (onReshuffle != null) {
-                    {
-                        onReshuffle()
-                        sectionCoroutineScope.launch {
-                            runCatching { lazyListState.scrollToItem(0) }
-                        }
-                    }
-                } else {
-                    null
-                },
+                onToggleSelectionMode = stableOnToggleSelection,
+                onReshuffleClick = stableOnReshuffleClick,
                 onAddSongsClick = onAddSongsClick,
                 onClearAll = onClearAll
             )
@@ -930,7 +960,8 @@ fun ObsidianInlineQueueView(
                                 Modifier
                             }
                         ) { isDragging ->
-                            val dragScale by animateFloatAsState(
+                            // Non-delegated State<Float> read strictly in graphicsLayer: zero row recompositions during drag pickup/drop
+                            val dragScaleState = animateFloatAsState(
                                 targetValue = if (isDragging) 1.028f else 1f,
                                 animationSpec = MotionSpec.SpringMicro,
                                 label = "queue_drag_scale"
@@ -964,16 +995,13 @@ fun ObsidianInlineQueueView(
                                 trimOffscreenMemory = shouldTrimQueueMemory,
                                 playbackArtRevision = playbackArtRevisionState.value,
                                 allowRgb565 = allowRgb565,
-                                modifier = if (isDragging || dragScale != 1f) {
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .graphicsLayer {
-                                            scaleX = dragScale
-                                            scaleY = dragScale
-                                        }
-                                } else {
-                                    Modifier.fillMaxWidth()
-                                }
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .graphicsLayer {
+                                        val s = dragScaleState.value
+                                        scaleX = s
+                                        scaleY = s
+                                    }
                             )
                         }
                     }
@@ -1120,7 +1148,8 @@ fun ObsidianInlineQueueView(
                                 Modifier
                             }
                         ) { isDragging ->
-                            val dragScale by animateFloatAsState(
+                            // Non-delegated State<Float> read strictly in graphicsLayer: zero row recompositions during drag pickup/drop
+                            val dragScaleState = animateFloatAsState(
                                 targetValue = if (isDragging) 1.028f else 1f,
                                 animationSpec = MotionSpec.SpringMicro,
                                 label = "upcomingRowDragScale"
@@ -1154,16 +1183,13 @@ fun ObsidianInlineQueueView(
                                 trimOffscreenMemory = shouldTrimQueueMemory,
                                 playbackArtRevision = playbackArtRevisionState.value,
                                 allowRgb565 = allowRgb565,
-                                modifier = if (isDragging || dragScale != 1f) {
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .graphicsLayer {
-                                            scaleX = dragScale
-                                            scaleY = dragScale
-                                        }
-                                } else {
-                                    Modifier.fillMaxWidth()
-                                }
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .graphicsLayer {
+                                        val s = dragScaleState.value
+                                        scaleX = s
+                                        scaleY = s
+                                    }
                             )
                         }
                     }

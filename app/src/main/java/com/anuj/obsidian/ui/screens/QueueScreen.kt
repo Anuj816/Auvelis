@@ -263,6 +263,9 @@ fun QueueScreen(
     val upcomingTracks = playerState.upcomingEntries
     val currentTrack = playerState.currentTrack
     val isPlaying = playerState.isPlaying
+    val hasMultipleLibraryTracks by remember(viewModel) {
+        viewModel.tracks.map { it.size > 1 }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.tracks.value.size > 1)
 
     val totalQueueDuration = remember(queueTracks, upcomingTracks, currentTrack?.durationSeconds) {
         val qSum = queueTracks.sumOf { it.track.durationSeconds }
@@ -346,7 +349,8 @@ fun QueueScreen(
             }
 
             val activeChipBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.55f) }
-            val neutralChipBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            val outlineVariant = MaterialTheme.colorScheme.outlineVariant
+            val neutralChipBorderColor = remember(outlineVariant) { outlineVariant.copy(alpha = 0.55f) }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -440,9 +444,6 @@ fun QueueScreen(
                     }
 
                     // Shuffle / Reshuffle Button (always available when library or queue has songs)
-                    val hasMultipleLibraryTracks by remember(viewModel) {
-                        viewModel.tracks.map { it.size > 1 }.distinctUntilChanged()
-                    }.collectAsStateWithLifecycle(initialValue = viewModel.tracks.value.size > 1)
                     val canShuffle = queueTracks.size > 1 || upcomingTracks.size > 1 || hasMultipleLibraryTracks
                     if (canShuffle) {
                         val isShuffleOn = playerState.isShuffle
@@ -505,11 +506,12 @@ fun QueueScreen(
                             }
                         }
 
-                        DropdownMenu(
-                            expanded = showOptionsMenu,
-                            onDismissRequest = { showOptionsMenu = false },
-                            modifier = Modifier.background(appColors.surfaceCard)
-                        ) {
+                        if (showOptionsMenu) {
+                            DropdownMenu(
+                                expanded = true,
+                                onDismissRequest = { showOptionsMenu = false },
+                                modifier = Modifier.background(appColors.surfaceCard)
+                            ) {
                             if (currentTrack != null) {
                                 DropdownMenuItem(
                                     text = { Text("Jump to Current Track", color = appColors.textPrimary) },
@@ -716,6 +718,7 @@ fun QueueScreen(
                                     showImportPlaylistDialog = true
                                 }
                             )
+                            }
                         }
                     }
             }

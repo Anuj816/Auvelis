@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -43,12 +44,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class QueueScrollAndDateSortTest {
 
     @get:Rule
@@ -318,4 +321,169 @@ class QueueScrollAndDateSortTest {
         assertEquals(10, QueueFilterHelper.countMatches(entries, "ambient mix"))
         assertEquals(30, QueueFilterHelper.countMatches(entries, "   "))
     }
+
+    @Test
+    fun inlineQueue_dragUpcomingItem1UpOverItem0_swapsLiveAndCommitsOrder() {
+        val current = makeTrack(999L, "Now Playing", 1_750_000_000_000L)
+        val t0 = makeTrack(10L, "Maa Da Laadla", 1_700_000_000_000L)
+        val t1 = makeTrack(11L, "Chacha Hai", 1_700_000_001_000L)
+        val t2 = makeTrack(12L, "Roll Call", 1_700_000_002_000L)
+        val initialUpcoming = listOf(
+            t0.toQueueEntry().copy(entryId = "up_0"),
+            t1.toQueueEntry().copy(entryId = "up_1"),
+            t2.toQueueEntry().copy(entryId = "up_2")
+        )
+        val upcomingState = androidx.compose.runtime.mutableStateOf(initialUpcoming)
+        var committedOrder: List<Long>? = null
+        var fallbackReorderCalled = false
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalReducedMotion provides true) {
+                ObsidianTheme {
+                    val state = rememberLazyListState()
+                    Box(modifier = Modifier.size(380.dp, 720.dp)) {
+                        ObsidianInlineQueueView(
+                            currentTrack = current,
+                            isPlaying = true,
+                            queueEntries = emptyList(),
+                            upcomingEntries = upcomingState.value,
+                            isShuffle = true,
+                            autoplayMode = AutoplayMode.AUTOPLAY_LIBRARY,
+                            isAudioMixEnabled = false,
+                            audioMixDurationSec = 6f,
+                            accentColor = Color(0xFF9C6BFF),
+                            showCompactHeader = true,
+                            onReorderUpcomingTrack = { _, _ -> fallbackReorderCalled = true },
+                            onCommitUpcomingOrder = { newEntries ->
+                                committedOrder = newEntries.map { it.track.id }
+                                upcomingState.value = newEntries
+                            },
+                            listState = state,
+                            bottomContentPadding = 120.dp
+                        )
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        val handle0Bounds = composeTestRule.onNodeWithTag("queue_row_drag_handle_10", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val handle1Bounds = composeTestRule.onNodeWithTag("queue_row_drag_handle_11", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val dy = handle0Bounds.center.y - handle1Bounds.center.y
+        assertTrue("Expected row 1 below row 0, got dy=$dy", dy < -20f)
+
+        composeTestRule.onNodeWithTag("queue_row_drag_handle_11", useUnmergedTree = true).performTouchInput {
+            down(center)
+            val steps = 12
+            for (i in 1..steps) {
+                advanceEventTime(16L)
+                moveBy(androidx.compose.ui.geometry.Offset(0f, dy / steps))
+            }
+            advanceEventTime(120L)
+            up()
+        }
+        composeTestRule.waitForIdle()
+
+        assertEquals(
+            "Dragging item 1 up over item 0 must commit reordered upcoming list (fallback=$fallbackReorderCalled)",
+            listOf(11L, 10L, 12L),
+            committedOrder
+        )
+    }
+
+    @Test
+    fun inlineQueue_dragExplicitQueueItem1UpOverItem0_swapsLiveAndCommitsOrder() {
+        val current = makeTrack(998L, "Now Playing", 1_750_000_000_000L)
+        val q0 = makeTrack(20L, "First Queued", 1_700_000_000_000L)
+        val q1 = makeTrack(21L, "Second Queued", 1_700_000_001_000L)
+        val q2 = makeTrack(22L, "Third Queued", 1_700_000_002_000L)
+        val initialQueue = listOf(
+            q0.toQueueEntry().copy(entryId = "q_0"),
+            q1.toQueueEntry().copy(entryId = "q_1"),
+            q2.toQueueEntry().copy(entryId = "q_2")
+        )
+        val queueState = androidx.compose.runtime.mutableStateOf(initialQueue)
+        var committedQueueOrder: List<Long>? = null
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalReducedMotion provides true) {
+                ObsidianTheme {
+                    val state = rememberLazyListState()
+                    Box(modifier = Modifier.size(380.dp, 720.dp)) {
+                        ObsidianInlineQueueView(
+                            currentTrack = current,
+                            isPlaying = true,
+                            queueEntries = queueState.value,
+                            upcomingEntries = emptyList(),
+                            isShuffle = false,
+                            autoplayMode = AutoplayMode.STOP_AFTER_TRACK,
+                            isAudioMixEnabled = false,
+                            audioMixDurationSec = 6f,
+                            accentColor = Color(0xFF9C6BFF),
+                            showCompactHeader = true,
+                            onCommitQueueOrder = { newEntries ->
+                                committedQueueOrder = newEntries.map { it.track.id }
+                                queueState.value = newEntries
+                            },
+                            listState = state,
+                            bottomContentPadding = 120.dp
+                        )
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        val handle0Bounds = composeTestRule.onNodeWithTag("queue_row_drag_handle_20", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val handle1Bounds = composeTestRule.onNodeWithTag("queue_row_drag_handle_21", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val dy = handle0Bounds.center.y - handle1Bounds.center.y
+        assertTrue("Expected row 1 below row 0, got dy=$dy", dy < -20f)
+
+        composeTestRule.onNodeWithTag("queue_row_drag_handle_21", useUnmergedTree = true).performTouchInput {
+            down(center)
+            val steps = 12
+            for (i in 1..steps) {
+                advanceEventTime(16L)
+                moveBy(androidx.compose.ui.geometry.Offset(0f, dy / steps))
+            }
+            advanceEventTime(120L)
+            up()
+        }
+        composeTestRule.waitForIdle()
+
+        assertEquals(
+            "Dragging explicit queue item 1 up over item 0 must commit reordered queue list",
+            listOf(21L, 20L, 22L),
+            committedQueueOrder
+        )
+    }
+
+    @Test
+    fun shuffleManager_replaceUpcomingEntries_persistsExactReorderedShuffledUpcomingOrder() {
+        val manager = com.anuj.obsidian.ui.player.ShuffleManager()
+        val tracks = (1L..6L).map { id -> makeTrack(id, "Track $id", 1_700_000_000_000L + id) }
+        val current = tracks.first()
+        val context = com.anuj.obsidian.data.model.PlaybackContext(
+            sourceType = com.anuj.obsidian.data.model.PlaybackSourceType.ALL_SONGS,
+            sourceId = "test_library",
+            entries = tracks.map { it.toQueueEntry() },
+            contextPosition = 0
+        )
+        manager.setPlaybackContext(context, startIndex = 0, shuffle = true, forceReshuffle = true)
+
+        val before = manager.getUpcomingQueueEntries()
+        assertTrue("Expected at least 3 upcoming entries", before.size >= 3)
+        val reordered = listOf(before[1], before[0]) + before.drop(2)
+
+        manager.replaceUpcomingEntries(reordered, current)
+        val after = manager.getUpcomingQueueEntries()
+
+        assertEquals(
+            "Shuffled upcoming order must persist exact drag-reordered track sequence",
+            reordered.map { it.track.id },
+            after.map { it.track.id }
+        )
+    }
 }
+
+

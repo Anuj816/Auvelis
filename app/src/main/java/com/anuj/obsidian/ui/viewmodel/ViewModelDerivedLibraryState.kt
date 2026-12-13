@@ -6,15 +6,19 @@ import com.anuj.obsidian.data.model.AppSettings
 import com.anuj.obsidian.data.model.ArtistInfo
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.GenreInfo
+import com.anuj.obsidian.data.model.PlayedSongHistory
 import com.anuj.obsidian.data.model.SearchResultItem
 import com.anuj.obsidian.data.model.TrendingChart
 import com.anuj.obsidian.data.repository.ObsidianRepository
+import com.anuj.obsidian.data.repository.discovery.PersonalizedDiscoveryBundle
+import com.anuj.obsidian.data.repository.discovery.PersonalizedDiscoveryGenerator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -35,7 +39,9 @@ internal class ViewModelDerivedLibraryState(
     librarySearchFilter: StateFlow<String>,
     libraryQuickFilter: StateFlow<String>,
     recentOnlinePlayedTracks: StateFlow<List<DownloadedTrack>>,
-    onlineDailyMixFallback: StateFlow<List<DownloadedTrack>>
+    onlineDailyMixFallback: StateFlow<List<DownloadedTrack>>,
+    discoveryCandidatePoolFlow: StateFlow<List<DownloadedTrack>>,
+    currentTrackFlow: StateFlow<DownloadedTrack?>
 ) {
     val visibleLibraryTracks: StateFlow<List<DownloadedTrack>> = combine(
         coalescedTracksFlow,
@@ -152,25 +158,128 @@ internal class ViewModelDerivedLibraryState(
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Lazily, emptyList())
 
+    private data class DiscoverySignalPack(
+        val playlistTrackIds: Set<Long>,
+        val searchQueries: List<String>,
+        val feedback: com.anuj.obsidian.data.repository.discovery.PersonalizationFeedbackSnapshot,
+        val offlineMode: Boolean,
+        val currentTrack: DownloadedTrack?
+    )
+
+    private val discoverySignalPack = combine(
+        repository.allPlaylistTrackIds.map { it.toHashSet() }.distinctUntilChanged(),
+        repository.searchHistory.map { list -> list.take(20).map { it.query } }.distinctUntilChanged(),
+        repository.personalizationFeedbackStore.snapshot,
+        settings.map { it.offlineMode }.distinctUntilChanged(),
+        currentTrackFlow.distinctUntilChanged { a, b -> a?.id == b?.id && a?.localFilePath == b?.localFilePath }
+    ) { playlistIds, queries, feedback, offlineMode, current ->
+        DiscoverySignalPack(
+            playlistTrackIds = playlistIds,
+            searchQueries = queries,
+            feedback = feedback,
+            offlineMode = offlineMode,
+            currentTrack = current
+        )
+    }.distinctUntilChanged()
+
+    private val onlineCandidatePoolMerged = combine(
+        discoveryCandidatePoolFlow,
+        onlineDailyMixFallback
+    ) { pool, fallback ->
+        if (pool.isEmpty()) fallback
+        else if (fallback.isEmpty()) pool
+        else pool + fallback
+    }.distinctUntilChanged()
+
+    private data class DiscoveryInputSnapshot(
+        val history: List<PlayedSongHistory>,
+        val libraryTracks: List<DownloadedTrack>,
+        val onlinePool: List<DownloadedTrack>,
+        val signals: DiscoverySignalPack
+    )
+
+    @OptIn(FlowPreview::class)
+    val personalizedDiscoveryBundle: StateFlow<PersonalizedDiscoveryBundle> = combine(
+        repository.playedSongHistoryFlow,
+        coalescedTracksFlow,
+        onlineCandidatePoolMerged,
+        discoverySignalPack
+    ) { history, libraryTracks, onlinePool, signals ->
+        DiscoveryInputSnapshot(
+            history = history,
+            libraryTracks = libraryTracks,
+            onlinePool = onlinePool,
+            signals = signals
+        )
+    }
+        .conflate()
+        .debounce(120L)
+        .map { input ->
+            val libraryTracks = input.libraryTracks
+            val playlistIds = input.signals.playlistTrackIds
+            val hasPlaylistIds = playlistIds.isNotEmpty()
+            val favorites = ArrayList<DownloadedTrack>()
+            val playlistTracks = if (hasPlaylistIds) ArrayList<DownloadedTrack>(playlistIds.size) else emptyList()
+            for (i in libraryTracks.indices) {
+                val track = libraryTracks[i]
+                if (track.isFavorite) favorites.add(track)
+                if (hasPlaylistIds && track.id in playlistIds) {
+                    (playlistTracks as ArrayList<DownloadedTrack>).add(track)
+                }
+            }
+            val bundle = PersonalizedDiscoveryGenerator.generateBundle(
+                history = input.history,
+                libraryTracks = libraryTracks,
+                onlineCandidates = input.onlinePool,
+                currentlyPlaying = input.signals.currentTrack,
+                favoriteTracks = favorites,
+                playlistTracks = playlistTracks,
+                searchQueries = input.signals.searchQueries,
+                feedback = input.signals.feedback,
+                offlineMode = input.signals.offlineMode
+            )
+            if (bundle.discoverForYou.isNotEmpty()) {
+                repository.personalizationFeedbackStore.rememberRecommendationBuckets(
+                    bundle.discoverForYou.map { item ->
+                        PlayedSongHistory.buildSongKey(item.track.title, item.track.artist) to item.bucket
+                    }
+                )
+            }
+            bundle
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(scope, SharingStarted.Lazily, PersonalizedDiscoveryBundle())
+
     val recommendedForYou: StateFlow<List<DownloadedTrack>> = combine(
+        personalizedDiscoveryBundle,
         dailyMixSmartPlaylist,
         onRepeatSmartPlaylist,
         coalescedTracksFlow
-    ) { daily, repeat, all ->
-        ViewModelLibraryFlows.takeDistinctTracks(16, daily, repeat, all)
+    ) { bundle, daily, repeat, all ->
+        val enginePicks = bundle.discoverForYou.map { it.track }
+        if (enginePicks.isNotEmpty()) {
+            enginePicks
+        } else {
+            ViewModelLibraryFlows.takeDistinctTracks(16, daily, repeat, all)
+        }
     }
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Lazily, emptyList())
 
-    val recommendationSubtitle: StateFlow<String> = recentlyPlayedPersistent
-        .map { recent ->
-            val seed = recent.firstOrNull()
-            if (seed != null) {
+    val recommendationSubtitle: StateFlow<String> = combine(
+        personalizedDiscoveryBundle,
+        recentlyPlayedPersistent
+    ) { bundle, recent ->
+        when {
+            bundle.discoverForYou.isNotEmpty() && bundle.discoverSubtitle.isNotBlank() ->
+                bundle.discoverSubtitle
+            recent.isNotEmpty() -> {
+                val seed = recent.first()
                 "Inspired by ${seed.artist.ifBlank { seed.title }}"
-            } else {
-                "Curated lossless & Hi-Res picks based on your library"
             }
+            else -> "Curated lossless & Hi-Res picks based on your library"
         }
+    }
         .distinctUntilChanged()
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Lazily, "Curated lossless & Hi-Res picks based on your library")

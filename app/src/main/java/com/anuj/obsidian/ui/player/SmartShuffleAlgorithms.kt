@@ -89,8 +89,9 @@ internal object SmartShuffleAlgorithms {
         val tracks: ArrayDeque<QueueEntry>,
         var lastPlayedStep: Int = -1_000,
         var cachedScore: Double = 0.0,
-        var tieBreaker: Long = 0L
-    ) : Comparable<ArtistBucket> {
+        var tieBreaker: Long = 0L,
+        var version: Int = 0
+    ) {
 
         fun refreshScore(rng: Random) {
             val remaining = tracks.size.coerceAtLeast(1).toDouble()
@@ -101,11 +102,33 @@ internal object SmartShuffleAlgorithms {
             cachedScore = ln(u) / remaining
             tieBreaker = rng.nextLong()
         }
+    }
 
-        override fun compareTo(other: ArtistBucket): Int {
-            val scoreCmp = other.cachedScore.compareTo(this.cachedScore)
+    /** Immutable score-heap entry enabling O(log K) lazy invalidation without O(K) PriorityQueue.remove(). */
+    private class ScoreHeapNode(
+        val bucket: ArtistBucket,
+        val score: Double,
+        val tieBreaker: Long,
+        val version: Int
+    ) : Comparable<ScoreHeapNode> {
+        override fun compareTo(other: ScoreHeapNode): Int {
+            val scoreCmp = other.score.compareTo(this.score)
             if (scoreCmp != 0) return scoreCmp
             return other.tieBreaker.compareTo(this.tieBreaker)
+        }
+    }
+
+    /** Immutable max-remaining-heap entry enabling O(log K) lazy invalidation without O(K) PriorityQueue.remove(). */
+    private class MaxRemainingHeapNode(
+        val bucket: ArtistBucket,
+        val remainingCount: Int,
+        val lastPlayedStep: Int,
+        val version: Int
+    ) : Comparable<MaxRemainingHeapNode> {
+        override fun compareTo(other: MaxRemainingHeapNode): Int {
+            val cmp = other.remainingCount.compareTo(this.remainingCount)
+            if (cmp != 0) return cmp
+            return this.lastPlayedStep.compareTo(other.lastPlayedStep)
         }
     }
 
@@ -144,8 +167,11 @@ internal object SmartShuffleAlgorithms {
             it.isNotBlank() && it != "unknown artist" && it != "<unknown>"
         }
 
-        val priorityQueue = PriorityQueue<ArtistBucket>(grouped.size.coerceAtLeast(1))
-        val allBuckets = ArrayList<ArtistBucket>(grouped.size)
+        val bucketCount = grouped.size.coerceAtLeast(1)
+        val priorityQueue = PriorityQueue<ScoreHeapNode>(bucketCount)
+        // Secondary max-by-remaining heap solely to detect when a dominant artist MUST alternate
+        // now (remaining * 2 >= remainingSteps) to prevent unavoidable clumping at the tail.
+        val maxRemainingQueue = PriorityQueue<MaxRemainingHeapNode>(bucketCount)
         for ((artistKey, artistEntries) in grouped) {
             val deque = ArrayDeque<QueueEntry>(artistEntries.size)
             if (recentTrackIds.isEmpty()) {
@@ -170,17 +196,9 @@ internal object SmartShuffleAlgorithms {
                 lastPlayedStep = initialLastStep
             )
             bucket.refreshScore(rng)
-            priorityQueue.add(bucket)
-            allBuckets.add(bucket)
+            priorityQueue.add(ScoreHeapNode(bucket, bucket.cachedScore, bucket.tieBreaker, bucket.version))
+            maxRemainingQueue.add(MaxRemainingHeapNode(bucket, deque.size, initialLastStep, bucket.version))
         }
-
-        // Secondary max-by-remaining heap solely to detect when a dominant artist MUST alternate
-        // now (remaining * 2 >= remainingSteps) to prevent unavoidable clumping at the tail.
-        val maxRemainingQueue = PriorityQueue<ArtistBucket>(grouped.size.coerceAtLeast(1)) { a, b ->
-            val cmp = b.tracks.size.compareTo(a.tracks.size)
-            if (cmp != 0) cmp else a.lastPlayedStep.compareTo(b.lastPlayedStep)
-        }
-        maxRemainingQueue.addAll(allBuckets)
 
         val recentArtistQueue = ArrayDeque<String>(effectiveWindow + 1)
         val recentArtistSet = HashSet<String>((effectiveWindow + 2) * 2)
@@ -190,8 +208,8 @@ internal object SmartShuffleAlgorithms {
         }
 
         val result = ArrayList<QueueEntry>(entries.size)
-        val deferredBuckets = ArrayList<ArtistBucket>((effectiveWindow + 2).coerceAtLeast(4))
-        val deferredMaxBuckets = ArrayList<ArtistBucket>(2)
+        val deferredNodes = ArrayList<ScoreHeapNode>((effectiveWindow + 2).coerceAtLeast(4))
+        val deferredMaxNodes = ArrayList<MaxRemainingHeapNode>(2)
 
         for (step in entries.indices) {
             val remainingSteps = entries.size - step
@@ -201,57 +219,58 @@ internal object SmartShuffleAlgorithms {
             // Check if any artist must alternate immediately to avoid forced tail clumping.
             while (maxRemainingQueue.isNotEmpty()) {
                 val top = maxRemainingQueue.peek() ?: break
-                if (top.tracks.isEmpty()) {
+                val topBucket = top.bucket
+                if (top.version != topBucket.version || topBucket.tracks.isEmpty()) {
                     maxRemainingQueue.poll()
                     continue
                 }
-                if (top.tracks.size * 2 >= remainingSteps) {
-                    if (top.artistKey != lastArtistKey) {
+                if (top.remainingCount * 2 >= remainingSteps) {
+                    if (topBucket.artistKey != lastArtistKey) {
                         maxRemainingQueue.poll()
-                        priorityQueue.remove(top)
-                        chosen = top
+                        chosen = topBucket
                         break
                     } else {
-                        maxRemainingQueue.poll()?.let { deferredMaxBuckets.add(it) }
+                        maxRemainingQueue.poll()?.let { deferredMaxNodes.add(it) }
                         continue
                     }
                 }
                 break
             }
-            if (deferredMaxBuckets.isNotEmpty()) {
-                maxRemainingQueue.addAll(deferredMaxBuckets)
-                deferredMaxBuckets.clear()
+            if (deferredMaxNodes.isNotEmpty()) {
+                for (i in deferredMaxNodes.indices) {
+                    maxRemainingQueue.add(deferredMaxNodes[i])
+                }
+                deferredMaxNodes.clear()
             }
 
             if (chosen == null) {
                 while (priorityQueue.isNotEmpty()) {
-                    val candidate = priorityQueue.poll() ?: break
-                    if (candidate.tracks.isEmpty()) continue
+                    val node = priorityQueue.poll() ?: break
+                    val candidate = node.bucket
+                    if (node.version != candidate.version || candidate.tracks.isEmpty()) continue
                     if (effectiveWindow == 0 || candidate.artistKey !in recentArtistSet) {
-                        maxRemainingQueue.remove(candidate)
                         chosen = candidate
                         break
                     } else {
-                        deferredBuckets.add(candidate)
+                        deferredNodes.add(node)
                     }
                 }
             }
 
-            if (chosen == null && deferredBuckets.isNotEmpty()) {
+            if (chosen == null && deferredNodes.isNotEmpty()) {
                 var bestFallbackIdx = 0
-                for (i in 1 until deferredBuckets.size) {
-                    val candidate = deferredBuckets[i]
-                    val currentBest = deferredBuckets[bestFallbackIdx]
+                for (i in 1 until deferredNodes.size) {
+                    val candidateNode = deferredNodes[i]
+                    val currentBestNode = deferredNodes[bestFallbackIdx]
                     if (
-                        candidate.lastPlayedStep < currentBest.lastPlayedStep ||
-                        (candidate.lastPlayedStep == currentBest.lastPlayedStep &&
-                            candidate.cachedScore > currentBest.cachedScore)
+                        candidateNode.bucket.lastPlayedStep < currentBestNode.bucket.lastPlayedStep ||
+                        (candidateNode.bucket.lastPlayedStep == currentBestNode.bucket.lastPlayedStep &&
+                            candidateNode.score > currentBestNode.score)
                     ) {
                         bestFallbackIdx = i
                     }
                 }
-                chosen = deferredBuckets.removeAt(bestFallbackIdx)
-                maxRemainingQueue.remove(chosen)
+                chosen = deferredNodes.removeAt(bestFallbackIdx).bucket
             }
 
             val selectedBucket = chosen ?: break
@@ -259,6 +278,7 @@ internal object SmartShuffleAlgorithms {
             result.add(nextEntry)
 
             selectedBucket.lastPlayedStep = step
+            selectedBucket.version++
             if (effectiveWindow > 0) {
                 if (recentArtistSet.contains(selectedBucket.artistKey)) {
                     recentArtistQueue.remove(selectedBucket.artistKey)
@@ -274,13 +294,29 @@ internal object SmartShuffleAlgorithms {
 
             if (selectedBucket.tracks.isNotEmpty()) {
                 selectedBucket.refreshScore(rng)
-                priorityQueue.add(selectedBucket)
-                maxRemainingQueue.add(selectedBucket)
+                priorityQueue.add(
+                    ScoreHeapNode(
+                        bucket = selectedBucket,
+                        score = selectedBucket.cachedScore,
+                        tieBreaker = selectedBucket.tieBreaker,
+                        version = selectedBucket.version
+                    )
+                )
+                maxRemainingQueue.add(
+                    MaxRemainingHeapNode(
+                        bucket = selectedBucket,
+                        remainingCount = selectedBucket.tracks.size,
+                        lastPlayedStep = selectedBucket.lastPlayedStep,
+                        version = selectedBucket.version
+                    )
+                )
             }
 
-            if (deferredBuckets.isNotEmpty()) {
-                priorityQueue.addAll(deferredBuckets)
-                deferredBuckets.clear()
+            if (deferredNodes.isNotEmpty()) {
+                for (i in deferredNodes.indices) {
+                    priorityQueue.add(deferredNodes[i])
+                }
+                deferredNodes.clear()
             }
         }
 
@@ -415,8 +451,11 @@ internal object SmartShuffleAlgorithms {
             }
 
             ShuffleMode.RECENT_BIAS -> {
-                val recentEntries = remaining.filterTo(ArrayList()) { it.track.id in recentTrackIds }
-                val otherEntries = remaining.filterTo(ArrayList()) { it.track.id !in recentTrackIds }
+                val recentEntries = ArrayList<QueueEntry>()
+                val otherEntries = ArrayList<QueueEntry>(remaining.size)
+                for (entry in remaining) {
+                    if (entry.track.id in recentTrackIds) recentEntries.add(entry) else otherEntries.add(entry)
+                }
                 shuffleUniformInPlace(recentEntries, secureRandom)
                 shuffleUniformInPlace(otherEntries, secureRandom)
                 ArrayList<QueueEntry>(remaining.size + 1).apply {
@@ -476,8 +515,11 @@ internal object SmartShuffleAlgorithms {
             }
 
             ShuffleMode.DISCOVERY -> {
-                val unplayed = remaining.filterTo(ArrayList()) { it.track.id !in recentTrackIds }
-                val played = remaining.filterTo(ArrayList()) { it.track.id in recentTrackIds }
+                val unplayed = ArrayList<QueueEntry>(remaining.size)
+                val played = ArrayList<QueueEntry>()
+                for (entry in remaining) {
+                    if (entry.track.id !in recentTrackIds) unplayed.add(entry) else played.add(entry)
+                }
                 shuffleUniformInPlace(unplayed, secureRandom)
                 shuffleUniformInPlace(played, secureRandom)
                 ArrayList<QueueEntry>(remaining.size + 1).apply {

@@ -75,6 +75,11 @@ import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 
+private val DjMixAccent = Color(0xFF00E5FF)
+private val DjMixContainer = Color(0xFF102A33)
+private val CutterAccent = Color(0xFFFF8800)
+private val White74 = Color.White.copy(alpha = 0.74f)
+
 @Composable
 internal fun FullPlayerTransportBar(
     isPlaying: Boolean,
@@ -104,6 +109,57 @@ internal fun FullPlayerTransportBar(
     val view = LocalView.current
     val resolvedSideBtn = sideBtnSize.coerceAtLeast(48.dp)
     val resolvedSideIcon = (sideIconSize + 4.dp).coerceAtLeast(30.dp)
+    val latestAutoplayMode by rememberUpdatedState(autoplayMode)
+    val handleToggleShuffle = remember(haptic, onToggleShuffle) {
+        {
+            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+            onToggleShuffle()
+        }
+    }
+    val handleOpenShuffleSheet = remember(haptic, onOpenShuffleSheet) {
+        {
+            haptic.safePerform(HapticFeedbackType.LongPress)
+            onOpenShuffleSheet()
+        }
+    }
+    val handlePrevLongClick = remember(view, context, onSkipToPreviousCategory) {
+        {
+            ObsidianHapticService.onTrackTransition(isManual = true, view = view)
+            onSkipToPreviousCategory()
+            Toast.makeText(context, "Previous Category", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val handlePrevClick = remember(view, onPlayPrevious) {
+        {
+            ObsidianHapticService.onTrackTransition(isManual = true, view = view)
+            onPlayPrevious(false)
+        }
+    }
+    val handleNextLongClick = remember(view, context, onSkipToNextCategory) {
+        {
+            ObsidianHapticService.onTrackTransition(isManual = true, view = view)
+            onSkipToNextCategory()
+            Toast.makeText(context, "Next Category", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val handleNextClick = remember(view, onPlayNext) {
+        {
+            ObsidianHapticService.onTrackTransition(isManual = true, view = view)
+            onPlayNext()
+        }
+    }
+    val handleToggleRepeat = remember(haptic, onToggleRepeat) {
+        {
+            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+            onToggleRepeat()
+        }
+    }
+    val handleRepeatLongClick = remember(haptic, context) {
+        {
+            haptic.safePerform(HapticFeedbackType.LongPress)
+            Toast.makeText(context, "Repeat Mode: ${latestAutoplayMode.title}", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     Row(
         modifier = modifier
@@ -118,14 +174,8 @@ internal fun FullPlayerTransportBar(
             smartShuffleMode = smartShuffleMode,
             dynamicPrimaryColor = dynamicPrimaryColor,
             testTag = if (isLandscape) "land_player_shuffle" else "full_player_shuffle",
-            onToggleShuffle = {
-                haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                onToggleShuffle()
-            },
-            onOpenShuffleSheet = {
-                haptic.safePerform(HapticFeedbackType.LongPress)
-                onOpenShuffleSheet()
-            }
+            onToggleShuffle = handleToggleShuffle,
+            onOpenShuffleSheet = handleOpenShuffleSheet
         )
 
         Box(
@@ -138,15 +188,8 @@ internal fun FullPlayerTransportBar(
                 }
                 .circularBounceCombinedClickable(
                     hapticEnabled = false,
-                    onLongClick = {
-                        ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-                        onSkipToPreviousCategory()
-                        Toast.makeText(context, "Previous Category", Toast.LENGTH_SHORT).show()
-                    },
-                    onClick = {
-                        ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-                        onPlayPrevious(false)
-                    }
+                    onLongClick = handlePrevLongClick,
+                    onClick = handlePrevClick
                 )
                 .testTag("full_player_previous")
         ) {
@@ -177,15 +220,8 @@ internal fun FullPlayerTransportBar(
                 }
                 .circularBounceCombinedClickable(
                     hapticEnabled = false,
-                    onLongClick = {
-                        ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-                        onSkipToNextCategory()
-                        Toast.makeText(context, "Next Category", Toast.LENGTH_SHORT).show()
-                    },
-                    onClick = {
-                        ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-                        onPlayNext()
-                    }
+                    onLongClick = handleNextLongClick,
+                    onClick = handleNextClick
                 )
                 .testTag("full_player_next")
         ) {
@@ -201,14 +237,8 @@ internal fun FullPlayerTransportBar(
             autoplayMode = autoplayMode,
             dynamicPrimaryColor = dynamicPrimaryColor,
             testTag = if (isLandscape) "land_player_repeat" else "full_player_repeat",
-            onToggleRepeat = {
-                haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                onToggleRepeat()
-            },
-            onLongClick = {
-                haptic.safePerform(HapticFeedbackType.LongPress)
-                Toast.makeText(context, "Repeat Mode: ${autoplayMode.title}", Toast.LENGTH_SHORT).show()
-            }
+            onToggleRepeat = handleToggleRepeat,
+            onLongClick = handleRepeatLongClick
         )
     }
 }
@@ -539,12 +569,12 @@ internal fun FullPlayerToolsStrip(
             icon = Icons.Default.GraphicEq,
             contentDescription = "DJ Mix Studio",
             label = "DJ MIX",
-            accentColor = Color(0xFF00E5FF),
+            accentColor = DjMixAccent,
             testTag = if (isLandscape) "full_player_dj_studio_button_land" else "full_player_dj_studio_button",
-            iconTint = Color(0xFF00E5FF),
-            textColor = Color(0xFF00E5FF),
-            containerColor = Color(0xFF102A33),
-            accentBorderColor = Color(0xFF00E5FF),
+            iconTint = DjMixAccent,
+            textColor = DjMixAccent,
+            containerColor = DjMixContainer,
+            accentBorderColor = DjMixAccent,
             compact = isLandscape,
             onClick = onOpenDjStudio
         )
@@ -556,7 +586,7 @@ internal fun FullPlayerToolsStrip(
             accentColor = dynamicPrimaryColor,
             testTag = "full_player_cutter_button",
             isActive = showTrimmerSheet,
-            iconTint = Color(0xFFFF8800),
+            iconTint = CutterAccent,
             compact = isLandscape,
             onClick = onOpenTrimmerSheet
         )
@@ -668,13 +698,14 @@ internal fun FullPlayerShuffleButton(
 ) {
     val isReducedMotion = isObsidianReducedMotion()
     val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
+    val activeBgColor = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.20f) }
     val shuffleBgState = animateColorAsState(
-        targetValue = if (isShuffle) dynamicPrimaryColor.copy(alpha = 0.20f) else Color.Transparent,
+        targetValue = if (isShuffle) activeBgColor else Color.Transparent,
         animationSpec = colorSpec,
         label = "shuffle_bg"
     )
     val shuffleTintState = animateColorAsState(
-        targetValue = if (isShuffle) dynamicPrimaryColor else Color.White.copy(alpha = 0.74f),
+        targetValue = if (isShuffle) dynamicPrimaryColor else White74,
         animationSpec = colorSpec,
         label = "shuffle_tint"
     )
@@ -728,13 +759,14 @@ internal fun FullPlayerRepeatButton(
     val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
     val isRepeatActive = autoplayMode == AutoplayMode.REPEAT_ONE || autoplayMode == AutoplayMode.REPEAT_ALL
     val repeatIcon = if (autoplayMode == AutoplayMode.REPEAT_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat
+    val activeBgColor = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.20f) }
     val repeatBgState = animateColorAsState(
-        targetValue = if (isRepeatActive) dynamicPrimaryColor.copy(alpha = 0.20f) else Color.Transparent,
+        targetValue = if (isRepeatActive) activeBgColor else Color.Transparent,
         animationSpec = colorSpec,
         label = "repeat_bg"
     )
     val repeatTintState = animateColorAsState(
-        targetValue = if (isRepeatActive) dynamicPrimaryColor else Color.White.copy(alpha = 0.74f),
+        targetValue = if (isRepeatActive) dynamicPrimaryColor else White74,
         animationSpec = colorSpec,
         label = "repeat_tint"
     )

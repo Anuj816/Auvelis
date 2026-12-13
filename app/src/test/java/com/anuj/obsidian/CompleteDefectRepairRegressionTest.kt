@@ -407,24 +407,25 @@ class CompleteDefectRepairRegressionTest {
         val order = Collections.synchronizedList(mutableListOf<Int>())
 
         gate.acquire() // slot 1 held
+        val releaseWorkers = CompletableDeferred<Unit>()
         val w1 = launch(Dispatchers.Default) {
             gate.acquire()
             order.add(1)
-            delay(20)
+            releaseWorkers.await()
             gate.release()
         }
         while (gate.waiterCountForTesting() < 1) delay(2)
         val w2 = launch(Dispatchers.Default) {
             gate.acquire()
             order.add(2)
-            delay(20)
+            releaseWorkers.await()
             gate.release()
         }
         while (gate.waiterCountForTesting() < 2) delay(2)
         val w3 = launch(Dispatchers.Default) {
             gate.acquire()
             order.add(3)
-            delay(20)
+            releaseWorkers.await()
             gate.release()
         }
         while (gate.waiterCountForTesting() < 3) delay(2)
@@ -447,9 +448,11 @@ class CompleteDefectRepairRegressionTest {
         assertEquals(listOf(1, 2), order.toList())
         assertEquals(1, gate.waiterCountForTesting())
 
-        // Step 3: Release initial slot -> w3 wakes last
+        // Step 3: Release initial slot -> w3 wakes last, then release all held worker slots
         withTimeout(3_000L) {
             gate.release()
+            while (order.size < 3) delay(2)
+            releaseWorkers.complete(Unit)
             w1.join()
             w2.join()
             w3.join()

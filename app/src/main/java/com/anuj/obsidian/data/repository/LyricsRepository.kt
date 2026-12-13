@@ -183,26 +183,7 @@ class LyricsRepository(
         val canonicalKey = normalizedMeta.canonicalCacheKey
 
         if (!forceRefresh) {
-            // 1. Check dedicated CachedLyricDao table (by primary lookupKey, canonical normalized key, or real ISRC)
-            val dbCached = cachedLyricDao?.getLyricByKey(lookupKey)
-                ?: (if (canonicalKey != lookupKey) cachedLyricDao?.getLyricByKey(canonicalKey) else null)
-                ?: if (normalizedMeta.isrc.isNotBlank()) cachedLyricDao?.getLyricByIsrc(normalizedMeta.isrc) else null
-            if (dbCached != null && dbCached.lyrics.isNotBlank() && !isPlaceholderLyrics(dbCached.lyrics)) {
-                if (track.id > 0) {
-                    trackDao.updateLyrics(track.id, dbCached.lyrics)
-                }
-                val isSynced = dbCached.isSynced || LyricsMatchVerifier.validateAndCleanSyncedLrc(dbCached.lyrics) != null
-                return@withContext LyricsDiscoveryResult(
-                    lyrics = dbCached.lyrics,
-                    isSynced = isSynced,
-                    providerId = dbCached.source,
-                    status = if (isSynced) LyricsDiscoveryStatus.FOUND_SYNCED else LyricsDiscoveryStatus.FOUND_PLAIN
-                )
-            }
-
-            currentCoroutineContext().ensureActive()
-
-            // 2. Check local companion .lrc file first if localFilePath is a local audio file
+            // 1. Check local companion .lrc file first if localFilePath is a local audio file
             if (isActualLocalAudioPath(track.localFilePath)) {
                 val resolvedAudioPath = if (track.localFilePath.startsWith("content://")) {
                     try {
@@ -264,6 +245,25 @@ class LyricsRepository(
                         }
                     }
                 }
+            }
+
+            currentCoroutineContext().ensureActive()
+
+            // 2. Check dedicated CachedLyricDao table (by primary lookupKey, canonical normalized key, or real ISRC)
+            val dbCached = cachedLyricDao?.getLyricByKey(lookupKey)
+                ?: (if (canonicalKey != lookupKey) cachedLyricDao?.getLyricByKey(canonicalKey) else null)
+                ?: if (normalizedMeta.isrc.isNotBlank()) cachedLyricDao?.getLyricByIsrc(normalizedMeta.isrc) else null
+            if (dbCached != null && dbCached.lyrics.isNotBlank() && !isPlaceholderLyrics(dbCached.lyrics)) {
+                if (track.id > 0) {
+                    trackDao.updateLyrics(track.id, dbCached.lyrics)
+                }
+                val isSynced = dbCached.isSynced || LyricsMatchVerifier.validateAndCleanSyncedLrc(dbCached.lyrics) != null
+                return@withContext LyricsDiscoveryResult(
+                    lyrics = dbCached.lyrics,
+                    isSynced = isSynced,
+                    providerId = dbCached.source,
+                    status = if (isSynced) LyricsDiscoveryStatus.FOUND_SYNCED else LyricsDiscoveryStatus.FOUND_PLAIN
+                )
             }
 
             currentCoroutineContext().ensureActive()

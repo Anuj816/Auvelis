@@ -83,7 +83,7 @@ fun NowPlayingQueueCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onCardClick() },
+            .clickable(onClick = onCardClick),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 2.dp,
         border = obsidianOutlineBorder(),
@@ -194,8 +194,9 @@ fun NowPlayingQueueCard(
                         compact = true
                     )
                     Spacer(modifier = Modifier.width(8.dp))
+                    val formattedDur = remember(track.durationSeconds) { formatDuration(track.durationSeconds) }
                     Text(
-                        text = formatDuration(track.durationSeconds),
+                        text = formattedDur,
                         color = appColors.textSecondary,
                         fontSize = 11.sp
                     )
@@ -236,8 +237,11 @@ fun ClassicQueueTrackRow(
     modifier: Modifier = Modifier
 ) {
     val appColors = ObsidianTheme.colors
-    val context = LocalContext.current
     var showTrackMenu by remember { mutableStateOf(false) }
+    val dragHandleTint = remember(appColors.textSecondary) { appColors.textSecondary.copy(alpha = 0.65f) }
+    val positionTextColor = remember(appColors.textSecondary) { appColors.textSecondary.copy(alpha = 0.8f) }
+    val actionIconTint = remember(appColors.textSecondary) { appColors.textSecondary.copy(alpha = 0.7f) }
+    val formattedDuration = remember(track.durationSeconds) { formatDuration(track.durationSeconds) }
 
     Row(
         modifier = modifier
@@ -246,7 +250,7 @@ fun ClassicQueueTrackRow(
                 shape = QueueRowShape
                 clip = true
             }
-            .clickable { onClick() }
+            .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -260,7 +264,7 @@ fun ClassicQueueTrackRow(
             Icon(
                 imageVector = Icons.Default.DragHandle,
                 contentDescription = "Drag to reorder",
-                tint = if (isHighlighted) appColors.primary else appColors.textSecondary.copy(alpha = 0.65f),
+                tint = if (isHighlighted) appColors.primary else dragHandleTint,
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -278,7 +282,7 @@ fun ClassicQueueTrackRow(
         } else {
             Text(
                 text = "$position",
-                color = if (isHighlighted) appColors.primary else appColors.textSecondary.copy(alpha = 0.8f),
+                color = if (isHighlighted) appColors.primary else positionTextColor,
                 fontSize = 12.sp,
                 fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Medium,
                 modifier = Modifier.width(22.dp)
@@ -287,63 +291,11 @@ fun ClassicQueueTrackRow(
 
         Spacer(modifier = Modifier.width(6.dp))
 
-        // Artwork Thumbnail
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .graphicsLayer {
-                    shape = QueueArtShape
-                    clip = true
-                }
-                .background(appColors.surfaceCard),
-            contentAlignment = Alignment.Center
-        ) {
-            val allowRgb565 = com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.currentBudget.allowRgb565
-            val hasRowArt = remember(track.id, track.albumArtUrl, track.localFilePath) {
-                com.anuj.obsidian.ui.components.hasRealArtwork(track)
-            }
-            val rowMemKey = remember(track.id, track.albumArtUrl, track.localFilePath) {
-                "queue_thumb_${track.id}_${track.localFilePath.hashCode()}_${track.albumArtUrl.hashCode()}"
-            }
-            val rowImageLoader = remember(context) { coil.Coil.imageLoader(context) }
-            val rowInitiallyCached = remember(rowMemKey, rowImageLoader) {
-                rowImageLoader.memoryCache?.get(coil.memory.MemoryCache.Key(rowMemKey)) != null
-            }
-            var rowArtLoaded by remember(rowMemKey) { mutableStateOf(rowInitiallyCached) }
-            var rowArtFailed by remember(rowMemKey) { mutableStateOf(false) }
-            if (!hasRowArt || rowArtFailed || !rowArtLoaded) {
-                com.anuj.obsidian.ui.components.TrackArtworkPlaceholder(
-                    modifier = Modifier.fillMaxSize(),
-                    cornerRadius = 8.dp,
-                    iconSize = 18.dp
-                )
-            }
-            if (hasRowArt && !rowArtFailed) {
-                AsyncImage(
-                    model = remember(track.id, track.albumArtUrl, track.localFilePath, rowMemKey, allowRgb565) {
-                        ImageRequest.Builder(context)
-                            .data(track)
-                            .memoryCacheKey(rowMemKey)
-                            .size(160)
-                            .precision(coil.size.Precision.INEXACT)
-                            .allowRgb565(allowRgb565)
-                            .crossfade(false)
-                            .build()
-                    },
-                    onSuccess = {
-                        rowArtLoaded = true
-                        rowArtFailed = false
-                    },
-                    onError = {
-                        rowArtFailed = true
-                        rowArtLoaded = false
-                    },
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        }
+        // Isolated artwork leaf so Coil load callbacks never recompose the queue row
+        QueueScreenRowArtworkThumbnail(
+            track = track,
+            surfaceCard = appColors.surfaceCard
+        )
 
         Spacer(modifier = Modifier.width(12.dp))
 
@@ -380,7 +332,7 @@ fun ClassicQueueTrackRow(
 
         // Duration
         Text(
-            text = formatDuration(track.durationSeconds),
+            text = formattedDuration,
             color = appColors.textSecondary,
             fontSize = 12.sp
         )
@@ -396,48 +348,50 @@ fun ClassicQueueTrackRow(
                 Icon(
                     imageVector = Icons.Default.MoreVert,
                     contentDescription = "Track Actions",
-                    tint = appColors.textSecondary.copy(alpha = 0.7f),
+                    tint = actionIconTint,
                     modifier = Modifier.size(18.dp)
                 )
             }
 
-            DropdownMenu(
-                expanded = showTrackMenu,
-                onDismissRequest = { showTrackMenu = false },
-                modifier = Modifier.background(appColors.surfaceCard)
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Play Now", color = appColors.textPrimary) },
-                    leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null, tint = appColors.primary) },
-                    onClick = {
-                        showTrackMenu = false
-                        onClick()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Move to Top (Play Next)", color = appColors.textPrimary) },
-                    leadingIcon = { Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = appColors.primary) },
-                    onClick = {
-                        showTrackMenu = false
-                        onPlayNext()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Add to End", color = appColors.textPrimary) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.textSecondary) },
-                    onClick = {
-                        showTrackMenu = false
-                        onAddToEnd()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Remove from Queue", color = QueueRemoveRed) },
-                    leadingIcon = { Icon(Icons.Default.Close, contentDescription = null, tint = QueueRemoveRed) },
-                    onClick = {
-                        showTrackMenu = false
-                        onRemove()
-                    }
-                )
+            if (showTrackMenu) {
+                DropdownMenu(
+                    expanded = true,
+                    onDismissRequest = { showTrackMenu = false },
+                    modifier = Modifier.background(appColors.surfaceCard)
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Play Now", color = appColors.textPrimary) },
+                        leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null, tint = appColors.primary) },
+                        onClick = {
+                            showTrackMenu = false
+                            onClick()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Move to Top (Play Next)", color = appColors.textPrimary) },
+                        leadingIcon = { Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = appColors.primary) },
+                        onClick = {
+                            showTrackMenu = false
+                            onPlayNext()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Add to End", color = appColors.textPrimary) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.textSecondary) },
+                        onClick = {
+                            showTrackMenu = false
+                            onAddToEnd()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Remove from Queue", color = QueueRemoveRed) },
+                        leadingIcon = { Icon(Icons.Default.Close, contentDescription = null, tint = QueueRemoveRed) },
+                        onClick = {
+                            showTrackMenu = false
+                            onRemove()
+                        }
+                    )
+                }
             }
         }
 
@@ -449,7 +403,7 @@ fun ClassicQueueTrackRow(
             Icon(
                 imageVector = Icons.Default.Close,
                 contentDescription = "Remove from Queue",
-                tint = appColors.textSecondary.copy(alpha = 0.7f),
+                tint = actionIconTint,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -470,8 +424,12 @@ fun UpcomingTrackRow(
     modifier: Modifier = Modifier
 ) {
     val appColors = ObsidianTheme.colors
-    val context = LocalContext.current
     var showTrackMenu by remember { mutableStateOf(false) }
+    val dragHandleTint = remember(appColors.textSecondary) { appColors.textSecondary.copy(alpha = 0.65f) }
+    val positionTextColor = remember(appColors.textSecondary) { appColors.textSecondary.copy(alpha = 0.8f) }
+    val playNextTint = remember(appColors.primary) { appColors.primary.copy(alpha = 0.85f) }
+    val actionIconTint = remember(appColors.textSecondary) { appColors.textSecondary.copy(alpha = 0.7f) }
+    val formattedDuration = remember(track.durationSeconds) { formatDuration(track.durationSeconds) }
 
     Row(
         modifier = modifier
@@ -480,7 +438,7 @@ fun UpcomingTrackRow(
                 shape = QueueRowShape
                 clip = true
             }
-            .clickable { onClick() }
+            .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -494,7 +452,7 @@ fun UpcomingTrackRow(
             Icon(
                 imageVector = Icons.Default.DragHandle,
                 contentDescription = "Drag to reorder",
-                tint = if (isHighlighted) appColors.primary else appColors.textSecondary.copy(alpha = 0.65f),
+                tint = if (isHighlighted) appColors.primary else dragHandleTint,
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -512,7 +470,7 @@ fun UpcomingTrackRow(
         } else {
             Text(
                 text = "$position",
-                color = if (isHighlighted) appColors.primary else appColors.textSecondary.copy(alpha = 0.8f),
+                color = if (isHighlighted) appColors.primary else positionTextColor,
                 fontSize = 12.sp,
                 fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Medium,
                 modifier = Modifier.width(22.dp)
@@ -521,62 +479,11 @@ fun UpcomingTrackRow(
 
         Spacer(modifier = Modifier.width(6.dp))
 
-        // Artwork Thumbnail
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .graphicsLayer {
-                    shape = QueueArtShape
-                    clip = true
-                }
-                .background(appColors.surfaceCard),
-            contentAlignment = Alignment.Center
-        ) {
-            val allowRgb565 = com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.currentBudget.allowRgb565
-            val hasRowArt = remember(track.id, track.albumArtUrl, track.localFilePath) {
-                com.anuj.obsidian.ui.components.hasRealArtwork(track)
-            }
-            val rowMemKey = remember(track.id, track.albumArtUrl, track.localFilePath) {
-                "queue_thumb_${track.id}_${track.localFilePath.hashCode()}_${track.albumArtUrl.hashCode()}"
-            }
-            val rowInitiallyCached = remember(rowMemKey) {
-                coil.Coil.imageLoader(context).memoryCache?.get(coil.memory.MemoryCache.Key(rowMemKey)) != null
-            }
-            var rowArtLoaded by remember(rowMemKey) { mutableStateOf(rowInitiallyCached) }
-            var rowArtFailed by remember(rowMemKey) { mutableStateOf(false) }
-            if (!hasRowArt || rowArtFailed || !rowArtLoaded) {
-                com.anuj.obsidian.ui.components.TrackArtworkPlaceholder(
-                    modifier = Modifier.fillMaxSize(),
-                    cornerRadius = 8.dp,
-                    iconSize = 18.dp
-                )
-            }
-            if (hasRowArt && !rowArtFailed) {
-                AsyncImage(
-                    model = remember(track.id, track.albumArtUrl, track.localFilePath, rowMemKey, allowRgb565) {
-                        ImageRequest.Builder(context)
-                            .data(track)
-                            .memoryCacheKey(rowMemKey)
-                            .size(160)
-                            .precision(coil.size.Precision.INEXACT)
-                            .allowRgb565(allowRgb565)
-                            .crossfade(false)
-                            .build()
-                    },
-                    onSuccess = {
-                        rowArtLoaded = true
-                        rowArtFailed = false
-                    },
-                    onError = {
-                        rowArtFailed = true
-                        rowArtLoaded = false
-                    },
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        }
+        // Isolated artwork leaf so Coil load callbacks never recompose the queue row
+        QueueScreenRowArtworkThumbnail(
+            track = track,
+            surfaceCard = appColors.surfaceCard
+        )
 
         Spacer(modifier = Modifier.width(12.dp))
 
@@ -613,7 +520,7 @@ fun UpcomingTrackRow(
 
         // Duration
         Text(
-            text = formatDuration(track.durationSeconds),
+            text = formattedDuration,
             color = appColors.textSecondary,
             fontSize = 12.sp
         )
@@ -628,7 +535,7 @@ fun UpcomingTrackRow(
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = "Queue to Play Next",
-                tint = appColors.primary.copy(alpha = 0.85f),
+                tint = playNextTint,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -642,41 +549,108 @@ fun UpcomingTrackRow(
                 Icon(
                     imageVector = Icons.Default.MoreVert,
                     contentDescription = "Upcoming Track Actions",
-                    tint = appColors.textSecondary.copy(alpha = 0.7f),
+                    tint = actionIconTint,
                     modifier = Modifier.size(18.dp)
                 )
             }
 
-            DropdownMenu(
-                expanded = showTrackMenu,
-                onDismissRequest = { showTrackMenu = false },
-                modifier = Modifier.background(appColors.surfaceCard)
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Play Now", color = appColors.textPrimary) },
-                    leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null, tint = appColors.primary) },
-                    onClick = {
-                        showTrackMenu = false
-                        onClick()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Play Next (Move to Queue)", color = appColors.textPrimary) },
-                    leadingIcon = { Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = appColors.primary) },
-                    onClick = {
-                        showTrackMenu = false
-                        onPlayNext()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text("Add to End of Queue", color = appColors.textPrimary) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.textSecondary) },
-                    onClick = {
-                        showTrackMenu = false
-                        onAddToEnd()
-                    }
-                )
+            if (showTrackMenu) {
+                DropdownMenu(
+                    expanded = true,
+                    onDismissRequest = { showTrackMenu = false },
+                    modifier = Modifier.background(appColors.surfaceCard)
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Play Now", color = appColors.textPrimary) },
+                        leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null, tint = appColors.primary) },
+                        onClick = {
+                            showTrackMenu = false
+                            onClick()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Play Next (Move to Queue)", color = appColors.textPrimary) },
+                        leadingIcon = { Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = appColors.primary) },
+                        onClick = {
+                            showTrackMenu = false
+                            onPlayNext()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Add to End of Queue", color = appColors.textPrimary) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.textSecondary) },
+                        onClick = {
+                            showTrackMenu = false
+                            onAddToEnd()
+                        }
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun QueueScreenRowArtworkThumbnail(
+    track: DownloadedTrack,
+    surfaceCard: Color
+) {
+    val context = LocalContext.current
+    val allowRgb565 = com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.currentBudget.allowRgb565
+    val hasRowArt = remember(track.id, track.albumArtUrl, track.localFilePath) {
+        com.anuj.obsidian.ui.components.hasRealArtwork(track)
+    }
+    val rowMemKey = remember(track.id, track.albumArtUrl, track.localFilePath) {
+        "queue_thumb_${track.id}_${track.localFilePath.hashCode()}_${track.albumArtUrl.hashCode()}"
+    }
+    val rowImageLoader = remember(context) { coil.Coil.imageLoader(context) }
+    val rowInitiallyCached = remember(rowMemKey, rowImageLoader) {
+        rowImageLoader.memoryCache?.get(coil.memory.MemoryCache.Key(rowMemKey)) != null
+    }
+    var rowArtLoaded by remember(rowMemKey) { mutableStateOf(rowInitiallyCached) }
+    var rowArtFailed by remember(rowMemKey) { mutableStateOf(false) }
+
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .graphicsLayer {
+                shape = QueueArtShape
+                clip = true
+            }
+            .background(surfaceCard),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!hasRowArt || rowArtFailed || !rowArtLoaded) {
+            com.anuj.obsidian.ui.components.TrackArtworkPlaceholder(
+                modifier = Modifier.fillMaxSize(),
+                cornerRadius = 8.dp,
+                iconSize = 18.dp
+            )
+        }
+        if (hasRowArt && !rowArtFailed) {
+            AsyncImage(
+                model = remember(track.id, track.albumArtUrl, track.localFilePath, rowMemKey, allowRgb565) {
+                    ImageRequest.Builder(context)
+                        .data(track)
+                        .memoryCacheKey(rowMemKey)
+                        .size(160)
+                        .precision(coil.size.Precision.INEXACT)
+                        .allowRgb565(allowRgb565)
+                        .crossfade(false)
+                        .build()
+                },
+                onSuccess = {
+                    rowArtLoaded = true
+                    rowArtFailed = false
+                },
+                onError = {
+                    rowArtFailed = true
+                    rowArtLoaded = false
+                },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }
@@ -785,8 +759,14 @@ internal fun QueueHeaderMetaSubtitle(
     }
 
     val totalCount = queueTracks.size + upcomingTracks.size + (if (currentTrack != null) 1 else 0)
-    val readyNextCount = prefetchStates.values.count {
-        it.status == PrefetchStatus.READY_CACHED || it.status == PrefetchStatus.READY_LOCAL
+    val readyNextCount = remember(prefetchStates) {
+        var ready = 0
+        for (st in prefetchStates.values) {
+            if (st.status == PrefetchStatus.READY_CACHED || st.status == PrefetchStatus.READY_LOCAL) {
+                ready++
+            }
+        }
+        ready
     }
     val targetNextCount = prefetchStates.size
     val endsSuffix = if (estimatedFinishLabel.isNotBlank()) " • ${estimatedFinishLabel.uppercase()}" else ""

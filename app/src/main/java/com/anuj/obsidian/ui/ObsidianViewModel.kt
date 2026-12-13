@@ -56,6 +56,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.sample
@@ -246,6 +247,18 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     internal val _onlineDailyMixFallback = MutableStateFlow<List<DownloadedTrack>>(emptyList())
     internal val _recentOnlinePlayedTracks = MutableStateFlow<List<DownloadedTrack>>(emptyList())
 
+    internal val currentTrackFlow: StateFlow<DownloadedTrack?> = _playerState
+        .map { it.currentTrack }
+        .distinctUntilChanged { a, b -> a?.id == b?.id && a?.localFilePath == b?.localFilePath }
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
+
+    internal val discoveryCandidatePoolManager by lazy {
+        com.anuj.obsidian.data.repository.discovery.DiscoveryCandidatePoolManager(
+            prefsProvider = { uiPrefs },
+            onCandidatesResolved = { items -> searchCoordinator.registerPlayableStreams(items) }
+        )
+    }
+
     private val derivedLibraryState by lazy { buildDerivedLibraryState() }
 
     val visibleLibraryTracks: StateFlow<List<DownloadedTrack>> get() = derivedLibraryState.visibleLibraryTracks
@@ -260,6 +273,8 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     val onRepeatSmartPlaylist: StateFlow<List<DownloadedTrack>> get() = derivedLibraryState.onRepeatSmartPlaylist
     val forgottenFavoritesSmartPlaylist: StateFlow<List<DownloadedTrack>> get() = derivedLibraryState.forgottenFavoritesSmartPlaylist
     val recentlyPlayedPersistent: StateFlow<List<DownloadedTrack>> get() = derivedLibraryState.recentlyPlayedPersistent
+    val personalizedDiscoveryBundle: StateFlow<com.anuj.obsidian.data.repository.discovery.PersonalizedDiscoveryBundle>
+        get() = derivedLibraryState.personalizedDiscoveryBundle
     val recommendedForYou: StateFlow<List<DownloadedTrack>> get() = derivedLibraryState.recommendedForYou
     val recommendationSubtitle: StateFlow<String> get() = derivedLibraryState.recommendationSubtitle
     internal val downloadedTrackLookup: StateFlow<Map<String, DownloadedTrack>> get() = derivedLibraryState.downloadedTrackLookup
@@ -274,6 +289,49 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
 
     fun playTrackRadio(seedTrack: DownloadedTrack) =
         playbackActionsCoordinator.playTrackRadio(seedTrack)
+
+    fun playDailyMix(mix: com.anuj.obsidian.data.repository.discovery.DailyMixCollection) =
+        playbackActionsCoordinator.playDailyMix(mix)
+
+    fun playBecauseShelf(
+        shelf: com.anuj.obsidian.data.repository.discovery.BecauseYouListenShelf,
+        startTrack: DownloadedTrack? = null
+    ) = playbackActionsCoordinator.playBecauseShelf(shelf, startTrack)
+
+    fun markTrackNotInterested(track: DownloadedTrack, suppressArtist: Boolean = false) {
+        repository.personalizationFeedbackStore.markTrackNotInterested(track, suppressArtist)
+        val label = if (suppressArtist && track.artist.isNotBlank()) {
+            "Showing fewer tracks like ${track.artist}"
+        } else {
+            "Got it — we'll tune recommendations accordingly"
+        }
+        showToast(label, Toast.LENGTH_SHORT)
+    }
+
+    fun resetPersonalization() {
+        repository.resetPersonalization()
+        discoveryCandidatePoolManager.clearCache()
+        showToast("Personalisation reset (library & history kept)", Toast.LENGTH_SHORT)
+    }
+
+    internal suspend fun refreshPersonalizedDiscoveryPool(forceRefresh: Boolean = false) {
+        if (settings.value.offlineMode) return
+        val history = runCatching { repository.getPlayedHistorySnapshot(150) }.getOrDefault(emptyList())
+        val libTracks = tracks.value
+        val profile = com.anuj.obsidian.data.repository.RecommendationEngine.buildTasteProfile(
+            history = history,
+            favoriteTracks = libTracks.filter { it.isFavorite },
+            searchQueries = searchHistory.value.take(20).map { it.query },
+            feedback = repository.personalizationFeedbackStore.getSnapshot()
+        )
+        discoveryCandidatePoolManager.refreshCandidatePool(
+            profile = profile,
+            libraryTracks = libTracks,
+            chartFallbackTracks = _onlineDailyMixFallback.value,
+            offlineMode = settings.value.offlineMode,
+            forceRefresh = forceRefresh
+        )
+    }
 
     val analyticsSummary: StateFlow<AnalyticsSummary> = repository.analyticsSummary
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), AnalyticsSummary())
@@ -390,6 +448,9 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
 
     init {
         stateSyncHelper.attachAndObserve(AUTOPLAY_MODE_BY_NAME)
+        safeViewModelScope.launch(Dispatchers.IO) {
+            discoveryCandidatePoolManager.hydrateFromCache()
+        }
     }
 
     override fun onCleared() {

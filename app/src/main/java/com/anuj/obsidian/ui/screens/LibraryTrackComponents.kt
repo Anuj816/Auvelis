@@ -418,12 +418,15 @@ fun ObsidianSongCard(
                 )
             }
 
+            val rimBorderColor = remember(appColors.surfaceBorder) {
+                appColors.surfaceBorder.copy(alpha = 0.42f)
+            }
             SongCardArtworkThumbnail(
                 track = track,
                 hasArtwork = hasArtwork,
                 allowRgb565 = allowRgb565,
                 surfaceElevated = appColors.surfaceElevated,
-                rimBorderColor = appColors.surfaceBorder.copy(alpha = 0.42f),
+                rimBorderColor = rimBorderColor,
                 isScrollingProvider = isScrollingProvider
             )
 
@@ -569,8 +572,9 @@ private fun SongCardArtworkThumbnail(
     val memKey = remember(track.id, track.albumArtUrl, track.localFilePath) {
         "thumb_${track.id}_${track.localFilePath.hashCode()}_${track.albumArtUrl.hashCode()}"
     }
-    val initiallyCached = remember(memKey) {
-        Coil.imageLoader(context).memoryCache?.get(MemoryCache.Key(memKey)) != null
+    val imageLoader = remember(context) { Coil.imageLoader(context) }
+    val initiallyCached = remember(memKey, imageLoader) {
+        imageLoader.memoryCache?.get(MemoryCache.Key(memKey)) != null
     }
     var shouldLoadArtwork by remember(memKey) {
         mutableStateOf(initiallyCached)
@@ -849,7 +853,7 @@ fun TrackOptionMenuItem(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
-            .clickable { onClick() }
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

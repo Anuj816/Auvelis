@@ -353,6 +353,18 @@ fun LyricsSheet(
         appColors.surfaceCard.copy(alpha = 0.78f)
     }
     val offsetMsProvider = remember { { trackLyricOffsetMs } }
+    val latestOnSeek = androidx.compose.runtime.rememberUpdatedState(onSeek)
+    val stableLyricSeekToMs = remember(track.id, haptic, clockAnchor, interpolatedPosMsState, offsetMsProvider) {
+        { targetMs: Long ->
+            haptic.safePerform(HapticFeedbackType.LongPress)
+            isUserScrollingManual = false
+            val rawTargetMs = (targetMs - offsetMsProvider()).coerceAtLeast(0L)
+            clockAnchor.anchorPosMs = rawTargetMs
+            clockAnchor.anchorNanos = System.nanoTime()
+            interpolatedPosMsState.longValue = rawTargetMs
+            latestOnSeek.value(rawTargetMs / 1000f, false)
+        }
+    }
 
     if (showCustomSearchDialog) {
         LyricsCustomSearchDialog(
@@ -498,24 +510,8 @@ fun LyricsSheet(
                         secondaryColor = appColors.secondary,
                         textPrimaryColor = appColors.textPrimary,
                         textMutedColor = appColors.textMuted,
-                        onWordSeekTargetMs = { targetMs ->
-                            haptic.safePerform(HapticFeedbackType.LongPress)
-                            isUserScrollingManual = false
-                            val rawTargetMs = (targetMs - trackLyricOffsetMs).coerceAtLeast(0L)
-                            clockAnchor.anchorPosMs = rawTargetMs
-                            clockAnchor.anchorNanos = System.nanoTime()
-                            interpolatedPosMsState.longValue = rawTargetMs
-                            onSeek(rawTargetMs / 1000f, false)
-                        },
-                        onLineSeekTargetMs = { targetTimestampMs ->
-                            haptic.safePerform(HapticFeedbackType.LongPress)
-                            isUserScrollingManual = false
-                            val rawTargetMs = (targetTimestampMs - trackLyricOffsetMs).coerceAtLeast(0L)
-                            clockAnchor.anchorPosMs = rawTargetMs
-                            clockAnchor.anchorNanos = System.nanoTime()
-                            interpolatedPosMsState.longValue = rawTargetMs
-                            onSeek(rawTargetMs / 1000f, false)
-                        },
+                        onWordSeekTargetMs = stableLyricSeekToMs,
+                        onLineSeekTargetMs = stableLyricSeekToMs,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)

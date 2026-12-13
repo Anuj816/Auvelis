@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -40,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -826,6 +830,12 @@ internal fun HomeMadeForYouSection(
     val onPlayListTrack = remember(viewModel) {
         { track: DownloadedTrack, list: List<DownloadedTrack> -> viewModel.playTrackFromList(track, list) }
     }
+    val onStartRadio = remember(viewModel) {
+        { track: DownloadedTrack -> viewModel.playTrackRadio(track) }
+    }
+    val onNotInterested = remember(viewModel) {
+        { track: DownloadedTrack -> viewModel.markTrackNotInterested(track) }
+    }
 
     Column(
         modifier = Modifier
@@ -854,6 +864,7 @@ internal fun HomeMadeForYouSection(
                     letterSpacing = (-0.55).sp
                 )
             }
+            HomeSongRadioHeaderPill(viewModel = viewModel, appColors = appColors)
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -862,15 +873,9 @@ internal fun HomeMadeForYouSection(
             viewModel = viewModel,
             appColors = appColors,
             onPlayRecommendedMix = onPlayRecommendedMix,
-            onPlayRecommendedTrack = onPlayRecommendedTrack
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        HomeRecentlyPlayedSlot(
-            viewModel = viewModel,
-            appColors = appColors,
-            onPlayListTrack = onPlayListTrack
+            onPlayRecommendedTrack = onPlayRecommendedTrack,
+            onStartRadio = onStartRadio,
+            onNotInterested = onNotInterested
         )
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -881,12 +886,37 @@ internal fun HomeMadeForYouSection(
             onPlayListTrack = onPlayListTrack
         )
 
+        HomeBecauseYouListenSlots(
+            viewModel = viewModel,
+            appColors = appColors,
+            onStartRadio = onStartRadio,
+            onNotInterested = onNotInterested
+        )
+
+        HomeHiddenGemsSlot(
+            viewModel = viewModel,
+            appColors = appColors,
+            onPlayListTrack = onPlayListTrack,
+            onStartRadio = onStartRadio,
+            onNotInterested = onNotInterested
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        HomeRecentlyPlayedSlot(
+            viewModel = viewModel,
+            appColors = appColors,
+            onPlayListTrack = onPlayListTrack,
+            onStartRadio = onStartRadio
+        )
+
         Spacer(modifier = Modifier.height(14.dp))
 
         HomeOnRepeatSlot(
             viewModel = viewModel,
             appColors = appColors,
-            onPlayListTrack = onPlayListTrack
+            onPlayListTrack = onPlayListTrack,
+            onStartRadio = onStartRadio
         )
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -894,8 +924,54 @@ internal fun HomeMadeForYouSection(
         HomeForgottenFavoritesSlot(
             viewModel = viewModel,
             appColors = appColors,
-            onPlayListTrack = onPlayListTrack
+            onPlayListTrack = onPlayListTrack,
+            onStartRadio = onStartRadio
         )
+    }
+}
+
+@Composable
+private fun HomeSongRadioHeaderPill(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette
+) {
+    val activeTrack by remember(viewModel) {
+        viewModel.playerState.map { it.currentTrack }.distinctUntilChanged { a, b -> a?.id == b?.id && a?.title == b?.title }
+    }.collectAsStateWithLifecycle(initialValue = viewModel.playerState.value.currentTrack)
+
+    val seed = activeTrack ?: return
+    val pillBg = remember(appColors.primary) { appColors.primary.copy(alpha = 0.14f) }
+    val pillBorder = remember(appColors.primary) { BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.32f)) }
+    val onStartSeedRadio = remember(viewModel, seed) { { viewModel.playTrackRadio(seed) } }
+    Surface(
+        onClick = onStartSeedRadio,
+        shape = ObsidianShapes.Dp12,
+        color = pillBg,
+        border = pillBorder,
+        modifier = Modifier
+            .defaultMinSize(minHeight = 40.dp)
+            .testTag("home_current_song_radio_btn")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Radio,
+                contentDescription = "Start Song Radio",
+                tint = appColors.primary,
+                modifier = Modifier.size(15.dp)
+            )
+            Text(
+                text = "Song Radio",
+                color = appColors.primary,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
 
@@ -904,12 +980,14 @@ private fun HomeRecommendedForYouSlot(
     viewModel: ObsidianViewModel,
     appColors: AppThemePalette,
     onPlayRecommendedMix: () -> Unit,
-    onPlayRecommendedTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit
+    onPlayRecommendedTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit,
+    onStartRadio: (DownloadedTrack) -> Unit,
+    onNotInterested: (DownloadedTrack) -> Unit
 ) {
     val recommendedForYouTracks by viewModel.recommendedForYou.collectAsStateWithLifecycle()
     val recommendationSubtitle by viewModel.recommendationSubtitle.collectAsStateWithLifecycle()
     ForYouSubsectionRow(
-        title = "Recommended For You",
+        title = "Discover for You",
         subtitle = recommendationSubtitle,
         tracks = recommendedForYouTracks,
         emptyText = "Play songs to unlock personalized recommendations.",
@@ -917,6 +995,8 @@ private fun HomeRecommendedForYouSlot(
         actionLabel = if (recommendedForYouTracks.isNotEmpty()) "Play Mix" else null,
         onActionClick = if (recommendedForYouTracks.isNotEmpty()) onPlayRecommendedMix else null,
         actionTestTag = "home_play_recommended_mix",
+        onStartRadio = onStartRadio,
+        onNotInterested = onNotInterested,
         onTrackClick = onPlayRecommendedTrack
     )
 }
@@ -925,7 +1005,8 @@ private fun HomeRecommendedForYouSlot(
 private fun HomeRecentlyPlayedSlot(
     viewModel: ObsidianViewModel,
     appColors: AppThemePalette,
-    onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit
+    onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit,
+    onStartRadio: (DownloadedTrack) -> Unit
 ) {
     val recentlyPlayedTracks by viewModel.recentlyPlayedPersistent.collectAsStateWithLifecycle()
     ForYouSubsectionRow(
@@ -934,6 +1015,7 @@ private fun HomeRecentlyPlayedSlot(
         tracks = recentlyPlayedTracks,
         emptyText = "Songs you play will stay saved here.",
         appColors = appColors,
+        onStartRadio = onStartRadio,
         onTrackClick = onPlayListTrack
     )
 }
@@ -944,13 +1026,208 @@ private fun HomeDailyMixSlot(
     appColors: AppThemePalette,
     onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit
 ) {
-    val dailyMixTracks by viewModel.dailyMixSmartPlaylist.collectAsStateWithLifecycle()
+    val dailyMixes by remember(viewModel) {
+        viewModel.personalizedDiscoveryBundle.map { it.dailyMixes }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.personalizedDiscoveryBundle.value.dailyMixes)
+
+    if (dailyMixes.isNotEmpty()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Your Daily Mixes",
+                color = appColors.textPrimary,
+                fontFamily = ObsidianTheme.displayFont,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "Dynamic mixes clustered from your artists, albums & listening sessions",
+                color = appColors.textMuted,
+                fontSize = 11.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("home_daily_mixes_row")
+            ) {
+                items(
+                    items = dailyMixes,
+                    key = { it.id },
+                    contentType = { "daily_mix_card" }
+                ) { mix ->
+                    val accent = when (mix.accentIndex % 4) {
+                        0 -> appColors.primary
+                        1 -> appColors.secondary
+                        2 -> appColors.tertiary
+                        else -> appColors.goldAccent
+                    }
+                    val cardBorder = remember(accent) { BorderStroke(1.dp, accent.copy(alpha = 0.34f)) }
+                    val cardGradient = remember(accent, appColors.surfaceCard) {
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                accent.copy(alpha = 0.22f),
+                                appColors.surfaceCard
+                            )
+                        )
+                    }
+                    val accentBadgeBg = remember(accent) { accent.copy(alpha = 0.20f) }
+                    val onMixClick = remember(viewModel, mix) { { viewModel.playDailyMix(mix) } }
+                    Surface(
+                        onClick = onMixClick,
+                        shape = ObsidianShapes.Dp16,
+                        color = appColors.surfaceCard,
+                        border = cardBorder,
+                        modifier = Modifier
+                            .width(172.dp)
+                            .defaultMinSize(minHeight = 112.dp)
+                            .testTag("home_daily_mix_card_${mix.id}")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(cardGradient)
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = ObsidianShapes.Dp8,
+                                    color = accentBadgeBg
+                                ) {
+                                    Text(
+                                        text = "${mix.tracks.size} TRACKS",
+                                        color = accent,
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = accentBadgeBg,
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.PlayArrow,
+                                            contentDescription = "Play ${mix.title}",
+                                            tint = accent,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = mix.title,
+                                color = appColors.textPrimary,
+                                fontFamily = ObsidianTheme.displayFont,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = mix.subtitle,
+                                color = appColors.textSecondary,
+                                fontSize = 11.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        val dailyMixTracks by viewModel.dailyMixSmartPlaylist.collectAsStateWithLifecycle()
+        ForYouSubsectionRow(
+            title = "Daily Mix",
+            subtitle = "Updated daily based on your listening history",
+            tracks = dailyMixTracks,
+            emptyText = "Keep listening to build your Daily Mix!",
+            appColors = appColors,
+            onTrackClick = onPlayListTrack
+        )
+    }
+}
+
+@Composable
+private fun HomeBecauseYouListenSlots(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette,
+    onStartRadio: (DownloadedTrack) -> Unit,
+    onNotInterested: (DownloadedTrack) -> Unit
+) {
+    val shelves by remember(viewModel) {
+        viewModel.personalizedDiscoveryBundle.map { it.becauseYouListenTo }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.personalizedDiscoveryBundle.value.becauseYouListenTo)
+
+    for (shelf in shelves) {
+        key(shelf.id) {
+            val onPlayShelf = remember(viewModel, shelf) { { viewModel.playBecauseShelf(shelf) } }
+            val onPlayShelfTrack = remember(viewModel, shelf) {
+                { track: DownloadedTrack, _: List<DownloadedTrack> -> viewModel.playBecauseShelf(shelf, track) }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            ForYouSubsectionRow(
+                title = shelf.title,
+                subtitle = shelf.subtitle,
+                tracks = shelf.tracks,
+                emptyText = "Listen more to expand this shelf.",
+                appColors = appColors,
+                actionLabel = "Play",
+                onActionClick = onPlayShelf,
+                actionTestTag = "home_because_play_${shelf.id}",
+                onStartRadio = onStartRadio,
+                onNotInterested = onNotInterested,
+                onTrackClick = onPlayShelfTrack
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeHiddenGemsSlot(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette,
+    onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit,
+    onStartRadio: (DownloadedTrack) -> Unit,
+    onNotInterested: (DownloadedTrack) -> Unit
+) {
+    val hiddenGems by remember(viewModel) {
+        viewModel.personalizedDiscoveryBundle
+            .map { bundle -> bundle.hiddenGems.map { it.track } }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.personalizedDiscoveryBundle.value.hiddenGems.map { it.track })
+
+    if (hiddenGems.isEmpty()) return
+    val onPlayHiddenGems = remember(viewModel, hiddenGems) {
+        { viewModel.playTrackFromList(hiddenGems.firstOrNull(), hiddenGems) }
+    }
+    Spacer(modifier = Modifier.height(14.dp))
     ForYouSubsectionRow(
-        title = "Daily Mix",
-        subtitle = "Updated daily based on your listening history",
-        tracks = dailyMixTracks,
-        emptyText = "Keep listening to build your Daily Mix!",
+        title = "Hidden Gems",
+        subtitle = "Lesser-played matches tailored to your taste",
+        tracks = hiddenGems,
+        emptyText = "Hidden gems appear as your library grows.",
         appColors = appColors,
+        actionLabel = "Play Gems",
+        onActionClick = onPlayHiddenGems,
+        actionTestTag = "home_play_hidden_gems",
+        onStartRadio = onStartRadio,
+        onNotInterested = onNotInterested,
         onTrackClick = onPlayListTrack
     )
 }
@@ -959,7 +1236,8 @@ private fun HomeDailyMixSlot(
 private fun HomeOnRepeatSlot(
     viewModel: ObsidianViewModel,
     appColors: AppThemePalette,
-    onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit
+    onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit,
+    onStartRadio: (DownloadedTrack) -> Unit
 ) {
     val onRepeatTracks by viewModel.onRepeatSmartPlaylist.collectAsStateWithLifecycle()
     ForYouSubsectionRow(
@@ -968,6 +1246,7 @@ private fun HomeOnRepeatSlot(
         tracks = onRepeatTracks,
         emptyText = "Tracks you play often will appear here.",
         appColors = appColors,
+        onStartRadio = onStartRadio,
         onTrackClick = onPlayListTrack
     )
 }
@@ -976,7 +1255,8 @@ private fun HomeOnRepeatSlot(
 private fun HomeForgottenFavoritesSlot(
     viewModel: ObsidianViewModel,
     appColors: AppThemePalette,
-    onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit
+    onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit,
+    onStartRadio: (DownloadedTrack) -> Unit
 ) {
     val forgottenFavoritesTracks by viewModel.forgottenFavoritesSmartPlaylist.collectAsStateWithLifecycle()
     ForYouSubsectionRow(
@@ -985,6 +1265,7 @@ private fun HomeForgottenFavoritesSlot(
         tracks = forgottenFavoritesTracks,
         emptyText = "Rediscover old favorites as your history grows.",
         appColors = appColors,
+        onStartRadio = onStartRadio,
         onTrackClick = onPlayListTrack
     )
 }

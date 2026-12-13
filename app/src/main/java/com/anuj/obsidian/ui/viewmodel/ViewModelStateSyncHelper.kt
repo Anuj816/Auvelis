@@ -76,6 +76,7 @@ internal class ViewModelStateSyncHelper(
     private val trendingInIndiaFlow: StateFlow<List<SearchResultItem>>,
     private val featuredThisWeekFlow: StateFlow<List<SearchResultItem>>,
     private val onlineDailyMixFallbackFlow: StateFlow<List<DownloadedTrack>>,
+    private val discoveryCandidatePoolFlow: StateFlow<List<DownloadedTrack>>,
     private val searchPlaybackCoordinator: SearchPlaybackCoordinator,
     private val customReposFlow: MutableStateFlow<Set<String>>,
     private val cancelActiveDiscovery: () -> Unit,
@@ -120,10 +121,67 @@ internal class ViewModelStateSyncHelper(
     private var lastSyncTagInspector: Boolean = false
     private var lastSyncTagInspectorTrack: DownloadedTrack? = null
 
+    private var activeTrackedTrack: DownloadedTrack? = null
+    private var activeTrackMaxPosSec: Float = 0f
+    private var activeTrackDurationSec: Int = 0
+    private var activeTrackTerminalRecorded: Boolean = false
+
     fun invalidateUpcomingCache() {
         lastSyncedQueueFingerprint = Int.MIN_VALUE
         hasSyncedUpcomingCache = false
         hasCompletedStateSync = false
+    }
+
+    private fun isSameTrackedTrack(a: DownloadedTrack?, b: DownloadedTrack?): Boolean {
+        if (a == null || b == null) return false
+        if (a.id > 0L && b.id > 0L && a.id == b.id) return true
+        if (a.localFilePath.isNotBlank() && a.localFilePath == b.localFilePath) return true
+        return a.title.equals(b.title, ignoreCase = true) && a.artist.equals(b.artist, ignoreCase = true)
+    }
+
+    private fun finalizeTrackedTrackOutcome(
+        prevTrack: DownloadedTrack?,
+        maxReachedSec: Float,
+        resolvedDurationSec: Int
+    ) {
+        if (prevTrack == null || activeTrackTerminalRecorded) return
+        val dur = if (resolvedDurationSec > 0) resolvedDurationSec else prevTrack.durationSeconds
+        val isCompleted = (dur > 0 && maxReachedSec >= dur * 0.70f) || maxReachedSec >= 30f
+        val isEarlySkip = !isCompleted &&
+            maxReachedSec >= 1.5f &&
+            maxReachedSec < 20f &&
+            (dur <= 0 || maxReachedSec < dur * 0.25f)
+        if (!isCompleted && !isEarlySkip) return
+        activeTrackTerminalRecorded = true
+        scope.launch(Dispatchers.IO) {
+            if (isCompleted) {
+                repository.recordSongCompleted(prevTrack)
+                repository.personalizationFeedbackStore.recordSessionInteraction(
+                    track = prevTrack,
+                    interaction = com.anuj.obsidian.data.repository.discovery.SessionInteractionType.COMPLETED
+                )
+            } else {
+                repository.recordSongSkipped(prevTrack)
+                repository.personalizationFeedbackStore.recordSessionInteraction(
+                    track = prevTrack,
+                    interaction = com.anuj.obsidian.data.repository.discovery.SessionInteractionType.SKIPPED
+                )
+            }
+        }
+    }
+
+    private fun recordTrackedTrackStarted(newTrack: DownloadedTrack) {
+        activeTrackedTrack = newTrack
+        activeTrackMaxPosSec = 0f
+        activeTrackDurationSec = newTrack.durationSeconds
+        activeTrackTerminalRecorded = false
+        scope.launch(Dispatchers.IO) {
+            repository.recordSongStarted(newTrack)
+            repository.personalizationFeedbackStore.recordSessionInteraction(
+                track = newTrack,
+                interaction = com.anuj.obsidian.data.repository.discovery.SessionInteractionType.PLAY_START
+            )
+        }
     }
 
     fun attachAndObserve(autoplayModeByName: Map<String, AutoplayMode>) {
@@ -142,10 +200,16 @@ internal class ViewModelStateSyncHelper(
             },
             onCompletion = {
                 scope.launch(Dispatchers.Main) {
-                    val track = playerStateFlow.value.currentTrack
+                    val track = playerStateFlow.value.currentTrack ?: activeTrackedTrack
                     if (track != null) {
+                        activeTrackTerminalRecorded = true
                         scope.launch(Dispatchers.IO) {
                             repository.recordTrackPlayed(track.id)
+                            repository.recordSongCompleted(track)
+                            repository.personalizationFeedbackStore.recordSessionInteraction(
+                                track = track,
+                                interaction = com.anuj.obsidian.data.repository.discovery.SessionInteractionType.COMPLETED
+                            )
                         }
                     }
                 }
@@ -179,7 +243,19 @@ internal class ViewModelStateSyncHelper(
             },
             onTrackTransitioned = { newTrack ->
                 scope.launch(Dispatchers.Main) {
+                    val prevTrack = activeTrackedTrack ?: playerStateFlow.value.currentTrack
                     val prevTrackId = playerStateFlow.value.currentTrack?.id
+                    if (!isSameTrackedTrack(prevTrack, newTrack)) {
+                        finalizeTrackedTrackOutcome(prevTrack, activeTrackMaxPosSec, activeTrackDurationSec)
+                        if (newTrack != null) {
+                            recordTrackedTrackStarted(newTrack)
+                        } else {
+                            activeTrackedTrack = null
+                            activeTrackMaxPosSec = 0f
+                            activeTrackDurationSec = 0
+                            activeTrackTerminalRecorded = false
+                        }
+                    }
                     if (newTrack != null && newTrack.id != prevTrackId && !playerManager.isSettlingSeek()) {
                         currentPositionSecondsFlow.value = (playerManager.getCurrentPositionMs().coerceAtLeast(0L)) / 1000f
                     }
@@ -268,17 +344,24 @@ internal class ViewModelStateSyncHelper(
                 val recent = recentList[i]
                 recentKeys.add(PlayedSongHistory.buildSongKey(recent.title, recent.artist))
             }
+            val feedbackSnapshot = repository.personalizationFeedbackStore.getSnapshot()
             if (isOnlineSeed && !isOfflineMode) {
                 val chartPool = cachedOnlineChartTracks
+                val discoveryPool = discoveryCandidatePoolFlow.value
                 val onlineRecs = recommendedForYouFlow.value.filter { PlaybackQueueResolutionHelper.isOnlineTrack(it) }
-                val combinedOnline = if (chartPool.isEmpty()) onlineRecs else chartPool + onlineRecs
+                val combinedOnline = buildList(discoveryPool.size + chartPool.size + onlineRecs.size) {
+                    addAll(discoveryPool)
+                    addAll(onlineRecs)
+                    addAll(chartPool)
+                }
                 RecommendationEngine.pickNextAutoplayTrack(
                     currentTrack = seedTrack,
                     cachedRecommendations = combinedOnline,
                     history = latestPlayedSongHistory,
                     libraryTracks = if (combinedOnline.isEmpty()) tracksFlow.value else emptyList(),
                     recentTrackIds = recentIds,
-                    recentSongKeys = recentKeys
+                    recentSongKeys = recentKeys,
+                    feedback = feedbackSnapshot
                 )
             } else {
                 // Offline song playback: NEVER pull from online charts or online recommendations.
@@ -289,7 +372,8 @@ internal class ViewModelStateSyncHelper(
                     libraryTracks = tracksFlow.value,
                     recentTrackIds = recentIds,
                     recentSongKeys = recentKeys,
-                    excludeOnlineTracks = true
+                    excludeOnlineTracks = true,
+                    feedback = feedbackSnapshot
                 )
             }
         }
@@ -458,9 +542,15 @@ internal class ViewModelStateSyncHelper(
     private fun handleProgressTick(posSec: Float, durSec: Int, lastSavedTime: Long): Long {
         if (!playerManager.isSettlingSeek()) {
             currentPositionSecondsFlow.value = posSec
+            if (posSec.isFinite() && posSec > activeTrackMaxPosSec) {
+                activeTrackMaxPosSec = posSec
+            }
         }
-        if (durSec > 0 && durSec != playerStateFlow.value.durationSeconds) {
-            playerStateFlow.update { it.copy(durationSeconds = durSec) }
+        if (durSec > 0) {
+            activeTrackDurationSec = durSec
+            if (durSec != playerStateFlow.value.durationSeconds) {
+                playerStateFlow.update { it.copy(durationSeconds = durSec) }
+            }
         }
         val now = System.currentTimeMillis()
         if (now - lastSavedTime >= 60_000L && playerManager.isPlaying()) {

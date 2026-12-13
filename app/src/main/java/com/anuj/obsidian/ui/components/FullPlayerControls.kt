@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.Lifecycle
@@ -97,6 +98,14 @@ private val FullPlayerToolPillShape = ObsidianShapes.Dp16
 private val CapsulePillShape = ObsidianShapes.Dp21
 private val InlineLyricPillShape = CircleShape
 private val INLINE_BRACKET_TAG_REGEX = Regex("""\[[^\]]*]""")
+private val LoadingLocalColor = Color(0xFFFFB300)
+private val LoadingRecoverColor = Color(0xFF00ACC1)
+private val LoadingNetworkColor = Color(0xFF29B6F6)
+private val PlayIconDark = Color(0xFF0A0A0F)
+private val White25 = Color.White.copy(alpha = 0.25f)
+private val White56 = Color.White.copy(alpha = 0.56f)
+private val White64 = Color.White.copy(alpha = 0.64f)
+private val White96 = Color.White.copy(alpha = 0.96f)
 
 @VisibleForTesting
 internal object InlineLyricRecompositionProbes {
@@ -262,28 +271,33 @@ internal fun FullPlayerToolPill(
     val verticalPad = if (compact) 9.dp else 10.dp
     val iconSize = if (compact) 14.5.dp else 15.dp
     val fontSize: TextUnit = if (compact) 11.sp else 11.5.sp
-    val borderColor = if (isActive) accentBorderColor.copy(alpha = 0.50f) else colorScheme.outlineVariant.copy(alpha = 0.55f)
+    val borderColor = remember(isActive, accentBorderColor, colorScheme.outlineVariant) {
+        if (isActive) accentBorderColor.copy(alpha = 0.50f) else colorScheme.outlineVariant.copy(alpha = 0.55f)
+    }
+    val handleClick = remember(haptic, onClick) {
+        {
+            haptic.safePerform()
+            onClick()
+        }
+    }
+    val handleLongClick = remember(haptic, onLongClick) {
+        onLongClick?.let { longClick ->
+            {
+                haptic.safePerform(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                longClick()
+            }
+        }
+    }
 
     // Lightweight clip + clickable/combinedClickable eliminates 18 per-pill LaunchedEffect + graphicsLayer nodes on Tools open.
     @OptIn(ExperimentalFoundationApi::class)
-    val clickMod = if (onLongClick != null) {
+    val clickMod = if (handleLongClick != null) {
         Modifier.combinedClickable(
-            onClick = {
-                haptic.safePerform()
-                onClick()
-            },
-            onLongClick = {
-                haptic.safePerform(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                onLongClick()
-            }
+            onClick = handleClick,
+            onLongClick = handleLongClick
         )
     } else {
-        Modifier.clickable(
-            onClick = {
-                haptic.safePerform()
-                onClick()
-            }
-        )
+        Modifier.clickable(onClick = handleClick)
     }
 
     Row(
@@ -350,12 +364,21 @@ internal fun FullPlayerDominantPlayButton(
         label = "m3_expressive_play_morph_radius"
     )
     val containerColor = when {
-        loadingType.isLocalStorage -> Color(0xFFFFB300)
-        loadingType.isRecovering -> Color(0xFF00ACC1)
-        loadingType.isNetwork -> Color(0xFF29B6F6)
+        loadingType.isLocalStorage -> LoadingLocalColor
+        loadingType.isRecovering -> LoadingRecoverColor
+        loadingType.isNetwork -> LoadingNetworkColor
         else -> Color.White
     }
-    val iconColor = if (isBusy) Color.White else Color(0xFF0A0A0F)
+    val iconColor = if (isBusy) Color.White else PlayIconDark
+    val latestIsPlaying by rememberUpdatedState(isPlaying)
+    val latestOnTogglePlayPause by rememberUpdatedState(onTogglePlayPause)
+    val handlePlayToggle = remember(view) {
+        {
+            // Never delay actual playback invocation for animation completion.
+            ObsidianHapticService.onPlayPause(isPlayingAfterToggle = !latestIsPlaying, view = view)
+            latestOnTogglePlayPause()
+        }
+    }
     val actionDescription = when {
         loadingType.isLocalStorage -> "Loading local audio file"
         loadingType.isRecovering -> "Recovering playback source"
@@ -378,11 +401,7 @@ internal fun FullPlayerDominantPlayButton(
                     role = Role.Button
                     contentDescription = actionDescription
                 }
-                .bounceClickable(shape = PlayButtonRippleShape, hapticEnabled = false) {
-                    // Never delay actual playback invocation for animation completion.
-                    ObsidianHapticService.onPlayPause(isPlayingAfterToggle = !isPlaying, view = view)
-                    onTogglePlayPause()
-                }
+                .bounceClickable(shape = PlayButtonRippleShape, hapticEnabled = false, onClick = handlePlayToggle)
                 .drawBehind {
                     val radiusPx = morphRadiusState.value.toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
                     drawRoundRect(
@@ -397,7 +416,7 @@ internal fun FullPlayerDominantPlayButton(
                     size = playBtnSize * 0.65f,
                     strokeWidth = 3.2.dp,
                     color = Color.White,
-                    trackColor = Color.White.copy(alpha = 0.25f)
+                    trackColor = White25
                 )
                 Icon(
                     imageVector = Icons.Default.Storage,
@@ -410,7 +429,7 @@ internal fun FullPlayerDominantPlayButton(
                     size = playBtnSize * 0.65f,
                     strokeWidth = 3.2.dp,
                     color = Color.White,
-                    trackColor = Color.White.copy(alpha = 0.25f)
+                    trackColor = White25
                 )
                 Icon(
                     imageVector = Icons.Default.CloudDownload,
@@ -522,7 +541,7 @@ internal fun InlineSyncedLyricTicker(
             Icon(
                 imageVector = Icons.Default.FormatQuote,
                 contentDescription = null,
-                tint = if (isFallbackHint) Color.White.copy(alpha = 0.56f) else accentColor,
+                tint = if (isFallbackHint) White56 else accentColor,
                 modifier = Modifier.size(14.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
@@ -629,7 +648,7 @@ private fun InlineSyncedLyricTextLeaf(
     ) { line ->
         Text(
             text = line,
-            color = if (isFallbackHint) Color.White.copy(alpha = 0.64f) else Color.White.copy(alpha = 0.96f),
+            color = if (isFallbackHint) White64 else White96,
             fontSize = 13.sp,
             fontWeight = if (isFallbackHint) FontWeight.Medium else FontWeight.SemiBold,
             letterSpacing = (-0.15).sp,

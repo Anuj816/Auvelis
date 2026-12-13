@@ -80,6 +80,8 @@ import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
+private val QueuePlayingScrimColor = Color.Black.copy(alpha = 0.42f)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ObsidianQueueSongRow(
@@ -220,7 +222,7 @@ internal fun ObsidianQueueSongRow(
                     if (ox != 0f) translationX = ox
                 }
                 .then(
-                    if (swipeRemoveEnabled) {
+                    if (onRemove != null && !inSelectionMode) {
                         Modifier.pointerInput(dragHandleGuardPx, removeThresholdPx, removeMaxPx) {
                             val slop = viewConfiguration.touchSlop * 1.35f
                             awaitEachGesture {
@@ -320,13 +322,7 @@ internal fun ObsidianQueueSongRow(
                     color = rowBgColor,
                     shape = ObsidianShapes.Dp14
                 )
-                .then(
-                    if (rowBorderColor != Color.Transparent) {
-                        Modifier.border(0.75.dp, rowBorderColor, ObsidianShapes.Dp14)
-                    } else {
-                        Modifier
-                    }
-                )
+                .border(0.75.dp, rowBorderColor, ObsidianShapes.Dp14)
                 .padding(horizontal = 6.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -374,15 +370,21 @@ internal fun ObsidianQueueSongRow(
                 Spacer(modifier = Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val isExplicitTrack = remember(track.title) {
-                        track.title.contains("[explicit]", ignoreCase = true) ||
-                            track.title.contains("(explicit)", ignoreCase = true) ||
-                            track.title.contains("explicit version", ignoreCase = true)
+                        track.title.length >= 10 &&
+                            track.title.contains("explicit", ignoreCase = true) && (
+                                track.title.contains("[explicit]", ignoreCase = true) ||
+                                    track.title.contains("(explicit)", ignoreCase = true) ||
+                                    track.title.contains("explicit version", ignoreCase = true)
+                                )
+                    }
+                    val badgeBorderColor = remember(appColors.surfaceBorder) {
+                        appColors.surfaceBorder.copy(alpha = 0.6f)
                     }
                     if (isExplicitTrack) {
                         Box(
                             modifier = Modifier
                                 .background(appColors.surfaceElevated, ObsidianShapes.Dp3)
-                                .border(0.5.dp, appColors.surfaceBorder.copy(alpha = 0.6f), ObsidianShapes.Dp3)
+                                .border(0.5.dp, badgeBorderColor, ObsidianShapes.Dp3)
                                 .padding(horizontal = 4.dp, vertical = 0.5.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -409,7 +411,7 @@ internal fun ObsidianQueueSongRow(
                             Box(
                                 modifier = Modifier
                                     .background(appColors.surfaceElevated, ObsidianShapes.Dp3)
-                                    .border(0.5.dp, appColors.surfaceBorder.copy(alpha = 0.6f), ObsidianShapes.Dp3)
+                                    .border(0.5.dp, badgeBorderColor, ObsidianShapes.Dp3)
                                     .padding(horizontal = 4.dp, vertical = 0.5.dp),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -478,11 +480,12 @@ internal fun ObsidianQueueSongRow(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                        DropdownMenu(
-                            expanded = showRowMenu,
-                            onDismissRequest = { showRowMenu = false },
-                            modifier = Modifier.background(appColors.surfaceElevated)
-                        ) {
+                        if (showRowMenu) {
+                            DropdownMenu(
+                                expanded = true,
+                                onDismissRequest = { showRowMenu = false },
+                                modifier = Modifier.background(appColors.surfaceElevated)
+                            ) {
                             if (onMoveToPlayNext != null) {
                                 DropdownMenuItem(
                                     text = { Text("Move to Play Next", color = appColors.textPrimary) },
@@ -623,6 +626,7 @@ internal fun ObsidianQueueSongRow(
                                         onRemove()
                                     }
                                 )
+                                }
                             }
                         }
                     }
@@ -645,6 +649,9 @@ internal fun ObsidianQueueSongRow(
                 }
 
                 if (showDragHandle) {
+                    val idleHandleTint = remember(appColors.textSecondary) {
+                        appColors.textSecondary.copy(alpha = 0.78f)
+                    }
                     Box(
                         modifier = Modifier
                             .size(48.dp)
@@ -656,7 +663,7 @@ internal fun ObsidianQueueSongRow(
                         Icon(
                             imageVector = Icons.Default.DragHandle,
                             contentDescription = "Reorder Song",
-                            tint = if (isDragging) accentColor else appColors.textSecondary.copy(alpha = 0.78f),
+                            tint = if (isDragging) accentColor else idleHandleTint,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -693,6 +700,9 @@ internal fun QueueRowArtworkThumbnail(
     var loadFailed by remember(memKey, playbackArtRevision) {
         mutableStateOf(false)
     }
+    val idleThumbBorderColor = remember(appColors.surfaceBorder) {
+        appColors.surfaceBorder.copy(alpha = 0.55f)
+    }
     Box(
         modifier = Modifier
             .size(48.dp)
@@ -703,7 +713,7 @@ internal fun QueueRowArtworkThumbnail(
             .background(appColors.surfaceElevated)
             .border(
                 width = 0.75.dp,
-                color = if (isPlaying) accentColor else appColors.surfaceBorder.copy(alpha = 0.55f),
+                color = if (isPlaying) accentColor else idleThumbBorderColor,
                 shape = ObsidianShapes.Dp10
             ),
         contentAlignment = Alignment.Center
@@ -740,20 +750,29 @@ internal fun QueueRowArtworkThumbnail(
                 modifier = Modifier.fillMaxSize()
             )
         }
-        if (isPlaying && !isScrollingProvider()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.42f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.GraphicEq,
-                    contentDescription = "Playing",
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+        if (isPlaying) {
+            QueueRowPlayingOverlayLeaf(isScrollingProvider = isScrollingProvider)
+        }
+    }
+}
+
+@Composable
+private fun QueueRowPlayingOverlayLeaf(
+    isScrollingProvider: () -> Boolean
+) {
+    if (!isScrollingProvider()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(QueuePlayingScrimColor),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.GraphicEq,
+                contentDescription = "Playing",
+                tint = Color.White,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }

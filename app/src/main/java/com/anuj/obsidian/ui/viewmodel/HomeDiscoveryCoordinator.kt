@@ -59,7 +59,8 @@ internal class HomeDiscoveryCoordinator(
     private val fetchChart: suspend (String, Boolean) -> List<SearchResultItem> = { id, force -> MusicApiService.fetchLiveTrendingChart(id, force) },
     private val isNetworkAvailableProvider: () -> Boolean = { NetworkReachabilityObserver.isNetworkAvailable },
     private val clockProvider: () -> Long = { System.currentTimeMillis() },
-    private val dayKeyProvider: () -> String = { currentLocalDayKey(System.currentTimeMillis()) }
+    private val dayKeyProvider: () -> String = { currentLocalDayKey(System.currentTimeMillis()) },
+    private val onRefreshPersonalizedPool: suspend (Boolean) -> Unit = {}
 ) {
     private val discoveryMutex = Mutex()
     private val chartRefreshedDayKeys = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -329,6 +330,11 @@ internal class HomeDiscoveryCoordinator(
                         }
                     }
                 }
+            }
+
+            if (!settingsFlow.value.offlineMode && isNetworkAvailableProvider()) {
+                runCatching { onRefreshPersonalizedPool(forceRefresh) }
+                    .onFailure { if (it is CancellationException) throw it }
             }
         } catch (e: CancellationException) {
             throw e

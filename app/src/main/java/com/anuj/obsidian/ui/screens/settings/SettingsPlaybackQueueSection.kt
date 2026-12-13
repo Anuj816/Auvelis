@@ -26,9 +26,11 @@ import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.filled.PlayCircleOutline
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -37,8 +39,11 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -787,6 +792,70 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         }
                     }
                 }
+            }
+
+            // 6. Discovery & Personalisation Reset Card
+            var showResetPersonalizationDialog by remember { mutableStateOf(false) }
+            SettingsStudioCard(
+                title = "Discovery & Personalisation",
+                subtitle = "On-device taste learning for Discover for You, Daily Mixes, Song Radio & Hidden Gems",
+                icon = Icons.Default.Refresh,
+                accentColor = colors.secondary
+            ) {
+                Text(
+                    text = "Personalisation stays strictly local on your device. Resetting clears learned taste weights, exploration tuning, and \"Not interested\" filters without deleting your downloaded music or listening history.",
+                    color = colors.textSecondary,
+                    fontSize = 12.sp
+                )
+                OutlinedButton(
+                    onClick = { showResetPersonalizationDialog = true },
+                    shape = ObsidianShapes.Dp12,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("settings_reset_personalization_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Reset Personalisation",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            if (showResetPersonalizationDialog) {
+                AlertDialog(
+                    onDismissRequest = { showResetPersonalizationDialog = false },
+                    title = { Text("Reset Personalisation?") },
+                    text = {
+                        Text(
+                            "This clears learned recommendation taste bias, adaptive exploration balance, and \"Not interested\" filters. Your downloaded music library, playlists, and listening history will NOT be deleted."
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                showResetPersonalizationDialog = false
+                                viewModel.resetPersonalization()
+                            },
+                            modifier = Modifier.testTag("settings_reset_personalization_confirm_btn")
+                        ) {
+                            Text("Reset")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showResetPersonalizationDialog = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
             }
         }
     }

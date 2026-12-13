@@ -96,6 +96,8 @@ class ObsidianRepository(
         allTracks,
         playedSongHistoryDao
     )
+    val personalizationFeedbackStore =
+        com.anuj.obsidian.data.repository.discovery.PersonalizationFeedbackStore.create(context)
     val lyricsRepository = LyricsRepository(context, trackDao, cachedLyricDao, settingsRepository.settings)
     val extensionRepository = ExtensionRepository(extensionDao)
     val libraryScannerRepository = LibraryScannerRepository(context, trackDao, settingsRepository, scope)
@@ -119,6 +121,7 @@ class ObsidianRepository(
     val favoriteTracks: Flow<List<DownloadedTrack>> = trackDao.getFavoriteTracks()
     val hiResTracks: Flow<List<DownloadedTrack>> = trackDao.getHiResTracks()
     val allPlaylists: Flow<List<Playlist>> = playlistRepository.allPlaylists
+    val allPlaylistTrackIds: Flow<List<Long>> = playlistRepository.allPlaylistTrackIds
     val extensions: Flow<List<ExtensionItem>> = extensionRepository.extensions
     val downloadTasks: Flow<List<DownloadTask>> = downloadRepository.downloadTasks
     val activeTasks: Flow<List<DownloadTask>> = downloadRepository.activeTasks
@@ -268,12 +271,25 @@ class ObsidianRepository(
     suspend fun clearSearchHistory() = searchHistoryRepository.clearSearchHistory()
 
     // ---------------- Listening Stats & Played Song History ----------------
-    suspend fun recordTrackPlayed(trackId: Long) = listeningStatsRepository.recordTrackPlayed(trackId)
-    suspend fun recordSongStarted(track: DownloadedTrack) = listeningStatsRepository.recordSongStarted(track)
-    suspend fun recordSongCompleted(track: DownloadedTrack) = listeningStatsRepository.recordSongCompleted(track)
-    suspend fun recordSongSkipped(track: DownloadedTrack) = listeningStatsRepository.recordSongSkipped(track)
+    suspend fun recordTrackPlayed(trackId: Long, nowMs: Long = System.currentTimeMillis()) =
+        listeningStatsRepository.recordTrackPlayed(trackId, nowMs)
+    suspend fun recordSongStarted(track: DownloadedTrack, nowMs: Long = System.currentTimeMillis()) =
+        listeningStatsRepository.recordSongStarted(track, nowMs)
+    suspend fun recordSongCompleted(track: DownloadedTrack, nowMs: Long = System.currentTimeMillis()) =
+        listeningStatsRepository.recordSongCompleted(track, nowMs)
+    suspend fun recordSongSkipped(track: DownloadedTrack, nowMs: Long = System.currentTimeMillis()) =
+        listeningStatsRepository.recordSongSkipped(track, nowMs)
     suspend fun getPlayedHistorySnapshot(limit: Int = 100): List<com.anuj.obsidian.data.model.PlayedSongHistory> =
         listeningStatsRepository.getPlayedHistorySnapshot(limit)
+
+    /**
+     * Resets personalisation feedback, adaptive exploration weights, and taste cache
+     * while preserving downloaded music library and listening history records.
+     */
+    fun resetPersonalization(nowMs: Long = System.currentTimeMillis()) {
+        personalizationFeedbackStore.resetPersonalization(nowMs)
+        RecommendationEngine.trimMemoryCache()
+    }
 
     // ---------------- Playlists ----------------
     fun getTrackIdsForPlaylist(playlistId: Long): Flow<List<Long>> = playlistRepository.getTrackIdsForPlaylist(playlistId)

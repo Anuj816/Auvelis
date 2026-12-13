@@ -36,7 +36,9 @@ internal fun ObsidianViewModel.buildDerivedLibraryState(): ViewModelDerivedLibra
         librarySearchFilter = _librarySearchFilter,
         libraryQuickFilter = _libraryQuickFilter,
         recentOnlinePlayedTracks = _recentOnlinePlayedTracks,
-        onlineDailyMixFallback = _onlineDailyMixFallback
+        onlineDailyMixFallback = _onlineDailyMixFallback,
+        discoveryCandidatePoolFlow = discoveryCandidatePoolManager.candidates,
+        currentTrackFlow = currentTrackFlow
     )
 }
 
@@ -103,7 +105,8 @@ internal fun ObsidianViewModel.buildHomeDiscoveryCoordinator(): HomeDiscoveryCoo
         isRefreshingHome = _isRefreshingHome,
         isChartsLoading = _isChartsLoading,
         onDefaultSuggestionsUpdated = { searchCoordinator.setDefaultOnlineSuggestions(it) },
-        registerPlayableStreams = { items -> searchCoordinator.registerPlayableStreams(items) }
+        registerPlayableStreams = { items -> searchCoordinator.registerPlayableStreams(items) },
+        onRefreshPersonalizedPool = { force -> refreshPersonalizedDiscoveryPool(forceRefresh = force) }
     )
 }
 
@@ -191,6 +194,7 @@ internal fun ObsidianViewModel.buildStateSyncHelper(): ViewModelStateSyncHelper 
         trendingInIndiaFlow = _trendingInIndia,
         featuredThisWeekFlow = _featuredThisWeek,
         onlineDailyMixFallbackFlow = _onlineDailyMixFallback,
+        discoveryCandidatePoolFlow = discoveryCandidatePoolManager.candidates,
         searchPlaybackCoordinator = searchPlaybackCoordinator,
         customReposFlow = _customRepos,
         cancelActiveDiscovery = { homeDiscoveryCoordinator.cancelActiveDiscovery() },
@@ -211,6 +215,7 @@ internal fun ObsidianViewModel.buildPlaybackActionsCoordinator(): ViewModelPlayb
         dailyMixFlow = dailyMixSmartPlaylist,
         recommendedForYouFlow = recommendedForYou,
         recentlyPlayedPersistentFlow = recentlyPlayedPersistent,
+        discoveryCandidatePoolFlow = discoveryCandidatePoolManager.candidates,
         allExtensionsFlow = allExtensions,
         settingsFlow = settings,
         playerStateFlow = _playerState,

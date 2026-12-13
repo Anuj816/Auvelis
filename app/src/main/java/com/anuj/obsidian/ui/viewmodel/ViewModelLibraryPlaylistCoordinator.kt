@@ -264,11 +264,31 @@ internal class ViewModelLibraryPlaylistCoordinator(
     }
 
     fun addTrackToPlaylist(playlistId: Long, trackId: Long) {
-        scope.launch { repository.addTrackToPlaylist(playlistId, trackId) }
+        scope.launch {
+            repository.addTrackToPlaylist(playlistId, trackId)
+            tracksFlow.value.firstOrNull { it.id == trackId }?.let { track ->
+                repository.personalizationFeedbackStore.recordSessionInteraction(
+                    track = track,
+                    interaction = com.anuj.obsidian.data.repository.discovery.SessionInteractionType.PLAYLIST_ADDED
+                )
+            }
+        }
     }
 
     fun addTracksToPlaylist(playlistId: Long, trackIds: List<Long>) {
-        scope.launch { repository.addTracksToPlaylist(playlistId, trackIds) }
+        scope.launch {
+            repository.addTracksToPlaylist(playlistId, trackIds)
+            val idSet = trackIds.toHashSet()
+            tracksFlow.value.asSequence()
+                .filter { it.id in idSet }
+                .take(20)
+                .forEach { track ->
+                    repository.personalizationFeedbackStore.recordSessionInteraction(
+                        track = track,
+                        interaction = com.anuj.obsidian.data.repository.discovery.SessionInteractionType.PLAYLIST_ADDED
+                    )
+                }
+        }
     }
 
     fun createPlaylistAndAddTracks(name: String, tracksToAdd: List<DownloadedTrack>) {
@@ -279,6 +299,12 @@ internal class ViewModelLibraryPlaylistCoordinator(
             val validIds = tracksToAdd.mapNotNull { it.id.takeIf { id -> id > 0L } }.distinct()
             if (validIds.isNotEmpty()) {
                 repository.addTracksToPlaylist(playlistId, validIds)
+                tracksToAdd.take(20).forEach { track ->
+                    repository.personalizationFeedbackStore.recordSessionInteraction(
+                        track = track,
+                        interaction = com.anuj.obsidian.data.repository.discovery.SessionInteractionType.PLAYLIST_ADDED
+                    )
+                }
                 val msg = if (validIds.size == 1 && tracksToAdd.size == 1) {
                     "Added \"${tracksToAdd.first().title}\" to \"$cleanName\""
                 } else {

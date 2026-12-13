@@ -496,16 +496,24 @@ object FastAlbumArtHelper {
         }
     }
 
+    @Volatile
+    private var storageReadPermissionGrantedCached: Boolean = false
+
     private fun hasStorageReadPermission(context: Context): Boolean {
+        if (storageReadPermissionGrantedCached) return true
         val perm = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
             android.Manifest.permission.READ_MEDIA_AUDIO
         } else {
             android.Manifest.permission.READ_EXTERNAL_STORAGE
         }
-        return androidx.core.content.ContextCompat.checkSelfPermission(
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
             context,
             perm
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            storageReadPermissionGrantedCached = true
+        }
+        return granted
     }
 
     /**

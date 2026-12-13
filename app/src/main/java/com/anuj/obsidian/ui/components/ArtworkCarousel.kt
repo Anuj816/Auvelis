@@ -107,6 +107,9 @@ private val NextPillShape = CircleShape
 private val NextPillThumbShape = CircleShape
 private val PagerArtShape = ObsidianShapes.Dp22
 private val FeedbackPillShape = ObsidianShapes.Dp24
+private val Black72 = Color.Black.copy(alpha = 0.72f)
+private val Black35 = Color.Black.copy(alpha = 0.35f)
+private val White94 = Color.White.copy(alpha = 0.94f)
 
 private enum class ArtworkTapFeedbackKind {
     REWIND_10,
@@ -212,8 +215,26 @@ fun ArtworkCarousel(
 
     val prevBorderColor = remember(appColors.surfaceBorder) { appColors.surfaceBorder.copy(alpha = 0.6f) }
     val nextBorderColor = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.35f) }
+    val prevPlaceholderTint = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.6f) }
+    val nextPlaceholderTint = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.7f) }
+    val upNextLabelColor = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.92f) }
     val upNextBorder = remember { BorderStroke(0.75.dp, Color.White.copy(alpha = 0.18f)) }
     val feedbackBorder = remember(dynamicPrimaryColor) { BorderStroke(1.dp, dynamicPrimaryColor.copy(alpha = 0.65f)) }
+    val imageLoader = remember(context) { coil.Coil.imageLoader(context) }
+    val handlePrevPeekClick = remember(view) {
+        {
+            ObsidianHapticService.onTrackTransition(isManual = true, view = view)
+            lastSkipDirection.intValue = 1
+            latestOnPlayPrevious(true)
+        }
+    }
+    val handleNextSkipClick = remember(view) {
+        {
+            ObsidianHapticService.onTrackTransition(isManual = true, view = view)
+            lastSkipDirection.intValue = -1
+            latestOnPlayNext()
+        }
+    }
 
     BoxWithConstraints(
         contentAlignment = Alignment.Center,
@@ -338,45 +359,18 @@ fun ArtworkCarousel(
                     .size(peekArtSize)
                     .background(appColors.surfaceCard)
                     .border(1.dp, prevBorderColor, PeekArtShape)
-                    .clickable(onClickLabel = "Play previous track") {
-                        ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-                        lastSkipDirection.intValue = 1
-                        latestOnPlayPrevious(true)
-                    },
+                    .clickable(onClickLabel = "Play previous track", onClick = handlePrevPeekClick),
                 contentAlignment = Alignment.Center
             ) {
-                val hasPrevArt = remember(previousTrack.id, previousTrack.albumArtUrl, previousTrack.localFilePath, playbackArtRevision) {
-                    hasRealArtwork(previousTrack)
-                }
-                var prevArtFailed by remember(previousTrack.id, previousTrack.albumArtUrl, previousTrack.localFilePath, playbackArtRevision) {
-                    mutableStateOf(false)
-                }
-                if (hasPrevArt && !prevArtFailed) {
-                    AsyncImage(
-                        model = remember(previousTrack.id, previousTrack.albumArtUrl, previousTrack.localFilePath, allowRgb565, prevPeekKey, peekDecodeSizePx, playbackArtRevision) {
-                            ImageRequest.Builder(context)
-                                .data(previousTrack)
-                                .memoryCacheKey(prevPeekKey)
-                                .size(peekDecodeSizePx)
-                                .allowRgb565(allowRgb565)
-                                .precision(coil.size.Precision.INEXACT)
-                                .crossfade(false)
-                                .build()
-                        },
-                        onSuccess = { prevArtFailed = false },
-                        onError = { prevArtFailed = true },
-                        contentDescription = "Previous track: ${previousTrack.title}",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    TrackArtworkPlaceholder(
-                        modifier = Modifier.fillMaxSize(),
-                        cornerRadius = 18.dp,
-                        iconSize = 40.dp,
-                        tint = dynamicPrimaryColor.copy(alpha = 0.6f)
-                    )
-                }
+                CarouselPeekArtworkLeaf(
+                    track = previousTrack,
+                    cacheKey = prevPeekKey,
+                    decodeSizePx = peekDecodeSizePx,
+                    allowRgb565 = allowRgb565,
+                    playbackArtRevision = playbackArtRevision,
+                    contentDescription = "Previous track: ${previousTrack.title}",
+                    placeholderTint = prevPlaceholderTint
+                )
             }
         }
 
@@ -406,45 +400,18 @@ fun ArtworkCarousel(
                     .size(peekArtSize)
                     .background(appColors.surfaceCard)
                     .border(1.dp, nextBorderColor, PeekArtShape)
-                    .clickable(onClickLabel = "Play next track") {
-                        ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-                        lastSkipDirection.intValue = -1
-                        latestOnPlayNext()
-                    },
+                    .clickable(onClickLabel = "Play next track", onClick = handleNextSkipClick),
                 contentAlignment = Alignment.Center
             ) {
-                val hasNextArt = remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, playbackArtRevision) {
-                    hasRealArtwork(nextTrack)
-                }
-                var nextArtFailed by remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, playbackArtRevision) {
-                    mutableStateOf(false)
-                }
-                if (hasNextArt && !nextArtFailed) {
-                    AsyncImage(
-                        model = remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, allowRgb565, nextPeekKey, peekDecodeSizePx, playbackArtRevision) {
-                            ImageRequest.Builder(context)
-                                .data(nextTrack)
-                                .memoryCacheKey(nextPeekKey)
-                                .size(peekDecodeSizePx)
-                                .allowRgb565(allowRgb565)
-                                .precision(coil.size.Precision.INEXACT)
-                                .crossfade(false)
-                                .build()
-                        },
-                        onSuccess = { nextArtFailed = false },
-                        onError = { nextArtFailed = true },
-                        contentDescription = "Next track: ${nextTrack.title}",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    TrackArtworkPlaceholder(
-                        modifier = Modifier.fillMaxSize(),
-                        cornerRadius = 18.dp,
-                        iconSize = 40.dp,
-                        tint = dynamicPrimaryColor.copy(alpha = 0.7f)
-                    )
-                }
+                CarouselPeekArtworkLeaf(
+                    track = nextTrack,
+                    cacheKey = nextPeekKey,
+                    decodeSizePx = peekDecodeSizePx,
+                    allowRgb565 = allowRgb565,
+                    playbackArtRevision = playbackArtRevision,
+                    contentDescription = "Next track: ${nextTrack.title}",
+                    placeholderTint = nextPlaceholderTint
+                )
             }
         }
 
@@ -543,111 +510,18 @@ fun ArtworkCarousel(
                 },
             contentAlignment = Alignment.Center
         ) {
-            val prevHeroArtKeyHolder = remember { arrayOfNulls<coil.memory.MemoryCache.Key>(1) }
-            val prevHeroArtSourceHolder = remember { arrayOfNulls<String>(1) }
-            val currentArtSourceIdentity = remember(track.id, track.albumArtUrl, track.localFilePath) {
-                "${track.id}|${track.localFilePath.trim()}|${track.albumArtUrl.trim()}"
-            }
-            val currentHeroArtKey = remember(track.id, currentArtSourceIdentity, heroDecodeSizePx) {
-                coil.memory.MemoryCache.Key(
-                    "hero_art_${track.id}_${track.localFilePath.hashCode()}_${track.albumArtUrl.hashCode()}_$heroDecodeSizePx"
-                )
-            }
-            val isSameDisplayedArt = remember(track.id, currentArtSourceIdentity) {
-                currentArtSourceIdentity.isNotBlank() && prevHeroArtSourceHolder[0] == currentArtSourceIdentity
-            }
-            val previousHeroKey = remember(track.id) { prevHeroArtKeyHolder[0] }
-            val warmSharedPlaceholder = remember(track.id, currentHeroArtKey, peekDecodeSizePx, playbackArtRevision) {
-                val memCache = coil.Coil.imageLoader(context).memoryCache
-                SharedArtworkCacheRegistry.getWarmPlaceholder(track.id)?.takeIf { key ->
-                    memCache?.get(key) != null
-                }
-                    ?: coil.memory.MemoryCache.Key("peek_art_${track.id}_${track.albumArtUrl.hashCode()}_$peekDecodeSizePx").takeIf { key ->
-                        memCache?.get(key) != null
-                    }
-                    ?: coil.memory.MemoryCache.Key("mini_art_${track.id}_${track.albumArtUrl.hashCode()}").takeIf { key ->
-                        memCache?.get(key) != null
-                    }
-                    ?: coil.memory.MemoryCache.Key("notif_art_${track.id}_${track.albumArtUrl.hashCode()}").takeIf { key ->
-                        memCache?.get(key) != null
-                    }
-            }
-            val resolvedPlaceholderKey = if (isSameDisplayedArt) {
-                previousHeroKey ?: currentHeroArtKey
-            } else {
-                warmSharedPlaceholder ?: previousHeroKey
-            }
-            val skipCrossfade = isReducedMotion || isSameDisplayedArt || warmSharedPlaceholder != null
-            val hasCenterArt = remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
-                hasRealArtwork(track)
-            }
-            var centerArtLoaded by remember(track.id, currentArtSourceIdentity, playbackArtRevision) {
-                mutableStateOf(warmSharedPlaceholder != null)
-            }
-            var centerArtFailed by remember(track.id, currentArtSourceIdentity, playbackArtRevision) {
-                mutableStateOf(false)
-            }
-            if (!hasCenterArt || centerArtFailed || (!centerArtLoaded && warmSharedPlaceholder == null)) {
-                TrackArtworkPlaceholder(
-                    modifier = Modifier.fillMaxSize(),
-                    cornerRadius = 22.dp,
-                    iconSize = (centerArtSize * 0.24f).coerceIn(36.dp, 68.dp),
-                    tint = dynamicPrimaryColor
-                )
-            }
-            if (hasCenterArt && !centerArtFailed) {
-                val expectedTrackId = track.id
-                AsyncImage(
-                    model = remember(
-                        track.id,
-                        currentArtSourceIdentity,
-                        allowRgb565,
-                        skipCrossfade,
-                        heroDecodeSizePx,
-                        resolvedPlaceholderKey,
-                        playbackArtRevision
-                    ) {
-                        ImageRequest.Builder(context)
-                            .data(track)
-                            .size(heroDecodeSizePx)
-                            .allowRgb565(allowRgb565)
-                            .precision(coil.size.Precision.INEXACT)
-                            .memoryCacheKey(currentHeroArtKey)
-                            .placeholderMemoryCacheKey(resolvedPlaceholderKey)
-                            .apply {
-                                if (skipCrossfade) {
-                                    crossfade(false)
-                                } else {
-                                    crossfade(MotionSpec.TrackCrossfadeDurationMs)
-                                }
-                            }
-                            .build()
-                    },
-                    onSuccess = {
-                        centerArtLoaded = true
-                        centerArtFailed = false
-                        SharedArtworkCacheRegistry.recordHero(expectedTrackId, currentHeroArtKey)
-                        if (latestTrack.id == expectedTrackId) {
-                            prevHeroArtKeyHolder[0] = currentHeroArtKey
-                            prevHeroArtSourceHolder[0] = currentArtSourceIdentity
-                        }
-                    },
-                    onError = {
-                        val hasCachedWarmFallback = warmSharedPlaceholder != null &&
-                            coil.Coil.imageLoader(context).memoryCache?.get(warmSharedPlaceholder) != null
-                        if (hasCachedWarmFallback) {
-                            centerArtLoaded = true
-                            centerArtFailed = false
-                        } else {
-                            centerArtFailed = true
-                            centerArtLoaded = false
-                        }
-                    },
-                    contentDescription = track.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            CarouselCenterArtworkLeaf(
+                track = track,
+                latestTrackProvider = { latestTrack },
+                centerArtSize = centerArtSize,
+                heroDecodeSizePx = heroDecodeSizePx,
+                peekDecodeSizePx = peekDecodeSizePx,
+                allowRgb565 = allowRgb565,
+                isReducedMotion = isReducedMotion,
+                playbackArtRevision = playbackArtRevision,
+                dynamicPrimaryColor = dynamicPrimaryColor,
+                imageLoader = imageLoader
+            )
 
             // Double-Tap Overlay Pulse Feedback (-10s | Favorite | +10s)
             val activeFeedback = feedbackKind
@@ -676,7 +550,7 @@ fun ArtworkCarousel(
             ) {
                 Surface(
                     shape = FeedbackPillShape,
-                    color = Color.Black.copy(alpha = 0.72f),
+                    color = Black72,
                     border = feedbackBorder
                 ) {
                     Row(
@@ -717,7 +591,7 @@ fun ArtworkCarousel(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.35f)),
+                        .background(Black35),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(
@@ -732,19 +606,17 @@ fun ArtworkCarousel(
         // Next Song Capsule Pill tucked cleanly at Bottom-Right
         if (canShowUpNext) {
             val upNextDecodePx = if (canShowPeeks) peekDecodeSizePx else 96
-            val upNextCacheKey = if (canShowPeeks && nextPeekKey != null) {
-                nextPeekKey
-            } else {
-                "upnext_thumb_${nextTrack.id}_${nextTrack.albumArtUrl.hashCode()}_$upNextDecodePx"
+            val upNextCacheKey = remember(canShowPeeks, nextPeekKey, nextTrack.id, nextTrack.albumArtUrl, upNextDecodePx) {
+                if (canShowPeeks && nextPeekKey != null) {
+                    nextPeekKey
+                } else {
+                    "upnext_thumb_${nextTrack.id}_${nextTrack.albumArtUrl.hashCode()}_$upNextDecodePx"
+                }
             }
             Surface(
-                onClick = {
-                    ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-                    lastSkipDirection.intValue = -1
-                    latestOnPlayNext()
-                },
+                onClick = handleNextSkipClick,
                 shape = NextPillShape,
-                color = Color.Black.copy(alpha = 0.72f),
+                color = Black72,
                 border = upNextBorder,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -778,43 +650,19 @@ fun ArtworkCarousel(
                             }
                             .background(appColors.surfaceCard)
                     ) {
-                        val hasUpNextArt = remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, playbackArtRevision) {
-                            hasRealArtwork(nextTrack)
-                        }
-                        var upNextFailed by remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, playbackArtRevision) {
-                            mutableStateOf(false)
-                        }
-                        if (hasUpNextArt && !upNextFailed) {
-                            AsyncImage(
-                                model = remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, allowRgb565, upNextCacheKey, upNextDecodePx, playbackArtRevision) {
-                                    ImageRequest.Builder(context)
-                                        .data(nextTrack)
-                                        .memoryCacheKey(upNextCacheKey)
-                                        .size(upNextDecodePx)
-                                        .allowRgb565(allowRgb565)
-                                        .precision(coil.size.Precision.INEXACT)
-                                        .crossfade(false)
-                                        .build()
-                                },
-                                onSuccess = { upNextFailed = false },
-                                onError = { upNextFailed = true },
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            TrackArtworkPlaceholder(
-                                modifier = Modifier.fillMaxSize(),
-                                cornerRadius = 11.dp,
-                                iconSize = 12.dp,
-                                tint = dynamicPrimaryColor
-                            )
-                        }
+                        CarouselUpNextThumbLeaf(
+                            track = nextTrack,
+                            cacheKey = upNextCacheKey,
+                            decodeSizePx = upNextDecodePx,
+                            allowRgb565 = allowRgb565,
+                            playbackArtRevision = playbackArtRevision,
+                            dynamicPrimaryColor = dynamicPrimaryColor
+                        )
                     }
                     Column(modifier = Modifier.weight(1f, fill = false)) {
                         Text(
                             text = "UP NEXT",
-                            color = dynamicPrimaryColor.copy(alpha = 0.92f),
+                            color = upNextLabelColor,
                             fontFamily = ObsidianTheme.monoFont,
                             fontSize = 7.5.sp,
                             fontWeight = FontWeight.Bold,
@@ -823,7 +671,7 @@ fun ArtworkCarousel(
                         )
                         Text(
                             text = nextTrack.title,
-                            color = Color.White.copy(alpha = 0.94f),
+                            color = White94,
                             fontFamily = ObsidianTheme.bodyFont,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -873,6 +721,9 @@ fun ArtworkCarousel(
             }
     }
 
+    val pagerBorderColor = remember(colors.primary) { colors.primary.copy(alpha = 0.3f) }
+    val mutedDotColor = remember(colors.textMuted) { colors.textMuted.copy(alpha = 0.4f) }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier.fillMaxWidth()
@@ -899,7 +750,7 @@ fun ArtworkCarousel(
                             clip = true
                         }
                         .background(colors.surfaceCard)
-                        .border(1.5.dp, colors.primary.copy(alpha = 0.3f), PagerArtShape)
+                        .border(1.5.dp, pagerBorderColor, PagerArtShape)
                 ) {
                     AsyncImage(
                         model = remember(track.id, track.albumArtUrl, track.localFilePath) {
@@ -922,22 +773,258 @@ fun ArtworkCarousel(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Row(
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            repeat(tracks.size) { iteration ->
-                val isSelected = pagerState.currentPage == iteration
-                Box(
-                    modifier = Modifier
-                        .padding(3.dp)
-                        .size(if (isSelected) 8.dp else 5.dp)
-                        .background(
-                            color = if (isSelected) colors.primary else colors.textMuted.copy(alpha = 0.4f),
-                            shape = CircleShape
-                        )
-                )
+        ArtworkPagerDotIndicatorsLeaf(
+            totalCount = tracks.size,
+            currentPageProvider = { pagerState.currentPage },
+            activeColor = colors.primary,
+            inactiveColor = mutedDotColor
+        )
+    }
+}
+
+@Composable
+private fun CarouselPeekArtworkLeaf(
+    track: DownloadedTrack,
+    cacheKey: String,
+    decodeSizePx: Int,
+    allowRgb565: Boolean,
+    playbackArtRevision: Int,
+    contentDescription: String,
+    placeholderTint: Color
+) {
+    val context = LocalContext.current
+    val hasArt = remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
+        hasRealArtwork(track)
+    }
+    var artFailed by remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
+        mutableStateOf(false)
+    }
+    if (hasArt && !artFailed) {
+        AsyncImage(
+            model = remember(track.id, track.albumArtUrl, track.localFilePath, allowRgb565, cacheKey, decodeSizePx, playbackArtRevision) {
+                ImageRequest.Builder(context)
+                    .data(track)
+                    .memoryCacheKey(cacheKey)
+                    .size(decodeSizePx)
+                    .allowRgb565(allowRgb565)
+                    .precision(coil.size.Precision.INEXACT)
+                    .crossfade(false)
+                    .build()
+            },
+            onSuccess = { artFailed = false },
+            onError = { artFailed = true },
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+    } else {
+        TrackArtworkPlaceholder(
+            modifier = Modifier.fillMaxSize(),
+            cornerRadius = 18.dp,
+            iconSize = 40.dp,
+            tint = placeholderTint
+        )
+    }
+}
+
+@Composable
+private fun CarouselCenterArtworkLeaf(
+    track: DownloadedTrack,
+    latestTrackProvider: () -> DownloadedTrack,
+    centerArtSize: androidx.compose.ui.unit.Dp,
+    heroDecodeSizePx: Int,
+    peekDecodeSizePx: Int,
+    allowRgb565: Boolean,
+    isReducedMotion: Boolean,
+    playbackArtRevision: Int,
+    dynamicPrimaryColor: Color,
+    imageLoader: coil.ImageLoader
+) {
+    val context = LocalContext.current
+    val prevHeroArtKeyHolder = remember { arrayOfNulls<coil.memory.MemoryCache.Key>(1) }
+    val prevHeroArtSourceHolder = remember { arrayOfNulls<String>(1) }
+    val currentArtSourceIdentity = remember(track.id, track.albumArtUrl, track.localFilePath) {
+        "${track.id}|${track.localFilePath.trim()}|${track.albumArtUrl.trim()}"
+    }
+    val currentHeroArtKey = remember(track.id, currentArtSourceIdentity, heroDecodeSizePx) {
+        coil.memory.MemoryCache.Key(
+            "hero_art_${track.id}_${track.localFilePath.hashCode()}_${track.albumArtUrl.hashCode()}_$heroDecodeSizePx"
+        )
+    }
+    val isSameDisplayedArt = remember(track.id, currentArtSourceIdentity) {
+        currentArtSourceIdentity.isNotBlank() && prevHeroArtSourceHolder[0] == currentArtSourceIdentity
+    }
+    val previousHeroKey = remember(track.id) { prevHeroArtKeyHolder[0] }
+    val warmSharedPlaceholder = remember(track.id, currentHeroArtKey, peekDecodeSizePx, playbackArtRevision, imageLoader) {
+        val memCache = imageLoader.memoryCache
+        SharedArtworkCacheRegistry.getWarmPlaceholder(track.id)?.takeIf { key ->
+            memCache?.get(key) != null
+        }
+            ?: coil.memory.MemoryCache.Key("peek_art_${track.id}_${track.albumArtUrl.hashCode()}_$peekDecodeSizePx").takeIf { key ->
+                memCache?.get(key) != null
             }
+            ?: coil.memory.MemoryCache.Key("mini_art_${track.id}_${track.albumArtUrl.hashCode()}").takeIf { key ->
+                memCache?.get(key) != null
+            }
+            ?: coil.memory.MemoryCache.Key("notif_art_${track.id}_${track.albumArtUrl.hashCode()}").takeIf { key ->
+                memCache?.get(key) != null
+            }
+    }
+    val resolvedPlaceholderKey = if (isSameDisplayedArt) {
+        previousHeroKey ?: currentHeroArtKey
+    } else {
+        warmSharedPlaceholder ?: previousHeroKey
+    }
+    val skipCrossfade = isReducedMotion || isSameDisplayedArt || warmSharedPlaceholder != null
+    val hasCenterArt = remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
+        hasRealArtwork(track)
+    }
+    var centerArtLoaded by remember(track.id, currentArtSourceIdentity, playbackArtRevision) {
+        mutableStateOf(warmSharedPlaceholder != null)
+    }
+    var centerArtFailed by remember(track.id, currentArtSourceIdentity, playbackArtRevision) {
+        mutableStateOf(false)
+    }
+    if (!hasCenterArt || centerArtFailed || (!centerArtLoaded && warmSharedPlaceholder == null)) {
+        TrackArtworkPlaceholder(
+            modifier = Modifier.fillMaxSize(),
+            cornerRadius = 22.dp,
+            iconSize = (centerArtSize * 0.24f).coerceIn(36.dp, 68.dp),
+            tint = dynamicPrimaryColor
+        )
+    }
+    if (hasCenterArt && !centerArtFailed) {
+        val expectedTrackId = track.id
+        AsyncImage(
+            model = remember(
+                track.id,
+                currentArtSourceIdentity,
+                allowRgb565,
+                skipCrossfade,
+                heroDecodeSizePx,
+                resolvedPlaceholderKey,
+                playbackArtRevision
+            ) {
+                ImageRequest.Builder(context)
+                    .data(track)
+                    .size(heroDecodeSizePx)
+                    .allowRgb565(allowRgb565)
+                    .precision(coil.size.Precision.INEXACT)
+                    .memoryCacheKey(currentHeroArtKey)
+                    .placeholderMemoryCacheKey(resolvedPlaceholderKey)
+                    .apply {
+                        if (skipCrossfade) {
+                            crossfade(false)
+                        } else {
+                            crossfade(MotionSpec.TrackCrossfadeDurationMs)
+                        }
+                    }
+                    .build()
+            },
+            onSuccess = {
+                centerArtLoaded = true
+                centerArtFailed = false
+                SharedArtworkCacheRegistry.recordHero(expectedTrackId, currentHeroArtKey)
+                if (latestTrackProvider().id == expectedTrackId) {
+                    prevHeroArtKeyHolder[0] = currentHeroArtKey
+                    prevHeroArtSourceHolder[0] = currentArtSourceIdentity
+                }
+            },
+            onError = {
+                val hasCachedWarmFallback = warmSharedPlaceholder != null &&
+                    imageLoader.memoryCache?.get(warmSharedPlaceholder) != null
+                if (hasCachedWarmFallback) {
+                    centerArtLoaded = true
+                    centerArtFailed = false
+                } else {
+                    centerArtFailed = true
+                    centerArtLoaded = false
+                }
+            },
+            contentDescription = track.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@Composable
+private fun CarouselUpNextThumbLeaf(
+    track: DownloadedTrack,
+    cacheKey: String,
+    decodeSizePx: Int,
+    allowRgb565: Boolean,
+    playbackArtRevision: Int,
+    dynamicPrimaryColor: Color
+) {
+    val context = LocalContext.current
+    val hasUpNextArt = remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
+        hasRealArtwork(track)
+    }
+    var upNextFailed by remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
+        mutableStateOf(false)
+    }
+    if (hasUpNextArt && !upNextFailed) {
+        AsyncImage(
+            model = remember(track.id, track.albumArtUrl, track.localFilePath, allowRgb565, cacheKey, decodeSizePx, playbackArtRevision) {
+                ImageRequest.Builder(context)
+                    .data(track)
+                    .memoryCacheKey(cacheKey)
+                    .size(decodeSizePx)
+                    .allowRgb565(allowRgb565)
+                    .precision(coil.size.Precision.INEXACT)
+                    .crossfade(false)
+                    .build()
+            },
+            onSuccess = { upNextFailed = false },
+            onError = { upNextFailed = true },
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+    } else {
+        TrackArtworkPlaceholder(
+            modifier = Modifier.fillMaxSize(),
+            cornerRadius = 11.dp,
+            iconSize = 12.dp,
+            tint = dynamicPrimaryColor
+        )
+    }
+}
+
+@Composable
+private fun ArtworkPagerDotIndicatorsLeaf(
+    totalCount: Int,
+    currentPageProvider: () -> Int,
+    activeColor: Color,
+    inactiveColor: Color
+) {
+    if (totalCount <= 1) return
+    val currentPage = currentPageProvider().coerceIn(0, totalCount - 1)
+    val maxDots = 9
+    val startIdx = if (totalCount <= maxDots) {
+        0
+    } else {
+        (currentPage - maxDots / 2).coerceIn(0, totalCount - maxDots)
+    }
+    val visibleCount = minOf(totalCount, maxDots)
+
+    Row(
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat(visibleCount) { offset ->
+            val iteration = startIdx + offset
+            val isSelected = currentPage == iteration
+            Box(
+                modifier = Modifier
+                    .padding(3.dp)
+                    .size(if (isSelected) 8.dp else 5.dp)
+                    .background(
+                        color = if (isSelected) activeColor else inactiveColor,
+                        shape = CircleShape
+                    )
+            )
         }
     }
 }

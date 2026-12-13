@@ -549,6 +549,8 @@ internal fun LibraryModalsHost(
     }
 }
 
+private val M3U_IMPORT_MIME_TYPES = arrayOf("audio/x-mpegurl", "audio/mpegurl", "audio/x-scpls", "text/plain", "*/*")
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LibraryPlaylistsTab(
@@ -710,12 +712,17 @@ internal fun LibraryPlaylistsTab(
         label = "playlistDetailDrillDown"
     ) { currentPlaylist ->
         if (currentPlaylist != null) {
+            val handleBack = remember(onSelectPlaylist) { { onSelectPlaylist(null) } }
             PlaylistDetailView(
                 playlist = currentPlaylist,
-                onBack = { onSelectPlaylist(null) },
+                onBack = handleBack,
                 viewModel = viewModel
             )
         } else {
+            val handleOpenSmartDialog = remember { { showCreateSmartPlaylistDialog = true } }
+            val handleLaunchM3uImport = remember(m3uImportLauncher) {
+                { m3uImportLauncher.launch(M3U_IMPORT_MIME_TYPES) }
+            }
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier
@@ -739,7 +746,7 @@ internal fun LibraryPlaylistsTab(
                     }
 
                     Button(
-                        onClick = { showCreateSmartPlaylistDialog = true },
+                        onClick = handleOpenSmartDialog,
                         modifier = Modifier.weight(1f),
                         shape = ObsidianShapes.Dp16,
                         colors = ButtonDefaults.buttonColors(
@@ -761,9 +768,7 @@ internal fun LibraryPlaylistsTab(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = {
-                            m3uImportLauncher.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "audio/x-scpls", "text/plain", "*/*"))
-                        },
+                        onClick = handleLaunchM3uImport,
                         modifier = Modifier.weight(1f),
                         shape = ObsidianShapes.Dp14,
                         colors = ButtonDefaults.buttonColors(
@@ -868,6 +873,9 @@ internal fun LibraryPlaylistsTab(
                             contentType = { _, _ -> "smart_playlist_card" }
                         ) { _, sp ->
                             val matchingCount = smartPlaylistCounts[sp.id] ?: 0
+                            val onPlaySmart = remember(viewModel, sp) { { viewModel.playSmartPlaylist(sp, shuffle = false) } }
+                            val onShuffleSmart = remember(viewModel, sp) { { viewModel.playSmartPlaylist(sp, shuffle = true) } }
+                            val onDeleteSmart = remember(viewModel, sp) { { viewModel.deleteSmartPlaylist(sp) } }
                             Surface(
                                 modifier = Modifier
                                     .then(
@@ -883,7 +891,7 @@ internal fun LibraryPlaylistsTab(
                                         shape = ObsidianShapes.Dp14,
                                         containerColor = appColors.surfaceCard
                                     )
-                                    .clickable { viewModel.playSmartPlaylist(sp, shuffle = false) },
+                                    .clickable(onClick = onPlaySmart),
                                 shape = ObsidianShapes.Dp14,
                                 color = Color.Transparent
                             ) {
@@ -913,14 +921,14 @@ internal fun LibraryPlaylistsTab(
                                         )
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(onClick = { viewModel.playSmartPlaylist(sp, shuffle = true) }) {
+                                        IconButton(onClick = onShuffleSmart) {
                                             Icon(
                                                 imageVector = Icons.Default.Shuffle,
                                                 contentDescription = "Shuffle Smart Playlist",
                                                 tint = appColors.primary
                                             )
                                         }
-                                        IconButton(onClick = { viewModel.deleteSmartPlaylist(sp) }) {
+                                        IconButton(onClick = onDeleteSmart) {
                                             Icon(
                                                 imageVector = Icons.Default.Delete,
                                                 contentDescription = "Delete Smart Playlist",

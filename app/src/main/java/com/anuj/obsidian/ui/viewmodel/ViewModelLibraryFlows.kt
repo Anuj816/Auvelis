@@ -468,6 +468,7 @@ internal object ViewModelLibraryFlows {
             }
             out
         }
+        if (filtered.size <= 1) return filtered
         val comparator: Comparator<DownloadedTrack> = when (sortMode) {
             "TITLE" -> if (isDesc) SORT_TITLE_DESC else SORT_TITLE_ASC
             "ARTIST" -> if (isDesc) SORT_ARTIST_DESC else SORT_ARTIST_ASC

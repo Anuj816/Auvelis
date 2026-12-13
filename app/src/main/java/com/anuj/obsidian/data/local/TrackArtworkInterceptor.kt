@@ -15,6 +15,36 @@ class TrackArtworkInterceptor(private val context: Context) : Interceptor {
         private val requestCounter = java.util.concurrent.atomic.AtomicInteger(0)
         private val lastCleanupCheckMs = java.util.concurrent.atomic.AtomicLong(0L)
         private const val CLEANUP_COOLDOWN_MS = 180_000L
+
+        private fun isPlaybackWindowCacheKey(memKey: String): Boolean {
+            if (memKey.isEmpty()) return true
+            return when (memKey[0]) {
+                'h' -> memKey.startsWith("hero_art_")
+                'p' -> memKey.startsWith("peek_art_") || memKey.startsWith("palette_")
+                'm' -> memKey.startsWith("mini_art_") || memKey.startsWith("mini_peek_")
+                'u' -> memKey.startsWith("upnext_thumb_")
+                'v' -> memKey.startsWith("vinyl_art_")
+                'n' -> memKey.startsWith("notif_art_")
+                else -> false
+            }
+        }
+
+        private fun isCompactThumbCacheKey(memKey: String): Boolean {
+            if (memKey.isEmpty()) return false
+            return when (memKey[0]) {
+                't' -> memKey.startsWith("thumb_") || memKey.startsWith("task_thumb_")
+                'q' -> memKey.startsWith("queue_thumb_")
+                'a' -> memKey.startsWith("artist_row_") || memKey.startsWith("album_card_") || memKey.startsWith("analytics_")
+                'f' -> memKey.startsWith("foryou_thumb_")
+                'c' -> memKey.startsWith("carousel_thumb_")
+                'p' -> memKey.startsWith("peek_art_") || memKey.startsWith("palette_")
+                'u' -> memKey.startsWith("upnext_thumb_")
+                's' -> memKey.startsWith("search_thumb_") || memKey.startsWith("search_track_") || memKey.startsWith("search_album_")
+                'v' -> memKey.startsWith("vinyl_art_")
+                'm' -> memKey.startsWith("mini_peek_") || memKey.startsWith("mini_art_")
+                else -> false
+            }
+        }
     }
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
@@ -107,32 +137,8 @@ class TrackArtworkInterceptor(private val context: Context) : Interceptor {
             val memKey = request.memoryCacheKey?.key.orEmpty()
             // Current, previous, next player artwork, palette, and notification requests (memKey empty or notif_art_)
             // must ALWAYS resolve full tags/covers even if the song is far down in the library or a list is scrolling.
-            val isPlaybackWindowKey = memKey.isEmpty() ||
-                memKey.startsWith("hero_art_") ||
-                memKey.startsWith("peek_art_") ||
-                memKey.startsWith("mini_art_") ||
-                memKey.startsWith("mini_peek_") ||
-                memKey.startsWith("upnext_thumb_") ||
-                memKey.startsWith("vinyl_art_") ||
-                memKey.startsWith("notif_art_") ||
-                memKey.startsWith("palette_")
-            val isCompactThumbSize = memKey.startsWith("thumb_") ||
-                memKey.startsWith("artist_row_") ||
-                memKey.startsWith("album_card_") ||
-                memKey.startsWith("queue_thumb_") ||
-                memKey.startsWith("foryou_thumb_") ||
-                memKey.startsWith("carousel_thumb_") ||
-                memKey.startsWith("peek_art_") ||
-                memKey.startsWith("upnext_thumb_") ||
-                memKey.startsWith("search_thumb_") ||
-                memKey.startsWith("search_track_") ||
-                memKey.startsWith("search_album_") ||
-                memKey.startsWith("task_thumb_") ||
-                memKey.startsWith("vinyl_art_") ||
-                memKey.startsWith("analytics_") ||
-                memKey.startsWith("mini_peek_") ||
-                memKey.startsWith("mini_art_") ||
-                memKey.startsWith("palette_")
+            val isPlaybackWindowKey = isPlaybackWindowCacheKey(memKey)
+            val isCompactThumbSize = isCompactThumbCacheKey(memKey)
             val isScrollSuppressedThumb = !isPlaybackWindowKey &&
                 com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.isListScrollingActive
             val allowNetLookup = (!isScrollSuppressedThumb || isPlaybackWindowKey) && !isOffline
@@ -146,13 +152,15 @@ class TrackArtworkInterceptor(private val context: Context) : Interceptor {
                 if (cachedResolved.isBlank()) {
                     return proceedOptimized("", isCompactThumbSize)
                 }
+                // Avoid synchronous File.exists()/length() syscalls on Coil's interceptor thread;
+                // FileFetcher runs on Dispatchers.IO and ErrorResult cleanly invalidates stale cache entries below.
                 val fastData: Any? = when {
                     cachedResolved.contains("picsum.photos") -> ""
                     cachedResolved.startsWith("http://", ignoreCase = true) || cachedResolved.startsWith("https://", ignoreCase = true) ->
                         if (isCompactThumbSize) FastAlbumArtHelper.upgradeArtworkUrlForThumbnail(cachedResolved) else FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(cachedResolved)
                     cachedResolved.startsWith("content://") -> Uri.parse(cachedResolved)
-                    cachedResolved.startsWith("file://") -> File(Uri.parse(cachedResolved).path ?: "").takeIf { it.exists() && it.length() > 64L }
-                    else -> File(cachedResolved).takeIf { it.exists() && it.length() > 64L }
+                    cachedResolved.startsWith("file://") -> Uri.parse(cachedResolved).path?.takeIf { it.isNotBlank() }?.let { File(it) }
+                    else -> File(cachedResolved)
                 }
                 if (fastData != null) {
                     val fastResult = proceedOptimized(fastData, isCompactThumbSize)
@@ -254,12 +262,7 @@ class TrackArtworkInterceptor(private val context: Context) : Interceptor {
             return primaryResult
         } else if (data is SearchResultItem) {
             val memKey = request.memoryCacheKey?.key.orEmpty()
-            val isThumb = memKey.startsWith("thumb_") ||
-                memKey.startsWith("queue_thumb_") ||
-                memKey.startsWith("foryou_thumb_") ||
-                memKey.startsWith("search_thumb_") ||
-                memKey.startsWith("task_thumb_") ||
-                memKey.startsWith("carousel_thumb_")
+            val isThumb = isCompactThumbCacheKey(memKey)
             val rawCover = data.coverUrl.trim()
             var finalCover = if (rawCover.isBlank() || rawCover.contains("picsum.photos") || rawCover == "NO_ART") {
                 ""
@@ -319,22 +322,7 @@ class TrackArtworkInterceptor(private val context: Context) : Interceptor {
             return proceedOptimized(finalData)
         } else if (data is String && (data.startsWith("http://", ignoreCase = true) || data.startsWith("https://", ignoreCase = true))) {
             val memKey = request.memoryCacheKey?.key.orEmpty()
-            val isThumb = memKey.startsWith("thumb_") ||
-                memKey.startsWith("queue_thumb_") ||
-                memKey.startsWith("album_card_") ||
-                memKey.startsWith("artist_row_") ||
-                memKey.startsWith("foryou_thumb_") ||
-                memKey.startsWith("carousel_thumb_") ||
-                memKey.startsWith("peek_art_") ||
-                memKey.startsWith("search_thumb_") ||
-                memKey.startsWith("search_track_") ||
-                memKey.startsWith("search_album_") ||
-                memKey.startsWith("task_thumb_") ||
-                memKey.startsWith("vinyl_art_") ||
-                memKey.startsWith("analytics_") ||
-                memKey.startsWith("mini_peek_") ||
-                memKey.startsWith("mini_art_") ||
-                memKey.startsWith("palette_")
+            val isThumb = isCompactThumbCacheKey(memKey)
             val upgraded = if (isThumb) {
                 FastAlbumArtHelper.upgradeArtworkUrlForThumbnail(data)
             } else {

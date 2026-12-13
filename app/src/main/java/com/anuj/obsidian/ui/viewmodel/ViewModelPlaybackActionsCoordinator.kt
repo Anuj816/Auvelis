@@ -37,6 +37,7 @@ internal class ViewModelPlaybackActionsCoordinator(
     private val dailyMixFlow: StateFlow<List<DownloadedTrack>>,
     private val recommendedForYouFlow: StateFlow<List<DownloadedTrack>>,
     private val recentlyPlayedPersistentFlow: StateFlow<List<DownloadedTrack>>,
+    private val discoveryCandidatePoolFlow: StateFlow<List<DownloadedTrack>>,
     private val allExtensionsFlow: StateFlow<List<ExtensionItem>>,
     private val settingsFlow: StateFlow<AppSettings>,
     private val playerStateFlow: MutableStateFlow<PlayerState>,
@@ -74,21 +75,73 @@ internal class ViewModelPlaybackActionsCoordinator(
         )
     }
 
+    private val radioGeneration = AtomicLong(0L)
+
+    fun playDailyMix(mix: com.anuj.obsidian.data.repository.discovery.DailyMixCollection) {
+        if (mix.tracks.isEmpty()) return
+        val offline = settingsFlow.value.offlineMode
+        val list = if (offline) {
+            mix.tracks.filterNot { com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.isOnlineTrack(it) }
+                .ifEmpty { tracksFlow.value }
+        } else {
+            mix.tracks
+        }
+        val target = list.firstOrNull() ?: return
+        playTrackFromList(
+            track = target,
+            list = list,
+            forceShuffle = false,
+            sourceType = PlaybackSourceType.PLAYLIST,
+            sourceId = mix.id,
+            sourceTitle = mix.title
+        )
+    }
+
+    fun playBecauseShelf(
+        shelf: com.anuj.obsidian.data.repository.discovery.BecauseYouListenShelf,
+        startTrack: DownloadedTrack? = null
+    ) {
+        if (shelf.tracks.isEmpty()) return
+        val offline = settingsFlow.value.offlineMode
+        val list = if (offline) {
+            shelf.tracks.filterNot { com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.isOnlineTrack(it) }
+                .ifEmpty { tracksFlow.value }
+        } else {
+            shelf.tracks
+        }
+        val target = startTrack ?: list.firstOrNull() ?: return
+        playTrackFromList(
+            track = target,
+            list = list,
+            forceShuffle = false,
+            sourceType = PlaybackSourceType.PLAYLIST,
+            sourceId = shelf.id,
+            sourceTitle = shelf.title
+        )
+    }
+
     fun playTrackRadio(seedTrack: DownloadedTrack) {
+        val gen = radioGeneration.incrementAndGet()
         scope.launch(Dispatchers.Default) {
-            val radioList = ViewModelLibraryFlows.buildTrackRadioList(
+            val offline = settingsFlow.value.offlineMode
+            val history = runCatching { repository.getPlayedHistorySnapshot(150) }.getOrDefault(emptyList())
+            val radioPlaylist = com.anuj.obsidian.data.repository.discovery.PersonalizedDiscoveryGenerator.buildSongRadio(
                 seedTrack = seedTrack,
+                history = history,
                 libraryTracks = tracksFlow.value,
-                dailyMixTracks = dailyMixFlow.value,
-                recentTracks = recentlyPlayedPersistentFlow.value
+                onlineCandidates = if (offline) emptyList() else discoveryCandidatePoolFlow.value,
+                feedback = repository.personalizationFeedbackStore.getSnapshot(),
+                offlineMode = offline
             )
+            if (radioGeneration.get() != gen) return@launch
+            val radioList = radioPlaylist.tracks.ifEmpty { listOf(seedTrack) }
             playTrackFromList(
                 track = seedTrack,
                 list = radioList,
                 forceShuffle = false,
                 sourceType = PlaybackSourceType.PLAYLIST,
                 sourceId = "radio_${seedTrack.id}",
-                sourceTitle = "${seedTrack.title} Radio"
+                sourceTitle = radioPlaylist.title
             )
         }
     }

@@ -39,4 +39,7 @@ interface PlaylistDao {
 
     @Query("SELECT trackId FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY orderIndex ASC")
     fun getTrackIdsForPlaylist(playlistId: Long): Flow<List<Long>>
+
+    @Query("SELECT DISTINCT trackId FROM playlist_tracks")
+    fun getAllPlaylistTrackIds(): Flow<List<Long>>
 }

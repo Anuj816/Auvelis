@@ -214,6 +214,8 @@ fun AlbumGrid(
 
 private val AlbumCardShape = ObsidianShapes.Dp16
 private val AlbumArtShape = ObsidianShapes.Dp12
+private val Black78 = Color.Black.copy(alpha = 0.78f)
+private val White06 = Color.White.copy(alpha = 0.06f)
 
 @Composable
 fun AlbumCard(
@@ -227,7 +229,10 @@ fun AlbumCard(
     trimOffscreenMemory: Boolean = false
 ) {
     val appColors = ObsidianTheme.colors
-    val context = LocalContext.current
+    val cardBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.14f) }
+    val subtitleText = remember(album.tracks.size, album.totalDurationSeconds) {
+        "${album.tracks.size} tracks • ${formatSecToTime(album.totalDurationSeconds)}"
+    }
 
     Column(
         modifier = modifier
@@ -237,7 +242,7 @@ fun AlbumCard(
                 clip = true
             }
             .background(appColors.surfaceCard, AlbumCardShape)
-            .border(0.75.dp, appColors.primary.copy(alpha = 0.14f), AlbumCardShape)
+            .border(0.75.dp, cardBorderColor, AlbumCardShape)
             .clickable(onClick = onClick)
             .padding(8.dp)
     ) {
@@ -267,7 +272,7 @@ fun AlbumCard(
 
             if (album.isLossless) {
                 Surface(
-                    color = Color.Black.copy(alpha = 0.78f),
+                    color = Black78,
                     shape = ObsidianShapes.Dp6,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -310,7 +315,7 @@ fun AlbumCard(
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-            text = "${album.tracks.size} tracks • ${formatSecToTime(album.totalDurationSeconds)}",
+            text = subtitleText,
             color = appColors.textMuted,
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
@@ -414,6 +419,8 @@ fun AlbumDetailView(
         }
 
         val isReducedMotion = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()
+        val activeRowBg = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
+        val activeRowBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.42f) }
 
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             LazyColumn(
@@ -610,7 +617,6 @@ fun AlbumDetailView(
                 val isCurrentlyPlaying = currentPlayingTrackId != null && currentPlayingTrackId == track.id
                 val prevTrack = if (index > 0) sortedAlbumTracks[index - 1] else null
                 val showDiscHeader = hasMultipleDiscs && (index == 0 || (prevTrack != null && prevTrack.discNumber != track.discNumber))
-                val rowBase = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.18f) else appColors.surfaceCard
 
                 Column(
                     modifier = Modifier
@@ -649,8 +655,29 @@ fun AlbumDetailView(
                         }
                     }
 
-                    val rowBg = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.16f) else appColors.surfaceCard
-                    val rowBorder = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.06f)
+                    val rowBg = if (isCurrentlyPlaying) activeRowBg else appColors.surfaceCard
+                    val rowBorder = if (isCurrentlyPlaying) activeRowBorder else White06
+                    val trackMetaText = remember(track.durationSeconds, track.format, track.bitDepth) {
+                        "${formatSecToTime(track.durationSeconds)} • ${track.format} • ${track.bitDepth}"
+                    }
+                    val onPlayTrack = remember(viewModel, track, sortedAlbumTracks, album.title) {
+                        {
+                            viewModel.playTrackFromList(
+                                track,
+                                sortedAlbumTracks,
+                                sourceType = com.anuj.obsidian.data.model.PlaybackSourceType.ALBUM,
+                                sourceId = album.title,
+                                sourceTitle = album.title
+                            )
+                        }
+                    }
+                    val onToggleFav = remember(viewModel, track) { { viewModel.toggleFavorite(track) } }
+                    val onAddToQueue = remember(viewModel, track, context) {
+                        {
+                            viewModel.addToQueue(track)
+                            Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -660,15 +687,7 @@ fun AlbumDetailView(
                             }
                             .background(rowBg, CategoryTrackRowShape)
                             .border(0.75.dp, rowBorder, CategoryTrackRowShape)
-                            .clickable {
-                                viewModel.playTrackFromList(
-                                    track,
-                                    sortedAlbumTracks,
-                                    sourceType = com.anuj.obsidian.data.model.PlaybackSourceType.ALBUM,
-                                    sourceId = album.title,
-                                    sourceTitle = album.title
-                                )
-                            }
+                            .clickable(onClick = onPlayTrack)
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -692,7 +711,7 @@ fun AlbumDetailView(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "${formatSecToTime(track.durationSeconds)} • ${track.format} • ${track.bitDepth}",
+                                text = trackMetaText,
                                 color = appColors.textMuted,
                                 fontSize = 11.5.sp,
                                 maxLines = 1,
@@ -701,7 +720,7 @@ fun AlbumDetailView(
                             )
                         }
 
-                        IconButton(onClick = { viewModel.toggleFavorite(track) }) {
+                        IconButton(onClick = onToggleFav) {
                             Icon(
                                 imageVector = if (track.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 contentDescription = "Favorite",
@@ -710,10 +729,7 @@ fun AlbumDetailView(
                             )
                         }
 
-                        IconButton(onClick = {
-                            viewModel.addToQueue(track)
-                            Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
-                        }) {
+                        IconButton(onClick = onAddToQueue) {
                             Icon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = "Add to Queue",
@@ -748,22 +764,25 @@ private fun AlbumCardArtwork(
     primaryColor: Color,
     isScrollingProvider: () -> Boolean
 ) {
+    val placeholderTint = remember(primaryColor) { primaryColor.copy(alpha = 0.7f) }
+    val deferredTint = remember(primaryColor) { primaryColor.copy(alpha = 0.55f) }
     if (!hasArt) {
         Icon(
             imageVector = Icons.Default.Album,
             contentDescription = null,
-            tint = primaryColor.copy(alpha = 0.7f),
+            tint = placeholderTint,
             modifier = Modifier.size(44.dp)
         )
         return
     }
     val context = LocalContext.current
+    val imageLoader = remember(context) { coil.Coil.imageLoader(context) }
     val representativeTrack = album.primaryArtTrack
     val memKey = remember(album.title, album.artist) {
         "album_card_${album.title}_${album.artist}"
     }
-    var shouldLoadArt by remember(memKey) {
-        val cached = coil.Coil.imageLoader(context).memoryCache?.get(coil.memory.MemoryCache.Key(memKey)) != null
+    var shouldLoadArt by remember(memKey, imageLoader) {
+        val cached = imageLoader.memoryCache?.get(coil.memory.MemoryCache.Key(memKey)) != null
         mutableStateOf(cached)
     }
     val loadNow by remember(memKey, isScrollingProvider) {
@@ -801,7 +820,7 @@ private fun AlbumCardArtwork(
         Icon(
             imageVector = Icons.Default.Album,
             contentDescription = null,
-            tint = primaryColor.copy(alpha = 0.55f),
+            tint = deferredTint,
             modifier = Modifier.size(40.dp)
         )
     }

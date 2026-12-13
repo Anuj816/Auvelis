@@ -357,17 +357,27 @@ internal fun LibrarySongsTab(
                 { isSongListScrolling.value }
             }
             val songRowKeys = remember(filtered) {
-                val seen = HashMap<String, Int>(filtered.size.coerceAtLeast(16))
-                filtered.map { tr ->
-                    val base = if (tr.id > 0L) {
-                        "id_${tr.id}"
+                val size = filtered.size
+                val seenIds = HashSet<Long>(size.coerceAtLeast(16))
+                var seenStr: HashMap<String, Int>? = null
+                val keys = ArrayList<Any>(size)
+                for (i in 0 until size) {
+                    val tr = filtered[i]
+                    if (tr.id > 0L && seenIds.add(tr.id)) {
+                        keys.add(tr.id)
                     } else {
-                        "p_${tr.localFilePath.ifBlank { "${tr.title}_${tr.artist}_${tr.durationSeconds}" }}"
+                        val map = seenStr ?: HashMap<String, Int>(16).also { seenStr = it }
+                        val base = if (tr.id > 0L) {
+                            "id_${tr.id}"
+                        } else {
+                            "p_${tr.localFilePath.ifBlank { "${tr.title}_${tr.artist}_${tr.durationSeconds}" }}"
+                        }
+                        val count = map[base] ?: 0
+                        map[base] = count + 1
+                        keys.add(if (count == 0 && tr.id <= 0L) base else "${base}_dup_${count + 1}")
                     }
-                    val count = seen[base] ?: 0
-                    seen[base] = count + 1
-                    if (count == 0) base else "${base}_dup_$count"
                 }
+                keys
             }
             val shouldTrimOffscreenSongArt = filtered.size > 100
 
@@ -389,6 +399,27 @@ internal fun LibrarySongsTab(
                 ) {
                     if (!isSelectionMode && filtered.isNotEmpty()) {
                         item(key = "library_editorial_play_shuffle_bar", contentType = "library_action_bar") {
+                            val shuffleBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.45f) }
+                            val onPlayAllClick = remember(viewModel, haptic) {
+                                {
+                                    haptic.safePerform(HapticFeedbackType.LongPress)
+                                    viewModel.playTrackFromList(
+                                        track = currentFilteredRef.firstOrNull(),
+                                        list = currentFilteredRef,
+                                        forceShuffle = false
+                                    )
+                                }
+                            }
+                            val onShuffleAllClick = remember(viewModel, haptic) {
+                                {
+                                    haptic.safePerform(HapticFeedbackType.LongPress)
+                                    viewModel.playTrackFromList(
+                                        track = null,
+                                        list = currentFilteredRef,
+                                        forceShuffle = true
+                                    )
+                                }
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -396,14 +427,7 @@ internal fun LibrarySongsTab(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Button(
-                                    onClick = {
-                                        haptic.safePerform(HapticFeedbackType.LongPress)
-                                        viewModel.playTrackFromList(
-                                            track = currentFilteredRef.firstOrNull(),
-                                            list = currentFilteredRef,
-                                            forceShuffle = false
-                                        )
-                                    },
+                                    onClick = onPlayAllClick,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = appColors.primary,
                                         contentColor = appColors.onPrimary
@@ -430,14 +454,7 @@ internal fun LibrarySongsTab(
                                 }
 
                                 Surface(
-                                    onClick = {
-                                        haptic.safePerform(HapticFeedbackType.LongPress)
-                                        viewModel.playTrackFromList(
-                                            track = null,
-                                            list = currentFilteredRef,
-                                            forceShuffle = true
-                                        )
-                                    },
+                                    onClick = onShuffleAllClick,
                                     shape = ObsidianShapes.Dp16,
                                     color = Color.Transparent,
                                     modifier = Modifier
@@ -450,7 +467,7 @@ internal fun LibrarySongsTab(
                                             elevated = true,
                                             accentTint = appColors.primary,
                                             accentBlend = 0.14f,
-                                            borderColor = appColors.primary.copy(alpha = 0.45f)
+                                            borderColor = shuffleBorderColor
                                         )
                                         .testTag("library_shuffle_all_btn")
                                 ) {
@@ -488,12 +505,12 @@ internal fun LibrarySongsTab(
                     ) { _, track ->
                         val isPlaying = (currentPlayingId != null && currentPlayingId == track.id) ||
                             (!currentPlayingPath.isNullOrBlank() && currentPlayingPath == track.localFilePath)
-                        val rowKey = remember(track.id, track.localFilePath, track.title) {
-                            trackSelectionKey(track)
-                        }
                         val rowSelected = if (!isSelectionMode) {
                             false
                         } else {
+                            val rowKey = remember(track.id, track.localFilePath, track.title) {
+                                trackSelectionKey(track)
+                            }
                             remember(rowKey, selectedKeysProvider) {
                                 derivedStateOf { rowKey in selectedKeysProvider() }
                             }.value

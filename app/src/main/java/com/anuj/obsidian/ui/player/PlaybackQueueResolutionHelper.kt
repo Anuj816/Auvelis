@@ -172,19 +172,19 @@ internal object PlaybackQueueResolutionHelper {
                     if (isFresh) freshOther.add(t) else recentOther.add(t)
             }
         }
-        val orderedLib = ArrayList<DownloadedTrack>(library.size).apply {
-            addAll(freshSameArtist)
-            addAll(freshSameGenre)
-            addAll(freshOther)
-            addAll(recentSameArtist)
-            addAll(recentSameGenre)
-            addAll(recentOther)
-        }
-        for (track in orderedLib) {
-            if (seenKeys.add(trackIdentityKey(track))) {
-                result.add(track)
+        fun appendUnique(bucket: List<DownloadedTrack>) {
+            for (track in bucket) {
+                if (seenKeys.add(trackIdentityKey(track))) {
+                    result.add(track)
+                }
             }
         }
+        appendUnique(freshSameArtist)
+        appendUnique(freshSameGenre)
+        appendUnique(freshOther)
+        appendUnique(recentSameArtist)
+        appendUnique(recentSameGenre)
+        appendUnique(recentOther)
         return result
     }
 

@@ -430,12 +430,20 @@ class ShuffleManager {
             } else -1
 
             if (existingTraversalIdx >= 0) {
-                commitShuffledOrder(
-                    newOrder = ArrayList(shuffledEntries),
-                    advMode = effectiveMode,
-                    position = existingTraversalIdx,
-                    bumpReshuffle = false
-                )
+                if (shuffleTraversal.traversalOrder.size == shuffledEntries.size) {
+                    shuffleTraversal = shuffleTraversal.copy(
+                        isEnabled = true,
+                        mode = effectiveMode,
+                        shufflePosition = existingTraversalIdx
+                    )
+                } else {
+                    commitShuffledOrder(
+                        newOrder = ArrayList(shuffledEntries),
+                        advMode = effectiveMode,
+                        position = existingTraversalIdx,
+                        bumpReshuffle = false
+                    )
+                }
             } else {
                 val anchor = targetEntry ?: context.entries.first()
                 rebuildShuffledOrder(anchor, effectiveMode, activeSmartShuffleMode)
@@ -820,14 +828,27 @@ class ShuffleManager {
             val startIdx = (shuffleTraversal.shufflePosition + 1).coerceAtLeast(0)
             val actualFrom = startIdx + fromIndex
             val actualTo = startIdx + toIndex
-            if (actualFrom in shuffledEntries.indices && actualTo in shuffledEntries.indices) {
+            if (actualFrom in shuffledEntries.indices && actualTo in shuffledEntries.indices && actualFrom != actualTo) {
                 val item = shuffledEntries.removeAt(actualFrom)
                 shuffledEntries.add(actualTo, item)
-                commitShuffledOrder(
-                    newOrder = ArrayList(shuffledEntries),
-                    advMode = shuffleTraversal.mode,
-                    position = shuffleTraversal.shufflePosition,
-                    bumpReshuffle = false
+                val minIdx = minOf(actualFrom, actualTo)
+                val maxIdx = maxOf(actualFrom, actualTo)
+                for (i in minIdx..maxIdx) {
+                    shuffledIndexByEntryId[shuffledEntries[i].entryId] = i
+                }
+                val updatedOrderIds = if (shuffleTraversal.traversalOrder.size == shuffledEntries.size) {
+                    ArrayList(shuffleTraversal.traversalOrder).apply {
+                        val movedId = removeAt(actualFrom)
+                        add(actualTo, movedId)
+                    }
+                } else {
+                    ArrayList<Long>(shuffledEntries.size).apply {
+                        for (i in shuffledEntries.indices) add(shuffledEntries[i].track.id)
+                    }
+                }
+                shuffleTraversal = shuffleTraversal.copy(
+                    isEnabled = true,
+                    traversalOrder = updatedOrderIds
                 )
                 bumpRevision()
             }
@@ -1323,7 +1344,7 @@ class ShuffleManager {
                     val smartMode = activeSmartShuffleMode
                     val advMode = shuffleTraversal.mode.takeIf { it != AdvancedShuffleMode.SHUFFLE_OFF }
                         ?: AdvancedShuffleMode.SHUFFLE_ALL
-                    val recentSet = recentlyPlayedWindow.toSet()
+                    val recentSet = java.util.Collections.unmodifiableSet(recentlyPlayedWindow)
                     val freshCycle = if (isSpecializedSmartMode(smartMode)) {
                         SmartShuffleAlgorithms.buildSmartModeOrder(
                             mode = smartMode,

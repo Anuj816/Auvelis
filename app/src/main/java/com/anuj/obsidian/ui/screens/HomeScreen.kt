@@ -318,10 +318,54 @@ fun HomeScreen(
 
         // Search / Paste URL Input Field
         item(key = "home_search_header", contentType = "search_header") {
+            val colorScheme = androidx.compose.material3.MaterialTheme.colorScheme
+            val unfocusedBorderColor = remember(colorScheme.outlineVariant) {
+                colorScheme.outlineVariant.copy(alpha = 0.55f)
+            }
+            val handleQueryChange = remember(viewModel) { { next: String -> viewModel.onQueryChange(next) } }
+            val handleOpenRecognition = remember(viewModel) { { viewModel.showSongRecognition(true) } }
+            val handlePasteClipboard = remember(context, viewModel) {
+                {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    val clip = try {
+                        if (clipboard?.hasPrimaryClip() == true && (clipboard.primaryClip?.itemCount ?: 0) > 0) {
+                            clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+                        } else null
+                    } catch (e: Exception) {
+                        com.anuj.obsidian.ObsidianCrashLogger.logException(e, "HomeScreen.HomeScreen - attempt")
+                        null
+                    }
+                    if (!clip.isNullOrBlank()) {
+                        viewModel.onQueryChange(clip)
+                        viewModel.executeSearch()
+                    }
+                }
+            }
+            val handleOpenPlaylistDialog = remember { { showPlayPlaylistUrlDialog = true } }
+            val handleExecuteSearch = remember(keyboardController, focusManager, viewModel) {
+                {
+                    keyboardController?.hide()
+                    focusManager.clearFocus(force = true)
+                    viewModel.executeSearch()
+                }
+            }
+            val handleSelectSuggestion = remember(keyboardController, focusManager, viewModel) {
+                { suggestion: String ->
+                    keyboardController?.hide()
+                    focusManager.clearFocus(force = true)
+                    viewModel.applyHistoryQuery(suggestion)
+                }
+            }
+            val handleSelectScope = remember { { scope: HomeSearchScope -> selectedSearchScope = scope } }
+            val searchKeyboardOptions = remember { KeyboardOptions(imeAction = ImeAction.Search) }
+            val searchKeyboardActions = remember(handleExecuteSearch) {
+                KeyboardActions(onSearch = { handleExecuteSearch() })
+            }
+
             Column {
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { viewModel.onQueryChange(it) },
+                    onValueChange = handleQueryChange,
                     placeholder = {
                         Text(
                             text = "Search track, artist or paste link...",
@@ -355,9 +399,7 @@ fun HomeScreen(
                                 }
                             }
                             IconButton(
-                                onClick = {
-                                    viewModel.showSongRecognition(true)
-                                },
+                                onClick = handleOpenRecognition,
                                 modifier = Modifier
                                     .size(width = 40.dp, height = 48.dp)
                                     .testTag("home_song_recognition_btn")
@@ -370,20 +412,7 @@ fun HomeScreen(
                                 )
                             }
                             IconButton(
-                                onClick = {
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                    val clip = try {
-                                        if (clipboard?.hasPrimaryClip() == true && (clipboard.primaryClip?.itemCount ?: 0) > 0) {
-                                            clipboard.primaryClip?.getItemAt(0)?.text?.toString()
-                                        } else null
-                                    } catch (e: Exception) {
-            com.anuj.obsidian.ObsidianCrashLogger.logException(e, "HomeScreen.HomeScreen - attempt")
-             null }
-                                    if (!clip.isNullOrBlank()) {
-                                        viewModel.onQueryChange(clip)
-                                        viewModel.executeSearch()
-                                    }
-                                },
+                                onClick = handlePasteClipboard,
                                 modifier = Modifier
                                     .size(width = 40.dp, height = 48.dp)
                                     .testTag("paste_clipboard_btn")
@@ -397,7 +426,7 @@ fun HomeScreen(
                             }
 
                             IconButton(
-                                onClick = { showPlayPlaylistUrlDialog = true },
+                                onClick = handleOpenPlaylistDialog,
                                 modifier = Modifier
                                     .padding(end = 2.dp)
                                     .size(width = 40.dp, height = 48.dp)
@@ -412,21 +441,17 @@ fun HomeScreen(
                             }
                         }
                     },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { 
-                        keyboardController?.hide()
-                        focusManager.clearFocus(force = true)
-                        viewModel.executeSearch() 
-                    }),
+                    keyboardOptions = searchKeyboardOptions,
+                    keyboardActions = searchKeyboardActions,
                     singleLine = true,
                     shape = HomeSearchInputShape,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = appColors.primary,
-                        unfocusedBorderColor = androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                        unfocusedBorderColor = unfocusedBorderColor,
                         focusedTextColor = appColors.textPrimary,
                         unfocusedTextColor = appColors.textPrimary,
-                        focusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
-                        unfocusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
+                        focusedContainerColor = colorScheme.surfaceContainerHigh,
+                        unfocusedContainerColor = colorScheme.surfaceContainerHigh
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -438,11 +463,7 @@ fun HomeScreen(
                     viewModel = viewModel,
                     query = query,
                     appColors = appColors,
-                    onSelectSuggestion = { suggestion ->
-                        keyboardController?.hide()
-                        focusManager.clearFocus(force = true)
-                        viewModel.applyHistoryQuery(suggestion)
-                    }
+                    onSelectSuggestion = handleSelectSuggestion
                 )
 
                 // Search Scoping Filter Chips (isolated slot subscribes to track count only when visible)
@@ -451,7 +472,7 @@ fun HomeScreen(
                     visible = query.isNotBlank() || searchResults.isNotEmpty(),
                     searchResults = searchResults,
                     selectedSearchScope = selectedSearchScope,
-                    onSelectScope = { selectedSearchScope = it },
+                    onSelectScope = handleSelectScope,
                     appColors = appColors
                 )
 
@@ -459,7 +480,6 @@ fun HomeScreen(
 
                 // Quick Action Buttons Row — Theme-Aware M3 Tonal Pill Capsules
                 val quickActionShape = ObsidianShapes.Dp22
-                val colorScheme = androidx.compose.material3.MaterialTheme.colorScheme
                 val secondaryActionColors = ButtonDefaults.buttonColors(
                     containerColor = colorScheme.surfaceContainerHigh,
                     contentColor = appColors.textPrimary

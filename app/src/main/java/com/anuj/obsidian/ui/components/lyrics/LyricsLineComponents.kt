@@ -592,10 +592,11 @@ private fun LyricLineItem(
             }
 
             if (showRomanized && line.romanized.isNotBlank()) {
+                val romanizedActiveColor = remember(primaryColor) { primaryColor.copy(alpha = 0.88f) }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = line.romanized,
-                    color = if (isActive) primaryColor.copy(alpha = 0.88f) else textMutedColor.copy(alpha = 0.72f),
+                    color = if (isActive) romanizedActiveColor else unplayedWordColor,
                     fontSize = 13.sp,
                     fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
                     lineHeight = 18.sp
@@ -603,10 +604,11 @@ private fun LyricLineItem(
             }
 
             if (showTranslation && line.translation.isNotBlank()) {
+                val translationInactiveColor = remember(textMutedColor) { textMutedColor.copy(alpha = 0.76f) }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = line.translation,
-                    color = if (isActive) secondaryColor else textMutedColor.copy(alpha = 0.76f),
+                    color = if (isActive) secondaryColor else translationInactiveColor,
                     fontSize = 14.sp,
                     fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
                     lineHeight = 19.sp

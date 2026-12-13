@@ -35,13 +35,17 @@ import androidx.compose.foundation.shape.CircleShape
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -121,6 +125,8 @@ private val RankBronzeColor = Color(0xFFCD7F32)
 private val StatusWarningAmber = Color(0xFFFFA726)
 private val StatusWarningAmberBg = StatusWarningAmber.copy(alpha = 0.18f)
 private val StatusFailedCoral = Color(0xFFFF5252)
+private val SearchThumbPlayScrim = Color.Black.copy(alpha = 0.52f)
+private val ForYouMenuScrimColor = Color.Black.copy(alpha = 0.56f)
 
 private fun formatDownloadSpeedMbPerSec(speedKbps: Float): String {
     val tenths = ((speedKbps / 1024f) * 10f).roundToInt().coerceAtLeast(0)
@@ -278,7 +284,7 @@ fun SearchResultCard(
                 modifier = Modifier
                     .size(20.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.52f), CircleShape),
+                    .background(SearchThumbPlayScrim, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -761,6 +767,8 @@ fun ForYouSubsectionRow(
     actionLabel: String? = null,
     onActionClick: (() -> Unit)? = null,
     actionTestTag: String? = null,
+    onStartRadio: ((DownloadedTrack) -> Unit)? = null,
+    onNotInterested: ((DownloadedTrack) -> Unit)? = null,
     onTrackClick: (DownloadedTrack, List<DownloadedTrack>) -> Unit
 ) {
     val perfBudget = DevicePerformanceManager.currentBudget
@@ -867,6 +875,8 @@ fun ForYouSubsectionRow(
             DisposableEffect(Unit) {
                 onDispose { DevicePerformanceManager.setListScrolling(false) }
             }
+            val cardBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
+            val artBorderColor = remember(appColors.surfaceBorder) { appColors.surfaceBorder.copy(alpha = 0.45f) }
             LazyRow(
                 state = rowState,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -888,7 +898,7 @@ fun ForYouSubsectionRow(
                                 clip = true
                             }
                             .background(appColors.surfaceCard, ForYouCardShape)
-                            .border(0.75.dp, appColors.primary.copy(alpha = 0.16f), ForYouCardShape)
+                            .border(0.75.dp, cardBorderColor, ForYouCardShape)
                             .clickable(onClick = onCardClick)
                             .padding(8.dp),
                         horizontalAlignment = Alignment.Start
@@ -902,7 +912,7 @@ fun ForYouSubsectionRow(
                                     clip = true
                                 }
                                 .background(appColors.surfaceElevated)
-                                .border(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.45f), ForYouArtShape)
+                                .border(0.75.dp, artBorderColor, ForYouArtShape)
                         ) {
                             val hasForYouArt = remember(track.id, track.albumArtUrl, track.localFilePath) {
                                 hasRealArtwork(track)
@@ -946,6 +956,71 @@ fun ForYouSubsectionRow(
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
+                            }
+                            if (onStartRadio != null || onNotInterested != null) {
+                                var menuExpanded by remember(track.id, track.localFilePath) {
+                                    mutableStateOf(false)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(4.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = ForYouMenuScrimColor,
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .clickable { menuExpanded = true }
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.MoreVert,
+                                                contentDescription = "Options for ${track.title}",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                    DropdownMenu(
+                                        expanded = menuExpanded,
+                                        onDismissRequest = { menuExpanded = false }
+                                    ) {
+                                        if (onStartRadio != null) {
+                                            DropdownMenuItem(
+                                                text = { Text("Start Song Radio") },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Radio,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    onStartRadio(track)
+                                                }
+                                            )
+                                        }
+                                        if (onNotInterested != null) {
+                                            DropdownMenuItem(
+                                                text = { Text("Not interested") },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Block,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    onNotInterested(track)
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
 

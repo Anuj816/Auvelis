@@ -77,6 +77,13 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.util.AudioOutputQualityEvaluator
 import com.anuj.obsidian.util.BluetoothAudioInfo
 
+private val GoldAccent = Color(0xFFFFD700)
+private val GoldAccent50 = Color(0xFFFFD700).copy(alpha = 0.50f)
+private val GoldContainer = Color(0xFF2B240F)
+private val White84 = Color.White.copy(alpha = 0.84f)
+private val NativeAudioAccent = Color(0xFF10B981)
+private val SrcAudioAccent = Color(0xFF38BDF8)
+
 @Composable
 internal fun FullPlayerTopHeaderBar(
     track: DownloadedTrack,
@@ -121,6 +128,14 @@ internal fun FullPlayerTopHeaderBar(
         }
     }
 
+    val handleColor = remember(colorScheme.onSurface) { colorScheme.onSurface.copy(alpha = 0.30f) }
+    val handleQueueClick = remember(isLandscape, onOpenQueue, onToggleInlineQueue) {
+        { if (isLandscape) onOpenQueue() else onToggleInlineQueue() }
+    }
+    val handleTagInspectorClick = remember(track, onOpenTagInspector) {
+        { onOpenTagInspector(track) }
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -138,7 +153,7 @@ internal fun FullPlayerTopHeaderBar(
                             role = Role.Button
                             contentDescription = "Collapse full player"
                         }
-                        .circularBounceClickable { onDismiss() }
+                        .circularBounceClickable(onClick = onDismiss)
                         .testTag("full_player_dismiss")
                 ) {
                     Surface(
@@ -166,9 +181,7 @@ internal fun FullPlayerTopHeaderBar(
                             role = Role.Button
                             contentDescription = if (showInlineQueue) "Close queue" else "Open queue"
                         }
-                        .circularBounceClickable {
-                            if (isLandscape) onOpenQueue() else onToggleInlineQueue()
-                        }
+                        .circularBounceClickable(onClick = handleQueueClick)
                         .testTag("full_player_queue_btn")
                 ) {
                     Surface(
@@ -199,7 +212,7 @@ internal fun FullPlayerTopHeaderBar(
                     role = Role.Button
                     contentDescription = "Audio output status: $headerBadgeLabel. Tap for USB DAC inspector."
                 }
-                .clickable { onOpenUsbDacDialog() }
+                .clickable(onClick = onOpenUsbDacDialog)
                 .testTag(if (isLandscape) "full_player_made_by_anuj_logo_land" else "full_player_made_by_anuj_logo"),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -210,18 +223,18 @@ internal fun FullPlayerTopHeaderBar(
                         .padding(bottom = 5.dp)
                         .width(38.dp)
                         .height(3.5.dp)
-                        .background(colorScheme.onSurface.copy(alpha = 0.30f), CircleShape)
+                        .background(handleColor, CircleShape)
                 )
             }
             val badgeBorder = remember(isUsbBitPerfect, colorScheme.outlineVariant) {
                 BorderStroke(
                     1.dp,
-                    if (isUsbBitPerfect) Color(0xFFFFD700).copy(alpha = 0.50f) else colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    if (isUsbBitPerfect) GoldAccent50 else colorScheme.outlineVariant.copy(alpha = 0.55f)
                 )
             }
             Surface(
                 shape = CircleShape,
-                color = if (isUsbBitPerfect) Color(0xFF2B240F) else colorScheme.surfaceContainerHigh,
+                color = if (isUsbBitPerfect) GoldContainer else colorScheme.surfaceContainerHigh,
                 border = badgeBorder
             ) {
                 Row(
@@ -232,7 +245,7 @@ internal fun FullPlayerTopHeaderBar(
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
                         contentDescription = null,
-                        tint = if (isUsbBitPerfect) Color(0xFFFFD700) else dynamicPrimaryColor,
+                        tint = if (isUsbBitPerfect) GoldAccent else dynamicPrimaryColor,
                         modifier = Modifier.size(11.dp)
                     )
                     Text(
@@ -250,7 +263,7 @@ internal fun FullPlayerTopHeaderBar(
                         Box(
                             modifier = Modifier
                                 .size(5.dp)
-                                .background(Color(0xFFFFD700), CircleShape)
+                                .background(GoldAccent, CircleShape)
                         )
                     }
                 }
@@ -267,7 +280,7 @@ internal fun FullPlayerTopHeaderBar(
                     role = Role.Button
                     contentDescription = "Open track tag inspector"
                 }
-                .circularBounceClickable { onOpenTagInspector(track) }
+                .circularBounceClickable(onClick = handleTagInspectorClick)
                 .testTag("full_player_tag_inspector")
         ) {
             Surface(
@@ -362,7 +375,7 @@ internal fun FullPlayerTrackMetadataText(
             Spacer(modifier = Modifier.height(if (centered) 2.dp else 3.dp))
             Text(
                 text = subtitleText,
-                color = Color.White.copy(alpha = 0.84f),
+                color = White84,
                 fontWeight = FontWeight.Medium,
                 fontSize = subtitleFontSize,
                 maxLines = 1,
@@ -396,9 +409,17 @@ internal fun FullPlayerTrackActionCluster(
     val tonalBorder = remember(colorScheme.outlineVariant) {
         BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f))
     }
-    val favBgColor = if (track.isFavorite) dynamicPrimaryColor.copy(alpha = 0.22f) else colorScheme.surfaceContainerHigh
+    val favBgColor = remember(track.isFavorite, dynamicPrimaryColor, colorScheme.surfaceContainerHigh) {
+        if (track.isFavorite) dynamicPrimaryColor.copy(alpha = 0.22f) else colorScheme.surfaceContainerHigh
+    }
     val favBorder = remember(track.isFavorite, dynamicPrimaryColor, tonalBorder) {
         if (track.isFavorite) BorderStroke(1.dp, dynamicPrimaryColor.copy(alpha = 0.50f)) else tonalBorder
+    }
+    val onSurface88 = remember(colorScheme.onSurface) { colorScheme.onSurface.copy(alpha = 0.88f) }
+    val onSurface92 = remember(colorScheme.onSurface) { colorScheme.onSurface.copy(alpha = 0.92f) }
+    val dividerColor = remember(colorScheme.outlineVariant) { colorScheme.outlineVariant.copy(alpha = 0.45f) }
+    val handleToggleFavorite = remember(track, onToggleFavorite) {
+        { onToggleFavorite(track) }
     }
 
     Row(
@@ -416,7 +437,7 @@ internal fun FullPlayerTrackActionCluster(
                     role = Role.Button
                     contentDescription = if (track.isFavorite) "Remove from favorites" else "Add to favorites"
                 }
-                .circularBounceClickable { onToggleFavorite(track) }
+                .circularBounceClickable(onClick = handleToggleFavorite)
                 .testTag("full_player_favorite_button")
         ) {
             Surface(
@@ -429,7 +450,7 @@ internal fun FullPlayerTrackActionCluster(
                     AnimatedFavoriteIcon(
                         isFavorite = track.isFavorite,
                         activeTint = dynamicPrimaryColor,
-                        inactiveTint = colorScheme.onSurface.copy(alpha = 0.88f),
+                        inactiveTint = onSurface88,
                         size = 20.dp
                     )
                 }
@@ -454,13 +475,13 @@ internal fun FullPlayerTrackActionCluster(
                             role = Role.Button
                             contentDescription = "Open volume control"
                         }
-                        .clickable { onOpenVolumeDialog() }
+                        .clickable(onClick = onOpenVolumeDialog)
                         .testTag("full_player_volume_button")
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                         contentDescription = null,
-                        tint = if (showVolumeDialog) dynamicPrimaryColor else colorScheme.onSurface.copy(alpha = 0.88f),
+                        tint = if (showVolumeDialog) dynamicPrimaryColor else onSurface88,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -469,7 +490,7 @@ internal fun FullPlayerTrackActionCluster(
                         modifier = Modifier
                             .width(1.dp)
                             .height(18.dp)
-                            .background(colorScheme.outlineVariant.copy(alpha = 0.45f))
+                            .background(dividerColor)
                     )
                     Box(
                         contentAlignment = Alignment.Center,
@@ -488,7 +509,7 @@ internal fun FullPlayerTrackActionCluster(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                             contentDescription = null,
-                            tint = colorScheme.onSurface.copy(alpha = 0.92f),
+                            tint = onSurface92,
                             modifier = Modifier.size(19.dp)
                         )
                     }
@@ -558,10 +579,11 @@ internal fun FullPlayerAudioSpecPill(
     }
     val badgeColor = when {
         btAudioInfo.isConnected -> dynamicPrimaryColor
-        isDirectBitPerfect -> Color(0xFFFFD700)
-        outputState.isUsbDac || isNativeMatch -> Color(0xFF10B981)
-        else -> Color(0xFF38BDF8)
+        isDirectBitPerfect -> GoldAccent
+        outputState.isUsbDac || isNativeMatch -> NativeAudioAccent
+        else -> SrcAudioAccent
     }
+    val badgeBgColor = remember(badgeColor) { badgeColor.copy(alpha = 0.18f) }
 
     val accessibilitySummary = remember(badgeLabel, verifiedSpecLine) {
         if (verifiedSpecLine.isNotEmpty()) {
@@ -575,6 +597,8 @@ internal fun FullPlayerAudioSpecPill(
     val tonalBorder = remember(colorScheme.outlineVariant) {
         BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f))
     }
+    val onSurface45 = remember(colorScheme.onSurface) { colorScheme.onSurface.copy(alpha = 0.45f) }
+    val onSurface90 = remember(colorScheme.onSurface) { colorScheme.onSurface.copy(alpha = 0.90f) }
 
     Surface(
         shape = CircleShape,
@@ -586,7 +610,7 @@ internal fun FullPlayerAudioSpecPill(
                 role = Role.Button
                 contentDescription = accessibilitySummary
             }
-            .bounceClickable(shape = CircleShape) { onToggleTools() }
+            .bounceClickable(shape = CircleShape, onClick = onToggleTools)
             .testTag("full_player_audio_spec_toggle")
     ) {
         Row(
@@ -617,7 +641,7 @@ internal fun FullPlayerAudioSpecPill(
                 }
             } else {
                 Surface(
-                    color = badgeColor.copy(alpha = 0.18f),
+                    color = badgeBgColor,
                     shape = CircleShape,
                     modifier = Modifier
                         .defaultMinSize(minHeight = 48.dp)
@@ -625,7 +649,7 @@ internal fun FullPlayerAudioSpecPill(
                             role = Role.Button
                             contentDescription = "Audio route $badgeLabel. Tap to open audio hardware and troubleshooting."
                         }
-                        .clickable(role = Role.Button) { onOpenUsbDacDialog() }
+                        .clickable(role = Role.Button, onClick = onOpenUsbDacDialog)
                         .testTag("full_player_usb_dac_pill")
                 ) {
                     Row(
@@ -654,11 +678,11 @@ internal fun FullPlayerAudioSpecPill(
 
             if (verifiedSpecLine.isNotEmpty()) {
                 if (btAudioInfo.isConnected) {
-                    Text(text = "•", color = colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 11.sp)
+                    Text(text = "•", color = onSurface45, fontSize = 11.sp)
                 }
                 Text(
                     text = verifiedSpecLine,
-                    color = colorScheme.onSurface.copy(alpha = 0.90f),
+                    color = onSurface90,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     fontFamily = ObsidianTheme.monoFont,
