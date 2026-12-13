@@ -54,11 +54,22 @@ jobs:
         run: |
           ./gradlew :app:assembleRelease
 
-      - name: Collect APKs
+      - name: Sign release APK (v1 + v2 + v3) and verify
         run: |
+          BT="$ANDROID_SDK_ROOT/build-tools/35.0.0"
           mkdir -p dist
-          cp app/build/outputs/apk/debug/*.apk dist/ || true
-          cp app/build/outputs/apk/release/*.apk dist/ || true
+          "$BT/apksigner" sign \
+            --ks signing/auvelis-release.keystore \
+            --ks-key-alias auvelis \
+            --ks-pass pass:auvelis123 \
+            --key-pass pass:auvelis123 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "dist/Auvelis-${GITHUB_REF_NAME}-signed.apk" \
+            app/build/outputs/apk/release/*.apk
+          "$BT/apksigner" verify --print-certs "dist/Auvelis-${GITHUB_REF_NAME}-signed.apk"
+          "$BT/apksigner" verify "dist/Auvelis-${GITHUB_REF_NAME}-signed.apk"
           ls -la dist
 
       - name: Upload APK artifact
@@ -71,5 +82,5 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.apk
+          files: dist/*-signed.apk
           generate_release_notes: true
