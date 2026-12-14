@@ -75,6 +75,7 @@ import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.launch
@@ -319,8 +320,12 @@ fun ObsidianSlidingBottomNavBar(
     val activePillBorderColor = remember(appColors.primary) {
         appColors.primary.copy(alpha = 0.34f)
     }
-    val dockBorder = remember(colorScheme.outlineVariant) {
-        BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.62f))
+    val mornyeTokens = LocalMornyeTokens.current
+    val dockBorder = remember(mornyeTokens.glassHairlineTop) {
+        BorderStroke(0.5.dp, mornyeTokens.glassHairlineTop)
+    }
+    val dockColor = remember(mornyeTokens.glassSurfaceMedium, appColors.primary) {
+        lerp(mornyeTokens.glassSurfaceMedium, appColors.primary, 0.08f)
     }
     val activeSearchBorder = remember(appColors.primary) {
         BorderStroke(1.dp, appColors.primary.copy(alpha = 0.58f))
@@ -336,9 +341,9 @@ fun ObsidianSlidingBottomNavBar(
         // Primary Material 3 Navigation Pill Container with one-finger horizontal drag support
         Surface(
             shape = ObsidianShapes.Dp28,
-            color = colorScheme.surfaceContainer,
-            tonalElevation = 4.dp,
-            shadowElevation = 2.dp,
+            color = dockColor,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
             border = dockBorder,
             modifier = Modifier
                 .weight(1f)

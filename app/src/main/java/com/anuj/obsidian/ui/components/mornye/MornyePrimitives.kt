@@ -51,7 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.vector.ImageVector
+import androidx.compose.ui.graphics.vector.ImageVector
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.anuj.obsidian.data.model.DownloadedTrack
@@ -120,7 +120,7 @@ fun MornyeCollapsingHeader(
 ) {
     val tokens = LocalMornyeTokens.current
     val fraction = collapsedFraction.coerceIn(0f, 1f)
-    val barHeight = (52.dp + (1f - fraction) * 44.dp)
+    val barHeight = (52.dp + 44.dp * (1f - fraction))
     Box(
         modifier = modifier
             .fillMaxWidth()

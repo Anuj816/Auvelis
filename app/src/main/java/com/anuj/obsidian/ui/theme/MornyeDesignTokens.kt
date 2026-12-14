@@ -1,6 +1,5 @@
 package com.anuj.obsidian.ui.theme
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -113,18 +112,15 @@ object MornyeTypography {
 object MornyeMotion {
     val SheetExpandSpring = spring<Float>(
         dampingRatio = 0.84f,
-        stiffness = 360f,
-        visibilityThreshold = Spring.DefaultVisibilityThreshold
+        stiffness = 360f
     )
     val ArtworkPlayScaleSpring = spring<Float>(
         dampingRatio = 0.76f,
-        stiffness = 280f,
-        visibilityThreshold = Spring.DefaultVisibilityThreshold
+        stiffness = 280f
     )
     val ButtonTapSpring = spring<Float>(
         dampingRatio = 0.70f,
-        stiffness = 500f,
-        visibilityThreshold = Spring.DefaultVisibilityThreshold
+        stiffness = 500f
     )
     val ButtonTapDamping = 0.70f
     val ButtonTapStiffness = 500f
