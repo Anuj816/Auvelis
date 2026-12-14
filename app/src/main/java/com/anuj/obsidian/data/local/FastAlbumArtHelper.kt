@@ -908,9 +908,30 @@ object FastAlbumArtHelper {
             }
         }
 
-        // 3. If albumArtUrl is an online HTTP/HTTPS URL, upgrade it and use it for this track
+        // 3. If albumArtUrl is an online HTTP/HTTPS URL, upgrade it and use it for this track.
+        // YouTube video thumbnails are not album art, so try the official release cover first.
         if (track.albumArtUrl.isNotBlank() && !track.albumArtUrl.contains("picsum.photos") && track.albumArtUrl != "NO_ART") {
             if (track.albumArtUrl.startsWith("http://", ignoreCase = true) || track.albumArtUrl.startsWith("https://", ignoreCase = true)) {
+                if (allowNetworkLookup &&
+                    FastAlbumArtOnlineAndFallbackHelper.isYouTubeImageHost(track.albumArtUrl) &&
+                    track.title.isNotBlank() && !track.title.equals("Unknown", ignoreCase = true)
+                ) {
+                    val officialArtUrl = fetchOnlineCoverArtUrlQuick(
+                        title = track.title,
+                        artist = track.artist.takeUnless { it.equals("Unknown Artist", ignoreCase = true) }.orEmpty(),
+                        waitIfBusy = isPlaybackPriority || !skipHeavyTagParser
+                    )
+                    if (officialArtUrl.startsWith("http://", ignoreCase = true) || officialArtUrl.startsWith("https://", ignoreCase = true)) {
+                        val upgraded = upgradeArtworkUrlToMaxQuality(officialArtUrl)
+                        putPathCache(pathCacheKey, upgraded)
+                        com.anuj.obsidian.ui.components.ArtworkAvailabilityCache.clearTrackMissing(track)
+                        return@synchronized upgraded
+                    }
+                    if (officialArtUrl == ONLINE_LOOKUP_BUSY_SENTINEL) {
+                        // Not cached: retry official artwork on the next resolution instead of pinning the thumbnail.
+                        return@synchronized upgradeArtworkUrlToMaxQuality(track.albumArtUrl)
+                    }
+                }
                 val upgraded = upgradeArtworkUrlToMaxQuality(track.albumArtUrl)
                 putPathCache(pathCacheKey, upgraded)
                 com.anuj.obsidian.ui.components.ArtworkAvailabilityCache.clearTrackMissing(track)

@@ -7,10 +7,10 @@ Studio-grade Hi-Res & Lossless Audio Player for Android built with Kotlin, Jetpa
 ## Download
 
 - **Latest signed APK:** https://github.com/Anuj816/Auvelis/releases/latest
-- Recommended: `Auvelis-v2.8.1-signed.apk` (works on most devices).
+- Recommended: `Auvelis-v2.8.2-signed.apk` (works on most devices).
 
 - **Application ID**: `com.anuj.auvelis` (`namespace = "com.anuj.obsidian"`)
-- **Platform Targets**: `minSdk = 24` · `compileSdk = 35` · `targetSdk = 35` · `versionName = "2.8.1"` (`versionCode = 16`)
+- **Platform Targets**: `minSdk = 24` · `compileSdk = 35` · `targetSdk = 35` · `versionName = "2.8.2"` (`versionCode = 17`)
 - **Visual Identity**: Geometric circular aperture mark, **Studio Velvet** default AMOLED theme (`#000000` canvas, `#FA243C` crimson-rose accent), **Auvelis Signature** preset (`#080B10` obsidian canvas, `#C8CDD4` brushed silver, `#D6BE96` champagne), **Emerald Studio**, additional curated palettes, and optional **Material You** dynamic color on Android 12+
 
 ---
@@ -35,9 +35,9 @@ Studio-grade Hi-Res & Lossless Audio Player for Android built with Kotlin, Jetpa
 - **Full-Bleed Rendering**: Full-screen and in-player edge-to-edge visualizations extend behind status/navigation chrome with hardware-accelerated MilkDrop (`.milk`) and custom GLSL shaders powered by native **projectM 4.1.7** (`libobsidian_projectm.so`, 16 KB page aligned) plus a built-in shader/preset runtime and editor.
 - **Adaptive Thermal & Memory Throttling**: `DevicePerformanceManager` adapts frame pacing by device tier, thermal state, and active list scrolling; `ProjectMGLSurfaceView` immediately pauses GL loops and releases native projectM instances on `TRIM_MEMORY_RUNNING_CRITICAL`, `onLowMemory`, or immersive screen exit, and cleanly re-initializes on return.
 
-### Audiophile DSP, Tagging & DJ Studio
+### Audiophile DSP, Tagging & Focus Engines
 - **DSP Chain**: Parametric and 10-band graphic EQ, AutoEQ profile import/export, Impulse Convolution Reverb, DDC headphone profiles, PCM DSP processing, Android `DynamicsProcessing`, and per-output-device DSP profiles.
-- **Dual-Deck DJ Studio (`DjStudioScreen`)**: Dual-deck cueing, pitch/tempo/sync controls, crossfader, effects, and NeuralFocus Synth, coordinated with mutually exclusive system audio focus.
+- **NeuralFocus Synth**: Generative focus soundscapes (`NeuralFocusSynthController`) that pause the main player through mutually exclusive system audio focus.
 - **Audio Tools & Metadata**: Embedded audio tag editor (JAudioTagger + `ModernAudioTagger`), CUE sheet parser, ringtone/audio cutter, waveform extraction, acoustic metadata enrichment (`LibraryMetadataEnricher` / `MetadataEnrichmentWorker`), and audio fingerprinting / song recognition.
 
 ### Lyrics, Widgets & System Integration
@@ -60,7 +60,7 @@ Auvelis follows an MVVM + Repository architecture under `app/src/main/java/com/a
 | `data/repository/` | Single source of truth for library, playlists, settings, analytics, and backup/restore |
 | `ui/dsp/` | Parametric/10-band EQ, AutoEQ, biquad filters, convolution reverb, dynamics, PCM DSP, per-device profiles |
 | `ui/player/` | `AudioPlayerManager`, `ObsidianPlaybackService`, `MediaNotificationManager`, `ObsidianWidgetProvider`, `PlaybackProgressTracker`, `ShuffleManager`, `SmartShuffleAlgorithms`, `PlaybackQueueResolutionHelper`, `PlaybackSessionSnapshotHelper` |
-| `ui/screens/` | `HomeScreen`, `LibraryScreen`, `PlayerScreen`, `QueueScreen`, `AnalyticsScreen` (Wrapped), `DjStudioScreen`, `DriveModeScreen`, `FolderHierarchyScreen`, `ImmersiveVisualizerScreen`, `SettingsScreen` |
+| `ui/screens/` | `HomeScreen`, `LibraryScreen`, `PlayerScreen`, `QueueScreen`, `AnalyticsScreen` (Wrapped), `DriveModeScreen`, `FolderHierarchyScreen`, `ImmersiveVisualizerScreen`, `SettingsScreen` |
 | `ui/theme/` | `AppThemePalette` (Studio Velvet default, Auvelis Signature, Emerald Studio, Material You dynamic color), typography, Material 3 surface tokens |
 | `ui/visualizer/` | Native projectM 4.1.7 bridge, MilkDrop/GLSL runtime & presets, edge-to-edge renderers, `DevicePerformanceManager` |
 | `util/` | ALAC decoder, audio buffer evaluator, audio cutter, waveform extractor, Bluetooth codec helper, OEM battery & permission utilities |
@@ -91,7 +91,7 @@ Release builds read signing credentials from environment variables or an uncommi
 
 ## Release Checklist
 
-- [ ] **Version & Schema**: Verify `versionCode` (`16`) and `versionName` (`"2.8.1"`) in `app/build.gradle.kts` and ensure `app/schemas/` contains the latest Room v11 schema JSON.
+- [ ] **Version & Schema**: Verify `versionCode` (`17`) and `versionName` (`"2.8.2"`) in `app/build.gradle.kts` and ensure `app/schemas/` contains the latest Room v11 schema JSON.
 - [ ] **Unit & Robolectric Suite**: Run `gradle :app:testDebugUnitTest --max-workers=1` and verify all suites pass (`WidgetRegressionTest`, `ShuffleEngineRegressionTest`, `ShuffleManagerUnitTest`, `PlaybackArchitectureTests`, `WrappedAndGitHubUpdatesTest`, `DjEngineThemeAndSpotifyUnitTest`, `ProjectMLifecycleRegressionTest`, `MilkdropRuntimeUnitTest`, `BackupRestoreUnitTest`, `HardeningPassVerificationTest`, `FinalAuditRegressionTest`).
 - [ ] **Signing & Secrets**: Confirm `keystore.properties` and `.env` are uncommitted and signing credentials are injected for signed releases.
 - [ ] **R8 & Release Dry-Run**: Run `gradle :app:assembleRelease :app:bundleRelease` and verify all 3 ABI APKs, the universal APK, the `.aab`, and ProGuard keep rules for JNI/projectM and JAudioTagger.
@@ -103,7 +103,7 @@ Release builds read signing credentials from environment variables or an uncommi
 
 Auvelis coordinates Android audio focus across its playback engines so only one engine drives hardware output at a time:
 
-- **Mutually Exclusive Engines**: Main Media3 player (including Dual-Deck AutoMix), **DJ Studio** (`ObsidianDjDeckEngine`), and **NeuralFocus Synth** (`NeuralFocusSynthController`) mutually pause/stop one another on start and cleanly release audio focus on pause, stop, permanent focus loss, or headset unplug (`ACTION_AUDIO_BECOMING_NOISY`).
+- **Mutually Exclusive Engines**: Main Media3 player (including Dual-Deck AutoMix) and **NeuralFocus Synth** (`NeuralFocusSynthController`) mutually pause/stop one another on start and cleanly release audio focus on pause, stop, permanent focus loss, or headset unplug (`ACTION_AUDIO_BECOMING_NOISY`).
 - **USB DAC Hot-Plug**: `UsbDacOutputManager` / `UsbDacManager` clears stale `AudioDeviceInfo` handles immediately on `ACTION_USB_DEVICE_DETACHED` and routes active `AudioTrack` instances back to default system output (`setPreferredDevice(null)`).
 
 ---

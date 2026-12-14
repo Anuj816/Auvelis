@@ -143,24 +143,14 @@ internal class PlayerTransportCoordinator(
                     shuffleManager.getLibraryContext().ifEmpty { allLib }
                 }
             }
-            val currentKey = currentTrackSnapshot?.let { PlaybackQueueResolutionHelper.trackIdentityKey(it) }
             val allowOnlineCharts = PlaybackQueueResolutionHelper.isOnlineTrack(currentTrackSnapshot) && !isOfflineModeProvider()
             val chartCandidates = if (allowOnlineCharts) {
                 runCatching { getOnlineChartTracksProvider()?.invoke() }.getOrNull().orEmpty()
             } else {
                 emptyList()
             }
-            val hasOtherPoolTracks = if (allowOnlineCharts && chartCandidates.isNotEmpty()) {
-                chartCandidates.any { PlaybackQueueResolutionHelper.trackIdentityKey(it) != currentKey }
-            } else {
-                lib.any { (!PlaybackQueueResolutionHelper.isOnlineTrack(it) || allowOnlineCharts) && PlaybackQueueResolutionHelper.trackIdentityKey(it) != currentKey }
-            }
-            val recommended = if (isShuffledSnapshot && hasOtherPoolTracks) {
-                null
-            } else {
-                runCatching { recProvider?.invoke(currentTrackSnapshot) }.getOrNull()
-                    ?.takeIf { allowOnlineCharts || !PlaybackQueueResolutionHelper.isOnlineTrack(it) }
-            }
+            val recommended = runCatching { recProvider?.invoke(currentTrackSnapshot) }.getOrNull()
+                ?.takeIf { allowOnlineCharts || !PlaybackQueueResolutionHelper.isOnlineTrack(it) }
             return PlaybackQueueResolutionHelper.buildAutoplayCandidates(
                 library = lib,
                 currentTrack = currentTrackSnapshot,
@@ -253,24 +243,14 @@ internal class PlayerTransportCoordinator(
                     shuffleManager.getLibraryContext().ifEmpty { allLib }
                 }
             }
-            val currentKey = curSnapshot?.let { PlaybackQueueResolutionHelper.trackIdentityKey(it) }
             val allowOnlineCharts = PlaybackQueueResolutionHelper.isOnlineTrack(curSnapshot) && !isOfflineModeProvider()
             val chartCandidates = if (allowOnlineCharts) {
                 runCatching { getOnlineChartTracksProvider()?.invoke() }.getOrNull().orEmpty()
             } else {
                 emptyList()
             }
-            val hasOtherPoolTracks = if (allowOnlineCharts && chartCandidates.isNotEmpty()) {
-                chartCandidates.any { PlaybackQueueResolutionHelper.trackIdentityKey(it) != currentKey }
-            } else {
-                libSnapshot.any { (!PlaybackQueueResolutionHelper.isOnlineTrack(it) || allowOnlineCharts) && PlaybackQueueResolutionHelper.trackIdentityKey(it) != currentKey }
-            }
-            val recommended = if (isShuffledSnapshot && hasOtherPoolTracks) {
-                null
-            } else {
-                runCatching { getNextRecommendedTrackProvider()?.invoke(curSnapshot) }.getOrNull()
-                    ?.takeIf { allowOnlineCharts || !PlaybackQueueResolutionHelper.isOnlineTrack(it) }
-            }
+            val recommended = runCatching { getNextRecommendedTrackProvider()?.invoke(curSnapshot) }.getOrNull()
+                ?.takeIf { allowOnlineCharts || !PlaybackQueueResolutionHelper.isOnlineTrack(it) }
             val nextLibTrack = synchronized(playerLock) {
                 val picked = PlaybackQueueResolutionHelper.buildAutoplayCandidates(
                     library = libSnapshot,

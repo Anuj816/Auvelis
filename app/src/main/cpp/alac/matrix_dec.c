@@ -89,6 +89,38 @@ void unmix16( int32_t * u, int32_t * v, int16_t * out, uint32_t stride, int32_t 
 	}
 }
 
+void unmix16Shift( int32_t * u, int32_t * v, int16_t * out, uint32_t stride, int32_t numSamples,
+					int32_t mixbits, int32_t mixres, uint16_t * shiftUV, int32_t bytesShifted )
+{
+	int16_t *	op = out;
+	int32_t		shift = bytesShifted * 8;
+	int32_t		mask = (1 << shift) - 1;
+	int32_t		j, k;
+
+	for ( j = 0, k = 0; j < numSamples; j++, k += 2 )
+	{
+		int32_t		l, r;
+
+		if ( mixres != 0 )
+		{
+			l = u[j] + v[j] - ((mixres * v[j]) >> mixbits);
+			r = l - v[j];
+		}
+		else
+		{
+			l = u[j];
+			r = v[j];
+		}
+
+		l = (l << shift) | (shiftUV[k + 0] & mask);
+		r = (r << shift) | (shiftUV[k + 1] & mask);
+
+		op[0] = (int16_t) l;
+		op[1] = (int16_t) r;
+		op += stride;
+	}
+}
+
 // 20-bit routines
 // - the 20 bits of data are left-justified in 3 bytes of storage but right-aligned for input/output predictor buffers
 
@@ -142,6 +174,45 @@ void unmix20( int32_t * u, int32_t * v, uint8_t * out, uint32_t stride, int32_t 
 
 			op += (stride - 1) * 3;
 		}
+	}
+}
+
+void unmix20Shift( int32_t * u, int32_t * v, uint8_t * out, uint32_t stride, int32_t numSamples,
+					int32_t mixbits, int32_t mixres, uint16_t * shiftUV, int32_t bytesShifted )
+{
+	uint8_t *	op = out;
+	int32_t		shift = bytesShifted * 8;
+	int32_t		mask = (1 << shift) - 1;
+	int32_t		j, k;
+
+	for ( j = 0, k = 0; j < numSamples; j++, k += 2 )
+	{
+		int32_t		l, r;
+
+		if ( mixres != 0 )
+		{
+			l = u[j] + v[j] - ((mixres * v[j]) >> mixbits);
+			r = l - v[j];
+		}
+		else
+		{
+			l = u[j];
+			r = v[j];
+		}
+
+		l = ((l << shift) | (shiftUV[k + 0] & mask)) << 4;
+		r = ((r << shift) | (shiftUV[k + 1] & mask)) << 4;
+
+		op[HBYTE] = (uint8_t)((l >> 16) & 0xffu);
+		op[MBYTE] = (uint8_t)((l >>  8) & 0xffu);
+		op[LBYTE] = (uint8_t)((l >>  0) & 0xffu);
+		op += 3;
+
+		op[HBYTE] = (uint8_t)((r >> 16) & 0xffu);
+		op[MBYTE] = (uint8_t)((r >>  8) & 0xffu);
+		op[LBYTE] = (uint8_t)((r >>  0) & 0xffu);
+
+		op += (stride - 1) * 3;
 	}
 }
 
@@ -379,6 +450,39 @@ void copyPredictorTo20( int32_t * in, uint8_t * out, uint32_t stride, int32_t nu
 		op[MBYTE] = (uint8_t)((val >>  4) & 0xffu);
 		op[LBYTE] = (uint8_t)((val <<  4) & 0xffu);
 		op += (stride * 3);
+	}
+}
+
+void copyPredictorTo20Shift( int32_t * in, uint16_t * shift, uint8_t * out, uint32_t stride, int32_t numSamples, int32_t bytesShifted )
+{
+	uint8_t *	op = out;
+	int32_t		shiftVal = bytesShifted * 8;
+	int32_t		mask = (1 << shiftVal) - 1;
+	int32_t		j;
+
+	for ( j = 0; j < numSamples; j++ )
+	{
+		int32_t		val = (in[j] << shiftVal) | (shift[j] & mask);
+
+		op[HBYTE] = (uint8_t)((val >> 12) & 0xffu);
+		op[MBYTE] = (uint8_t)((val >>  4) & 0xffu);
+		op[LBYTE] = (uint8_t)((val <<  4) & 0xffu);
+		op += (stride * 3);
+	}
+}
+
+void copyPredictorTo16Shift( int32_t * in, uint16_t * shift, int16_t * out, uint32_t stride, int32_t numSamples, int32_t bytesShifted )
+{
+	int16_t *	op = out;
+	int32_t		shiftVal = bytesShifted * 8;
+	int32_t		mask = (1 << shiftVal) - 1;
+	int32_t		j;
+
+	for ( j = 0; j < numSamples; j++ )
+	{
+		int32_t		val = (in[j] << shiftVal) | (shift[j] & mask);
+		op[0] = (int16_t) val;
+		op += stride;
 	}
 }
 

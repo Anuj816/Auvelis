@@ -592,6 +592,57 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     fun playFolder(folderPath: String, shuffle: Boolean = false) =
         playbackActionsCoordinator.playFolder(folderPath, shuffle)
 
+    /** Plays picked SAF audio files directly, without importing them into the library. */
+    fun playPickedAudioFiles(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        safeViewModelScope.launch {
+            val tracks = withContext(Dispatchers.IO) {
+                uris.mapNotNull { uri -> buildPickedAudioTrack(uri) }
+            }
+            if (tracks.isEmpty()) {
+                Toast.makeText(getApplication(), "No playable audio files selected", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            playbackActionsCoordinator.playTrackFromList(
+                track = tracks.first(),
+                list = tracks,
+                sourceType = PlaybackSourceType.FOLDER,
+                sourceId = "picked_files",
+                sourceTitle = "Selected Files"
+            )
+        }
+    }
+
+    private fun buildPickedAudioTrack(uri: Uri): DownloadedTrack? {
+        val appContext = getApplication<Application>()
+        val displayName = runCatching {
+            appContext.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull().orEmpty().ifBlank { uri.lastPathSegment ?: "Picked audio" }
+        val extracted = runCatching {
+            AudioMetadataExtractor.extract(appContext, uri, fallbackName = displayName)
+        }.getOrNull() ?: return null
+        return DownloadedTrack(
+            id = -(kotlin.math.abs(uri.toString().hashCode().toLong()) + 1L),
+            title = extracted.title,
+            artist = extracted.artist,
+            album = extracted.album,
+            durationSeconds = extracted.durationSeconds,
+            format = extracted.format.ifBlank { displayName.substringAfterLast(".", "AUDIO").uppercase() },
+            bitDepth = extracted.bitDepth,
+            sampleRate = extracted.sampleRate,
+            bitrateKbps = extracted.bitrateKbps,
+            albumArtUrl = extracted.albumArtPath,
+            localFilePath = uri.toString(),
+            lyrics = extracted.lyrics,
+            releaseDate = extracted.year,
+            genre = extracted.genre.ifBlank { "Local File" },
+            trackNumber = extracted.trackNumber,
+            providerSource = "Direct Local Playback"
+        )
+    }
+
     fun togglePlayPause() {
         playerManager.togglePlayPause()
         syncPlayerState()

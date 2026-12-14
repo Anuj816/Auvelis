@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
@@ -172,6 +173,8 @@ internal fun LibrarySongsTab(
     val currentFilteredRef by rememberUpdatedState(filtered)
     val currentSelectionMode by rememberUpdatedState(isSelectionMode)
     val currentSelectedKeysProvider by rememberUpdatedState(selectedKeysProvider)
+    var showBatchActionsSheet by remember { mutableStateOf(false) }
+    var batchActionTracks by remember { mutableStateOf<List<DownloadedTrack>>(emptyList()) }
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -601,7 +604,7 @@ internal fun LibrarySongsTab(
                         ) {
                             BatchActionDockItem(
                                 icon = Icons.AutoMirrored.Filled.PlaylistPlay,
-                                label = "Play Next",
+                                label = "Next",
                                 enabled = hasSelected,
                                 accentColor = appColors.primary,
                                 modifier = Modifier.weight(1f),
@@ -685,9 +688,112 @@ internal fun LibrarySongsTab(
                                     onExitSelectionMode()
                                 }
                             )
+                            BatchActionDockItem(
+                                icon = Icons.Default.MoreHoriz,
+                                label = "More",
+                                enabled = hasSelected,
+                                accentColor = appColors.primary,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("library_batch_more_btn"),
+                                onClick = {
+                                    haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                    batchActionTracks = resolveSelectedTracks()
+                                    showBatchActionsSheet = true
+                                }
+                            )
                         }
                     }
                 }
+            }
+
+            if (showBatchActionsSheet) {
+                val chosenTracks = batchActionTracks
+                com.anuj.obsidian.ui.screens.library.LibraryBatchActionsSheet(
+                    tracks = chosenTracks,
+                    onDismiss = { showBatchActionsSheet = false },
+                    onPlayNow = {
+                        showBatchActionsSheet = false
+                        if (chosenTracks.isNotEmpty()) {
+                            viewModel.playTrackFromList(chosenTracks.first(), chosenTracks)
+                            Toast.makeText(
+                                context,
+                                "Playing ${chosenTracks.size} selected tracks",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        onExitSelectionMode()
+                    },
+                    onPlayNext = {
+                        showBatchActionsSheet = false
+                        if (chosenTracks.isNotEmpty()) {
+                            viewModel.addTracksToNextQueue(chosenTracks)
+                            Toast.makeText(
+                                context,
+                                "Playing ${chosenTracks.size} tracks next",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        onExitSelectionMode()
+                    },
+                    onAddToQueue = {
+                        showBatchActionsSheet = false
+                        if (chosenTracks.isNotEmpty()) {
+                            viewModel.addTracksToQueue(chosenTracks)
+                            Toast.makeText(
+                                context,
+                                "Added ${chosenTracks.size} tracks to queue",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        onExitSelectionMode()
+                    },
+                    onAddToPlaylist = {
+                        showBatchActionsSheet = false
+                        if (chosenTracks.isNotEmpty()) {
+                            onOpenPlaylistPicker(chosenTracks)
+                        }
+                    },
+                    onFavorite = {
+                        showBatchActionsSheet = false
+                        if (chosenTracks.isNotEmpty()) {
+                            viewModel.setFavoriteBatch(chosenTracks, isFavorite = true)
+                            Toast.makeText(
+                                context,
+                                "Added ${chosenTracks.size} tracks to favorites",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        onExitSelectionMode()
+                    },
+                    onUnfavorite = {
+                        showBatchActionsSheet = false
+                        if (chosenTracks.isNotEmpty()) {
+                            viewModel.setFavoriteBatch(chosenTracks, isFavorite = false)
+                            Toast.makeText(
+                                context,
+                                "Removed ${chosenTracks.size} tracks from favorites",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        onExitSelectionMode()
+                    },
+                    onShare = {
+                        showBatchActionsSheet = false
+                        if (chosenTracks.isNotEmpty()) {
+                            TrackShareHelper.shareTracks(context, chosenTracks)
+                        }
+                        onExitSelectionMode()
+                    },
+                    onRemoveFromLibrary = {
+                        showBatchActionsSheet = false
+                        if (chosenTracks.isNotEmpty()) {
+                            viewModel.removeTracksFromLibrary(chosenTracks) { onExitSelectionMode() }
+                        } else {
+                            onExitSelectionMode()
+                        }
+                    }
+                )
             }
         }
     }

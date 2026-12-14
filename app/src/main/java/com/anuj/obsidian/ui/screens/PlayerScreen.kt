@@ -182,7 +182,6 @@ fun PlayerScreen(
         val onSaveDynamicCanvasSettings = androidx.compose.runtime.remember(viewModel) {
             { enabled: Boolean, preset: String, alpha: Float -> viewModel.setDynamicCanvasSettings(enabled, preset, alpha) }
         }
-        val onOpenDjStudio = androidx.compose.runtime.remember(viewModel) { { viewModel.setTab(AppTab.DJ_STUDIO) } }
         val onOpenImmersiveVisualizer = androidx.compose.runtime.remember(viewModel) { { viewModel.showImmersiveVisualizer(true) } }
         val onClosePlayer = androidx.compose.runtime.remember(viewModel, context) {
             {
@@ -265,7 +264,6 @@ fun PlayerScreen(
             initialDynamicCanvasPreset = appSettings.dynamicCanvasPreset,
             initialDynamicCanvasAlpha = appSettings.dynamicCanvasAlpha,
             onSaveDynamicCanvasSettings = onSaveDynamicCanvasSettings,
-            onOpenDjStudio = onOpenDjStudio,
             onOpenImmersiveVisualizer = onOpenImmersiveVisualizer,
             onClosePlayer = onClosePlayer,
             queueEntries = playerState.queueEntries,

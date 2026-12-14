@@ -74,7 +74,6 @@ import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.components.ObsidianNavItem
 import com.anuj.obsidian.ui.components.ObsidianSlidingBottomNavBar
 import com.anuj.obsidian.ui.components.player.BackgroundVisualizerLayer
-import com.anuj.obsidian.ui.screens.DjStudioScreen
 import com.anuj.obsidian.ui.screens.FolderHierarchyScreen
 import com.anuj.obsidian.ui.screens.FolderSelectionScreen
 import com.anuj.obsidian.ui.screens.HomeScreen
@@ -358,7 +357,6 @@ internal fun ObsidianPrimaryContentRow(
             val isSecondaryTab = currentTab == AppTab.SETTINGS ||
                 currentTab == AppTab.FOLDER_SELECTION ||
                 currentTab == AppTab.FOLDER_EXPLORER ||
-                currentTab == AppTab.DJ_STUDIO ||
                 currentTab == AppTab.LIBRARY_HEALTH
 
             val pagerFlingBehavior = PagerDefaults.flingBehavior(
@@ -538,7 +536,6 @@ internal fun ObsidianPrimaryContentRow(
                                 isActivePage = isLibraryPageActive,
                                 onOpenFolderExplorer = { viewModel.setTab(AppTab.FOLDER_EXPLORER) },
                                 onManageFolders = { viewModel.setTab(AppTab.FOLDER_SELECTION) },
-                                onOpenDjStudio = { viewModel.setTab(AppTab.DJ_STUDIO) },
                                 onOpenLibraryHealth = { viewModel.setTab(AppTab.LIBRARY_HEALTH) },
                                 onModalOrOverlayActiveChanged = { blocked ->
                                     isLibraryModalBlockingSwipe = blocked
@@ -630,17 +627,6 @@ internal fun ObsidianPrimaryContentRow(
                                 FolderHierarchyScreen(
                                     viewModel = viewModel,
                                     onBack = { viewModel.setTab(AppTab.SETTINGS) }
-                                )
-                            }
-                        }
-                        AppTab.DJ_STUDIO -> ErrorBoundary(screenName = "Pro DJ Studio") {
-                            Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomBarInset)) {
-                                DjStudioScreen(
-                                    viewModel = viewModel,
-                                    onExit = {
-                                        val fallbackTab = primaryTabs.getOrElse(mainPagerState.currentPage) { AppTab.LIBRARY }
-                                        viewModel.setTab(fallbackTab)
-                                    }
                                 )
                             }
                         }

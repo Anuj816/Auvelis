@@ -502,9 +502,6 @@ fun ObsidianApp(
         } else if (currentTab == com.anuj.obsidian.ui.AppTab.LIBRARY_HEALTH) {
             val fallbackTab = primaryTabs.getOrElse(mainPagerState.currentPage) { AppTab.LIBRARY }
             viewModel.setTab(fallbackTab)
-        } else if (currentTab == com.anuj.obsidian.ui.AppTab.DJ_STUDIO) {
-            val fallbackTab = primaryTabs.getOrElse(mainPagerState.currentPage) { AppTab.HOME }
-            viewModel.setTab(fallbackTab)
         } else if (currentTab == com.anuj.obsidian.ui.AppTab.SETTINGS) {
             val fallbackTab = primaryTabs.getOrElse(mainPagerState.currentPage) { AppTab.HOME }
             viewModel.setTab(fallbackTab)
@@ -686,7 +683,6 @@ fun ObsidianApp(
             val isSecondaryRootTab = currentTab == AppTab.SETTINGS ||
                 currentTab == AppTab.FOLDER_SELECTION ||
                 currentTab == AppTab.FOLDER_EXPLORER ||
-                currentTab == AppTab.DJ_STUDIO ||
                 currentTab == AppTab.LIBRARY_HEALTH
             if (rootSettings.visualizerMasterEnabled &&
                 rootSettings.backgroundVisualizerEnabled &&
@@ -763,7 +759,6 @@ fun ObsidianApp(
                         AnimatedVisibility(
                             visible = currentTab != AppTab.PLAYER &&
                                 currentTab != AppTab.SETTINGS &&
-                                currentTab != AppTab.DJ_STUDIO &&
                                 currentTab != AppTab.LIBRARY_HEALTH,
                             enter = fadeIn(com.anuj.obsidian.ui.animation.ObsidianMotion.PlayerFadeEnterSpring) + slideInVertically(
                                 animationSpec = com.anuj.obsidian.ui.animation.MotionSpec.SpringSmoothIntOffset,
@@ -790,10 +785,6 @@ fun ObsidianApp(
                                 isOfflineMode = rootSettings.offlineMode,
                                 isDualDeckActive = isDualDeckActive,
                                 isAutoMixActive = isAutoMixActive,
-                                onOpenDjStudio = {
-                                    haptic.safePerform(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                                    viewModel.setTab(AppTab.DJ_STUDIO)
-                                },
                                 onOpenRecognition = {
                                     haptic.safePerform(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                                     viewModel.showSongRecognition(true)

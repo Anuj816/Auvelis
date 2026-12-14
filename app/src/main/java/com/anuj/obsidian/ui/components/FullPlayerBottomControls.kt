@@ -75,8 +75,6 @@ import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 
-private val DjMixAccent = Color(0xFF00E5FF)
-private val DjMixContainer = Color(0xFF102A33)
 private val CutterAccent = Color(0xFFFF8800)
 private val White74 = Color.White.copy(alpha = 0.74f)
 
@@ -419,7 +417,6 @@ internal fun FullPlayerToolsStrip(
     onOpenLyrics: () -> Unit,
     onOpenSpeedSheet: () -> Unit,
     onOpenSleepTimerSheet: () -> Unit,
-    onOpenDjStudio: () -> Unit,
     onOpenTrimmerSheet: () -> Unit,
     onCycleAbLoop: () -> Unit,
     onClearAbLoop: () -> Unit,
@@ -563,20 +560,6 @@ internal fun FullPlayerToolsStrip(
             isActive = showCanvasSheet || isCanvasEnabled,
             compact = isLandscape,
             onClick = onOpenCanvasSheet
-        )
-
-        FullPlayerToolPill(
-            icon = Icons.Default.GraphicEq,
-            contentDescription = "DJ Mix Studio",
-            label = "DJ MIX",
-            accentColor = DjMixAccent,
-            testTag = if (isLandscape) "full_player_dj_studio_button_land" else "full_player_dj_studio_button",
-            iconTint = DjMixAccent,
-            textColor = DjMixAccent,
-            containerColor = DjMixContainer,
-            accentBorderColor = DjMixAccent,
-            compact = isLandscape,
-            onClick = onOpenDjStudio
         )
 
         FullPlayerToolPill(

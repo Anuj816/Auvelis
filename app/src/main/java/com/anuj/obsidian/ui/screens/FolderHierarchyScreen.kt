@@ -4,6 +4,8 @@ import android.net.Uri
 import android.os.Environment
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -120,6 +124,14 @@ fun FolderHierarchyScreen(
     var forceReloadNonce by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val folderListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val breadcrumbScrollState = rememberScrollState()
+    val playFilesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNullOrEmpty()) return@rememberLauncherForActivityResult
+        viewModel.playPickedAudioFiles(uris)
+    }
+    val launchPlayFilesPicker = { playFilesLauncher.launch(arrayOf("audio/*")) }
 
     LaunchedEffect(folderListState) {
         snapshotFlow { folderListState.isScrollInProgress }
@@ -318,6 +330,9 @@ fun FolderHierarchyScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = launchPlayFilesPicker) {
+                        Icon(Icons.Default.LibraryMusic, contentDescription = "Play audio files", tint = appColors.primary)
+                    }
                     IconButton(onClick = {
                         reloadDirectory()
                         Toast.makeText(context, "Refreshed folder tree", Toast.LENGTH_SHORT).show()
@@ -387,7 +402,7 @@ fun FolderHierarchyScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
+                        .horizontalScroll(breadcrumbScrollState)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -422,7 +437,12 @@ fun FolderHierarchyScreen(
                 }
             }
 
-            // Quick Actions & Directory Overview Header Card
+            LaunchedEffect(currentPath) {
+        kotlinx.coroutines.delay(60L)
+        runCatching { breadcrumbScrollState.animateScrollTo(breadcrumbScrollState.maxValue) }
+    }
+
+    // Quick Actions & Directory Overview Header Card
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -945,12 +965,19 @@ fun FolderHierarchyScreen(
                                             if (isCurrentTrack) appColors.primary else appColors.surfaceBorder,
                                             FolderTrackIconShape
                                         )
+                                        .clip(FolderTrackIconShape)
                                 ) {
                                     Icon(
                                         imageVector = if (isCurrentTrack && isPlaybackActive) Icons.Default.GraphicEq else Icons.Default.PlayArrow,
                                         contentDescription = null,
                                         tint = if (isCurrentTrack) appColors.onPrimary else appColors.primary,
                                         modifier = Modifier.size(18.dp)
+                                    )
+                                    AsyncImage(
+                                        model = track,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
                                     )
                                 }
 
@@ -1008,6 +1035,31 @@ fun FolderHierarchyScreen(
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text("No subfolders or audio files in this directory", color = appColors.textSecondary, fontSize = 13.sp)
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            onClick = launchPlayFilesPicker,
+                                            shape = ObsidianShapes.Dp10,
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = appColors.primary,
+                                                contentColor = appColors.onPrimary
+                                            )
+                                        ) {
+                                            Icon(Icons.Default.LibraryMusic, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Play files", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        FilledTonalButton(
+                                            onClick = reloadDirectory,
+                                            shape = ObsidianShapes.Dp10,
+                                            colors = ButtonDefaults.filledTonalButtonColors(
+                                                containerColor = appColors.surfaceElevated,
+                                                contentColor = appColors.textPrimary
+                                            )
+                                        ) {
+                                            Text("Refresh", fontSize = 12.5.sp)
+                                        }
+                                    }
                                 }
                             }
                         }

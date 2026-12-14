@@ -804,6 +804,7 @@ object AlacContainerParser {
     ): AlacInspectResult {
         var stsdBox: BoxHeader? = null
         var stszBox: BoxHeader? = null
+        var stz2Box: BoxHeader? = null
         var stscBox: BoxHeader? = null
         var stcoBox: BoxHeader? = null
         var co64Box: BoxHeader? = null
@@ -815,6 +816,7 @@ object AlacContainerParser {
             when (box.type) {
                 "stsd" -> stsdBox = box
                 "stsz" -> stszBox = box
+                "stz2" -> stz2Box = box
                 "stsc" -> stscBox = box
                 "stco" -> stcoBox = box
                 "co64" -> co64Box = box
@@ -831,11 +833,12 @@ object AlacContainerParser {
         val config = stsdResult.config
             ?: return AlacInspectResult.Invalid(stsdResult.error ?: "ALAC track missing valid ALACSpecificConfig")
 
-        // Parse sample sizes (stsz)
-        val stsz = stszBox
-            ?: return AlacInspectResult.Invalid("ALAC track missing stsz sample-size table")
-        val parsedStsz = parseStsz(source, stsz)
-            ?: return AlacInspectResult.Invalid("ALAC track has malformed stsz sample-size table")
+        // Parse sample sizes (stsz or compact stz2)
+        val parsedStsz = when {
+            stszBox != null -> parseStsz(source, stszBox!!)
+            stz2Box != null -> parseStz2(source, stz2Box!!)
+            else -> null
+        } ?: return AlacInspectResult.Invalid("ALAC track missing or malformed stsz/stz2 sample-size table")
         val (sampleCount, constantSize, variableSizes) = parsedStsz
         if (sampleCount <= 0) {
             return AlacInspectResult.Invalid("ALAC track contains zero audio packets")
@@ -1052,6 +1055,55 @@ object AlacContainerParser {
             val sz = bb.int
             if (sz <= 0 || sz > MAX_PACKET_BYTES) return null
             sizes[i] = sz
+        }
+        return Triple(sampleCount, 0, sizes)
+    }
+
+    /**
+     * Compact sample-size table (`stz2`). Used by some camera/streaming muxers instead of `stsz`.
+     * Layout: version/flags, 3 reserved bytes, 1-byte field size (4/8/16), 4-byte count, entries.
+     */
+    private fun parseStz2(source: SeekableByteSource, box: BoxHeader): Triple<Int, Int, IntArray?>? {
+        if (box.payloadSize < 12L) return null
+        val hdr = ByteArray(12)
+        if (!source.readFully(box.payloadStart, hdr, 0, 12)) return null
+        if (readUInt32BE(hdr, 0) != 0L) return null
+        if (hdr[4].toInt() != 0 || hdr[5].toInt() != 0 || hdr[6].toInt() != 0) return null
+        val fieldSize = hdr[7].toInt() and 0xFF
+        if (fieldSize != 4 && fieldSize != 8 && fieldSize != 16) return null
+        val countLong = readUInt32BE(hdr, 8)
+        if (countLong <= 0L || countLong > MAX_SAMPLE_COUNT.toLong()) return null
+        val sampleCount = countLong.toInt()
+        val neededBytes = (countLong * fieldSize + 7L) / 8L
+        if (box.payloadSize < 12L + neededBytes) return null
+        val raw = ByteArray(neededBytes.toInt())
+        if (!source.readFully(box.payloadStart + 12L, raw, 0, raw.size)) return null
+        val sizes = IntArray(sampleCount)
+        when (fieldSize) {
+            16 -> {
+                for (i in 0 until sampleCount) {
+                    val sz = ((raw[i * 2].toInt() and 0xFF) shl 8) or (raw[i * 2 + 1].toInt() and 0xFF)
+                    if (sz <= 0 || sz > MAX_PACKET_BYTES) return null
+                    sizes[i] = sz
+                }
+            }
+
+            8 -> {
+                for (i in 0 until sampleCount) {
+                    val sz = raw[i].toInt() and 0xFF
+                    if (sz <= 0) return null
+                    sizes[i] = sz
+                }
+            }
+
+            else -> {
+                for (i in 0 until sampleCount) {
+                    val b = raw[i / 2].toInt() and 0xFF
+                    val sz = if (i and 1 == 0) b ushr 4 else b and 0x0F
+                    if (sz <= 0) return null
+                    sizes[i] = sz
+                }
+            }
         }
         return Triple(sampleCount, 0, sizes)
     }

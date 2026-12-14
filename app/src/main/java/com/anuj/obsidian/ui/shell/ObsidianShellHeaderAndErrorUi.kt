@@ -69,7 +69,6 @@ fun ObsidianHeader(
     isOfflineMode: Boolean = false,
     isDualDeckActive: Boolean = false,
     isAutoMixActive: Boolean = false,
-    onOpenDjStudio: () -> Unit = {},
     onOpenRecognition: () -> Unit = {},
     onOpenSettings: () -> Unit
 ) {
@@ -208,32 +207,6 @@ fun ObsidianHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("header_dj_studio_btn"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Surface(
-                        onClick = onOpenDjStudio,
-                        shape = CircleShape,
-                        color = colorScheme.surfaceContainerHigh,
-                        border = actionBtnBorder,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .pressSpring(scaleDown = 0.90f, shape = CircleShape)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.Tune,
-                                contentDescription = "Pro DJ Studio",
-                                tint = if (isDualDeckActive) appColors.primary else colorScheme.onSurface,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
-
                 Box(
                     modifier = Modifier
                         .size(48.dp)

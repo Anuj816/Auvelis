@@ -271,7 +271,6 @@ internal fun ObsidianFullPlayerOverlaySlot(
     val onSaveDynamicCanvasSettings = remember(viewModel) {
         { enabled: Boolean, preset: String, alpha: Float -> viewModel.setDynamicCanvasSettings(enabled, preset, alpha) }
     }
-    val onOpenDjStudio = remember(viewModel) { { viewModel.setTab(AppTab.DJ_STUDIO); viewModel.showFullPlayer(false) } }
     val onOpenImmersiveVisualizer = remember(viewModel) { { viewModel.showImmersiveVisualizer(true) } }
     val onToggleAudioMix = remember(viewModel) {
         { enabled: Boolean, durationSec: Float -> viewModel.setDualDeckAutoMixConfig(enabled, durationSec) }
@@ -368,7 +367,6 @@ internal fun ObsidianFullPlayerOverlaySlot(
             initialDynamicCanvasPreset = settings.dynamicCanvasPreset,
             initialDynamicCanvasAlpha = settings.dynamicCanvasAlpha,
             onSaveDynamicCanvasSettings = onSaveDynamicCanvasSettings,
-            onOpenDjStudio = onOpenDjStudio,
             onOpenImmersiveVisualizer = onOpenImmersiveVisualizer,
             onClosePlayer = onClosePlayer,
             queueEntries = playerState.queueEntries,

@@ -379,12 +379,18 @@ int32_t ALACDecoder::Decode( BitBuffer * bits, uint8_t * sampleBuffer, uint32_t 
 				{
 					case 16:
 						out16 = &((int16_t *)sampleBuffer)[channelIndex];
-						for ( i = 0, j = 0; i < numSamples; i++, j += numChannels )
-							out16[j] = (int16_t) mMixBufferU[i];
+						if ( bytesShifted != 0 )
+							copyPredictorTo16Shift( mMixBufferU, mShiftBuffer, out16, numChannels, numSamples, bytesShifted );
+						else
+							for ( i = 0, j = 0; i < numSamples; i++, j += numChannels )
+								out16[j] = (int16_t) mMixBufferU[i];
 						break;
 					case 20:
 						out20 = (uint8_t *)sampleBuffer + (channelIndex * 3);
-						copyPredictorTo20( mMixBufferU, out20, numChannels, numSamples );
+						if ( bytesShifted != 0 )
+							copyPredictorTo20Shift( mMixBufferU, mShiftBuffer, out20, numChannels, numSamples, bytesShifted );
+						else
+							copyPredictorTo20( mMixBufferU, out20, numChannels, numSamples );
 						break;
 					case 24:
 						out24 = (uint8_t *)sampleBuffer + (channelIndex * 3);
@@ -578,11 +584,17 @@ int32_t ALACDecoder::Decode( BitBuffer * bits, uint8_t * sampleBuffer, uint32_t 
 				{
 					case 16:
 						out16 = &((int16_t *)sampleBuffer)[channelIndex];
-						unmix16( mMixBufferU, mMixBufferV, out16, numChannels, numSamples, mixBits, mixRes );
+						if ( bytesShifted != 0 )
+							unmix16Shift( mMixBufferU, mMixBufferV, out16, numChannels, numSamples, mixBits, mixRes, mShiftBuffer, bytesShifted );
+						else
+							unmix16( mMixBufferU, mMixBufferV, out16, numChannels, numSamples, mixBits, mixRes );
 						break;
 					case 20:
 						out20 = (uint8_t *)sampleBuffer + (channelIndex * 3);
-						unmix20( mMixBufferU, mMixBufferV, out20, numChannels, numSamples, mixBits, mixRes );
+						if ( bytesShifted != 0 )
+							unmix20Shift( mMixBufferU, mMixBufferV, out20, numChannels, numSamples, mixBits, mixRes, mShiftBuffer, bytesShifted );
+						else
+							unmix20( mMixBufferU, mMixBufferV, out20, numChannels, numSamples, mixBits, mixRes );
 						break;
 					case 24:
 						out24 = (uint8_t *)sampleBuffer + (channelIndex * 3);

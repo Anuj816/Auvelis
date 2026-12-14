@@ -68,7 +68,7 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
         fallbackNotificationBitmap = null
     }
 
-    private fun isYouTubeImageHost(url: String): Boolean =
+    fun isYouTubeImageHost(url: String): Boolean =
         url.contains("ytimg.com", ignoreCase = true) || url.contains("img.youtube.com", ignoreCase = true)
 
     private fun isGoogleArtworkHost(url: String): Boolean =

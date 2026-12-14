@@ -15,7 +15,6 @@ enum class AppTab {
     SETTINGS,
     FOLDER_SELECTION,
     FOLDER_EXPLORER,
-    DJ_STUDIO,
     LIBRARY_HEALTH
 }
 

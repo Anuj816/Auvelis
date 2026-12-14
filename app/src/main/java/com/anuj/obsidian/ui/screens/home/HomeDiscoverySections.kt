@@ -2,6 +2,8 @@ package com.anuj.obsidian.ui.screens
 
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Shuffle
@@ -527,6 +530,11 @@ internal fun HomeQuickBentoGrid(
     val downloadedTracksCount by remember(viewModel) {
         viewModel.tracks.map { it.size }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = viewModel.tracks.value.size)
+    val playFilesLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (!uris.isNullOrEmpty()) viewModel.playPickedAudioFiles(uris)
+    }
 
     val onShuffleAllClick = remember(viewModel) {
         {
@@ -560,7 +568,6 @@ internal fun HomeQuickBentoGrid(
         }
     }
     val onFoldersClick = remember(viewModel) { { viewModel.setTab(AppTab.FOLDER_EXPLORER) } }
-    val onDjStudioClick = remember(viewModel) { { viewModel.setTab(AppTab.DJ_STUDIO) } }
     val shuffleCardBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.44f) }
 
     Column(
@@ -755,7 +762,7 @@ internal fun HomeQuickBentoGrid(
             }
 
             Surface(
-                onClick = onDjStudioClick,
+                onClick = { playFilesLauncher.launch(arrayOf("audio/*")) },
                 shape = ObsidianShapes.Dp20,
                 color = Color.Transparent,
                 modifier = Modifier
@@ -764,11 +771,9 @@ internal fun HomeQuickBentoGrid(
                     .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp20)
                     .obsidianMaterialSurface(
                         shape = ObsidianShapes.Dp20,
-                        containerColor = appColors.surfaceCard,
-                        accentTint = appColors.tertiary,
-                        accentBlend = 0.05f
+                        containerColor = appColors.surfaceCard
                     )
-                    .testTag("home_bento_dj_studio")
+                    .testTag("home_bento_play_files")
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -777,21 +782,21 @@ internal fun HomeQuickBentoGrid(
                 ) {
                     Surface(
                         shape = ObsidianShapes.Dp13,
-                        color = appColors.tertiary.copy(alpha = 0.16f),
+                        color = appColors.surfaceElevated,
                         modifier = Modifier.size(40.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.GraphicEq,
-                                contentDescription = "Pro DJ Studio",
-                                tint = appColors.tertiary,
+                                imageVector = Icons.Default.LibraryMusic,
+                                contentDescription = "Play audio files",
+                                tint = appColors.primary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "DJ Studio",
+                            text = "Play Files",
                             color = appColors.textPrimary,
                             fontFamily = ObsidianTheme.displayFont,
                             fontSize = 14.sp,
@@ -801,7 +806,7 @@ internal fun HomeQuickBentoGrid(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Decks & Visuals",
+                            text = "Any format, no import",
                             color = appColors.textSecondary,
                             fontFamily = ObsidianTheme.bodyFont,
                             fontSize = 11.5.sp,

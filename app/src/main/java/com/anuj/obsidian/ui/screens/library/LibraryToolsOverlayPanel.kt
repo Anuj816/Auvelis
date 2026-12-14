@@ -88,7 +88,6 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
     detectedFolders: List<Pair<String, Int>>,
     onManageFolders: () -> Unit,
     onOpenFolderExplorer: () -> Unit,
-    onOpenDjStudio: () -> Unit,
     onOpenFolderTreeSheet: () -> Unit,
     onOpenRewindSheet: () -> Unit,
     onOpenLibraryDoctorSheet: () -> Unit
@@ -329,56 +328,6 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         }
                     }
 
-                    Surface(
-                        onClick = {
-                            overlayState.collapse()
-                            onOpenDjStudio()
-                        },
-                        shape = ObsidianShapes.Dp14,
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 68.dp, minHeight = 48.dp)
-                            .height(48.dp)
-                            .obsidianMaterialSurface(
-                                shape = ObsidianShapes.Dp14,
-                                containerColor = appColors.surfaceCard,
-                                elevated = true,
-                                accentTint = appColors.secondary,
-                                accentBlend = 0.06f
-                            )
-                            .testTag("library_open_dj_studio_btn")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.GraphicEq,
-                                contentDescription = "Open Pro DJ Studio",
-                                tint = appColors.secondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "DJ",
-                                color = appColors.textPrimary,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Black,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
                     val isAllSelected = selectedFolderFilter == null
                     Surface(
                         onClick = { viewModel.setLibraryFolderFilter(null) },

@@ -62,6 +62,11 @@ internal class DirectoryBrowserCoordinator(
         }
 
         // Phase 1: CPU grouping of indexed tracks on Dispatchers.Default (zero filesystem syscalls)
+        val indexedPaths = HashSet<String>(allTracks.size)
+        for (tr in allTracks) {
+            val fp = tr.localFilePath
+            if (fp.isNotBlank()) indexedPaths.add(fp)
+        }
         val (indexedDirectTracks, indexedSubfolderCounts, rootGroups) = withContext(Dispatchers.Default) {
             if (normalizedPath.isBlank() || normalizedPath == "/") {
                 val fallbackMusicDir = application.getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC)?.absolutePath
@@ -114,6 +119,8 @@ internal class DirectoryBrowserCoordinator(
         val (rawFolders, resolvedTracks) = withContext(Dispatchers.IO) {
             kotlin.coroutines.coroutineContext.ensureActive()
             val folderMap = LinkedHashMap<String, FileNodeItem>()
+            // Audio files on disk that are not in the library index yet still show up and play.
+            val unindexedTracks = ArrayList<DownloadedTrack>()
 
             if (normalizedPath.isBlank() || normalizedPath == "/") {
                 for ((folderPath, count) in rootGroups) {
@@ -168,6 +175,19 @@ internal class DirectoryBrowserCoordinator(
                                         lastModified = child.lastModified()
                                     )
                                 }
+                            } else {
+                                val childUriStr = child.uri.toString()
+                                val displayName = child.name ?: ""
+                                if (isAudioFileName(displayName) && childUriStr !in indexedPaths) {
+                                    unindexedTracks.add(
+                                        buildUnindexedTrack(
+                                            path = childUriStr,
+                                            displayName = displayName,
+                                            sizeBytes = child.length()
+                                        )
+                                    )
+                                    indexedPaths.add(childUriStr)
+                                }
                             }
                         }
                     }
@@ -195,13 +215,32 @@ internal class DirectoryBrowserCoordinator(
                                         lastModified = runCatching { entry.lastModified() }.getOrDefault(0L)
                                     )
                                 }
+                            } else if (!entry.isHidden &&
+                                runCatching { entry.isFile && entry.canRead() }.getOrDefault(false) &&
+                                isAudioFileName(entry.name)
+                            ) {
+                                val childPath = entry.absolutePath
+                                if (childPath !in indexedPaths) {
+                                    unindexedTracks.add(
+                                        buildUnindexedTrack(
+                                            path = childPath,
+                                            displayName = entry.name,
+                                            sizeBytes = runCatching { entry.length() }.getOrDefault(0L)
+                                        )
+                                    )
+                                    indexedPaths.add(childPath)
+                                }
                             }
                         }
                     }
                 }
             }
 
-            folderMap.values.toList() to indexedDirectTracks
+            if (unindexedTracks.isEmpty()) {
+                folderMap.values.toList() to indexedDirectTracks
+            } else {
+                folderMap.values.toList() to (indexedDirectTracks + unindexedTracks)
+            }
         }
 
         // Phase 3: Deterministic sorting on Dispatchers.Default
@@ -229,5 +268,36 @@ internal class DirectoryBrowserCoordinator(
             )
         }
         return sortedResult
+    }
+
+    private fun isAudioFileName(name: String): Boolean {
+        if (name.isBlank()) return false
+        val ext = name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)
+        return ext in AUDIO_EXTENSIONS
+    }
+
+    private fun buildUnindexedTrack(path: String, displayName: String, sizeBytes: Long): DownloadedTrack {
+        val safeName = displayName.ifBlank { path.substringAfterLast('/') }
+        val ext = safeName.substringAfterLast('.', "").uppercase(java.util.Locale.ROOT)
+        return DownloadedTrack(
+            id = 0L,
+            title = safeName.substringBeforeLast('.', safeName).ifBlank { safeName },
+            artist = "Unknown Artist",
+            album = "",
+            durationSeconds = 0,
+            format = ext.ifBlank { "AUDIO" },
+            localFilePath = path,
+            fileSizeMb = if (sizeBytes > 0L) sizeBytes / 1_048_576f else 0f,
+            genre = "",
+            providerSource = "Local",
+            tagsLoaded = false
+        )
+    }
+
+    companion object {
+        private val AUDIO_EXTENSIONS = setOf(
+            "mp3", "flac", "m4a", "aac", "wav", "wave", "ogg", "oga", "opus", "alac",
+            "wma", "aiff", "aif", "aifc", "ape", "dsf", "dff", "mka", "mp4", "3gp", "amr", "mid", "midi"
+        )
     }
 }

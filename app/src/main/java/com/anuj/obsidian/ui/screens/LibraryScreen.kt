@@ -116,7 +116,6 @@ fun LibraryScreen(
     isActivePage: Boolean = true,
     onOpenFolderExplorer: () -> Unit = {},
     onManageFolders: () -> Unit = {},
-    onOpenDjStudio: () -> Unit = {},
     onOpenLibraryHealth: () -> Unit = {},
     onModalOrOverlayActiveChanged: (Boolean) -> Unit = {}
 ) {
@@ -719,7 +718,6 @@ fun LibraryScreen(
                 detectedFolders = detectedFolders,
                 onManageFolders = onManageFolders,
                 onOpenFolderExplorer = onOpenFolderExplorer,
-                onOpenDjStudio = onOpenDjStudio,
                 onOpenFolderTreeSheet = { showFolderTreeSheet = true },
                 onOpenRewindSheet = { showRewindSheet = true },
                 onOpenLibraryDoctorSheet = { onOpenLibraryHealth() }

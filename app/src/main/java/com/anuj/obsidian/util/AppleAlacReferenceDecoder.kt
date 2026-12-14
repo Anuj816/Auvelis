@@ -402,22 +402,39 @@ class AppleAlacReferenceDecoder private constructor(
             16 -> {
                 val frameStrideBytes = stride * 2
                 var pos = channelIndex * 2
-                for (i in 0 until numSamples) {
-                    val v = mixBufferU[i]
-                    outPcm[pos] = (v and 0xFF).toByte()
-                    outPcm[pos + 1] = ((v ushr 8) and 0xFF).toByte()
-                    pos += frameStrideBytes
+                if (bytesShifted != 0) {
+                    val shiftVal = bytesShifted * 8
+                    val mask = (1 shl shiftVal) - 1
+                    for (i in 0 until numSamples) {
+                        val v = (mixBufferU[i] shl shiftVal) or (shiftBuffer[i] and mask)
+                        outPcm[pos] = (v and 0xFF).toByte()
+                        outPcm[pos + 1] = ((v ushr 8) and 0xFF).toByte()
+                        pos += frameStrideBytes
+                    }
+                } else {
+                    for (i in 0 until numSamples) {
+                        val v = mixBufferU[i]
+                        outPcm[pos] = (v and 0xFF).toByte()
+                        outPcm[pos + 1] = ((v ushr 8) and 0xFF).toByte()
+                        pos += frameStrideBytes
+                    }
                 }
             }
 
             20 -> {
                 val frameStrideBytes = stride * 3
                 var pos = channelIndex * 3
+                val shiftVal = bytesShifted * 8
+                val mask = (1 shl shiftVal) - 1
                 for (i in 0 until numSamples) {
-                    val v = mixBufferU[i]
-                    outPcm[pos] = ((v shl 4) and 0xFF).toByte()
-                    outPcm[pos + 1] = ((v ushr 4) and 0xFF).toByte()
-                    outPcm[pos + 2] = ((v ushr 12) and 0xFF).toByte()
+                    var v = mixBufferU[i]
+                    if (bytesShifted != 0) {
+                        v = (v shl shiftVal) or (shiftBuffer[i] and mask)
+                    }
+                    v = v shl 4
+                    outPcm[pos] = (v and 0xFF).toByte()
+                    outPcm[pos + 1] = ((v ushr 8) and 0xFF).toByte()
+                    outPcm[pos + 2] = ((v ushr 16) and 0xFF).toByte()
                     pos += frameStrideBytes
                 }
             }
@@ -485,12 +502,19 @@ class AppleAlacReferenceDecoder private constructor(
             16 -> {
                 val frameStrideBytes = stride * 2
                 var pos = channelIndex * 2
+                val shiftVal = bytesShifted * 8
+                val mask = (1 shl shiftVal) - 1
                 if (mixRes != 0) {
                     for (i in 0 until numSamples) {
                         val u = mixBufferU[i]
                         val v = mixBufferV[i]
-                        val l = u + v - ((mixRes * v) shr mixBits)
-                        val r = l - v
+                        var l = u + v - ((mixRes * v) shr mixBits)
+                        var r = l - v
+                        if (bytesShifted != 0) {
+                            val k = i * 2
+                            l = (l shl shiftVal) or (shiftBuffer[k] and mask)
+                            r = (r shl shiftVal) or (shiftBuffer[k + 1] and mask)
+                        }
                         outPcm[pos] = (l and 0xFF).toByte()
                         outPcm[pos + 1] = ((l ushr 8) and 0xFF).toByte()
                         outPcm[pos + 2] = (r and 0xFF).toByte()
@@ -499,8 +523,13 @@ class AppleAlacReferenceDecoder private constructor(
                     }
                 } else {
                     for (i in 0 until numSamples) {
-                        val l = mixBufferU[i]
-                        val r = mixBufferV[i]
+                        var l = mixBufferU[i]
+                        var r = mixBufferV[i]
+                        if (bytesShifted != 0) {
+                            val k = i * 2
+                            l = (l shl shiftVal) or (shiftBuffer[k] and mask)
+                            r = (r shl shiftVal) or (shiftBuffer[k + 1] and mask)
+                        }
                         outPcm[pos] = (l and 0xFF).toByte()
                         outPcm[pos + 1] = ((l ushr 8) and 0xFF).toByte()
                         outPcm[pos + 2] = (r and 0xFF).toByte()
@@ -513,12 +542,21 @@ class AppleAlacReferenceDecoder private constructor(
             20 -> {
                 val frameStrideBytes = stride * 3
                 var pos = channelIndex * 3
+                val shiftVal = bytesShifted * 8
+                val mask = (1 shl shiftVal) - 1
                 if (mixRes != 0) {
                     for (i in 0 until numSamples) {
                         val u = mixBufferU[i]
                         val v = mixBufferV[i]
-                        val l = (u + v - ((mixRes * v) shr mixBits)) shl 4
-                        val r = (l - (v shl 4))
+                        var l = u + v - ((mixRes * v) shr mixBits)
+                        var r = l - v
+                        if (bytesShifted != 0) {
+                            val k = i * 2
+                            l = (l shl shiftVal) or (shiftBuffer[k] and mask)
+                            r = (r shl shiftVal) or (shiftBuffer[k + 1] and mask)
+                        }
+                        l = l shl 4
+                        r = r shl 4
                         outPcm[pos] = (l and 0xFF).toByte()
                         outPcm[pos + 1] = ((l ushr 8) and 0xFF).toByte()
                         outPcm[pos + 2] = ((l ushr 16) and 0xFF).toByte()
@@ -529,8 +567,15 @@ class AppleAlacReferenceDecoder private constructor(
                     }
                 } else {
                     for (i in 0 until numSamples) {
-                        val l = mixBufferU[i] shl 4
-                        val r = mixBufferV[i] shl 4
+                        var l = mixBufferU[i]
+                        var r = mixBufferV[i]
+                        if (bytesShifted != 0) {
+                            val k = i * 2
+                            l = (l shl shiftVal) or (shiftBuffer[k] and mask)
+                            r = (r shl shiftVal) or (shiftBuffer[k + 1] and mask)
+                        }
+                        l = l shl 4
+                        r = r shl 4
                         outPcm[pos] = (l and 0xFF).toByte()
                         outPcm[pos + 1] = ((l ushr 8) and 0xFF).toByte()
                         outPcm[pos + 2] = ((l ushr 16) and 0xFF).toByte()

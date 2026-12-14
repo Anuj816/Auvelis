@@ -154,8 +154,10 @@ internal object PlaybackQueueResolutionHelper {
         }
 
         if (isShuffled) {
-            // 100% uniform random shuffle across all eligible offline library tracks:
-            // never bias by artist, genre, popularity, language, or online recommendation charts.
+            // Personalised pick stays first — shuffle only randomises the fallback fill.
+            if (safeRecommended != null && seenKeys.add(trackIdentityKey(safeRecommended))) {
+                result.add(safeRecommended)
+            }
             val fresh = ArrayList<DownloadedTrack>(library.size)
             val recent = ArrayList<DownloadedTrack>()
             for (candidate in library) {
@@ -172,10 +174,6 @@ internal object PlaybackQueueResolutionHelper {
             SmartShuffleAlgorithms.shuffleUniformInPlace(recent, Random(shuffleSeed xor -7046029254386353131L))
             result.addAll(fresh)
             result.addAll(recent)
-            // Only fall back to safeRecommended if the library had no other eligible songs.
-            if (result.isEmpty() && safeRecommended != null && seenKeys.add(trackIdentityKey(safeRecommended))) {
-                result.add(safeRecommended)
-            }
             return result
         }
 
@@ -324,24 +322,14 @@ internal object PlaybackQueueResolutionHelper {
                     shuffleManager.getLibraryContext().ifEmpty { allLib }
                 }
             }
-            val currentKey = currentTrackSnapshot?.let { trackIdentityKey(it) }
             val allowOnlineCharts = isOnlineTrack(currentTrackSnapshot) && !isOfflineModeProvider()
             val chartCandidates = if (allowOnlineCharts) {
                 runCatching { onlineChartTracksProvider() }.getOrDefault(emptyList())
             } else {
                 emptyList()
             }
-            val hasOtherPoolTracks = if (allowOnlineCharts && chartCandidates.isNotEmpty()) {
-                chartCandidates.any { trackIdentityKey(it) != currentKey }
-            } else {
-                lib.any { (!isOnlineTrack(it) || allowOnlineCharts) && trackIdentityKey(it) != currentKey }
-            }
-            val recommended = if (isShuffledSnapshot && hasOtherPoolTracks) {
-                null
-            } else {
-                runCatching { recProvider?.invoke(currentTrackSnapshot) }.getOrNull()
-                    ?.takeIf { allowOnlineCharts || !isOnlineTrack(it) }
-            }
+            val recommended = runCatching { recProvider?.invoke(currentTrackSnapshot) }.getOrNull()
+                ?.takeIf { allowOnlineCharts || !isOnlineTrack(it) }
             val orderedCandidates = buildAutoplayCandidates(
                 library = lib,
                 currentTrack = currentTrackSnapshot,
@@ -451,24 +439,14 @@ internal object PlaybackQueueResolutionHelper {
                     shuffleManager.getLibraryContext().ifEmpty { allLib }
                 }
             }
-            val currentKey = currentTrackSnapshot?.let { trackIdentityKey(it) }
             val allowOnlineCharts = isOnlineTrack(currentTrackSnapshot) && !isOfflineModeProvider()
             val chartCandidates = if (allowOnlineCharts) {
                 runCatching { onlineChartTracksProvider() }.getOrDefault(emptyList())
             } else {
                 emptyList()
             }
-            val hasOtherPoolTracks = if (allowOnlineCharts && chartCandidates.isNotEmpty()) {
-                chartCandidates.any { trackIdentityKey(it) != currentKey }
-            } else {
-                lib.any { (!isOnlineTrack(it) || allowOnlineCharts) && trackIdentityKey(it) != currentKey }
-            }
-            val recommended = if (isShuffledSnapshot && hasOtherPoolTracks) {
-                null
-            } else {
-                runCatching { recProvider?.invoke(currentTrackSnapshot) }.getOrNull()
-                    ?.takeIf { allowOnlineCharts || !isOnlineTrack(it) }
-            }
+            val recommended = runCatching { recProvider?.invoke(currentTrackSnapshot) }.getOrNull()
+                ?.takeIf { allowOnlineCharts || !isOnlineTrack(it) }
             val orderedCandidates = buildAutoplayCandidates(
                 library = lib,
                 currentTrack = currentTrackSnapshot,

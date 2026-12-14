@@ -146,11 +146,10 @@ internal class ViewModelStateSyncHelper(
     ) {
         if (prevTrack == null || activeTrackTerminalRecorded) return
         val dur = if (resolvedDurationSec > 0) resolvedDurationSec else prevTrack.durationSeconds
-        val isCompleted = (dur > 0 && maxReachedSec >= dur * 0.70f) || maxReachedSec >= 30f
+        val isCompleted = dur > 0 && maxReachedSec >= dur * 0.70f
         val isEarlySkip = !isCompleted &&
             maxReachedSec >= 1.5f &&
-            maxReachedSec < 20f &&
-            (dur <= 0 || maxReachedSec < dur * 0.25f)
+            (dur <= 0 || maxReachedSec < dur * 0.70f)
         if (!isCompleted && !isEarlySkip) return
         activeTrackTerminalRecorded = true
         scope.launch(Dispatchers.IO) {
