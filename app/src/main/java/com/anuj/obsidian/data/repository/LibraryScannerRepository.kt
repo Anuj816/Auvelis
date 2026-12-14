@@ -1457,8 +1457,11 @@ class LibraryScannerRepository(
         try {
             currentCoroutineContext().ensureActive()
             var count = 0
+            var mediaStoreScanComplete = false
             try {
-                count += scanMediaStore(context)
+                val mediaStoreOutcome = scanMediaStoreDetailed(context)
+                count += mediaStoreOutcome.addedCount
+                mediaStoreScanComplete = mediaStoreOutcome.isComplete
             } catch (e: Throwable) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 ObsidianCrashLogger.logException(e, "LibraryScannerRepository.fullLibraryRescan - mediaStore")
@@ -1471,7 +1474,8 @@ class LibraryScannerRepository(
                     val res = syncFolder(
                         folderUriOrPath = folder.first,
                         displayName = folder.second,
-                        pruneMissing = false,
+                        // Prune rows whose file was deleted so a refresh mirrors the folder
+                        pruneMissing = true,
                         ensureLinked = false,
                         context = context
                     )
@@ -1482,10 +1486,49 @@ class LibraryScannerRepository(
                 }
             }
             currentCoroutineContext().ensureActive()
+            if (mediaStoreScanComplete) {
+                try {
+                    pruneMissingFiles()
+                } catch (e: Throwable) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    ObsidianCrashLogger.logException(e, "LibraryScannerRepository.fullLibraryRescan - prune")
+                }
+            }
             deduplicateDatabaseTracks()
             count
         } finally {
             isFullRescanRunning.set(false)
+        }
+    }
+
+    /**
+     * Drops rows whose file is gone while the containing folder still exists, so a refresh
+     * mirrors disk. Only called after a clean MediaStore scan; SAF trees prune in syncFolder.
+     */
+    internal suspend fun pruneMissingFiles() {
+        val staleIds = ArrayList<Long>()
+        val staleOrphans = ArrayList<DownloadedTrack>()
+        trackDao.forEachTrackPage(500) { page ->
+            for (track in page) {
+                val path = track.localFilePath.trim()
+                if (path.isEmpty() ||
+                    path.startsWith("content://", ignoreCase = true) ||
+                    path.startsWith("http://", ignoreCase = true) ||
+                    path.startsWith("https://", ignoreCase = true)
+                ) {
+                    continue
+                }
+                val file = File(path)
+                // Missing parent means an unmounted volume; leave its rows alone
+                if (file.exists() || file.parentFile?.exists() != true) continue
+                if (track.id > 0L) staleIds.add(track.id) else staleOrphans.add(track)
+            }
+        }
+        if (staleIds.isNotEmpty()) trackDao.deleteTracksByIdsChunked(staleIds)
+        if (staleOrphans.isNotEmpty()) trackDao.deleteTracks(staleOrphans)
+        if (staleIds.isNotEmpty() || staleOrphans.isNotEmpty()) {
+            com.anuj.obsidian.data.local.FastAlbumArtHelper.clearNegativeCaches()
+            Log.i("LibraryScannerRepo", "Pruned ${staleIds.size + staleOrphans.size} missing-file tracks")
         }
     }
 

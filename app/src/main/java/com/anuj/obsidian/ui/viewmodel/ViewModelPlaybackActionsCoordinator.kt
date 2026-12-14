@@ -17,10 +17,14 @@ import com.anuj.obsidian.ui.player.AudioPlayerManager
 import com.anuj.obsidian.ui.player.ShuffleMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
 
@@ -53,6 +57,11 @@ internal class ViewModelPlaybackActionsCoordinator(
     private val syncPlayerState: () -> Unit,
     private val showToast: (String, Int) -> Unit
 ) {
+
+    // Serializes UI-driven track starts so rapid taps play the last one selected,
+    // never two contexts racing over the shuffle state.
+    private val playStartMutex = Mutex()
+    private var playStartJob: Job? = null
 
     fun playRecommendedMix(startTrack: DownloadedTrack? = null) {
         val rawList = recommendedForYouFlow.value.ifEmpty { dailyMixFlow.value.ifEmpty { tracksFlow.value } }
@@ -172,14 +181,18 @@ internal class ViewModelPlaybackActionsCoordinator(
                 loadingType = initialLoading
             )
         }
-        scope.launch(Dispatchers.Default) {
-            val list = queue ?: tracksFlow.value.ifEmpty { listOf(track) }
-            playerManager.playTrack(
-                track = track,
-                contextTracks = list,
-                sourceType = PlaybackSourceType.ALL_SONGS,
-                sourceId = "library"
-            )
+        playStartJob?.cancel()
+        playStartJob = scope.launch(Dispatchers.Default) {
+            playStartMutex.withLock {
+                ensureActive()
+                val list = queue ?: tracksFlow.value.ifEmpty { listOf(track) }
+                playerManager.playTrack(
+                    track = track,
+                    contextTracks = list,
+                    sourceType = PlaybackSourceType.ALL_SONGS,
+                    sourceId = "library"
+                )
+            }
             withContext(Dispatchers.Main) {
                 loadLyricsForTrack(track)
                 syncPlayerState()
@@ -214,7 +227,8 @@ internal class ViewModelPlaybackActionsCoordinator(
                 loadingType = initialLoading
             )
         }
-        scope.launch(Dispatchers.Default) {
+        playStartJob?.cancel()
+        playStartJob = scope.launch(Dispatchers.Default) {
             val playableList = list.filter { it.hasPlayableSource() || it.localFilePath.isNotBlank() }
             if (playableList.isEmpty()) {
                 withContext(Dispatchers.Main) {
@@ -224,17 +238,20 @@ internal class ViewModelPlaybackActionsCoordinator(
                 }
                 return@launch
             }
-            val (orderedList, startIndex) =
-                com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.ensureTrackInList(quickTarget, playableList)
-            playerManager.playPlaylist(
-                tracks = orderedList,
-                startIndex = startIndex,
-                isShuffle = isShuffleActive,
-                sourceType = sourceType,
-                sourceId = sourceId,
-                sourceTitle = sourceTitle,
-                forceReshuffle = true
-            )
+            playStartMutex.withLock {
+                ensureActive()
+                val (orderedList, startIndex) =
+                    com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.ensureTrackInList(quickTarget, playableList)
+                playerManager.playPlaylist(
+                    tracks = orderedList,
+                    startIndex = startIndex,
+                    isShuffle = isShuffleActive,
+                    sourceType = sourceType,
+                    sourceId = sourceId,
+                    sourceTitle = sourceTitle,
+                    forceReshuffle = true
+                )
+            }
             withContext(Dispatchers.Main) {
                 loadLyricsForTrack(quickTarget)
                 syncPlayerState()

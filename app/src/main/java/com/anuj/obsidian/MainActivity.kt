@@ -769,21 +769,17 @@ fun ObsidianApp(
                                 targetOffsetY = { -it / 2 }
                             )
                         ) {
-                            val dualDeckHeaderFlags by remember(viewModel) {
+                            val isAutoMixActive by remember(viewModel) {
                                 viewModel.dualDeckEngineTelemetry
-                                    .map { (it.engineCore == com.anuj.obsidian.audio.dualdeck.PlaybackEngineCore.OBSIDIAN_ENGINE) to it.isAutoMixTransitioning }
+                                    .map { it.isAutoMixTransitioning }
                                     .distinctUntilChanged()
                             }.collectAsStateWithLifecycle(
-                                initialValue = viewModel.dualDeckEngineTelemetry.value.let {
-                                    (it.engineCore == com.anuj.obsidian.audio.dualdeck.PlaybackEngineCore.OBSIDIAN_ENGINE) to it.isAutoMixTransitioning
-                                }
+                                initialValue = viewModel.dualDeckEngineTelemetry.value.isAutoMixTransitioning
                             )
-                            val (isDualDeckActive, isAutoMixActive) = dualDeckHeaderFlags
                             ObsidianHeader(
                                 currentTab = currentTab,
                                 isPlaying = rootPlayerShell.isPlaying,
                                 isOfflineMode = rootSettings.offlineMode,
-                                isDualDeckActive = isDualDeckActive,
                                 isAutoMixActive = isAutoMixActive,
                                 onOpenRecognition = {
                                     haptic.safePerform(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)

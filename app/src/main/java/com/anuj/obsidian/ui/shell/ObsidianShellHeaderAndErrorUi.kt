@@ -67,7 +67,6 @@ fun ObsidianHeader(
     currentTab: AppTab,
     isPlaying: Boolean = false,
     isOfflineMode: Boolean = false,
-    isDualDeckActive: Boolean = false,
     isAutoMixActive: Boolean = false,
     onOpenRecognition: () -> Unit = {},
     onOpenSettings: () -> Unit
@@ -99,7 +98,6 @@ fun ObsidianHeader(
     val statusPillText = when {
         isAutoMixActive -> "AUTOMIX"
         isOfflineMode -> "OFFLINE"
-        isDualDeckActive && isPlaying -> "DUAL-DECK"
         isPlaying -> "LOSSLESS"
         else -> null
     }

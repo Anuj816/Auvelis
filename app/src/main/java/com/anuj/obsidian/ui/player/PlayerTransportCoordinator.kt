@@ -98,6 +98,7 @@ internal class PlayerTransportCoordinator(
     private var sleepFadeJob: Job? = null
     @Volatile private var lastSkipNextTime: Long = 0L
     @Volatile private var lastSkipPrevTime: Long = 0L
+    @Volatile private var lastRestartToStartTime: Long = 0L
 
     fun isSleepFadeActive(): Boolean = sleepFadeJob?.isActive == true
 
@@ -288,14 +289,17 @@ internal class PlayerTransportCoordinator(
     fun skipToPrevious(forceSkip: Boolean = false) {
         if (isReleasedProvider()) return
         val currentPosMs = getCurrentPositionMs()
-        if (!forceSkip && currentPosMs > 3000L) {
+        val now = System.currentTimeMillis()
+        // A second Previous tap within 2s goes to the previous track instead of restarting again
+        val restartIsSkip = forceSkip || now - lastRestartToStartTime < 2000L
+        if (!restartIsSkip && currentPosMs > 3000L) {
+            lastRestartToStartTime = now
             withPlayer {
                 seekTo(0L)
                 play()
             }
             return
         }
-        val now = System.currentTimeMillis()
         // Keep only a minimal 80ms hardware bounce guard so rapid intentional Previous taps execute immediately.
         if (now - lastSkipPrevTime < 80L) return
         lastSkipPrevTime = now
