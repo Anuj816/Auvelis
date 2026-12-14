@@ -41,6 +41,8 @@ import com.anuj.obsidian.ui.visualizer.PresetLoadEvent
 import com.anuj.obsidian.ui.visualizer.ProjectMNative
 import com.anuj.obsidian.ui.visualizer.RuntimeFrameWatchdog
 import com.anuj.obsidian.util.AudioUriValidationResult
+import com.anuj.obsidian.util.DeepLinkAction
+import com.anuj.obsidian.util.DeepLinkHandler
 import com.anuj.obsidian.util.ExternalIntentValidator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -226,6 +228,15 @@ internal fun ObsidianIntentHandlerEffect(
                         Log.e("MainActivity", "Failed to play external song: ${e.message}")
                     }
                 }
+            }
+            // Auvelis deep links: auvelis://track/<id>, auvelis://playlist/<id>, etc.
+            val deepLinkAction = DeepLinkHandler.parseIntent(incoming)
+            if (deepLinkAction != DeepLinkAction.Invalid) {
+                (incomingIntentFlow as? MutableStateFlow)?.value = null
+                withContext(Dispatchers.Main) {
+                    DeepLinkHandler.execute(deepLinkAction, viewModel)
+                }
+                return@collect
             }
         }
     }

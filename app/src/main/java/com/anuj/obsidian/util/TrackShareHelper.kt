@@ -11,6 +11,7 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.util.DeepLinkHandler.buildTrackDeepLink
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URI
@@ -36,7 +37,137 @@ object TrackShareHelper {
     )
 
     fun shareTrack(context: Context, track: DownloadedTrack) {
-        shareTracks(context, listOf(track))
+        shareTrackRich(context, track)
+    }
+
+    /**
+     * Shares a single track with a rich preview: album art image + deep link so recipients
+     * can open the track directly in Auvelis. Falls back to plain text if artwork can't be resolved.
+     */
+    private fun shareTrackRich(context: Context, track: DownloadedTrack) {
+        if (track.title.isBlank() && track.artist.isBlank()) {
+            Toast.makeText(context, "Nothing to share", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val deepLink = buildTrackDeepLink(track.id.takeIf { it > 0L } ?: -hashCodeOf(track).toLong())
+        val shareText = buildString {
+            append(track.title.ifBlank { "Untitled" })
+            if (track.artist.isNotBlank()) {
+                append(" • ${track.artist}")
+            }
+            append("\nListen on Auvelis: $deepLink")
+        }
+
+        val shareSubject = sanitizeShareMetadataField(track.title).ifBlank { "Untitled" }
+        val shareTextSanitized = sanitizeShareMetadataField(shareText)
+
+        // Try to resolve album art as a shareable image URI
+        val artUri = resolveAlbumArtUri(context, track)
+
+        if (artUri != null) {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/*"
+                putExtra(Intent.EXTRA_STREAM, artUri)
+                putExtra(Intent.EXTRA_SUBJECT, shareSubject)
+                putExtra(Intent.EXTRA_TEXT, shareTextSanitized)
+                clipData = ClipData.newUri(context.contentResolver, shareSubject, artUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            launchShareChooser(context, intent, "Share ${track.title}")
+        } else {
+            // No artwork available — share text-only with deep link
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, shareSubject)
+                putExtra(Intent.EXTRA_TEXT, shareTextSanitized)
+            }
+            launchShareChooser(context, intent, "Share ${track.title}")
+        }
+    }
+
+    private fun hashCodeOf(track: DownloadedTrack): Int {
+        return "${track.title}::${track.artist}::${track.album}".hashCode()
+    }
+
+    private fun launchShareChooser(context: Context, intent: Intent, chooserTitle: String) {
+        runCatching {
+            val chooser = Intent.createChooser(intent, chooserTitle).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val activity = context as? Activity
+                if (activity != null) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+            context.startActivity(chooser)
+        }.onFailure { e ->
+            ObsidianCrashLogger.logException(e, "TrackShareHelper.launchShareChooser")
+            Toast.makeText(context, "Unable to launch share dialog", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * Resolves the track's album art as a shareable [Uri] via FileProvider, or null if unavailable.
+     * Looks for embedded artwork bytes, then a cached art file, then falls back to null.
+     */
+    private fun resolveAlbumArtUri(context: Context, track: DownloadedTrack): Uri? {
+        val authority = "${context.packageName}.fileprovider"
+        val shareDir = File(context.cacheDir, "shared_art").apply { mkdirs() }
+        val artFile = File(shareDir, "art_${track.id}_${track.albumArtUrl.hashCode()}.jpg")
+
+        // If we already have a staged art file, reuse it
+        if (artFile.exists() && artFile.length() > 0L) {
+            return runCatching {
+                FileProvider.getUriForFile(context, authority, artFile)
+            }.getOrNull()
+        }
+
+        // Try to extract artwork from the audio file via JaudiotaggerHelper
+        val artBytes = runCatching {
+            com.anuj.obsidian.data.local.JaudiotaggerHelper.readDetailedMetadata(
+                context = context,
+                filePathOrUri = track.localFilePath,
+                decodeArtworkBitmap = false,
+                extractArtworkBytes = true
+            ).rawArtworkBytes
+        }.getOrNull()
+
+        if (artBytes != null && artBytes.isNotEmpty()) {
+            return try {
+                FileOutputStream(artFile).use { out -> out.write(artBytes) }
+                FileProvider.getUriForFile(context, authority, artFile)
+            } catch (e: Exception) {
+                ObsidianCrashLogger.logException(e, "TrackShareHelper.writeArtFile")
+                null
+            }
+        }
+
+        // Try to load from coverUrl (online track) — download synchronously is too heavy;
+        // instead share a placeholder-free text-only link.
+        if (track.albumArtUrl.isNotBlank() && (track.albumArtUrl.startsWith("http://") || track.albumArtUrl.startsWith("https://"))) {
+            // Can't synchronously download images safely here; skip artwork for online tracks.
+            return null
+        }
+
+        // Try local artwork file referenced by the track
+        val localArtPath = track.localFilePath
+        if (localArtPath.isNotBlank()) {
+            val artCandidate = File(localArtPath.substringBeforeLast('.') + ".jpg")
+            if (!artCandidate.exists()) {
+                val artCandidate2 = File(localArtPath.substringBeforeLast('.') + ".png")
+                if (artCandidate2.exists()) {
+                    return runCatching {
+                        FileProvider.getUriForFile(context, authority, artCandidate2)
+                    }.getOrNull()
+                }
+            } else {
+                return runCatching {
+                    FileProvider.getUriForFile(context, authority, artCandidate)
+                }.getOrNull()
+            }
+        }
+
+        return null
     }
 
     fun shareTracks(context: Context, tracks: List<DownloadedTrack>) {

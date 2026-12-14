@@ -24,6 +24,10 @@
     <cache-path
         name="shared_tracks"
         path="shared_tracks/" />
+    <!-- Album art staged for rich track sharing -->
+    <cache-path
+        name="shared_art"
+        path="shared_art/" />
     <!-- Cached temporary & prefetched audio files -->
     <cache-path
         name="temp_music"

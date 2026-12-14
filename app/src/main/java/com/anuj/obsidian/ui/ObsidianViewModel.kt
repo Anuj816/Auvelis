@@ -46,6 +46,7 @@ import com.anuj.obsidian.ui.player.AudioPlayerManager
 import com.anuj.obsidian.ui.player.ShuffleMode
 import com.anuj.obsidian.ui.viewmodel.ViewModelLibraryFlows
 import com.anuj.obsidian.ui.visualizer.VisualizerFadeController
+import com.anuj.obsidian.util.DiscordRichPresenceManager
 import com.anuj.obsidian.util.StorageCleanupStats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -85,6 +86,18 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     val batchTagController = BatchTagController(application, repository.trackDaoRef)
     internal val searchPlaybackCoordinator = SearchPlaybackCoordinator()
     internal val latestUiPlaybackEpoch = java.util.concurrent.atomic.AtomicLong(0L)
+
+    /** Discord Rich Presence manager — mirrors playback state into a Discord ACTIVITY payload. */
+    internal val discordRichPresenceManager by lazy {
+        DiscordRichPresenceManager(
+            scope = safeViewModelScope,
+            enabledFlow = settings.map { it.discordRichPresenceEnabled },
+            currentTrackProvider = { _playerState.value.currentTrack },
+            isPlayingProvider = { _playerState.value.isPlaying },
+            positionSecondsProvider = { _currentPositionSeconds.value },
+            durationSecondsProvider = { _playerState.value.durationSeconds }
+        )
+    }
 
     // Navigation & Overlays
     private val _currentTab = MutableStateFlow(AppTab.HOME)
@@ -455,12 +468,23 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
         safeViewModelScope.launch(Dispatchers.IO) {
             discoveryCandidatePoolManager.hydrateFromCache()
         }
+        // Keep Discord Rich Presence in sync with track changes, play/pause and seeks.
+        safeViewModelScope.launch {
+            combine(playerState, currentPositionSeconds) { state, position -> state to position }
+                .distinctUntilChanged { a, b ->
+                    a.first.currentTrack?.id == b.first.currentTrack?.id &&
+                        a.first.isPlaying == b.first.isPlaying &&
+                        (a.second / 5f).toInt() == (b.second / 5f).toInt()
+                }
+                .collect { discordRichPresenceManager.refresh() }
+        }
     }
 
     override fun onCleared() {
         super.onCleared()
         com.anuj.obsidian.audio.dj.ObsidianDjDeckEngine.pauseAllDecks()
         com.anuj.obsidian.audio.recognition.AudioFingerprintRecognizer.stopListening()
+        discordRichPresenceManager.clearPresence()
     }
 
     fun syncPlayerState(): Unit = stateSyncHelper.syncPlayerState()
@@ -1055,6 +1079,10 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     fun setDynamicMaterialYouEnabled(enabled: Boolean) = repository.persistDynamicMaterialYou(enabled)
     fun setLiveLyricsInNotificationEnabled(enabled: Boolean) =
         settingsPersistenceCoordinator.setLiveLyricsInNotificationEnabled(enabled)
+
+    fun setDiscordRichPresenceEnabled(enabled: Boolean) {
+        settingsPersistenceCoordinator.setDiscordRichPresenceEnabled(enabled)
+    }
     fun setAutoSwitchDspByDevice(enabled: Boolean) = settingsPersistenceCoordinator.setAutoSwitchDspByDevice(enabled)
     fun setScheduledAutoBackupEnabled(enabled: Boolean) =
         settingsPersistenceCoordinator.setScheduledAutoBackupEnabled(enabled)

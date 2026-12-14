@@ -83,6 +83,25 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Deep links: auvelis://track/<id> and auvelis://playlist/<id> -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="auvelis" android:host="track" />
+                <data android:scheme="auvelis" android:host="playlist" />
+                <data android:scheme="auvelis" android:host="album" />
+                <data android:scheme="auvelis" android:host="artist" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="auvelis.app" android:pathPrefix="/track" />
+                <data android:scheme="https" android:host="auvelis.app" android:pathPrefix="/playlist" />
+                <data android:scheme="https" android:host="www.auvelis.app" android:pathPrefix="/track" />
+                <data android:scheme="https" android:host="www.auvelis.app" android:pathPrefix="/playlist" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
                 <category android:name="android.intent.category.DEFAULT" />

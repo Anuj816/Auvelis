@@ -987,6 +987,7 @@ object ObsidianBackupManager {
             put("preferredProviderId", s.preferredProviderId)
             put("skipSilenceEnabled", s.skipSilenceEnabled)
             put("liveLyricsInNotificationEnabled", s.liveLyricsInNotificationEnabled)
+            put("discordRichPresenceEnabled", s.discordRichPresenceEnabled)
             put("playerControlsFadeEnabled", s.playerControlsFadeEnabled)
             put("playerControlsFadeOpacity", s.playerControlsFadeOpacity.toDouble())
             put("smartShuffleMode", s.smartShuffleMode)
@@ -1209,6 +1210,11 @@ object ObsidianBackupManager {
         if (obj.has("liveLyricsInNotificationEnabled")) {
             settingsRepository.persistLiveLyricsInNotification(
                 obj.optBoolean("liveLyricsInNotificationEnabled", current.liveLyricsInNotificationEnabled)
+            )
+        }
+        if (obj.has("discordRichPresenceEnabled")) {
+            settingsRepository.persistDiscordRichPresence(
+                obj.optBoolean("discordRichPresenceEnabled", current.discordRichPresenceEnabled)
             )
         }
         if (obj.has("playerControlsFadeEnabled") || obj.has("playerControlsFadeOpacity")) {

@@ -753,6 +753,14 @@ fun LazyListScope.settingsDacEngineSection(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                SettingsStudioToggleRow(
+                    title = "Discord Rich Presence",
+                    description = "Publishes now-playing track, artist and progress as a Discord ACTIVITY payload for an RPC bridge",
+                    checked = settings.discordRichPresenceEnabled,
+                    onCheckedChange = { enabled -> viewModel.setDiscordRichPresenceEnabled(enabled) },
+                    switchTestTag = "switch_discord_presence_enabled"
+                )
+
                 if (!scrobbleAuthStatus.isNullOrBlank()) {
                     Text(
                         text = scrobbleAuthStatus.orEmpty(),
