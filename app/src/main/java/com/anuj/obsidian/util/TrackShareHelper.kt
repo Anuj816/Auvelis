@@ -11,7 +11,6 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.data.model.DownloadedTrack
-import com.anuj.obsidian.util.DeepLinkHandler.buildTrackDeepLink
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URI

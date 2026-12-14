@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Log
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -47,6 +48,7 @@ import com.anuj.obsidian.ui.player.ShuffleMode
 import com.anuj.obsidian.ui.viewmodel.ViewModelLibraryFlows
 import com.anuj.obsidian.ui.visualizer.VisualizerFadeController
 import com.anuj.obsidian.util.DiscordRichPresenceManager
+import com.anuj.obsidian.util.GitHubReleaseInfo
 import com.anuj.obsidian.util.GitHubUpdateChecker
 import com.anuj.obsidian.util.StorageCleanupStats
 import kotlinx.coroutines.Dispatchers
@@ -508,7 +510,7 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
         super.onCleared()
         com.anuj.obsidian.audio.dj.ObsidianDjDeckEngine.pauseAllDecks()
         com.anuj.obsidian.audio.recognition.AudioFingerprintRecognizer.stopListening()
-        discordRichPresenceManager.clearPresence()
+        discordRichPresenceManager.clear()
     }
 
     fun syncPlayerState(): Unit = stateSyncHelper.syncPlayerState()

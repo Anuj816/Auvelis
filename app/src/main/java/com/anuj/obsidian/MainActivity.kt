@@ -22,15 +22,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -925,8 +926,8 @@ fun ObsidianApp(
             } // LocalReducedMotion CompositionLocalProvider
 
             // GitHub auto-update popup ("Update now" opens the release download URL).
-            if (showUpdateDialog && updateInfo != null) {
-                val info = updateInfo
+            val info = updateInfo
+            if (showUpdateDialog && info != null) {
                 AlertDialog(
                     onDismissRequest = {
                         viewModel.dismissUpdate()
@@ -949,7 +950,7 @@ fun ObsidianApp(
                                 }
                                 context.startActivity(intent)
                             },
-                            colors = TextButtonDefaults.textButtonColors()
+                            colors = ButtonDefaults.textButtonColors()
                         ) {
                             Text(text = context.getString(R.string.update_now))
                         }

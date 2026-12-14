@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Coordinates download queue actions, metadata doctor/duplicate healing,
@@ -49,7 +50,7 @@ internal class ViewModelLibraryPlaylistCoordinator(
         sourceId: String,
         sourceTitle: String
     ) -> Unit,
-    private val resolveOnlineStreamUrl: (PlaylistOnlineTrack) -> String?,
+    private val resolveOnlineStreamUrl: suspend (PlaylistOnlineTrack) -> String?,
     private val closeTagInspector: () -> Unit,
     private val showToast: (String, Int) -> Unit
 ) {

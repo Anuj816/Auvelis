@@ -42,11 +42,12 @@ object GitHubUpdateChecker {
      * Throws on network/parse errors (caller should catch and log).
      */
     fun checkForUpdates(context: Context): GitHubReleaseInfo? {
-        val currentVersion = try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        val packageInfo = try {
+            context.packageManager.getPackageInfo(context.packageName, 0)
         } catch (e: PackageManager.NameNotFoundException) {
             return null
         }
+        val currentVersion = packageInfo.versionName ?: return null
         if (currentVersion.isBlank()) {
             return null
         }
@@ -108,7 +109,11 @@ object GitHubUpdateChecker {
         if (c == null || cur == null) {
             return candidate != current
         }
-        return (c.first to c.second to c.third) > (cur.first to cur.second to cur.third)
+        return when {
+            c.first != cur.first -> c.first > cur.first
+            c.second != cur.second -> c.second > cur.second
+            else -> c.third > cur.third
+        }
     }
 
     private fun parseSemver(v: String): Triple<Int, Int, Int>? {

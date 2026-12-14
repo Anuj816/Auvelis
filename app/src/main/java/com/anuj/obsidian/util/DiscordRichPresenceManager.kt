@@ -1,7 +1,6 @@
 package com.anuj.obsidian.util
 
 import com.anuj.obsidian.data.model.DownloadedTrack
-import com.anuj.obsidian.util.DeepLinkHandler.buildTrackDeepLink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
