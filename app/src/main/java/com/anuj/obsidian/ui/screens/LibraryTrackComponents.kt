@@ -83,6 +83,7 @@ import com.anuj.obsidian.ui.components.SwipeQueueActionMath
 import com.anuj.obsidian.ui.components.TrackArtworkPlaceholder
 import com.anuj.obsidian.ui.components.formatSecToTime
 import com.anuj.obsidian.ui.components.hasRealArtwork
+import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
@@ -699,6 +700,7 @@ fun TrackOptionsSheetContent(
     onDeleteTrack: () -> Unit
 ) {
     val appColors = ObsidianTheme.colors
+    val mornyeTokens = LocalMornyeTokens.current
 
     Column(
         modifier = Modifier
@@ -770,7 +772,9 @@ fun TrackOptionsSheetContent(
                 .fillMaxWidth()
                 .obsidianMaterialSurface(
                     shape = TrackOptionsCardShape,
-                    containerColor = appColors.surfaceCard,
+                    containerColor = mornyeTokens.glassSurfaceHigh,
+                    borderColor = mornyeTokens.glassHairlineTop,
+                    borderWidth = 0.5.dp,
                     elevated = true
                 ),
             shape = TrackOptionsCardShape,
