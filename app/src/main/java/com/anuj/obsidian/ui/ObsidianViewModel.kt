@@ -47,6 +47,7 @@ import com.anuj.obsidian.ui.player.ShuffleMode
 import com.anuj.obsidian.ui.viewmodel.ViewModelLibraryFlows
 import com.anuj.obsidian.ui.visualizer.VisualizerFadeController
 import com.anuj.obsidian.util.DiscordRichPresenceManager
+import com.anuj.obsidian.util.GitHubUpdateChecker
 import com.anuj.obsidian.util.StorageCleanupStats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -97,6 +98,29 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
             positionSecondsProvider = { _currentPositionSeconds.value },
             durationSecondsProvider = { _playerState.value.durationSeconds }
         )
+    }
+
+    /** Latest GitHub release if an update is available; null when up to date. */
+    private val _updateInfo = MutableStateFlow<GitHubReleaseInfo?>(null)
+    val updateInfo: StateFlow<GitHubReleaseInfo?> = _updateInfo.asStateFlow()
+
+    /** Checks GitHub for a newer release and publishes it to [updateInfo]. */
+    fun checkForUpdates() {
+        safeViewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                try {
+                    val info = GitHubUpdateChecker.checkForUpdates(getApplication<Application>())
+                    _updateInfo.value = info
+                } catch (e: Exception) {
+                    ObsidianCrashLogger.logException(e, "GitHubUpdateChecker.checkForUpdates")
+                    Log.d("GitHubUpdateChecker", "Update check failed: ${e.message}")
+                }
+            }
+        }
+    }
+
+    fun dismissUpdate() {
+        _updateInfo.value = null
     }
 
     // Navigation & Overlays

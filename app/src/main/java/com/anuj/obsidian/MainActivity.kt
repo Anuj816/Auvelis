@@ -1,5 +1,7 @@
 package com.anuj.obsidian
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -18,8 +20,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -294,6 +301,17 @@ fun ObsidianApp(
     val context = androidx.compose.ui.platform.LocalContext.current
 
     val viewModel: ObsidianViewModel = viewModel()
+
+    // Auto-update: check GitHub releases a few seconds after launch, then surface a popup.
+    val updateInfo by viewModel.updateInfo.collectAsStateWithLifecycle(null)
+    var showUpdateDialog by remember(updateInfo) { mutableStateOf(updateInfo != null) }
+    LaunchedEffect(updateInfo) {
+        if (updateInfo != null) showUpdateDialog = true
+    }
+    LaunchedEffect(Unit) {
+        delay(3000)
+        viewModel.checkForUpdates()
+    }
 
     ObsidianCrashRecoveryEffect(context)
 
@@ -904,6 +922,50 @@ fun ObsidianApp(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         } // BoxWithConstraints
-        } // LocalReducedMotion CompositionLocalProvider
-    } // MyApplicationTheme
+            } // LocalReducedMotion CompositionLocalProvider
+
+            // GitHub auto-update popup ("Update now" opens the release download URL).
+            if (showUpdateDialog && updateInfo != null) {
+                val info = updateInfo
+                AlertDialog(
+                    onDismissRequest = {
+                        viewModel.dismissUpdate()
+                        showUpdateDialog = false
+                    },
+                    title = { Text(text = context.getString(R.string.update_available)) },
+                    text = {
+                        Text(
+                            text = context.getString(R.string.update_body, info.versionName),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                viewModel.dismissUpdate()
+                                showUpdateDialog = false
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            },
+                            colors = TextButtonDefaults.textButtonColors()
+                        ) {
+                            Text(text = context.getString(R.string.update_now))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                viewModel.dismissUpdate()
+                                showUpdateDialog = false
+                            }
+                        ) {
+                            Text(text = context.getString(R.string.update_later))
+                        }
+                    }
+                )
+            }
+
+        } // MyApplicationTheme
 } // ObsidianApp

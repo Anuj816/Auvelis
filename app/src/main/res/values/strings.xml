@@ -39,4 +39,9 @@
     <string name="widget_action_seek_percent">Seek to %1$d percent</string>
     <string name="made_by_anuj">Made by Anuj</string>
     <string name="obsidian_studio_tagline">Sound Without Compromise.</string>
+    <string name="update_available">Update available</string>
+    <string name="update_body">Auvelis %1$s is available on GitHub. Update now?</string>
+    <string name="update_now">Update now</string>
+    <string name="update_later">Later</string>
+    <string name="update_check_failed">Could not check for updates right now.</string>
 </resources>
