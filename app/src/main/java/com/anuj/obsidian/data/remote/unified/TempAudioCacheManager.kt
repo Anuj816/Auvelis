@@ -240,14 +240,16 @@ object TempAudioCacheManager {
         videoId: String = "",
         title: String = "",
         artist: String = "",
-        qualityId: String = "hi_res_96"
+        qualityId: String = "hi_res_96",
+        durationSeconds: Int = 0
     ): String {
         val raw = if (videoId.isNotBlank()) {
             "yt_${videoId.trim()}_${qualityId.trim().lowercase()}"
         } else {
             val core = UnifiedTrackNormalizer.normalizeCoreTitle(title)
             val art = UnifiedTrackNormalizer.normalizePrimaryArtist(artist)
-            "trk_${core}_${art}_${qualityId.trim().lowercase()}"
+            val dur = durationSeconds.coerceAtLeast(0)
+            "trk_${core}_${art}_${dur}_${qualityId.trim().lowercase()}"
         }
         return sha256Short(raw)
     }
@@ -291,10 +293,8 @@ object TempAudioCacheManager {
             }
             if (expectedDurationSec > 30) {
                 val tolerance = (expectedDurationSec * 0.55).toInt().coerceAtLeast(20)
-                if (abs(probe.durationSeconds - expectedDurationSec) > tolerance &&
-                    probe.durationSeconds < (expectedDurationSec * 0.45).toInt()
-                ) {
-                    Log.w(TAG, "Rejecting truncated cached file ${file.name} (${probe.durationSeconds}s vs expected ${expectedDurationSec}s)")
+                if (abs(probe.durationSeconds - expectedDurationSec) > tolerance) {
+                    Log.w(TAG, "Rejecting duration-mismatched cached file ${file.name} (${probe.durationSeconds}s vs expected ${expectedDurationSec}s)")
                     return false
                 }
             }

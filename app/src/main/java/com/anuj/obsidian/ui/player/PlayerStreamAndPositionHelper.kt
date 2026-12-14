@@ -60,7 +60,7 @@ internal class PlayerStreamAndPositionHelper(
     }
 
     fun getStreamCacheKey(track: DownloadedTrack): String {
-        return if (track.id > 0L) "id_${track.id}" else "meta_${track.title.trim().lowercase()}_${track.artist.trim().lowercase()}_${track.localFilePath.hashCode()}"
+        return if (track.id > 0L) "id_${track.id}" else "meta_${track.title.trim().lowercase()}_${track.artist.trim().lowercase()}_${track.durationSeconds}_${track.localFilePath.hashCode()}"
     }
 
     fun isSameTrack(a: DownloadedTrack?, b: DownloadedTrack?): Boolean {

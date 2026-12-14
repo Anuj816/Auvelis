@@ -7,10 +7,10 @@ Studio-grade Hi-Res & Lossless Audio Player for Android built with Kotlin, Jetpa
 ## Download
 
 - **Latest signed APK:** https://github.com/Anuj816/Auvelis/releases/latest
-- Recommended: `Auvelis-v2.8.0-signed.apk` (works on most devices).
+- Recommended: `Auvelis-v2.8.1-signed.apk` (works on most devices).
 
 - **Application ID**: `com.anuj.auvelis` (`namespace = "com.anuj.obsidian"`)
-- **Platform Targets**: `minSdk = 24` · `compileSdk = 35` · `targetSdk = 35` · `versionName = "2.8.0"` (`versionCode = 15`)
+- **Platform Targets**: `minSdk = 24` · `compileSdk = 35` · `targetSdk = 35` · `versionName = "2.8.1"` (`versionCode = 16`)
 - **Visual Identity**: Geometric circular aperture mark, **Studio Velvet** default AMOLED theme (`#000000` canvas, `#FA243C` crimson-rose accent), **Auvelis Signature** preset (`#080B10` obsidian canvas, `#C8CDD4` brushed silver, `#D6BE96` champagne), **Emerald Studio**, additional curated palettes, and optional **Material You** dynamic color on Android 12+
 
 ---
@@ -91,7 +91,7 @@ Release builds read signing credentials from environment variables or an uncommi
 
 ## Release Checklist
 
-- [ ] **Version & Schema**: Verify `versionCode` (`15`) and `versionName` (`"2.6.1"`) in `app/build.gradle.kts` and ensure `app/schemas/` contains the latest Room v11 schema JSON.
+- [ ] **Version & Schema**: Verify `versionCode` (`16`) and `versionName` (`"2.8.1"`) in `app/build.gradle.kts` and ensure `app/schemas/` contains the latest Room v11 schema JSON.
 - [ ] **Unit & Robolectric Suite**: Run `gradle :app:testDebugUnitTest --max-workers=1` and verify all suites pass (`WidgetRegressionTest`, `ShuffleEngineRegressionTest`, `ShuffleManagerUnitTest`, `PlaybackArchitectureTests`, `WrappedAndGitHubUpdatesTest`, `DjEngineThemeAndSpotifyUnitTest`, `ProjectMLifecycleRegressionTest`, `MilkdropRuntimeUnitTest`, `BackupRestoreUnitTest`, `HardeningPassVerificationTest`, `FinalAuditRegressionTest`).
 - [ ] **Signing & Secrets**: Confirm `keystore.properties` and `.env` are uncommitted and signing credentials are injected for signed releases.
 - [ ] **R8 & Release Dry-Run**: Run `gradle :app:assembleRelease :app:bundleRelease` and verify all 3 ABI APKs, the universal APK, the `.aab`, and ProGuard keep rules for JNI/projectM and JAudioTagger.

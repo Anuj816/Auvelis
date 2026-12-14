@@ -20,6 +20,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.Random
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 
 internal object PlaybackQueueResolutionHelper {
 
@@ -29,6 +30,37 @@ internal object PlaybackQueueResolutionHelper {
         track.id > 0L -> "id:${track.id}"
         track.localFilePath.isNotBlank() -> "path:${track.localFilePath}"
         else -> "meta:${track.title.lowercase()}|${track.artist.lowercase()}|${track.album.lowercase()}|${track.durationSeconds}"
+    }
+
+    /**
+     * True when [candidate] is the same logical recording as [target]. Stable identity (row id or
+     * file path) wins; title/artist are only compared when either side lacks one, and duration
+     * must then be compatible so a live/alternate cut is never swapped for the original.
+     */
+    fun isSameTrackForSelection(target: DownloadedTrack, candidate: DownloadedTrack): Boolean {
+        if (target === candidate) return true
+        if (target.id > 0L && candidate.id > 0L) return target.id == candidate.id
+        if (target.localFilePath.isNotBlank() && candidate.localFilePath.isNotBlank()) {
+            return target.localFilePath == candidate.localFilePath
+        }
+        if (!target.title.trim().equals(candidate.title.trim(), ignoreCase = true)) return false
+        if (!target.artist.trim().equals(candidate.artist.trim(), ignoreCase = true)) return false
+        return target.durationSeconds <= 0 || candidate.durationSeconds <= 0 ||
+            abs(target.durationSeconds - candidate.durationSeconds) <= 10
+    }
+
+    /**
+     * Returns [list] with [target] guaranteed at the returned index. When the clicked track is
+     * absent (refreshed chart, filtered list, stale snapshot) it is prepended instead of falling
+     * back to index 0, which used to play a different song under the clicked track's metadata.
+     */
+    fun ensureTrackInList(
+        target: DownloadedTrack,
+        list: List<DownloadedTrack>
+    ): Pair<List<DownloadedTrack>, Int> {
+        val index = list.indexOfFirst { isSameTrackForSelection(target, it) }
+        if (index >= 0) return list to index
+        return (listOf(target) + list) to 0
     }
 
     fun isOnlineTrack(track: DownloadedTrack?): Boolean {
@@ -172,19 +204,25 @@ internal object PlaybackQueueResolutionHelper {
                     if (isFresh) freshOther.add(t) else recentOther.add(t)
             }
         }
-        fun appendUnique(bucket: List<DownloadedTrack>) {
-            for (track in bucket) {
-                if (seenKeys.add(trackIdentityKey(track))) {
-                    result.add(track)
+        fun addBucketSeries(buckets: List<List<DownloadedTrack>>) {
+            var index = 0
+            while (true) {
+                var addedAny = false
+                for (bucket in buckets) {
+                    val track = bucket.getOrNull(index) ?: continue
+                    if (seenKeys.add(trackIdentityKey(track))) {
+                        result.add(track)
+                        addedAny = true
+                    }
                 }
+                if (!addedAny) return
+                index++
             }
         }
-        appendUnique(freshSameArtist)
-        appendUnique(freshSameGenre)
-        appendUnique(freshOther)
-        appendUnique(recentSameArtist)
-        appendUnique(recentSameGenre)
-        appendUnique(recentOther)
+        // Round-robin artist -> genre -> discovery so autoplay feels varied instead of playing
+        // every same-artist track before moving on.
+        addBucketSeries(listOf(freshSameArtist, freshSameGenre, freshOther))
+        addBucketSeries(listOf(recentSameArtist, recentSameGenre, recentOther))
         return result
     }
 

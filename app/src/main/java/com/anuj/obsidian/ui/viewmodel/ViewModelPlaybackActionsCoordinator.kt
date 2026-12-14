@@ -224,12 +224,10 @@ internal class ViewModelPlaybackActionsCoordinator(
                 }
                 return@launch
             }
-            val startIndex = playableList.indexOfFirst {
-                (it.id > 0L && it.id == quickTarget.id) ||
-                    (it.localFilePath.isNotBlank() && it.localFilePath == quickTarget.localFilePath)
-            }.coerceAtLeast(0)
+            val (orderedList, startIndex) =
+                com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.ensureTrackInList(quickTarget, playableList)
             playerManager.playPlaylist(
-                tracks = playableList,
+                tracks = orderedList,
                 startIndex = startIndex,
                 isShuffle = isShuffleActive,
                 sourceType = sourceType,

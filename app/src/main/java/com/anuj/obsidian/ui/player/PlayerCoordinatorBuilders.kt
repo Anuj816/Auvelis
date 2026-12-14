@@ -517,11 +517,11 @@ internal fun AudioPlayerManager.performPlayTrack(
 ) {
     if (directStreamUrl.isNotBlank()) registerDirectStreamUrl(track, directStreamUrl)
     val preparedContext = if (contextTracks != null) {
-        val idx = contextTracks.indexOfFirst { isSameTrack(it, track) }.coerceAtLeast(0)
+        val (orderedTracks, idx) = PlaybackQueueResolutionHelper.ensureTrackInList(track, contextTracks)
         idx to createNewPlaybackContext(
             sourceType = sourceType,
             sourceId = sourceId,
-            tracks = contextTracks,
+            tracks = orderedTracks,
             contextPosition = idx
         )
     } else null

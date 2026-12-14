@@ -867,7 +867,8 @@ class ObsidianCacheDataSourceFactory(
             return if (track.id != 0L) {
                 "obsidian_track_${abs(track.id)}_$metaHash"
             } else {
-                "obsidian_meta_$metaHash"
+                // Duration separates live/alternate cuts that share the same title and artist.
+                "obsidian_meta_${abs("${cleanTitle}_${cleanArtist}_${track.durationSeconds}".hashCode())}"
             }
         }
 

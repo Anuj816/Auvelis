@@ -590,14 +590,16 @@ object UnifiedExtractionCoordinator {
             videoId = ytCandidate?.youtubeVideoId.orEmpty(),
             title = item.title,
             artist = item.artist,
-            qualityId = audioQualityId
+            qualityId = audioQualityId,
+            durationSeconds = item.durationSeconds
         )
         val fallbackMetaCacheKey = if (!ytCandidate?.youtubeVideoId.isNullOrBlank()) {
             TempAudioCacheManager.buildCacheKey(
                 videoId = "",
                 title = item.title,
                 artist = item.artist,
-                qualityId = audioQualityId
+                qualityId = audioQualityId,
+                durationSeconds = item.durationSeconds
             )
         } else {
             ""

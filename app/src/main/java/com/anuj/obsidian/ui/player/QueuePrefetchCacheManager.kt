@@ -111,8 +111,13 @@ class QueuePrefetchCacheManager(
     private fun getTrackKey(track: DownloadedTrack): String {
         val cleanTitle = track.title.trim().lowercase().replace(NON_ALNUM_REGEX, "")
         val cleanArtist = track.artist.trim().lowercase().replace(NON_ALNUM_REGEX, "")
-        val stableHash = abs("${cleanTitle}_${cleanArtist}".hashCode())
-        return if (track.id != 0L) "${abs(track.id)}_$stableHash" else "meta_$stableHash"
+        return if (track.id != 0L) {
+            val stableHash = abs("${cleanTitle}_${cleanArtist}".hashCode())
+            "${abs(track.id)}_$stableHash"
+        } else {
+            // Duration separates live/alternate cuts that share the same title and artist.
+            "meta_${abs("${cleanTitle}_${cleanArtist}_${track.durationSeconds}".hashCode())}"
+        }
     }
 
     private fun touchCachedFileIfStale(key: String, file: File) {
@@ -221,7 +226,8 @@ class QueuePrefetchCacheManager(
             val titleKey = TempAudioCacheManager.buildCacheKey(
                 videoId = "",
                 title = track.title,
-                artist = track.artist
+                artist = track.artist,
+                durationSeconds = track.durationSeconds
             )
             TempAudioCacheManager.findReusableCachedFile(context, titleKey, track.durationSeconds)?.let { return it }
         }
