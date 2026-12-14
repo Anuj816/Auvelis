@@ -5,11 +5,11 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import com.anuj.obsidian.data.model.AppSettings
 
-val ObsidianBlack = Color(0xFF0A0A0D)
-val ObsidianDarkSurface = Color(0xFF121318)
-val ObsidianCardSurface = Color(0xFF1A1C23)
-val ObsidianElevatedSurface = Color(0xFF232630)
-val ObsidianBorder = Color(0xFF2B2E3B)
+val ObsidianBlack = Color(0xFF000000)
+val ObsidianDarkSurface = Color(0xFF0A0A0D)
+val ObsidianCardSurface = Color(0xFF121217)
+val ObsidianElevatedSurface = Color(0xFF1A1A24)
+val ObsidianBorder = Color(0xFF2A2A35)
 
 val FlacLosslessCyan = Color(0xFF00E5FF)
 val FlacHiResGold = Color(0xFFFFD54F)
@@ -17,9 +17,9 @@ val LosslessGreen = Color(0xFF00E676)
 val ErrorRed = Color(0xFFFF5252)
 val WarningAmber = Color(0xFFFFAB40)
 
-val TextPrimary = Color(0xFFF5F7FA)
-val TextSecondary = Color(0xFFA6B0C3)
-val TextMuted = Color(0xFF697386)
+val TextPrimary = Color(0xFFFFFFFF)
+val TextSecondary = Color(0xFFB3B3B3)
+val TextMuted = Color(0xFF737373)
 
 val DarkBackground = ObsidianBlack
 val DarkSurface = ObsidianDarkSurface
@@ -69,13 +69,13 @@ val PRESET_THEMES: List<AppThemePalette> = listOf(
         onSecondary = Color(0xFF041016),
         background = Color(0xFF000000),
         surface = Color(0xFF0A0A0D),
-        surfaceCard = Color(0xFF141519),
-        surfaceElevated = Color(0xFF1A1B20),
-        surfaceBorder = Color(0xFF26272E),
-        border = Color(0xFF26272E),
+        surfaceCard = Color(0xFF121217),
+        surfaceElevated = Color(0xFF1A1A24),
+        surfaceBorder = Color(0xFF2A2A35),
+        border = Color(0xFF2A2A35),
         textPrimary = Color(0xFFFFFFFF),
-        textSecondary = Color(0xFF9EA4B0),
-        textMuted = Color(0xFF686E7A)
+        textSecondary = Color(0xFFB3B3B3),
+        textMuted = Color(0xFF737373)
     ),
     AppThemePalette(
         id = "auvelis",

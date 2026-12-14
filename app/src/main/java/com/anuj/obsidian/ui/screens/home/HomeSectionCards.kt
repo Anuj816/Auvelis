@@ -125,7 +125,6 @@ private val RankBronzeColor = Color(0xFFCD7F32)
 private val StatusWarningAmber = Color(0xFFFFA726)
 private val StatusWarningAmberBg = StatusWarningAmber.copy(alpha = 0.18f)
 private val StatusFailedCoral = Color(0xFFFF5252)
-private val SearchThumbPlayScrim = Color.Black.copy(alpha = 0.52f)
 private val ForYouMenuScrimColor = Color.Black.copy(alpha = 0.56f)
 
 private fun formatDownloadSpeedMbPerSec(speedKbps: Float): String {
@@ -231,7 +230,7 @@ fun SearchResultCard(
 
         Box(
             modifier = Modifier
-                .size(50.dp)
+                .size(56.dp)
                 .graphicsLayer {
                     shape = SearchResultThumbShape
                     clip = true
@@ -253,7 +252,7 @@ fun SearchResultCard(
                 TrackArtworkPlaceholder(
                     modifier = Modifier.fillMaxSize(),
                     cornerRadius = 12.dp,
-                    iconSize = 20.dp
+                    iconSize = 22.dp
                 )
             }
             if (hasCandidateArt && !artFailed) {
@@ -262,10 +261,10 @@ fun SearchResultCard(
                         ImageRequest.Builder(context)
                             .data(item)
                             .memoryCacheKey(memKey)
-                            .size(144)
+                            .size(192)
                             .allowRgb565(true)
                             .precision(Precision.INEXACT)
-                            .crossfade(false)
+                            .crossfade(true)
                             .build()
                     },
                     onSuccess = {
@@ -283,17 +282,34 @@ fun SearchResultCard(
             }
             Box(
                 modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(SearchThumbPlayScrim, CircleShape),
-                contentAlignment = Alignment.Center
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.35f)
+                            )
+                        ),
+                        SearchResultThumbShape
+                    )
+                    .clickable(onClick = onPlay),
+                contentAlignment = Alignment.BottomCenter
             ) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Play",
-                    tint = Color.White,
-                    modifier = Modifier.size(13.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(appColors.primary, CircleShape)
+                        .padding(4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = "Play Now",
+                        tint = appColors.onPrimary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
             }
         }
 
@@ -802,7 +818,7 @@ fun ForYouSubsectionRow(
     val perfBudget = DevicePerformanceManager.currentBudget
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -811,51 +827,64 @@ fun ForYouSubsectionRow(
                     text = title,
                     color = appColors.textPrimary,
                     fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 14.5.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    letterSpacing = (-0.3).sp
                 )
-                Text(
-                    text = subtitle,
-                    color = appColors.textMuted,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        color = appColors.textSecondary,
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        letterSpacing = (-0.1).sp
+                    )
+                }
             }
             if (!actionLabel.isNullOrBlank() && onActionClick != null) {
-                Spacer(modifier = Modifier.width(8.dp))
-                TextButton(
-                    onClick = onActionClick,
-                    modifier = if (!actionTestTag.isNullOrBlank()) {
-                        Modifier.testTag(actionTestTag)
-                    } else {
-                        Modifier
-                    }
+                Row(
+                    modifier = Modifier.padding(start = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = actionLabel,
-                        tint = appColors.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = actionLabel,
-                        color = appColors.primary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    TextButton(
+                        onClick = onActionClick,
+                        modifier = if (!actionTestTag.isNullOrBlank()) {
+                            Modifier.testTag(actionTestTag)
+                        } else {
+                            Modifier
+                        }
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = actionLabel,
+                                tint = appColors.onPrimary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = actionLabel,
+                                color = appColors.onPrimary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         if (tracks.isEmpty()) {
             Surface(
@@ -1270,20 +1299,34 @@ fun CategoryArtworkCard(
 
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(8.dp)
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(appColors.primary, CircleShape)
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.30f)
+                            )
+                        ),
+                        CategoryArtShape
+                    )
                     .clickable(onClick = onPlay),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.BottomEnd
             ) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Play",
-                    tint = appColors.onPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(appColors.primary, CircleShape)
+                        .padding(4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = "Play",
+                        tint = appColors.onPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
 
