@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -62,6 +64,7 @@ import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.dsp.DspDeviceProfileManager
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
 import com.anuj.obsidian.ui.theme.AudioPaletteHelper
+import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
@@ -213,43 +216,41 @@ fun ObsidianDspBottomSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Tab Navigation (Multi-Band EQ, Bass & Spatial, Tube & Convolver)
-            TabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = Color.Transparent,
-                contentColor = appColors.primary,
-                indicator = { tabPositions ->
-                    TabRowDefaults.SecondaryIndicator(
-                        Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                        color = appColors.primary,
-                        height = 3.dp
-                    )
-                },
+            // Segmented glass pill switcher (Multi-Band EQ, Bass & Spatial, Tube & Convolver)
+            val mornyeTokens = LocalMornyeTokens.current
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .obsidianMaterialSurface(
                         shape = ObsidianShapes.Dp12,
-                        containerColor = appColors.surfaceCard
+                        containerColor = mornyeTokens.glassSurfaceMedium,
+                        borderColor = mornyeTokens.glassHairlineTop,
+                        borderWidth = 0.5.dp
                     )
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    modifier = Modifier.testTag("dsp_tab_eq"),
-                    text = { Text("Multi-Band EQ", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    modifier = Modifier.testTag("dsp_tab_bass_spatial"),
-                    text = { Text("Bass & Spatial", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                )
-                Tab(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    modifier = Modifier.testTag("dsp_tab_tube_convolver"),
-                    text = { Text("Tube & Convolver", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
-                )
+                val dspTabs = listOf("Multi-Band EQ" to "dsp_tab_eq", "Bass & Spatial" to "dsp_tab_bass_spatial", "Tube & Convolver" to "dsp_tab_tube_convolver")
+                dspTabs.forEachIndexed { index, (label, tag) ->
+                    val isSelected = selectedTab == index
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isSelected) mornyeTokens.glassSurfaceHigh else Color.Transparent)
+                            .clickable { selectedTab = index }
+                            .padding(vertical = 9.dp)
+                            .testTag(tag),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (isSelected) appColors.primary else mornyeTokens.textSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
