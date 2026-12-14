@@ -82,6 +82,7 @@ import com.anuj.obsidian.ui.animation.sharedTrackArtist
 import com.anuj.obsidian.ui.animation.sharedTrackTitle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.MaterialTheme
+import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,7 +93,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private val MiniPreviewShape = ObsidianShapes.Dp20
-private val MiniBarCardShape = ObsidianShapes.Dp26
+private val MiniBarCardShape = ObsidianShapes.Dp16
 private val MiniArtShape = ObsidianShapes.Dp12
 private val MiniFormatChipShape = ObsidianShapes.Dp6
 private val MiniThumbSmallShape = ObsidianShapes.Dp9
@@ -153,11 +154,12 @@ fun MiniPlayerBar(
         contentAlignment = Alignment.Center
     ) {
         val colorScheme = MaterialTheme.colorScheme
-        val m3Border = remember(colorScheme.outlineVariant, colors.primary) {
-            BorderStroke(1.dp, androidx.compose.ui.graphics.lerp(colorScheme.outlineVariant, colors.primary, 0.16f).copy(alpha = 0.65f))
+        val mornyeTokens = LocalMornyeTokens.current
+        val m3Border = remember(mornyeTokens.glassHairlineTop) {
+            BorderStroke(0.5.dp, mornyeTokens.glassHairlineTop)
         }
-        val miniBarContainerColor = remember(colorScheme.surfaceContainerHigh, colors.primary) {
-            androidx.compose.ui.graphics.lerp(colorScheme.surfaceContainerHigh, colors.primary, 0.06f)
+        val miniBarContainerColor = remember(mornyeTokens.glassSurfaceMedium, colors.primary) {
+            androidx.compose.ui.graphics.lerp(mornyeTokens.glassSurfaceMedium, colors.primary, 0.08f)
         }
         val miniArtRimColor = remember(colorScheme.outlineVariant) {
             colorScheme.outlineVariant.copy(alpha = 0.42f)
@@ -497,8 +499,8 @@ fun MiniPlayerBar(
             shape = MiniBarCardShape,
             color = miniBarContainerColor,
             border = m3Border,
-            tonalElevation = 4.dp,
-            shadowElevation = 3.dp
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(

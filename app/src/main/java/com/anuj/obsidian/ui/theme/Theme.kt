@@ -192,7 +192,8 @@ fun ObsidianTheme(
     }
 
     CompositionLocalProvider(
-        LocalObsidianColors provides effectivePalette
+        LocalObsidianColors provides effectivePalette,
+        LocalMornyeTokens provides remember(effectivePalette) { mornyeTokensFrom(effectivePalette) }
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
