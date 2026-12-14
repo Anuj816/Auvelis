@@ -621,8 +621,7 @@ fun HomeScreen(
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
-                        }
-                    },
+                        },
                     keyboardOptions = searchKeyboardOptions,
                     keyboardActions = searchKeyboardActions,
                     singleLine = true,
@@ -1299,6 +1298,7 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(160.dp))
         }
     }
+}
 }
 
 }
