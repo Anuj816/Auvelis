@@ -786,7 +786,7 @@ fun HomeScreen(
                 } else {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Button(
@@ -800,7 +800,7 @@ fun HomeScreen(
                                 contentColor = appColors.onPrimary
                             ),
                             shape = quickActionShape,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                             modifier = Modifier
                                 .weight(1.1f)
                                 .height(48.dp)
@@ -815,11 +815,11 @@ fun HomeScreen(
                                     trackColor = appColors.onPrimary.copy(alpha = 0.25f)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Extracting...", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                Text("Extracting...", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             } else {
                                 Icon(imageVector = Icons.Default.FlashOn, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Search", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                Text("Search", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             }
                         }
 
@@ -828,7 +828,7 @@ fun HomeScreen(
                             colors = secondaryActionColors,
                             border = secondaryActionBorder,
                             shape = quickActionShape,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
@@ -837,7 +837,7 @@ fun HomeScreen(
                         ) {
                             Icon(imageVector = Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(17.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("Playlist Link", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                            Text("Playlist Link", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
