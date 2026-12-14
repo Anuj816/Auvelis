@@ -20,6 +20,7 @@ import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -635,6 +636,7 @@ fun MiniPlayerBar(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
                                     .sharedTrackTitle(animTrack.id, alignment = Alignment.CenterStart)
+                                    .basicMarquee()
                                     .testTag("mini_player_title")
                             )
                             Spacer(modifier = Modifier.height(1.dp))

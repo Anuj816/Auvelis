@@ -204,7 +204,7 @@ fun ArtworkCarousel(
 
     // Obsidian signature playing/paused artwork breathing scale (GPU graphicsLayer only; pauses when offscreen/reduced-motion)
     val playBreathScale = animateFloatAsState(
-        targetValue = if (isPlaying || isReducedMotion || !isVisible) 1.0f else 0.93f,
+        targetValue = if (isPlaying || isReducedMotion || !isVisible) 1.0f else 0.85f,
         animationSpec = if (isReducedMotion || !isVisible) {
             androidx.compose.animation.core.snap()
         } else {
