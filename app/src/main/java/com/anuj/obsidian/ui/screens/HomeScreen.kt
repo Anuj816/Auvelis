@@ -946,7 +946,6 @@ fun HomeScreen(
                     onDownloadItem = onDownloadDiscoveryItem,
                     onAddToPlaylistItem = onAddToPlaylistDiscoveryItem
                 )
-                .staggeredListItemEnter(index = index, maxAnimatedIndex = 10, refreshKey = scopedSearchResults.size)
             }
         }
 
@@ -1035,8 +1034,7 @@ fun HomeScreen(
                                     ),
                                     ObsidianShapes.Dp20
                                 ),
-                            contentAlignment = Alignment.BottomCenter,
-                            padding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)
+                            contentAlignment = Alignment.BottomCenter
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1263,7 +1261,6 @@ fun HomeScreen(
                         onDownloadItem = onDownloadDiscoveryItem,
                         onAddToPlaylistItem = onAddToPlaylistDiscoveryItem
                     )
-                    .staggeredListItemEnter(index = index, maxAnimatedIndex = 10, refreshKey = currentChart.tracks.size)
                 }
             }
 

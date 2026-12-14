@@ -486,7 +486,7 @@ private fun TopPickPosterCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, bottom = 18.dp),
+                        .padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
