@@ -372,9 +372,9 @@ private fun KaraokeSweepWord(
     val activeStyle = remember(currentLocalStyle, activeWordBrush) {
         currentLocalStyle.copy(
             brush = activeWordBrush,
-            fontSize = 20.sp,
+            fontSize = 24.sp,
             fontWeight = FontWeight.ExtraBold,
-            lineHeight = 28.sp
+            lineHeight = 32.sp
         )
     }
 
@@ -585,9 +585,9 @@ private fun LyricLineItem(
                 Text(
                     text = line.text,
                     color = if (isActive) primaryColor else inactiveTextColor,
-                    fontSize = 19.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 27.sp
+                    fontSize = if (isActive) 26.sp else 22.sp,
+                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                    lineHeight = if (isActive) 34.sp else 30.sp
                 )
             }
 

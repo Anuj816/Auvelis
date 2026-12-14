@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import com.anuj.obsidian.ui.components.mornye.MornyeActionPillButton
+import com.anuj.obsidian.ui.components.mornye.MornyePillStyle
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -530,7 +532,10 @@ fun AlbumDetailView(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
+                    MornyeActionPillButton(
+                        text = "Play Album",
+                        icon = Icons.Default.PlayArrow,
+                        style = MornyePillStyle.PrimarySolid,
                         onClick = {
                             sortedAlbumTracks.firstOrNull()?.let { firstT ->
                                 viewModel.playTrackFromList(
@@ -542,22 +547,13 @@ fun AlbumDetailView(
                                 )
                             }
                         },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp12),
-                        shape = ObsidianShapes.Dp12,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = appColors.primary,
-                            contentColor = appColors.onPrimary
-                        )
-                    ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Play Album", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                    }
+                        modifier = Modifier.weight(1f)
+                    )
 
-                    FilledTonalButton(
+                    MornyeActionPillButton(
+                        text = "Shuffle",
+                        icon = Icons.Default.Shuffle,
+                        style = MornyePillStyle.SecondaryGlass,
                         onClick = {
                             if (sortedAlbumTracks.isNotEmpty()) {
                                 viewModel.playTrackFromList(
@@ -570,20 +566,8 @@ fun AlbumDetailView(
                                 )
                             }
                         },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp12),
-                        shape = ObsidianShapes.Dp12,
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = appColors.surfaceElevated,
-                            contentColor = appColors.textPrimary
-                        )
-                    ) {
-                        Icon(Icons.Default.Shuffle, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Shuffle", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                    }
+                        modifier = Modifier.weight(1f)
+                    )
 
                     IconButton(
                         onClick = {
@@ -991,49 +975,31 @@ fun PlaylistDetailView(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
+                    MornyeActionPillButton(
+                        text = "Play Playlist",
+                        icon = Icons.Default.PlayArrow,
+                        style = MornyePillStyle.PrimarySolid,
+                        enabled = playlistTracks.isNotEmpty(),
                         onClick = {
                             if (playlistTracks.isNotEmpty()) {
                                 viewModel.playPlaylist(playlist.id)
                             }
                         },
-                        enabled = playlistTracks.isNotEmpty(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp12),
-                        shape = ObsidianShapes.Dp12,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = appColors.primary,
-                            contentColor = appColors.onPrimary
-                        )
-                    ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Play Playlist", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                    }
+                        modifier = Modifier.weight(1f)
+                    )
 
-                    FilledTonalButton(
+                    MornyeActionPillButton(
+                        text = "Shuffle",
+                        icon = Icons.Default.Shuffle,
+                        style = MornyePillStyle.SecondaryGlass,
+                        enabled = playlistTracks.isNotEmpty(),
                         onClick = {
                             if (playlistTracks.isNotEmpty()) {
                                 viewModel.playPlaylist(playlist.id, forceShuffle = true)
                             }
                         },
-                        enabled = playlistTracks.isNotEmpty(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp12),
-                        shape = ObsidianShapes.Dp12,
-                        colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = appColors.surfaceElevated,
-                            contentColor = appColors.textPrimary
-                        )
-                    ) {
-                        Icon(Icons.Default.Shuffle, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Shuffle", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                    }
+                        modifier = Modifier.weight(1f)
+                    )
 
                     IconButton(
                         onClick = {

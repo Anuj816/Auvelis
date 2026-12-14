@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -351,7 +352,8 @@ fun MornyeActionPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     style: MornyePillStyle = MornyePillStyle.SecondaryGlass,
-    icon: ImageVector? = null
+    icon: ImageVector? = null,
+    enabled: Boolean = true
 ) {
     val tokens = LocalMornyeTokens.current
     val isPrimary = style == MornyePillStyle.PrimarySolid
@@ -359,11 +361,12 @@ fun MornyeActionPillButton(
     val fg = if (isPrimary) Color.Black else tokens.textPrimary
     Row(
         modifier = modifier
+            .then(if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.4f })
             .clip(CircleShape)
             .background(bg)
             .then(if (!isPrimary) Modifier.border(0.5.dp, tokens.glassHairlineTop, CircleShape) else Modifier)
             .pressSpring(scaleDown = MornyeMotion.pressScale, shape = CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .height(46.dp)
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center,
