@@ -68,6 +68,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import com.anuj.obsidian.ui.animation.bounceClickable
 import com.anuj.obsidian.ui.animation.circularBounceClickable
+import com.anuj.obsidian.ui.animation.staggeredListItemEnter
 import com.anuj.obsidian.ui.components.HomeChartSkeleton
 import com.anuj.obsidian.ui.components.TrackArtworkPlaceholder
 import com.anuj.obsidian.ui.components.TrackListSkeleton
@@ -532,39 +533,48 @@ fun HomeScreen(
             }
 
             Column {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = handleQueryChange,
-                    placeholder = {
-                        Text(
-                            text = "Search track, artist or paste link...",
-                            color = appColors.textMuted,
-                            fontSize = 12.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Search",
-                            tint = appColors.primaryLight,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    },
-                    trailingIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (query.isNotBlank()) {
-                                IconButton(
-                                    onClick = onClearSearch,
-                                    modifier = Modifier.size(width = 40.dp, height = 48.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Clear,
-                                        contentDescription = "Clear input",
-                                        tint = appColors.textSecondary,
-                                        modifier = Modifier.size(17.dp)
-                                    )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(ObsidianShapes.Dp28)
+                        .background(appColors.surfaceElevated)
+                        .border(1.dp, appColors.surfaceBorder.copy(alpha = 0.5f))
+                        .pressSpring(scaleDown = 0.98f, shape = ObsidianShapes.Dp28)
+                ) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = handleQueryChange,
+                        placeholder = {
+                            Text(
+                                text = "Search track, artist or paste link...",
+                                color = appColors.textMuted,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Search",
+                                tint = appColors.primaryLight,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        trailingIcon = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (query.isNotBlank()) {
+                                    IconButton(
+                                        onClick = onClearSearch,
+                                        modifier = Modifier.size(width = 40.dp, height = 48.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Clear,
+                                            contentDescription = "Clear input",
+                                            tint = appColors.textSecondary,
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
                                 }
                             }
                             IconButton(
@@ -625,10 +635,9 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("url_search_input")
-                )
-
-                // Live Internet Autocomplete Suggestions while typing (isolated slot)
-                HomeAutocompleteSuggestionsSlot(
+                ) // Close Box
+            }
+            HomeAutocompleteSuggestionsSlot(
                     viewModel = viewModel,
                     query = query,
                     appColors = appColors,
@@ -924,7 +933,7 @@ fun HomeScreen(
                 items = scopedSearchResults,
                 key = { index, _ -> scopedSearchKeys.getOrElse(index) { "sr_fallback_$index" } },
                 contentType = { _, _ -> "search_result" }
-            ) { _, item ->
+            ) { index, item ->
                 HomeSearchResultItemRow(
                     item = item,
                     rank = null,
@@ -935,6 +944,7 @@ fun HomeScreen(
                     onDownloadItem = onDownloadDiscoveryItem,
                     onAddToPlaylistItem = onAddToPlaylistDiscoveryItem
                 )
+                .staggeredListItemEnter(index = index, maxAnimatedIndex = 10, refreshKey = scopedSearchResults.size)
             }
         }
 
@@ -1251,6 +1261,7 @@ fun HomeScreen(
                         onDownloadItem = onDownloadDiscoveryItem,
                         onAddToPlaylistItem = onAddToPlaylistDiscoveryItem
                     )
+                    .staggeredListItemEnter(index = index, maxAnimatedIndex = 10, refreshKey = currentChart.tracks.size)
                 }
             }
 
@@ -1284,9 +1295,9 @@ fun HomeScreen(
         item(key = "home_bottom_spacer", contentType = "spacer") {
             Spacer(modifier = Modifier.height(160.dp))
         }
-            }
-        }
     }
+}
+
 }
 
 @Composable
