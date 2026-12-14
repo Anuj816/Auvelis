@@ -92,13 +92,18 @@ fun MornyeGlassSurface(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(16.dp),
     color: Color = LocalMornyeTokens.current.glassSurfaceMedium,
+    borderColor: Color? = null,
     onClick: (() -> Unit)? = null,
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit
 ) {
     val tokens = LocalMornyeTokens.current
-    val hairline = remember(tokens.glassHairlineTop, tokens.glassHairlineBottom) {
-        Brush.verticalGradient(listOf(tokens.glassHairlineTop, tokens.glassHairlineBottom))
+    val hairline = remember(tokens.glassHairlineTop, tokens.glassHairlineBottom, borderColor) {
+        if (borderColor != null) {
+            Brush.linearGradient(listOf(borderColor, borderColor))
+        } else {
+            Brush.verticalGradient(listOf(tokens.glassHairlineTop, tokens.glassHairlineBottom))
+        }
     }
     Box(
         modifier = modifier

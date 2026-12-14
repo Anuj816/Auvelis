@@ -491,9 +491,8 @@ fun AnalyticsScreen(
                     // 8. 24-Hour Listening Rhythm
                     if (analytics.hourlyDistribution.size == 24 && analytics.hourlyDistribution.any { it > 0 }) {
                         item(key = "wrapped_hourly_rhythm", contentType = "wrapped_hourly_chart") {
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                                border = obsidianOutlineBorder(),
+                            MornyeGlassSurface(
+                                color = LocalMornyeTokens.current.glassSurfaceMedium,
                                 shape = AnalyticsCardShape16,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -635,9 +634,9 @@ private fun MostHeardTrackSpotlightCard(
     val appColors = ObsidianTheme.colors
     val estMinutes = ((track.durationSeconds.coerceAtLeast(60).toLong() * playCount) / 60L).coerceAtLeast(1L)
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        border = BorderStroke(1.dp, appColors.goldAccent.copy(alpha = 0.42f)),
+    MornyeGlassSurface(
+        color = LocalMornyeTokens.current.glassSurfaceHigh,
+        borderColor = appColors.goldAccent.copy(alpha = 0.42f),
         shape = AnalyticsSpotlightShape20,
         modifier = Modifier
             .fillMaxWidth()
@@ -782,9 +781,8 @@ private fun WrappedHighlightCard(
     modifier: Modifier = Modifier
 ) {
     val appColors = ObsidianTheme.colors
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        border = obsidianOutlineBorder(),
+    MornyeGlassSurface(
+        color = LocalMornyeTokens.current.glassSurfaceMedium,
         shape = AnalyticsCardShape16,
         modifier = modifier
     ) {
@@ -841,9 +839,8 @@ private fun WrappedRankedBarCard(
     val appColors = ObsidianTheme.colors
     val maxPlays = (entries.firstOrNull()?.second?.toFloat() ?: 1f).coerceAtLeast(1f)
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        border = obsidianOutlineBorder(),
+    MornyeGlassSurface(
+        color = LocalMornyeTokens.current.glassSurfaceMedium,
         shape = AnalyticsCardShape16,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -930,14 +927,9 @@ private fun TrackStatItem(
 ) {
     val context = LocalContext.current
     val appColors = ObsidianTheme.colors
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (rank == 1) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
-        ),
-        border = BorderStroke(
-            1.dp,
-            if (rank == 1) appColors.goldAccent.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-        ),
+    MornyeGlassSurface(
+        color = if (rank == 1) LocalMornyeTokens.current.glassSurfaceHigh else LocalMornyeTokens.current.glassSurfaceMedium,
+        borderColor = if (rank == 1) appColors.goldAccent.copy(alpha = 0.35f) else null,
         shape = AnalyticsCardShape16,
         modifier = modifier
             .fillMaxWidth()
