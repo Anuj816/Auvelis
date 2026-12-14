@@ -3,6 +3,7 @@ package com.anuj.obsidian.ui
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -35,6 +36,7 @@ import com.anuj.obsidian.data.model.SearchHistoryItem
 import com.anuj.obsidian.data.model.SearchResultItem
 import com.anuj.obsidian.data.model.TrendingChart
 import com.anuj.obsidian.data.repository.ObsidianRepository
+import com.anuj.obsidian.data.local.AudioMetadataExtractor
 import com.anuj.obsidian.ui.controller.BatchTagController
 import com.anuj.obsidian.ui.controller.QueueController
 import com.anuj.obsidian.ui.controller.SearchPlaybackCoordinator
@@ -63,6 +65,7 @@ import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // Top-level models (AppTab, AutoplayMode, FileNodeItem, PlayerState) live in ui/viewmodel/ObsidianViewModelModels.kt
 
