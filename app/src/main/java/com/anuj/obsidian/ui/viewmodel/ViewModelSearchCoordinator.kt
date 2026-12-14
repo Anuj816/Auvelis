@@ -57,6 +57,7 @@ internal class ViewModelSearchCoordinator(
     private val latestUiPlaybackEpoch: AtomicLong,
     private val findDownloadedTrack: (SearchResultItem) -> DownloadedTrack?,
     private val playTrack: (DownloadedTrack) -> Unit,
+    private val playTrackRadio: (DownloadedTrack) -> Unit,
     private val showFullPlayer: (Boolean) -> Unit,
     private val loadLyricsForTrack: (DownloadedTrack) -> Unit,
     private val syncPlayerState: () -> Unit,
@@ -379,48 +380,9 @@ internal class ViewModelSearchCoordinator(
                 }
             }
 
-            // Build full context from the exact chart or search list the user tapped
-            val matchingChartTracks = trendingChartsFlow.value
-                .firstOrNull { chart -> chart.tracks.any { it.id == item.id } }
-                ?.tracks
-            val sourceItems = when {
-                searchResultsFlow.value.isNotEmpty() && searchResultsFlow.value.any { it.id == item.id } -> searchResultsFlow.value
-                !matchingChartTracks.isNullOrEmpty() -> matchingChartTracks
-                trendingInIndiaFlow.value.any { it.id == item.id } -> trendingInIndiaFlow.value
-                featuredThisWeekFlow.value.any { it.id == item.id } -> featuredThisWeekFlow.value
-                else -> trendingChartsFlow.value.find { it.id == selectedChartIdFlow.value }?.tracks
-                    ?.takeIf { it.isNotEmpty() }
-                    ?: searchResultsFlow.value
-            }
-            val contextList = sourceItems
-                .filter { res ->
-                    res.id == item.id ||
-                        res.hasPlayableStream() ||
-                        res.title.isNotBlank()
-                }
-                .map { res ->
-                    val primaryResUrl = if (res.id == item.id) {
-                        streamUrl
-                    } else {
-                        res.streamUrl.split(",").map { it.trim() }.firstOrNull { it.isNotBlank() && MusicApiService.isSafeFullLengthUrl(it) } ?: ""
-                    }
-                    val t = if (res.id == item.id) track else searchPlaybackCoordinator.convertSearchResultToTrack(res, primaryResUrl)
-                    if (primaryResUrl.isNotBlank()) {
-                        playerManager.registerDirectStreamUrl(t, primaryResUrl)
-                    }
-                    t
-                }
-                .ifEmpty { listOf(track) }
-
-            val finalContext = if (contextList.any { it.id == track.id }) contextList else listOf(track) + contextList
-
-            playerManager.playTrack(
-                track = track,
-                directStreamUrl = streamUrl,
-                contextTracks = finalContext,
-                sourceType = PlaybackSourceType.SEARCH,
-                sourceId = item.id
-            )
+            // Spotify/YouTube-style: start a fresh radio around the tapped song so Up Next is
+            // recommendations built from the latest history, not the raw search/chart list.
+            playTrackRadio(track)
             loadLyricsForTrack(track)
             syncPlayerState()
         }

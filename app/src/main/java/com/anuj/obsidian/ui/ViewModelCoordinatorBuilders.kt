@@ -138,6 +138,7 @@ internal fun ObsidianViewModel.buildSearchCoordinator(): ViewModelSearchCoordina
         latestUiPlaybackEpoch = latestUiPlaybackEpoch,
         findDownloadedTrack = ::findDownloadedTrack,
         playTrack = ::playTrack,
+        playTrackRadio = ::playTrackRadio,
         showFullPlayer = ::showFullPlayer,
         loadLyricsForTrack = ::loadLyricsForTrack,
         syncPlayerState = ::syncPlayerState,
