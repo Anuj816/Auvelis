@@ -8,6 +8,7 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.ExtensionItem
 import com.anuj.obsidian.data.model.PlaybackSourceType
 import com.anuj.obsidian.data.model.Playlist
+import com.anuj.obsidian.data.model.PlaylistOnlineTrack
 import com.anuj.obsidian.data.model.SearchResultItem
 import com.anuj.obsidian.data.model.TrendingChart
 import com.anuj.obsidian.data.repository.DuplicatePurgePlan
@@ -48,6 +49,7 @@ internal class ViewModelLibraryPlaylistCoordinator(
         sourceId: String,
         sourceTitle: String
     ) -> Unit,
+    private val resolveOnlineStreamUrl: (PlaylistOnlineTrack) -> String?,
     private val closeTagInspector: () -> Unit,
     private val showToast: (String, Int) -> Unit
 ) {
@@ -317,6 +319,29 @@ internal class ViewModelLibraryPlaylistCoordinator(
         }
     }
 
+    fun addOnlineTrackToPlaylist(playlistId: Long, track: PlaylistOnlineTrack) {
+        scope.launch {
+            repository.addOnlineTrackToPlaylist(playlistId, track)
+            showToast("Added \"${track.title}\" to playlist", Toast.LENGTH_SHORT)
+        }
+    }
+
+    fun createPlaylistAndAddOnlineTracks(name: String, tracks: List<PlaylistOnlineTrack>) {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) return
+        if (tracks.isEmpty()) return
+        scope.launch {
+            val playlistId = repository.createPlaylist(cleanName, "")
+            for (track in tracks.distinctBy { it.identityKey }) {
+                repository.addOnlineTrackToPlaylist(playlistId, track)
+            }
+            showToast("Created playlist \"$cleanName\" (${tracks.size} online tracks)", Toast.LENGTH_SHORT)
+        }
+    }
+
+    fun getPlaylistOnlineTracksFlow(playlistId: Long): Flow<List<PlaylistOnlineTrack>> =
+        repository.observePlaylistOnlineTracks(playlistId)
+
     fun removeTrackFromPlaylist(playlistId: Long, trackId: Long) {
         scope.launch { repository.removeTrackFromPlaylist(playlistId, trackId) }
     }
@@ -338,24 +363,39 @@ internal class ViewModelLibraryPlaylistCoordinator(
     fun playPlaylist(playlistId: Long, forceShuffle: Boolean = false, startTrack: DownloadedTrack? = null) {
         scope.launch {
             val ids = repository.getTrackIdsForPlaylist(playlistId).firstOrNull() ?: emptyList()
+            val onlineTracks = repository.getPlaylistOnlineTracks(playlistId)
             val trackMap = tracksFlow.value.associateBy { it.id }
-            val playlistTracks = ids.mapNotNull { trackMap[it] }
-            if (playlistTracks.isNotEmpty()) {
-                val target = startTrack ?: if (forceShuffle) {
-                    com.anuj.obsidian.ui.player.SmartShuffleAlgorithms.pickRandomUniform(playlistTracks)
-                } else {
-                    playlistTracks.firstOrNull()
+            val localPlaylistTracks = ids.mapNotNull { trackMap[it] }
+
+            // Resolve stream URLs for online tracks on demand so they play without downloading.
+            val onlineDisplayTracks = onlineTracks.map { onlineTrack ->
+                val streamUrl = resolveOnlineStreamUrl(onlineTrack)
+                val displayTrack = onlineTrack.toDisplayTrack()
+                // localFilePath carries the resolved stream URL so ExoPlayer can play it directly.
+                displayTrack.copy(localFilePath = streamUrl.orEmpty())
+            }
+
+            val allPlaylistTracks = (localPlaylistTracks + onlineDisplayTracks).distinctBy { it.id }
+            if (allPlaylistTracks.isEmpty()) {
+                withContext(Dispatchers.Main) {
+                    showToast("Playlist is empty", Toast.LENGTH_SHORT)
                 }
-                if (target != null) {
-                    playTrackFromList(
-                        target,
-                        playlistTracks,
-                        forceShuffle,
-                        PlaybackSourceType.PLAYLIST,
-                        playlistId.toString(),
-                        playlistsFlow.value.firstOrNull { it.id == playlistId }?.name ?: "Playlist"
-                    )
-                }
+                return@launch
+            }
+            val target = startTrack ?: if (forceShuffle) {
+                com.anuj.obsidian.ui.player.SmartShuffleAlgorithms.pickRandomUniform(allPlaylistTracks)
+            } else {
+                allPlaylistTracks.firstOrNull()
+            }
+            if (target != null) {
+                playTrackFromList(
+                    target,
+                    allPlaylistTracks,
+                    forceShuffle,
+                    PlaybackSourceType.PLAYLIST,
+                    playlistId.toString(),
+                    playlistsFlow.value.firstOrNull { it.id == playlistId }?.name ?: "Playlist"
+                )
             }
         }
     }

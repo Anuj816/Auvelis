@@ -142,7 +142,8 @@ fun SearchResultCard(
     onPlay: () -> Unit,
     onAddToQueue: (() -> Unit)? = null,
     onStartArtistRadio: (() -> Unit)? = null,
-    onDownload: () -> Unit
+    onDownload: () -> Unit,
+    onAddToPlaylist: (() -> Unit)? = null
 ) {
     val appColors = ObsidianTheme.colors
     val rowTintBrush = remember(item.album, item.artist, appColors.surfaceCard, appColors.primary, appColors.secondary) {
@@ -477,6 +478,33 @@ fun SearchResultCard(
                         tint = if (isDownloaded) appColors.secondary else appColors.textPrimary,
                         modifier = Modifier.size(16.dp)
                     )
+                }
+            }
+
+            if (onAddToPlaylist != null) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onAddToPlaylist)
+                        .testTag("add_to_playlist_track_${item.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(actionChipBg, CircleShape)
+                            .border(0.75.dp, actionChipBorder, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                            contentDescription = "Add to Playlist",
+                            tint = appColors.textPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }

@@ -2,6 +2,7 @@ package com.anuj.obsidian.data.repository
 
 import com.anuj.obsidian.data.local.PlaylistDao
 import com.anuj.obsidian.data.model.Playlist
+import com.anuj.obsidian.data.model.PlaylistOnlineTrack
 import com.anuj.obsidian.data.model.PlaylistTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -61,11 +62,43 @@ class PlaylistRepository(
         }
     }
 
+    fun observePlaylistOnlineTracks(playlistId: Long): Flow<List<PlaylistOnlineTrack>> =
+        playlistDao.observePlaylistOnlineTracks(playlistId)
+
+    suspend fun getPlaylistOnlineTracks(playlistId: Long): List<PlaylistOnlineTrack> =
+        playlistDao.getPlaylistOnlineTracks(playlistId)
+
+    /**
+     * Saves an online (streamed) song into a playlist. Only metadata is stored; the stream URL is
+     * resolved later at playback time. Re-adding the same song is a no-op.
+     */
+    suspend fun addOnlineTrackToPlaylist(playlistId: Long, track: PlaylistOnlineTrack) = withContext(Dispatchers.IO) {
+        val existing = playlistDao.getPlaylistOnlineTracks(playlistId)
+        if (existing.any { it.identityKey == track.identityKey }) return@withContext
+        val nextOrder = nextOrderIndex(playlistId)
+        playlistDao.insertPlaylistOnlineTrack(
+            track.copy(playlistId = playlistId, orderIndex = nextOrder)
+        )
+    }
+
+    suspend fun removeOnlineTrackFromPlaylist(playlistId: Long, identityKey: String) = withContext(Dispatchers.IO) {
+        playlistDao.clearPlaylistOnlineTracksKey(playlistId, identityKey)
+    }
+
+    /** Highest orderIndex used by either the local or the online rows of a playlist. */
+    private suspend fun nextOrderIndex(playlistId: Long): Int {
+        val localMax = playlistDao.getPlaylistTracks(playlistId).maxOfOrNull { it.orderIndex } ?: -1
+        val onlineMax = playlistDao.getPlaylistOnlineTracks(playlistId).maxOfOrNull { it.orderIndex } ?: -1
+        return maxOf(localMax, onlineMax) + 1
+    }
+
     suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long) = withContext(Dispatchers.IO) {
         playlistDao.removeTrackFromPlaylist(playlistId, trackId)
     }
 
     suspend fun deletePlaylist(playlist: Playlist) = withContext(Dispatchers.IO) {
         playlistDao.deletePlaylist(playlist)
+        playlistDao.clearPlaylistTracks(playlist.id)
+        playlistDao.clearPlaylistOnlineTracks(playlist.id)
     }
 }

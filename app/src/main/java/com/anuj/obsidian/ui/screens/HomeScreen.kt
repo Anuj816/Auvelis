@@ -91,6 +91,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -117,6 +119,8 @@ import coil.request.ImageRequest
 import com.anuj.obsidian.data.model.DownloadStatus
 import com.anuj.obsidian.data.model.DownloadTask
 import com.anuj.obsidian.data.model.SearchResultItem
+import com.anuj.obsidian.data.model.Playlist
+import com.anuj.obsidian.data.model.PlaylistOnlineTrack
 import com.anuj.obsidian.data.model.TrendingChart
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.pressSpring
@@ -173,6 +177,8 @@ fun HomeScreen(
     val isRefreshingHome by viewModel.isRefreshingHome.collectAsStateWithLifecycle()
     var selectedSearchScope by remember { mutableStateOf(HomeSearchScope.ALL) }
     var showPlayPlaylistUrlDialog by remember { mutableStateOf(false) }
+    var showOnlineTrackPlaylistPicker by remember { mutableStateOf(false) }
+    var onlineTrackToAddToPlaylist by remember { mutableStateOf<PlaylistOnlineTrack?>(null) }
 
     val downloadedLookupState: State<Map<String, DownloadedTrack>> =
         viewModel.downloadedTrackLookup.collectAsStateWithLifecycle()
@@ -237,6 +243,25 @@ fun HomeScreen(
     val onDownloadDiscoveryItem = remember(viewModel) {
         { item: SearchResultItem -> viewModel.downloadSingle(item) }
     }
+    val onAddToPlaylistDiscoveryItem = remember(viewModel, context) {
+        { item: SearchResultItem ->
+            val onlineTrack = PlaylistOnlineTrack(
+                title = item.title,
+                artist = item.artist,
+                album = item.album,
+                durationSeconds = item.durationSeconds,
+                albumArtUrl = item.coverUrl,
+                provider = item.provider,
+                searchId = item.id,
+                isrc = item.isrc,
+                artistId = item.artistId,
+                trackNumber = item.trackNumber,
+                orderIndex = 0
+            )
+            onlineTrackToAddToPlaylist = onlineTrack
+            showOnlineTrackPlaylistPicker = true
+        }
+    }
     val onClearSearch = remember(viewModel) { { viewModel.clearSearch() } }
     val onRefreshHomeData = remember(viewModel) { { viewModel.refreshHomeData(); Unit } }
     val currentChart = remember(trendingCharts, selectedChartId) {
@@ -283,6 +308,150 @@ fun HomeScreen(
             appColors = appColors,
             onDismiss = { showPlayPlaylistUrlDialog = false }
         )
+    }
+
+    if (showOnlineTrackPlaylistPicker && onlineTrackToAddToPlaylist != null) {
+        val track = onlineTrackToAddToPlaylist!!
+        val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+        var newPlaylistName by remember { mutableStateOf("") }
+        ModalBottomSheet(
+            onDismissRequest = {
+                showOnlineTrackPlaylistPicker = false
+                onlineTrackToAddToPlaylist = null
+            },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = appColors.surfaceElevated
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+            ) {
+                Text(
+                    text = "Add to Playlist",
+                    color = appColors.textPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = track.title,
+                    color = appColors.textSecondary,
+                    fontSize = 12.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = newPlaylistName,
+                        onValueChange = { newPlaylistName = it },
+                        placeholder = { Text("New playlist name...", color = appColors.textMuted, fontSize = 13.sp) },
+                        singleLine = true,
+                        shape = ObsidianShapes.Dp12,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            val clean = newPlaylistName.trim()
+                            if (clean.isNotBlank()) {
+                                viewModel.createPlaylistAndAddOnlineTracks(clean, listOf(track))
+                                showOnlineTrackPlaylistPicker = false
+                                onlineTrackToAddToPlaylist = null
+                                android.widget.Toast.makeText(context, "Created \"$clean\"", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        enabled = newPlaylistName.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = appColors.primary,
+                            contentColor = appColors.onPrimary
+                        ),
+                        shape = ObsidianShapes.Dp12,
+                        modifier = Modifier.defaultMinSize(minHeight = 52.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Create", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                if (playlists.isEmpty()) {
+                    Text(
+                        text = "No playlists yet. Create one above.",
+                        color = appColors.textMuted,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                } else {
+                    Surface(
+                        shape = ObsidianShapes.Dp16,
+                        color = Color.Transparent,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                            contentPadding = PaddingValues(vertical = 4.dp)
+                        ) {
+                            itemsIndexed(
+                                items = playlists,
+                                key = { idx, pl -> "pl_${pl.id}_$idx" }
+                            ) { _, pl ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clickable {
+                                            viewModel.addOnlineTrackToPlaylist(pl.id, track)
+                                            showOnlineTrackPlaylistPicker = false
+                                            onlineTrackToAddToPlaylist = null
+                                            android.widget.Toast.makeText(context, "Added to \"${pl.name}\"", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
+                                        contentDescription = null,
+                                        tint = appColors.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column {
+                                        Text(
+                                            text = pl.name,
+                                            color = appColors.textPrimary,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = "Playlist",
+                                            color = appColors.textSecondary,
+                                            fontSize = 11.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    Icon(
+                                        imageVector = Icons.Default.NavigateNext,
+                                        contentDescription = null,
+                                        tint = appColors.textMuted,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     PullToRefreshBox(
@@ -763,7 +932,8 @@ fun HomeScreen(
                     onPlayItem = onPlayDiscoveryItem,
                     onAddToQueueItem = onAddToQueueDiscoveryItem,
                     onStartArtistRadioItem = onStartArtistRadioDiscoveryItem,
-                    onDownloadItem = onDownloadDiscoveryItem
+                    onDownloadItem = onDownloadDiscoveryItem,
+                    onAddToPlaylistItem = onAddToPlaylistDiscoveryItem
                 )
             }
         }
@@ -1044,7 +1214,8 @@ fun HomeScreen(
                         onPlayItem = onPlayDiscoveryItem,
                         onAddToQueueItem = onAddToQueueDiscoveryItem,
                         onStartArtistRadioItem = onStartArtistRadioDiscoveryItem,
-                        onDownloadItem = onDownloadDiscoveryItem
+                        onDownloadItem = onDownloadDiscoveryItem,
+                        onAddToPlaylistItem = onAddToPlaylistDiscoveryItem
                     )
                 }
             }
@@ -1092,7 +1263,8 @@ private fun HomeSearchResultItemRow(
     onPlayItem: (SearchResultItem) -> Unit,
     onAddToQueueItem: (SearchResultItem) -> Unit,
     onStartArtistRadioItem: (SearchResultItem) -> Unit,
-    onDownloadItem: (SearchResultItem) -> Unit
+    onDownloadItem: (SearchResultItem) -> Unit,
+    onAddToPlaylistItem: (SearchResultItem) -> Unit
 ) {
     val lookupKey = remember(item.title, item.artist) {
         "${item.title.trim().lowercase(Locale.ROOT)}::${item.artist.trim().lowercase(Locale.ROOT)}"
@@ -1104,6 +1276,7 @@ private fun HomeSearchResultItemRow(
     val onAddToQueue = remember(item, onAddToQueueItem) { { onAddToQueueItem(item) } }
     val onStartArtistRadio = remember(item, onStartArtistRadioItem) { { onStartArtistRadioItem(item) } }
     val onDownload = remember(item, onDownloadItem) { { onDownloadItem(item) } }
+    val onAddToPlaylist = remember(item, onAddToPlaylistItem) { { onAddToPlaylistItem(item) } }
 
     SearchResultCard(
         item = item,
@@ -1112,6 +1285,7 @@ private fun HomeSearchResultItemRow(
         onPlay = onPlay,
         onAddToQueue = onAddToQueue,
         onStartArtistRadio = onStartArtistRadio,
-        onDownload = onDownload
+        onDownload = onDownload,
+        onAddToPlaylist = onAddToPlaylist
     )
 }

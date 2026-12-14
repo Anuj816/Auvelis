@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
         SearchHistoryItem::class,
         com.anuj.obsidian.data.model.Playlist::class,
         com.anuj.obsidian.data.model.PlaylistTrack::class,
+        com.anuj.obsidian.data.model.PlaylistOnlineTrack::class,
         com.anuj.obsidian.data.model.TrackListeningStat::class,
         com.anuj.obsidian.data.model.CachedLyric::class,
         com.anuj.obsidian.data.model.PlayedSongHistory::class,
@@ -29,7 +30,7 @@ import kotlinx.coroutines.launch
         com.anuj.obsidian.data.model.PendingScrobbleEntity::class,
         com.anuj.obsidian.data.model.TrackBookmarkEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -563,6 +564,38 @@ abstract class AppDatabase : RoomDatabase() {
                 ensureSchemaVersion11(db)
             }
         }
+        val MIGRATION_11_12 = object : androidx.room.migration.Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                ensureSchemaVersion12(db)
+            }
+        }
+
+        private fun ensureSchemaVersion12(db: SupportSQLiteDatabase) {
+            // v12 is self-contained per the schema-evolution policy: only the new table + index.
+            try {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `playlist_online_tracks` (" +
+                        "`playlistId` INTEGER NOT NULL, " +
+                        "`identityKey` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`artist` TEXT NOT NULL, " +
+                        "`album` TEXT NOT NULL, " +
+                        "`durationSeconds` INTEGER NOT NULL, " +
+                        "`albumArtUrl` TEXT NOT NULL, " +
+                        "`provider` TEXT NOT NULL, " +
+                        "`searchId` TEXT NOT NULL, " +
+                        "`isrc` TEXT NOT NULL, " +
+                        "`artistId` TEXT NOT NULL, " +
+                        "`trackNumber` INTEGER NOT NULL, " +
+                        "`orderIndex` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`playlistId`, `identityKey`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_online_tracks_playlistId_orderIndex` ON `playlist_online_tracks` (`playlistId`, `orderIndex`)")
+            } catch (e: Exception) {
+                com.anuj.obsidian.ObsidianCrashLogger.logException(e, "AppDatabase.ensureSchemaVersion12")
+                throw e
+            }
+        }
 
         private fun ensureSchemaVersion11(db: SupportSQLiteDatabase) {
             ensureSchemaVersion10(db)
@@ -801,7 +834,7 @@ abstract class AppDatabase : RoomDatabase() {
             )
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                 .addCallback(DatabaseCallback(scope) { instanceHolder ?: INSTANCE })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_6_7, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_6_7, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 // Strict data-safety policy: NEVER silently wipe user data on upgrade OR downgrade.
                 // Upgrades use explicit MIGRATION_x_y definitions; downgrades are unsupported without backup.
                 .fallbackToDestructiveMigration(false)

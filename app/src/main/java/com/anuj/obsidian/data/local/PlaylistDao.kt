@@ -2,6 +2,7 @@ package com.anuj.obsidian.data.local
 
 import androidx.room.*
 import com.anuj.obsidian.data.model.Playlist
+import com.anuj.obsidian.data.model.PlaylistOnlineTrack
 import com.anuj.obsidian.data.model.PlaylistTrack
 import kotlinx.coroutines.flow.Flow
 
@@ -30,6 +31,21 @@ interface PlaylistDao {
 
     @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId AND trackId = :trackId")
     suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPlaylistOnlineTrack(track: PlaylistOnlineTrack)
+
+    @Query("SELECT * FROM playlist_online_tracks WHERE playlistId = :playlistId ORDER BY orderIndex ASC")
+    suspend fun getPlaylistOnlineTracks(playlistId: Long): List<PlaylistOnlineTrack>
+
+    @Query("SELECT * FROM playlist_online_tracks WHERE playlistId = :playlistId ORDER BY orderIndex ASC")
+    fun observePlaylistOnlineTracks(playlistId: Long): Flow<List<PlaylistOnlineTrack>>
+
+    @Query("DELETE FROM playlist_online_tracks WHERE playlistId = :playlistId")
+    suspend fun clearPlaylistOnlineTracks(playlistId: Long)
+
+    @Query("DELETE FROM playlist_online_tracks WHERE playlistId = :playlistId AND identityKey = :identityKey")
+    suspend fun clearPlaylistOnlineTracksKey(playlistId: Long, identityKey: String)
 
     @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
     suspend fun getAllPlaylistsList(): List<Playlist>

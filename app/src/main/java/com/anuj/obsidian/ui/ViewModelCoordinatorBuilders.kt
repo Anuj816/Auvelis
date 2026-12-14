@@ -244,6 +244,10 @@ internal fun ObsidianViewModel.buildLibraryPlaylistCoordinator(): ViewModelLibra
         playlistsFlow = playlists,
         allExtensionsFlow = allExtensions,
         playTrackFromList = ::playTrackFromList,
+        resolveOnlineStreamUrl = { track ->
+            val item = track.toSearchResultItem()
+            runCatching { searchPlaybackCoordinator.resolveStreamUrl(item) }.getOrNull()
+        },
         closeTagInspector = ::closeTagInspector,
         showToast = ::showToast
     )

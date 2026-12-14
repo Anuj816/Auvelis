@@ -30,6 +30,7 @@ import com.anuj.obsidian.data.model.ObsidianDspPreset
 import com.anuj.obsidian.data.model.ObsidianDspState
 import com.anuj.obsidian.data.model.PlaybackSourceType
 import com.anuj.obsidian.data.model.Playlist
+import com.anuj.obsidian.data.model.PlaylistOnlineTrack
 import com.anuj.obsidian.data.model.QueueEntry
 import com.anuj.obsidian.data.model.QueueReturnMode
 import com.anuj.obsidian.data.model.SearchHistoryItem
@@ -808,6 +809,12 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
         createPlaylistAndAddTracks(name, listOf(track))
     fun createPlaylistAndAddTracks(name: String, tracksToAdd: List<DownloadedTrack>) =
         libraryPlaylistCoordinator.createPlaylistAndAddTracks(name, tracksToAdd)
+    fun addOnlineTrackToPlaylist(playlistId: Long, track: PlaylistOnlineTrack) =
+        libraryPlaylistCoordinator.addOnlineTrackToPlaylist(playlistId, track)
+    fun createPlaylistAndAddOnlineTracks(name: String, tracks: List<PlaylistOnlineTrack>) =
+        libraryPlaylistCoordinator.createPlaylistAndAddOnlineTracks(name, tracks)
+    fun getPlaylistOnlineTracksFlow(playlistId: Long): Flow<List<PlaylistOnlineTrack>> =
+        libraryPlaylistCoordinator.getPlaylistOnlineTracksFlow(playlistId)
     fun removeTrackFromPlaylist(playlistId: Long, trackId: Long) =
         libraryPlaylistCoordinator.removeTrackFromPlaylist(playlistId, trackId)
     fun reorderPlaylistTrack(playlistId: Long, fromIndex: Int, toIndex: Int) =

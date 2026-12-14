@@ -16,6 +16,7 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.ExtensionItem
 import com.anuj.obsidian.data.model.FullPlaybackState
 import com.anuj.obsidian.data.model.Playlist
+import com.anuj.obsidian.data.model.PlaylistOnlineTrack
 import com.anuj.obsidian.data.model.SearchHistoryItem
 import com.anuj.obsidian.data.model.SearchResultItem
 import com.anuj.obsidian.data.remote.MusicApiService
@@ -299,6 +300,10 @@ class ObsidianRepository(
     suspend fun reorderPlaylistTracks(playlistId: Long, fromIndex: Int, toIndex: Int) = playlistRepository.reorderPlaylistTracks(playlistId, fromIndex, toIndex)
     suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long) = playlistRepository.removeTrackFromPlaylist(playlistId, trackId)
     suspend fun deletePlaylist(playlist: Playlist) = playlistRepository.deletePlaylist(playlist)
+    suspend fun addOnlineTrackToPlaylist(playlistId: Long, track: PlaylistOnlineTrack) = playlistRepository.addOnlineTrackToPlaylist(playlistId, track)
+    suspend fun removeOnlineTrackFromPlaylist(playlistId: Long, identityKey: String) = playlistRepository.removeOnlineTrackFromPlaylist(playlistId, identityKey)
+    fun observePlaylistOnlineTracks(playlistId: Long): Flow<List<PlaylistOnlineTrack>> = playlistRepository.observePlaylistOnlineTracks(playlistId)
+    suspend fun getPlaylistOnlineTracks(playlistId: Long): List<PlaylistOnlineTrack> = playlistRepository.getPlaylistOnlineTracks(playlistId)
 
     // ---------------- Extensions ----------------
     val installedExtensions: Flow<List<ExtensionItem>> = extensionRepository.extensions
