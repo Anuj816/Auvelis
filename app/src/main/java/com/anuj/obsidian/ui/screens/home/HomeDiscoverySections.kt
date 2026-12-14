@@ -93,8 +93,6 @@ private val TopPickTopHighlightSheen = Brush.verticalGradient(
     )
 )
 private val TopPickPosterBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
-private val TopPickPlayBadgeBg = Color.White.copy(alpha = 0.20f)
-private val TopPickPlayBadgeBorder = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.30f))
 
 @Immutable
 private data class TopPicksSummary(
@@ -312,16 +310,16 @@ internal fun HomeTopPicksSection(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
             text = "Top Picks for You",
             color = appColors.textPrimary,
             fontFamily = ObsidianTheme.displayFont,
-            fontSize = 22.sp,
+            fontSize = 24.sp,
             fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.4).sp,
-            modifier = Modifier.padding(top = 4.dp)
+            letterSpacing = (-0.5).sp,
+            modifier = Modifier.padding(top = 6.dp)
         )
 
         val onFavoritesMixClick = remember(viewModel) {
@@ -425,95 +423,107 @@ private fun TopPickPosterCard(
 ) {
     Surface(
         onClick = onClick,
-        shape = ObsidianShapes.Dp22,
+        shape = ObsidianShapes.Dp24,
         color = Color.Transparent,
         border = TopPickPosterBorder,
-        shadowElevation = 4.dp,
+        shadowElevation = 0.dp,
         modifier = Modifier
             .width(246.dp)
             .height(312.dp)
-            .pressSpring(scaleDown = 0.97f, shape = ObsidianShapes.Dp22)
+            .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp24)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .clip(ObsidianShapes.Dp24)
                 .background(brush = gradient)
                 .background(brush = TopPickTopHighlightSheen)
-                .padding(18.dp)
         ) {
-            Row(
-                modifier = Modifier.align(Alignment.TopCenter),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.GraphicEq,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.88f),
-                    modifier = Modifier.size(15.dp)
-                )
-                Text(
-                    text = "Auvelis",
-                    color = Color.White.copy(alpha = 0.90f),
-                    fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.2.sp
-                )
-            }
-
-            Text(
-                text = title,
-                color = Color.White,
-                fontFamily = ObsidianTheme.displayFont,
-                fontSize = titleSize.sp,
-                lineHeight = titleLineHeight.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.6).sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.align(Alignment.Center)
-            )
-
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    modifier = Modifier.padding(18.dp).align(Alignment.TopStart)
                 ) {
-                    Text(
-                        text = "Made for You",
-                        color = Color.White,
-                        fontFamily = ObsidianTheme.displayFont,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = subtitle,
-                        color = Color.White.copy(alpha = 0.80f),
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.GraphicEq,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.88f),
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "Auvelis",
+                            color = Color.White.copy(alpha = 0.90f),
+                            fontFamily = ObsidianTheme.displayFont,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.2.sp
+                        )
+                    }
                 }
 
-                Surface(
-                    shape = CircleShape,
-                    color = TopPickPlayBadgeBg,
-                    border = TopPickPlayBadgeBorder,
-                    modifier = Modifier.size(36.dp)
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontFamily = ObsidianTheme.displayFont,
+                    fontSize = titleSize.sp,
+                    lineHeight = titleLineHeight.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.6).sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    softWrap = false,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 18.dp, bottom = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Made for You",
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontFamily = ObsidianTheme.displayFont,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = subtitle,
+                            color = Color.White.copy(alpha = 0.70f),
+                            fontSize = 11.5.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color.White, CircleShape)
+                            .clickable(onClick = onClick),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
+                            contentDescription = "Play Mix",
+                            tint = Color.Black,
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }

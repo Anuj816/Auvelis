@@ -993,66 +993,100 @@ fun HomeScreen(
                     HomeChartSkeleton()
                 }
             } else {
-                // Trending Charts Header & Category Chips
+                // Trending Charts — Premium Spotify-style hero header
                 item(key = "home_charts_header", contentType = "charts_header") {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.TrendingUp,
-                                contentDescription = null,
-                                tint = appColors.secondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Trending Charts",
-                                color = appColors.textPrimary,
-                                fontFamily = ObsidianTheme.displayFont,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = (-0.45).sp
-                            )
-                        }
-                        Surface(
-                            shape = HomeRefreshChipShape,
-                            color = appColors.surfaceElevated,
-                            tonalElevation = 1.dp,
-                            modifier = Modifier
-                                .pressSpring(scaleDown = 0.94f, shape = HomeRefreshChipShape)
-                                .clickable(
-                                    enabled = !isRefreshingHome && !isChartsLoading,
-                                    onClick = onRefreshHomeData
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(132.dp)
+                            .clip(ObsidianShapes.Dp20)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        appColors.background.copy(alpha = 0.95f)
+                                    )
                                 )
+                            ),
+                        contentAlignment = Alignment.BottomStart
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color.Black.copy(alpha = 0.45f)
+                                        )
+                                    ),
+                                    ObsidianShapes.Dp20
+                                ),
+                            contentAlignment = Alignment.BottomCenter,
+                            padding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                if (isRefreshingHome || isChartsLoading) {
-                                    ObsidianLoadingSpinner(
-                                        size = 11.dp,
-                                        color = appColors.primary,
-                                        strokeWidth = 1.5.dp
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.TrendingUp,
+                                        contentDescription = null,
+                                        tint = appColors.primaryLight,
+                                        modifier = Modifier.size(18.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "Updating...",
-                                        color = appColors.primary,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold
+                                        text = "Trending Charts",
+                                        color = Color.White,
+                                        fontFamily = ObsidianTheme.displayFont,
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = (-0.45).sp,
+                                        maxLines = 1
                                     )
-                                } else {
-                                    Text(
-                                        text = "Refresh Live",
-                                        color = appColors.primary,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                }
+                                Surface(
+                                    shape = HomeRefreshChipShape,
+                                    color = appColors.surfaceCard,
+                                    tonalElevation = 1.dp,
+                                    border = BorderStroke(1.dp, appColors.surfaceBorder.copy(alpha = 0.6f)),
+                                    modifier = Modifier
+                                        .pressSpring(scaleDown = 0.94f, shape = HomeRefreshChipShape)
+                                        .clickable(
+                                            enabled = !isRefreshingHome && !isChartsLoading,
+                                            onClick = onRefreshHomeData
+                                        )
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        if (isRefreshingHome || isChartsLoading) {
+                                            ObsidianLoadingSpinner(
+                                                size = 11.dp,
+                                                color = appColors.primary,
+                                                strokeWidth = 1.5.dp
+                                            )
+                                            Spacer(modifier = Modifier.width(5.dp))
+                                            Text(
+                                                text = "Updating...",
+                                                color = appColors.textPrimary,
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        } else {
+                                            Text(
+                                                text = "Refresh Live",
+                                                color = appColors.textPrimary,
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
