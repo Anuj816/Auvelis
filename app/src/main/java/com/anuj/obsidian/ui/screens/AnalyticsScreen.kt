@@ -36,6 +36,8 @@ import com.anuj.obsidian.data.model.WrappedPeriod
 import com.anuj.obsidian.data.repository.ListeningAnalyticsAndFolderManager
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.components.FormatChip
+import com.anuj.obsidian.ui.components.mornye.MornyeGlassSurface
+import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
@@ -64,6 +66,7 @@ fun AnalyticsScreen(
     val analytics by analyticsViewModel.analyticsSummary.collectAsStateWithLifecycle()
     val selectedPeriod by analyticsViewModel.selectedPeriod.collectAsStateWithLifecycle()
     val appColors = ObsidianTheme.colors
+    val mornyeTokens = LocalMornyeTokens.current
     val context = LocalContext.current
     var showAllTopTracks by remember(selectedPeriod) { mutableStateOf(false) }
 
@@ -253,11 +256,9 @@ fun AnalyticsScreen(
                 ) {
                     // 1. Hero Wrapped Summary Card
                     item(key = "wrapped_hero_banner", contentType = "wrapped_hero") {
-                        Card(
+                        MornyeGlassSurface(
                             shape = AnalyticsHeroShape22,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.30f)),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                            color = mornyeTokens.glassSurfaceHigh,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("wrapped_hero_card")

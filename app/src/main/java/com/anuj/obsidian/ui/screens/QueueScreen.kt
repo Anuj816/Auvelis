@@ -115,6 +115,8 @@ import com.anuj.obsidian.ui.components.QualityBadge
 import com.anuj.obsidian.ui.components.SelectSongsForQueueSheet
 import com.anuj.obsidian.ui.player.PrefetchStatus
 import com.anuj.obsidian.ui.player.PrefetchTrackState
+import com.anuj.obsidian.ui.components.mornye.MornyeAudioQualityPill
+import com.anuj.obsidian.ui.theme.MornyeTypography
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -315,6 +317,14 @@ fun QueueScreen(
         }
     }
 
+    val headerAutoMixConfig by remember(viewModel) {
+        viewModel.settings
+            .map { it.dualDeckAutoMixEnabled to it.dualDeckAutoMixDurationSec }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = viewModel.settings.value.let { it.dualDeckAutoMixEnabled to it.dualDeckAutoMixDurationSec }
+    )
+
     val queueTopHeaderContent: @Composable () -> Unit = {
         Column(
             modifier = Modifier
@@ -326,11 +336,8 @@ fun QueueScreen(
             // Top Header Title + Action Strip (scrolls smoothly with the queue & never wraps mid-word)
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Playing Queue",
-                    color = appColors.textPrimary,
-                    fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = "Playing Next",
+                    style = MornyeTypography.sectionHeader.copy(color = appColors.textPrimary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -345,6 +352,14 @@ fun QueueScreen(
                     isPlaying = isPlaying,
                     is24HourClock = is24HourClock,
                     accentColor = appColors.primary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                MornyeAudioQualityPill(
+                    text = if (headerAutoMixConfig.first) {
+                        "AUTOMIX • ${headerAutoMixConfig.second.toInt()}S CROSSFADE"
+                    } else {
+                        "AUTOMIX OFF"
+                    }
                 )
             }
 
