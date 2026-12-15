@@ -68,6 +68,12 @@ class PlaylistRepository(
     suspend fun getPlaylistOnlineTracks(playlistId: Long): List<PlaylistOnlineTrack> =
         playlistDao.getPlaylistOnlineTracks(playlistId)
 
+    fun observePlaylistTrackEntries(playlistId: Long): Flow<List<PlaylistTrack>> =
+        playlistDao.observePlaylistTracks(playlistId)
+
+    suspend fun getPlaylistTrackEntries(playlistId: Long): List<PlaylistTrack> =
+        playlistDao.getPlaylistTracks(playlistId)
+
     /**
      * Saves an online (streamed) song into a playlist. Only metadata is stored; the stream URL is
      * resolved later at playback time. Re-adding the same song is a no-op.

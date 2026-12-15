@@ -307,6 +307,8 @@ class ObsidianRepository(
     suspend fun removeOnlineTrackFromPlaylist(playlistId: Long, identityKey: String) = playlistRepository.removeOnlineTrackFromPlaylist(playlistId, identityKey)
     fun observePlaylistOnlineTracks(playlistId: Long): Flow<List<PlaylistOnlineTrack>> = playlistRepository.observePlaylistOnlineTracks(playlistId)
     suspend fun getPlaylistOnlineTracks(playlistId: Long): List<PlaylistOnlineTrack> = playlistRepository.getPlaylistOnlineTracks(playlistId)
+    fun observePlaylistTrackEntries(playlistId: Long): Flow<List<com.anuj.obsidian.data.model.PlaylistTrack>> = playlistRepository.observePlaylistTrackEntries(playlistId)
+    suspend fun getPlaylistTrackEntries(playlistId: Long): List<com.anuj.obsidian.data.model.PlaylistTrack> = playlistRepository.getPlaylistTrackEntries(playlistId)
 
     // ---------------- Extensions ----------------
     val installedExtensions: Flow<List<ExtensionItem>> = extensionRepository.extensions

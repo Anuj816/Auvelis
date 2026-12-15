@@ -822,7 +822,7 @@ fun PlaylistDetailView(
     val currentPlayingTrackId by remember(viewModel) {
         viewModel.playerState.map { it.currentTrack?.id }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = viewModel.playerState.value.currentTrack?.id)
-    val playlistTracks by viewModel.getPlaylistTracksFlow(playlist.id).collectAsStateWithLifecycle(initialValue = emptyList<DownloadedTrack>())
+    val playlistTracks by viewModel.getPlaylistAllTracksFlow(playlist.id).collectAsStateWithLifecycle(initialValue = emptyList<DownloadedTrack>())
     val playlistTrackKeys = remember(playlistTracks) {
         buildUniqueHomeLazyKeys(playlistTracks) { track ->
             if (track.id > 0L) "pl_track_${track.id}" else "pl_track_${track.localFilePath}_${track.title}"

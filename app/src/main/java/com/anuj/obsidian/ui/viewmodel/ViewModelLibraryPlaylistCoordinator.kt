@@ -361,29 +361,51 @@ internal class ViewModelLibraryPlaylistCoordinator(
         }
     }
 
+    /** Local + online playlist tracks interleaved by their shared orderIndex (display + queue order). */
+    fun getPlaylistAllTracksFlow(playlistId: Long): Flow<List<DownloadedTrack>> {
+        return combine(
+            repository.observePlaylistTrackEntries(playlistId),
+            tracksFlow,
+            repository.observePlaylistOnlineTracks(playlistId)
+        ) { entries, allTracks, onlineTracks ->
+            val trackMap = allTracks.associateBy { it.id }
+            val merged = entries.mapNotNull { entry ->
+                trackMap[entry.trackId]?.let { entry.orderIndex to it }
+            } + onlineTracks.map { it.orderIndex to it.toDisplayTrack() }
+            merged.sortedBy { it.first }.map { it.second }.distinctBy { it.id }
+        }
+    }
+
     fun playPlaylist(playlistId: Long, forceShuffle: Boolean = false, startTrack: DownloadedTrack? = null) {
         scope.launch {
-            val ids = repository.getTrackIdsForPlaylist(playlistId).firstOrNull() ?: emptyList()
+            val entries = repository.getPlaylistTrackEntries(playlistId)
             val onlineTracks = repository.getPlaylistOnlineTracks(playlistId)
             val trackMap = tracksFlow.value.associateBy { it.id }
-            val localPlaylistTracks = ids.mapNotNull { trackMap[it] }
-
-            // Resolve stream URLs for online tracks on demand so they play without downloading.
-            val onlineDisplayTracks = onlineTracks.map { onlineTrack ->
-                val streamUrl = resolveOnlineStreamUrl(onlineTrack)
-                val displayTrack = onlineTrack.toDisplayTrack()
-                // localFilePath carries the resolved stream URL so ExoPlayer can play it directly.
-                displayTrack.copy(localFilePath = streamUrl.orEmpty())
+            val localOrdered = entries.mapNotNull { entry ->
+                trackMap[entry.trackId]?.let { entry.orderIndex to it }
             }
 
-            val allPlaylistTracks = (localPlaylistTracks + onlineDisplayTracks).distinctBy { it.id }
+            // Resolve stream URLs for online tracks on demand so they play without downloading.
+            val onlineResolved = onlineTracks.map { onlineTrack ->
+                val streamUrl = resolveOnlineStreamUrl(onlineTrack)
+                // localFilePath carries the resolved stream URL so ExoPlayer can play it directly.
+                onlineTrack.orderIndex to onlineTrack.toDisplayTrack().copy(localFilePath = streamUrl.orEmpty())
+            }
+
+            // Local and online rows share one orderIndex space: interleave, don't concatenate.
+            val allPlaylistTracks = (localOrdered + onlineResolved)
+                .sortedBy { it.first }
+                .map { it.second }
+                .distinctBy { it.id }
             if (allPlaylistTracks.isEmpty()) {
                 withContext(Dispatchers.Main) {
                     showToast("Playlist is empty", Toast.LENGTH_SHORT)
                 }
                 return@launch
             }
-            val target = startTrack ?: if (forceShuffle) {
+            // Map a tapped UI track (online rows have no stream URL yet) to its queued entry.
+            val target = startTrack?.let { tapped -> allPlaylistTracks.firstOrNull { it.id == tapped.id } ?: tapped }
+                ?: if (forceShuffle) {
                 com.anuj.obsidian.ui.player.SmartShuffleAlgorithms.pickRandomUniform(allPlaylistTracks)
             } else {
                 allPlaylistTracks.firstOrNull()

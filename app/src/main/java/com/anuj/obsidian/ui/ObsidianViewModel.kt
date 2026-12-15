@@ -871,6 +871,8 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
         libraryPlaylistCoordinator.reorderPlaylistTrack(playlistId, fromIndex, toIndex)
     fun getPlaylistTracksFlow(playlistId: Long): Flow<List<DownloadedTrack>> =
         libraryPlaylistCoordinator.getPlaylistTracksFlow(playlistId)
+    fun getPlaylistAllTracksFlow(playlistId: Long): Flow<List<DownloadedTrack>> =
+        libraryPlaylistCoordinator.getPlaylistAllTracksFlow(playlistId)
     fun playPlaylist(playlistId: Long, forceShuffle: Boolean = false, startTrack: DownloadedTrack? = null) =
         libraryPlaylistCoordinator.playPlaylist(playlistId, forceShuffle, startTrack)
 

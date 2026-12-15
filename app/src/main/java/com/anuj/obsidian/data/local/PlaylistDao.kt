@@ -26,6 +26,9 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY orderIndex ASC")
     suspend fun getPlaylistTracks(playlistId: Long): List<PlaylistTrack>
 
+    @Query("SELECT * FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY orderIndex ASC")
+    fun observePlaylistTracks(playlistId: Long): Flow<List<PlaylistTrack>>
+
     @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId")
     suspend fun clearPlaylistTracks(playlistId: Long)
 
