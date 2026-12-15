@@ -569,7 +569,7 @@ fun HomeScreen(
                                 if (query.isNotBlank()) {
                                     IconButton(
                                         onClick = onClearSearch,
-                                        modifier = Modifier.size(width = 40.dp, height = 48.dp)
+                                        modifier = Modifier.size(width = 36.dp, height = 48.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Clear,
@@ -583,7 +583,7 @@ fun HomeScreen(
                             IconButton(
                                 onClick = handleOpenRecognition,
                                 modifier = Modifier
-                                    .size(width = 40.dp, height = 48.dp)
+                                    .size(width = 36.dp, height = 48.dp)
                                     .testTag("home_song_recognition_btn")
                             ) {
                                 Icon(
@@ -596,7 +596,7 @@ fun HomeScreen(
                             IconButton(
                                 onClick = handlePasteClipboard,
                                 modifier = Modifier
-                                    .size(width = 40.dp, height = 48.dp)
+                                    .size(width = 36.dp, height = 48.dp)
                                     .testTag("paste_clipboard_btn")
                             ) {
                                 Icon(
@@ -611,7 +611,7 @@ fun HomeScreen(
                                 onClick = handleOpenPlaylistDialog,
                                 modifier = Modifier
                                     .padding(end = 2.dp)
-                                    .size(width = 40.dp, height = 48.dp)
+                                    .size(width = 36.dp, height = 48.dp)
                                     .testTag("play_playlist_dialog_btn")
                             ) {
                                 Icon(

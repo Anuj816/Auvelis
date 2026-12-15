@@ -160,7 +160,7 @@ fun MiniPlayerBar(
             BorderStroke(0.5.dp, mornyeTokens.glassHairlineTop)
         }
         val miniBarContainerColor = remember(mornyeTokens.glassSurfaceMedium, colors.primary) {
-            androidx.compose.ui.graphics.lerp(mornyeTokens.glassSurfaceMedium, colors.primary, 0.08f)
+            androidx.compose.ui.graphics.lerp(mornyeTokens.glassSurfaceMedium, colors.primary, 0.08f).copy(alpha = 0.94f)
         }
         val miniArtRimColor = remember(colorScheme.outlineVariant) {
             colorScheme.outlineVariant.copy(alpha = 0.42f)

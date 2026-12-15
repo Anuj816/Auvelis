@@ -302,9 +302,11 @@ internal class PlaybackServiceArtworkCoordinator(
                             cachedArtJpegBytes = encoded
                             cachedLiveMetaKey = null
                         }
-                        notificationProviderSupplier()?.onTrackArtworkReady(cur, pinned, isFallback = isFallback)
-                        scheduleCoalescedNotificationUpdate()
                     }
+                    // Always refresh: even when JPEG encoding failed, the pinned bitmap
+                    // must reach the notification via the provider path this frame.
+                    notificationProviderSupplier()?.onTrackArtworkReady(cur, pinned, isFallback = isFallback)
+                    scheduleCoalescedNotificationUpdate()
                 }
             } catch (ce: CancellationException) {
                 throw ce

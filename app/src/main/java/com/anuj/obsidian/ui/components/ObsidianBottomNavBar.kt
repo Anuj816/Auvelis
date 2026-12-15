@@ -325,7 +325,7 @@ fun ObsidianSlidingBottomNavBar(
         BorderStroke(0.5.dp, mornyeTokens.glassHairlineTop)
     }
     val dockColor = remember(mornyeTokens.glassSurfaceMedium, appColors.primary) {
-        lerp(mornyeTokens.glassSurfaceMedium, appColors.primary, 0.08f)
+        lerp(mornyeTokens.glassSurfaceMedium, appColors.primary, 0.08f).copy(alpha = 0.94f)
     }
     val activeSearchBorder = remember(appColors.primary) {
         BorderStroke(1.dp, appColors.primary.copy(alpha = 0.58f))

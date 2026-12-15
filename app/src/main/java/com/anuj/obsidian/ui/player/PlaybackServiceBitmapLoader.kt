@@ -119,7 +119,18 @@ internal class PlaybackServiceBitmapLoader(
                 if (bitmap != null && !bitmap.isRecycled) {
                     future.set(bitmap)
                 } else {
-                    future.setException(IllegalArgumentException("Decode failed"))
+                    // Embedded bytes failed to decode: fall back to the helper's
+                    // file/online artwork (or placeholder) instead of dropping art entirely.
+                    val activeTrack = ObsidianApplication.getPlayerManagerOrNull()?.getCurrentTrack()
+                    val helperBmp = activeTrack?.let {
+                        FastAlbumArtHelper.getArtworkBitmap(context, it, targetSize = 384)
+                    }?.takeIf { !it.isRecycled }
+                    val fallbackBmp = helperBmp ?: FastAlbumArtHelper.getOrCreateFallbackNotificationBitmap(context)
+                    if (fallbackBmp != null && !fallbackBmp.isRecycled) {
+                        future.set(ensureSafeArgb8888(fallbackBmp))
+                    } else {
+                        future.setException(IllegalArgumentException("Decode failed"))
+                    }
                 }
             } catch (ce: kotlinx.coroutines.CancellationException) {
                 future.cancel(false)
