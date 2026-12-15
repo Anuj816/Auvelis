@@ -11,7 +11,7 @@ import java.util.regex.Pattern
 /**
  * Result of a GitHub update check. Non-null only when a newer release is available.
  */
-data class GitHubReleaseInfo(
+data class AvailableUpdate(
     val tagName: String,
     val versionName: String,
     val downloadUrl: String,
@@ -38,10 +38,10 @@ object GitHubUpdateChecker {
     private val VERSION_REGEX = Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)")
 
     /**
-     * Returns [GitHubReleaseInfo] if a newer release exists on GitHub, otherwise null.
+     * Returns [AvailableUpdate] if a newer release exists on GitHub, otherwise null.
      * Throws on network/parse errors (caller should catch and log).
      */
-    fun checkForUpdates(context: Context): GitHubReleaseInfo? {
+    fun checkForUpdates(context: Context): AvailableUpdate? {
         val packageInfo = try {
             context.packageManager.getPackageInfo(context.packageName, 0)
         } catch (e: PackageManager.NameNotFoundException) {
@@ -74,7 +74,7 @@ object GitHubUpdateChecker {
         }
     }
 
-    private fun parseLatestRelease(json: String, currentVersion: String): GitHubReleaseInfo? {
+    private fun parseLatestRelease(json: String, currentVersion: String): AvailableUpdate? {
         val tagName = extractJsonString(json, "tag_name") ?: return null
         val htmlUrl = extractJsonString(json, "html_url") ?: return null
         val releaseNotes = extractJsonString(json, "body")
@@ -90,7 +90,7 @@ object GitHubUpdateChecker {
             return null
         }
 
-        return GitHubReleaseInfo(
+        return AvailableUpdate(
             tagName = tagName,
             versionName = releaseVersion,
             downloadUrl = downloadUrl,

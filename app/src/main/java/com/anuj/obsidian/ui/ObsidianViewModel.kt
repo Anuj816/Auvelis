@@ -48,7 +48,7 @@ import com.anuj.obsidian.ui.player.ShuffleMode
 import com.anuj.obsidian.ui.viewmodel.ViewModelLibraryFlows
 import com.anuj.obsidian.ui.visualizer.VisualizerFadeController
 import com.anuj.obsidian.util.DiscordRichPresenceManager
-import com.anuj.obsidian.util.GitHubReleaseInfo
+import com.anuj.obsidian.util.AvailableUpdate
 import com.anuj.obsidian.util.GitHubUpdateChecker
 import com.anuj.obsidian.util.StorageCleanupStats
 import kotlinx.coroutines.Dispatchers
@@ -103,8 +103,8 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Latest GitHub release if an update is available; null when up to date. */
-    private val _updateInfo = MutableStateFlow<GitHubReleaseInfo?>(null)
-    val updateInfo: StateFlow<GitHubReleaseInfo?> = _updateInfo.asStateFlow()
+    private val _updateInfo = MutableStateFlow<AvailableUpdate?>(null)
+    val updateInfo: StateFlow<AvailableUpdate?> = _updateInfo.asStateFlow()
 
     /** Checks GitHub for a newer release and publishes it to [updateInfo]. */
     fun checkForUpdates() {
