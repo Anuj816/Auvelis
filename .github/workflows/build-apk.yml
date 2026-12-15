@@ -40,11 +40,6 @@ jobs:
           yes | sdkmanager --licenses || true
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
-      - name: Build debug APK (signed)
-        run: |
-          chmod +x ./gradlew
-          ./gradlew :app:assembleDebug
-
       - name: Build release APK (signed with release keystore)
         env:
           OBSIDIAN_RELEASE_STORE_FILE: ${{ github.workspace }}/signing/auvelis-release.keystore
@@ -52,6 +47,7 @@ jobs:
           OBSIDIAN_RELEASE_KEY_ALIAS: auvelis
           OBSIDIAN_RELEASE_KEY_PASSWORD: auvelis123
         run: |
+          chmod +x ./gradlew
           ./gradlew :app:assembleRelease
 
       - name: Sign release APK (v1 + v2 + v3) and verify
