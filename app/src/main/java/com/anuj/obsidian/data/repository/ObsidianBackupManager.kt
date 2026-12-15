@@ -9,6 +9,7 @@ import com.anuj.obsidian.data.model.AppSettings
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.PlayedSongHistory
 import com.anuj.obsidian.data.model.Playlist
+import com.anuj.obsidian.data.model.PlaylistOnlineTrack
 import com.anuj.obsidian.data.model.PlaylistTrack
 import com.anuj.obsidian.data.model.TrackListeningStat
 import androidx.annotation.VisibleForTesting
@@ -345,6 +346,26 @@ object ObsidianBackupManager {
                         put("description", playlist.description)
                         put("createdAt", playlist.createdAt)
                         put("tracks", plTracksArray)
+                        val onlineArray = JSONArray()
+                        for (ot in playlistDao.getPlaylistOnlineTracks(playlist.id)) {
+                            onlineArray.put(
+                                JSONObject().apply {
+                                    put("identityKey", ot.identityKey)
+                                    put("title", ot.title)
+                                    put("artist", ot.artist)
+                                    put("album", ot.album)
+                                    put("durationSeconds", ot.durationSeconds)
+                                    put("albumArtUrl", sanitizePathOrUrlForBackup(ot.albumArtUrl))
+                                    put("provider", ot.provider)
+                                    put("searchId", ot.searchId)
+                                    put("isrc", ot.isrc)
+                                    put("artistId", ot.artistId)
+                                    put("trackNumber", ot.trackNumber)
+                                    put("orderIndex", ot.orderIndex)
+                                }
+                            )
+                        }
+                        put("onlineTracks", onlineArray)
                     }
                 )
             }
@@ -562,8 +583,12 @@ object ObsidianBackupManager {
                     val createdAt = plObj.optLong("createdAt", System.currentTimeMillis())
 
                     val existingPl = playlistDao.getPlaylistByName(name)
+                    val tracksArr = plObj.optJSONArray("tracks")
+                    val onlineArr = plObj.optJSONArray("onlineTracks")
                     val playlistId = if (existingPl != null) {
                         playlistDao.clearPlaylistTracks(existingPl.id)
+                        // Only an online-aware backup may replace the online rows; legacy backups leave them.
+                        if (onlineArr != null) playlistDao.clearPlaylistOnlineTracks(existingPl.id)
                         existingPl.id
                     } else {
                         playlistDao.insertPlaylist(
@@ -576,7 +601,6 @@ object ObsidianBackupManager {
                     }
                     expectedPlaylistNames.add(name)
 
-                    val tracksArr = plObj.optJSONArray("tracks")
                     val resolvedLinks = mutableListOf<PlaylistTrack>()
                     val seenTrackIds = HashSet<Long>()
                     if (tracksArr != null) {
@@ -602,6 +626,33 @@ object ObsidianBackupManager {
                     }
                     if (resolvedLinks.isNotEmpty()) {
                         playlistDao.insertPlaylistTracks(resolvedLinks)
+                    }
+                    if (onlineArr != null) {
+                        val seenOnlineKeys = HashSet<String>()
+                        for (j in 0 until onlineArr.length()) {
+                            val oObj = onlineArr.optJSONObject(j) ?: continue
+                            val identityKey = oObj.optString("identityKey", "").trim()
+                            val title = oObj.optString("title", "").trim()
+                            if (identityKey.isBlank() || title.isBlank()) continue
+                            if (!seenOnlineKeys.add(identityKey)) continue
+                            playlistDao.insertPlaylistOnlineTrack(
+                                PlaylistOnlineTrack(
+                                    playlistId = playlistId,
+                                    identityKey = identityKey,
+                                    title = title,
+                                    artist = oObj.optString("artist", ""),
+                                    album = oObj.optString("album", ""),
+                                    durationSeconds = oObj.optInt("durationSeconds", 0).coerceAtLeast(0),
+                                    albumArtUrl = oObj.optString("albumArtUrl", ""),
+                                    provider = oObj.optString("provider", ""),
+                                    searchId = oObj.optString("searchId", ""),
+                                    isrc = oObj.optString("isrc", ""),
+                                    artistId = oObj.optString("artistId", ""),
+                                    trackNumber = oObj.optInt("trackNumber", 1).coerceAtLeast(1),
+                                    orderIndex = oObj.optInt("orderIndex", 0)
+                                )
+                            )
+                        }
                     }
                     playlistsRestored++
                 }

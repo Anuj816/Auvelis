@@ -333,10 +333,11 @@ internal class ViewModelLibraryPlaylistCoordinator(
         if (tracks.isEmpty()) return
         scope.launch {
             val playlistId = repository.createPlaylist(cleanName, "")
-            for (track in tracks.distinctBy { it.identityKey }) {
+            val uniqueTracks = tracks.distinctBy { it.identityKey }
+            for (track in uniqueTracks) {
                 repository.addOnlineTrackToPlaylist(playlistId, track)
             }
-            showToast("Created playlist \"$cleanName\" (${tracks.size} online tracks)", Toast.LENGTH_SHORT)
+            showToast("Created playlist \"$cleanName\" (${uniqueTracks.size} online tracks)", Toast.LENGTH_SHORT)
         }
     }
 
@@ -344,7 +345,10 @@ internal class ViewModelLibraryPlaylistCoordinator(
         repository.observePlaylistOnlineTracks(playlistId)
 
     fun removeTrackFromPlaylist(playlistId: Long, trackId: Long) {
-        scope.launch { repository.removeTrackFromPlaylist(playlistId, trackId) }
+        scope.launch {
+            val removed = repository.removeTrackFromPlaylist(playlistId, trackId)
+            if (removed) showToast("Removed from playlist", Toast.LENGTH_SHORT)
+        }
     }
 
     fun reorderPlaylistTrack(playlistId: Long, fromIndex: Int, toIndex: Int) {
@@ -385,15 +389,12 @@ internal class ViewModelLibraryPlaylistCoordinator(
                 trackMap[entry.trackId]?.let { entry.orderIndex to it }
             }
 
-            // Resolve stream URLs for online tracks on demand so they play without downloading.
-            val onlineResolved = onlineTracks.map { onlineTrack ->
-                val streamUrl = resolveOnlineStreamUrl(onlineTrack)
-                // localFilePath carries the resolved stream URL so ExoPlayer can play it directly.
-                onlineTrack.orderIndex to onlineTrack.toDisplayTrack().copy(localFilePath = streamUrl.orEmpty())
-            }
+            // Online rows resolve lazily when the queue reaches them; resolving every entry up
+            // front made tapping a playlist wait on N network lookups before the first note.
+            val onlineDisplay = onlineTracks.map { it.orderIndex to it.toDisplayTrack() }
 
             // Local and online rows share one orderIndex space: interleave, don't concatenate.
-            val allPlaylistTracks = (localOrdered + onlineResolved)
+            val allPlaylistTracks = (localOrdered + onlineDisplay)
                 .sortedBy { it.first }
                 .map { it.second }
                 .distinctBy { it.id }
@@ -411,9 +412,23 @@ internal class ViewModelLibraryPlaylistCoordinator(
                 allPlaylistTracks.firstOrNull()
             }
             if (target != null) {
+                // Resolve only what is about to play; the rest is filled in as the queue advances.
+                val resolvedTarget = if (target.id <= 0L && target.localFilePath.isBlank()) {
+                    onlineTracks.firstOrNull { it.toDisplayTrack().id == target.id }
+                        ?.let { row -> resolveOnlineStreamUrl(row) }
+                        ?.let { url -> target.copy(localFilePath = url) }
+                        ?: target
+                } else {
+                    target
+                }
+                val playList = if (resolvedTarget.localFilePath.isNotBlank()) {
+                    allPlaylistTracks.map { if (it.id == resolvedTarget.id) resolvedTarget else it }
+                } else {
+                    allPlaylistTracks
+                }
                 playTrackFromList(
-                    target,
-                    allPlaylistTracks,
+                    resolvedTarget,
+                    playList,
                     forceShuffle,
                     PlaybackSourceType.PLAYLIST,
                     playlistId.toString(),

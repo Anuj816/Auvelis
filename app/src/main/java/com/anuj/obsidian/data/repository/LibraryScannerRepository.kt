@@ -133,9 +133,10 @@ class LibraryScannerRepository(
     suspend fun deduplicateDatabaseTracks() = withContext(Dispatchers.IO) {
         try {
             if (trackDao.hasDuplicateTrackPaths()) {
-                val seenPaths = HashSet<String>()
+                val survivorByPath = HashMap<String, Long>()
                 val toDeleteIds = ArrayList<Long>()
                 val toDeleteOrphans = ArrayList<DownloadedTrack>()
+                val repointPairs = ArrayList<Pair<Long, Long>>()
 
                 trackDao.forEachTrackPage(500) { page ->
                     for (track in page) {
@@ -147,17 +148,23 @@ class LibraryScannerRepository(
                         }
 
                         if (pathKey.isNotBlank()) {
-                            if (!seenPaths.add(pathKey)) {
-                                if (track.id > 0L) {
-                                    toDeleteIds.add(track.id)
-                                } else {
-                                    toDeleteOrphans.add(track)
-                                }
+                            val survivorId = survivorByPath[pathKey]
+                            if (survivorId == null) {
+                                // First occurrence wins; a DB-less row cannot be a survivor.
+                                if (track.id > 0L) survivorByPath[pathKey] = track.id
+                            } else if (track.id > 0L) {
+                                toDeleteIds.add(track.id)
+                                repointPairs.add(track.id to survivorId)
+                            } else {
+                                toDeleteOrphans.add(track)
                             }
                         }
                     }
                 }
 
+                if (repointPairs.isNotEmpty()) {
+                    trackDao.mergeDuplicateTrackPlaylists(repointPairs)
+                }
                 if (toDeleteIds.isNotEmpty()) {
                     trackDao.deleteTracksByIdsChunked(toDeleteIds)
                 }

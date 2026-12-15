@@ -26,6 +26,17 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY orderIndex ASC")
     suspend fun getPlaylistTracks(playlistId: Long): List<PlaylistTrack>
 
+    /** Only rows whose track still exists, so UI indices line up with what is actually shown. */
+    @Query(
+        """
+        SELECT pt.* FROM playlist_tracks pt
+        INNER JOIN downloaded_tracks t ON t.id = pt.trackId
+        WHERE pt.playlistId = :playlistId
+        ORDER BY pt.orderIndex ASC
+        """
+    )
+    suspend fun getExistingPlaylistTracks(playlistId: Long): List<PlaylistTrack>
+
     @Query("SELECT * FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY orderIndex ASC")
     fun observePlaylistTracks(playlistId: Long): Flow<List<PlaylistTrack>>
 

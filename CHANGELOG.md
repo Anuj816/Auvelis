@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.8.6] - 2026-12-15
+
+### Fixed
+- Playlists mixed local and online songs no longer misbehave: adding appends after the last song in the list, removing an online song actually removes it, and moving a song up/down reorders the list you see instead of only its local half.
+- Tapping a playlist with online songs starts playback immediately instead of resolving every stream URL first; the rest resolve as the queue reaches them.
+- Deleting a song now also clears its playlist entries, listening stats, bookmarks and history, so no ghost rows or broken playlist positions remain.
+- Rescanning duplicate files keeps playlists pointing at the surviving copy instead of silently emptying them.
+- Backups now include online playlist songs, and restoring a legacy backup no longer wipes the online songs you already have.
+- Download filename template `{trackNumber}` used to always write "01"; it now uses the real track number.
+- "Retry tagging" no longer overwrites genre, year and track number with placeholder values.
+- Startup crash-loop protection now resets the counter even when optional background warm-up fails.
+- Shuffle context matching also compares album, so same-title songs no longer match each other.
+
 ## [2.8.5] - 2026-12-15
 
 ### Fixed

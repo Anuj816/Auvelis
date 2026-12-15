@@ -1218,7 +1218,9 @@ class ShuffleManager {
         if (a == null || b == null) return false
         if (a.id > 0L && b.id > 0L) return a.id == b.id
         if (a.localFilePath.isNotBlank() && b.localFilePath.isNotBlank()) return a.localFilePath == b.localFilePath
-        return a.title.equals(b.title, ignoreCase = true) && a.artist.equals(b.artist, ignoreCase = true)
+        return a.title.equals(b.title, ignoreCase = true) &&
+            a.artist.equals(b.artist, ignoreCase = true) &&
+            a.album.equals(b.album, ignoreCase = true)
     }
 
     private fun isMatchingEntry(entry: QueueEntry, currentEntry: QueueEntry?): Boolean {

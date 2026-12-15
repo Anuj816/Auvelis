@@ -210,8 +210,12 @@ internal class ViewModelPlaybackActionsCoordinator(
     ) {
         if (list.isEmpty() && track == null) return
         latestUiPlaybackEpoch.incrementAndGet()
+        // Queue entries may be online rows whose stream URL is resolved lazily at playback time.
+        fun queueable(t: DownloadedTrack): Boolean =
+            t.hasPlayableSource() || t.localFilePath.isNotBlank() ||
+                com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.isOnlineTrack(t)
         val isShuffleActive = forceShuffle || playerStateFlow.value.isShuffle
-        val quickTarget = track?.takeIf { it.hasPlayableSource() || it.localFilePath.isNotBlank() }
+        val quickTarget = track?.takeIf { queueable(it) }
             ?: (if (isShuffleActive) com.anuj.obsidian.ui.player.SmartShuffleAlgorithms.pickRandomUniform(list) else list.firstOrNull())
             ?: return
         val initialLoading = if (playerManager.isLikelyLocalTrack(quickTarget)) PlaybackLoadingType.NONE else PlaybackLoadingType.NETWORK_BUFFERING
@@ -229,7 +233,7 @@ internal class ViewModelPlaybackActionsCoordinator(
         }
         playStartJob?.cancel()
         playStartJob = scope.launch(Dispatchers.Default) {
-            val playableList = list.filter { it.hasPlayableSource() || it.localFilePath.isNotBlank() }
+            val playableList = list.filter { queueable(it) }
             if (playableList.isEmpty()) {
                 withContext(Dispatchers.Main) {
                     playerStateFlow.update { it.copy(isPlaying = false, loadingType = PlaybackLoadingType.NONE) }

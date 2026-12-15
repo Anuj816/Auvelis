@@ -1151,7 +1151,6 @@ fun PlaylistDetailView(
                                 IconButton(
                                     onClick = {
                                         viewModel.removeTrackFromPlaylist(playlist.id, track.id)
-                                        Toast.makeText(context, "Removed from playlist", Toast.LENGTH_SHORT).show()
                                     },
                                     modifier = Modifier.size(width = 40.dp, height = 48.dp)
                                 ) {

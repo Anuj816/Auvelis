@@ -28,9 +28,8 @@ class PlaylistRepository(
     suspend fun addTrackToPlaylist(playlistId: Long, trackId: Long) = withContext(Dispatchers.IO) {
         val existing = playlistDao.getPlaylistTracks(playlistId)
         if (existing.any { it.trackId == trackId }) return@withContext
-        val nextOrder = existing.maxOfOrNull { it.orderIndex }?.plus(1) ?: 0
         playlistDao.insertPlaylistTrack(
-            PlaylistTrack(playlistId = playlistId, trackId = trackId, orderIndex = nextOrder)
+            PlaylistTrack(playlistId = playlistId, trackId = trackId, orderIndex = nextOrderIndex(playlistId))
         )
     }
 
@@ -40,7 +39,7 @@ class PlaylistRepository(
         val existingIds = existing.mapTo(HashSet(existing.size)) { it.trackId }
         val newIds = trackIds.asSequence().filter { it !in existingIds }.distinct().toList()
         if (newIds.isEmpty()) return@withContext
-        val startOrder = existing.maxOfOrNull { it.orderIndex }?.plus(1) ?: 0
+        val startOrder = nextOrderIndex(playlistId)
         val batch = newIds.mapIndexed { index, trackId ->
             PlaylistTrack(
                 playlistId = playlistId,
@@ -51,15 +50,32 @@ class PlaylistRepository(
         playlistDao.insertPlaylistTracks(batch)
     }
 
+    /**
+     * Reorders the merged local+online list shown in the UI. Both tables share one orderIndex
+     * space, so the new position is rewritten across both tables in a single transaction.
+     */
     suspend fun reorderPlaylistTracks(playlistId: Long, fromIndex: Int, toIndex: Int) = withContext(Dispatchers.IO) {
-        val list = playlistDao.getPlaylistTracks(playlistId).toMutableList()
-        if (fromIndex in list.indices && toIndex in list.indices && fromIndex != toIndex) {
-            val item = list.removeAt(fromIndex)
-            list.add(toIndex.coerceIn(0, list.size), item)
-            val updated = list.mapIndexed { idx, pt -> pt.copy(orderIndex = idx) }
-            playlistDao.clearPlaylistTracks(playlistId)
-            playlistDao.insertPlaylistTracks(updated)
+        val locals = playlistDao.getExistingPlaylistTracks(playlistId)
+        val onlines = playlistDao.getPlaylistOnlineTracks(playlistId)
+        val merged = (locals.map { MergedPlaylistRow(it, null, it.orderIndex) } +
+            onlines.map { MergedPlaylistRow(null, it, it.orderIndex) })
+            .sortedBy { it.orderIndex }
+            .toMutableList()
+        if (fromIndex !in merged.indices || toIndex !in merged.indices || fromIndex == toIndex) {
+            return@withContext
         }
+        merged.add(toIndex, merged.removeAt(fromIndex))
+
+        val updatedLocals = ArrayList<PlaylistTrack>(locals.size)
+        val updatedOnline = ArrayList<PlaylistOnlineTrack>(onlines.size)
+        merged.forEachIndexed { index, row ->
+            row.local?.let { updatedLocals.add(it.copy(orderIndex = index)) }
+            row.online?.let { updatedOnline.add(it.copy(orderIndex = index)) }
+        }
+        playlistDao.clearPlaylistTracks(playlistId)
+        playlistDao.clearPlaylistOnlineTracks(playlistId)
+        if (updatedLocals.isNotEmpty()) playlistDao.insertPlaylistTracks(updatedLocals)
+        updatedOnline.forEach { playlistDao.insertPlaylistOnlineTrack(it) }
     }
 
     fun observePlaylistOnlineTracks(playlistId: Long): Flow<List<PlaylistOnlineTrack>> =
@@ -98,8 +114,19 @@ class PlaylistRepository(
         return maxOf(localMax, onlineMax) + 1
     }
 
-    suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long) = withContext(Dispatchers.IO) {
-        playlistDao.removeTrackFromPlaylist(playlistId, trackId)
+    suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long): Boolean = withContext(Dispatchers.IO) {
+        if (trackId > 0L) {
+            val had = playlistDao.getPlaylistTracks(playlistId).any { it.trackId == trackId }
+            playlistDao.removeTrackFromPlaylist(playlistId, trackId)
+            had
+        } else {
+            // Online rows are keyed by identityKey; the UI only holds the display pseudo-id.
+            val target = playlistDao.getPlaylistOnlineTracks(playlistId)
+                .firstOrNull { it.toDisplayTrack().id == trackId }
+                ?: return@withContext false
+            playlistDao.clearPlaylistOnlineTracksKey(playlistId, target.identityKey)
+            true
+        }
     }
 
     suspend fun deletePlaylist(playlist: Playlist) = withContext(Dispatchers.IO) {
@@ -108,3 +135,9 @@ class PlaylistRepository(
         playlistDao.clearPlaylistOnlineTracks(playlist.id)
     }
 }
+
+private class MergedPlaylistRow(
+    val local: PlaylistTrack?,
+    val online: PlaylistOnlineTrack?,
+    val orderIndex: Int
+)

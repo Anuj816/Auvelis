@@ -679,7 +679,7 @@ class DownloadRepository(
                     .replace("{artist}", safeArtist)
                     .replace("{title}", safeTitle)
                     .replace("{album}", safeAlbum)
-                    .replace("{trackNumber}", "01")
+                    .replace("{trackNumber}", trackNumber.coerceAtLeast(1).toString().padStart(2, '0'))
                     .ifBlank { "$safeArtist - $safeTitle" }
 
                 val targetExt = settings.downloadFormat.lowercase().ifBlank { "flac" }
@@ -1461,7 +1461,8 @@ class DownloadRepository(
                     }
 
                     if (!isTemp) {
-                        recentDownloadRequests.remove(taskId)
+                        // Keep request metadata while tags are unverified so retryTagging can reuse genre/year/track number.
+                        if (finalStatus == DownloadStatus.COMPLETED) recentDownloadRequests.remove(taskId)
                         trackDao.insertTrack(downloadedTrack)
                         postDownloadNotification(taskId, title, artist, 100, completed = true)
                         try {
@@ -1750,17 +1751,20 @@ class DownloadRepository(
         }
 
         val lyrics = MusicApiService.fetchLyrics(task.title, task.artist, task.album)
+        // Prefer the original request's album metadata; blanks leave whatever the file already has
+        // instead of overwriting it with placeholder genre/year/track values.
+        val savedRequest = recentDownloadRequests[task.taskId]
         val tagResult = ModernAudioTagger.embedAllTagsDetailed(
             context = context,
             sourceFilePath = targetFile.absolutePath,
             title = task.title,
             artist = task.artist,
             album = task.album,
-            genre = "Lossless Master",
-            year = "2024",
+            genre = savedRequest?.genre.orEmpty(),
+            year = savedRequest?.releaseDate.orEmpty(),
             lyrics = if (settings.embedLyrics) lyrics else "",
             artworkUrl = task.albumArtUrl,
-            trackNumber = 1,
+            trackNumber = savedRequest?.trackNumber ?: 0,
             isrc = task.isrc
         )
 
@@ -1780,6 +1784,8 @@ class DownloadRepository(
                 )
             )
         }
+        // Entry is only retained for unverified-tag rows; nothing else will clear it.
+        recentDownloadRequests.remove(task.taskId)
         tagResult.criticalTagsVerified
     }
 }

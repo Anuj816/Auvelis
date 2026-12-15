@@ -100,7 +100,8 @@ class ObsidianApplication : Application(), ImageLoaderFactory {
         }
 
         applicationScope.launch {
-            com.anuj.obsidian.util.runCatchingCancellable {
+            try {
+                com.anuj.obsidian.util.runCatchingCancellable {
                 // Initialize shared OkHttp disk cache BEFORE building Coil / API clients so baseClient
                 // always attaches the disk cache on first use.
                 com.anuj.obsidian.data.remote.ObsidianHttpClient.configureHttpCache(cacheDir)
@@ -160,9 +161,13 @@ class ObsidianApplication : Application(), ImageLoaderFactory {
                         com.anuj.obsidian.data.repository.SmartPlaylistEngine.starterPresets()
                     )
                 }
-                CrashLoopManager.markCriticalStartupCompleted()
             }.onFailure {
                 ObsidianCrashLogger.logException(it, "ObsidianApplication.onCreate.backgroundInit")
+            }
+            } finally {
+                // Optional startup work (yt-dlp, workers, Chaquopy warm-up) must never keep the
+                // crash counter from resetting on otherwise healthy launches.
+                CrashLoopManager.markCriticalStartupCompleted()
             }
         }
     }

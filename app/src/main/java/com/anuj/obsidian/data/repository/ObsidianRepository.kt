@@ -515,7 +515,7 @@ class ObsidianRepository(
     }
 
     suspend fun deleteTrack(track: DownloadedTrack) = withContext(Dispatchers.IO) {
-        trackDao.deleteTrack(track)
+        trackDao.deleteTrackWithDependents(track)
     }
 
     suspend fun deleteTracksBatch(tracks: List<DownloadedTrack>) = withContext(Dispatchers.IO) {
@@ -532,7 +532,7 @@ class ObsidianRepository(
 
     suspend fun deleteTrackFromStorage(track: DownloadedTrack, context: Context? = null) = withContext(Dispatchers.IO) {
         deleteTrackFilesQuietly(track)
-        trackDao.deleteTrack(track)
+        trackDao.deleteTrackWithDependents(track)
     }
 
     suspend fun deleteTracksFromStorage(tracks: List<DownloadedTrack>, context: Context? = null) = withContext(Dispatchers.IO) {
@@ -568,7 +568,7 @@ class ObsidianRepository(
     }
 
     suspend fun removeTrackFromLibraryOnly(track: DownloadedTrack) = withContext(Dispatchers.IO) {
-        trackDao.deleteTrack(track)
+        trackDao.deleteTrackWithDependents(track)
     }
 
     suspend fun sanitizeLibraryMetadata() = withContext(Dispatchers.IO) {

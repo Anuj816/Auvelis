@@ -136,11 +136,61 @@ interface TrackDao {
     @Query("DELETE FROM downloaded_tracks WHERE id IN (:ids)")
     suspend fun deleteTracksByIds(ids: List<Long>)
 
+    /** Rows in sibling tables that point at a deleted track are never shown again, so drop them. */
+    @Query("DELETE FROM playlist_tracks WHERE trackId IN (:trackIds)")
+    suspend fun deletePlaylistLinksForTracks(trackIds: List<Long>)
+
+    @Query("DELETE FROM track_listening_stats WHERE trackId IN (:trackIds)")
+    suspend fun deleteStatsForTracks(trackIds: List<Long>)
+
+    @Query("DELETE FROM track_bookmarks WHERE trackId IN (:trackIds)")
+    suspend fun deleteBookmarksForTracks(trackIds: List<Long>)
+
+    @Query("DELETE FROM played_song_history WHERE trackId IN (:trackIds)")
+    suspend fun deleteHistoryForTracks(trackIds: List<Long>)
+
+    suspend fun deleteDependentRows(ids: List<Long>) {
+        for (chunk in ids.chunked(500)) {
+            deletePlaylistLinksForTracks(chunk)
+            deleteStatsForTracks(chunk)
+            deleteBookmarksForTracks(chunk)
+            deleteHistoryForTracks(chunk)
+        }
+    }
+
     @Transaction
     suspend fun deleteTracksByIdsChunked(ids: List<Long>) {
         if (ids.isEmpty()) return
         for (chunk in ids.chunked(500)) {
             deleteTracksByIds(chunk)
+            deleteDependentRows(chunk)
+        }
+    }
+
+    @Transaction
+    suspend fun deleteTrackWithDependents(track: DownloadedTrack) {
+        deleteTrack(track)
+        if (track.id > 0L) deleteDependentRows(listOf(track.id))
+    }
+
+    @Query(
+        """
+        INSERT OR IGNORE INTO playlist_tracks (playlistId, trackId, orderIndex)
+        SELECT playlistId, :survivorId, orderIndex FROM playlist_tracks WHERE trackId = :duplicateId
+        """
+    )
+    suspend fun repointPlaylistLinks(duplicateId: Long, survivorId: Long)
+
+    @Query("DELETE FROM playlist_tracks WHERE trackId = :trackId")
+    suspend fun deleteAllPlaylistLinksForTrack(trackId: Long)
+
+    /** Keeps duplicate-file playlists pointing at the row that survives deduplication. */
+    @Transaction
+    suspend fun mergeDuplicateTrackPlaylists(pairs: List<Pair<Long, Long>>) {
+        for ((duplicateId, survivorId) in pairs) {
+            if (duplicateId == survivorId) continue
+            repointPlaylistLinks(duplicateId, survivorId)
+            deleteAllPlaylistLinksForTrack(duplicateId)
         }
     }
 
