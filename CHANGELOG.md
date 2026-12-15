@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.8.8] - 2026-12-15
+
+### Fixed
+- YouTube trending charts (Trending India, Global Top 50 and Viral Hits) stopped showing YouTube tracks because chart playlists relied on embedded yt-dlp extraction with a short 8-12 second timeout, and timeouts or extraction errors were silently turned into an empty list. Chart tracks now load from YouTube's fast public Atom playlist feed first (about 1 second, updating with YouTube's chart), falling back to yt-dlp with a longer 15-20 second timeout only if the feed fails.
+
 ## [2.8.7] - 2026-12-15
 
 ### Fixed

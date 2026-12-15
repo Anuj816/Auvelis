@@ -1,9 +1,17 @@
 package com.anuj.obsidian.data.remote
 
 import android.util.Log
+import android.util.Xml
 import androidx.annotation.VisibleForTesting
+import com.anuj.obsidian.ObsidianApplication
 import com.anuj.obsidian.data.local.FastAlbumArtHelper
 import com.anuj.obsidian.data.model.SearchResultItem
+import com.anuj.obsidian.data.remote.unified.UnifiedTrackCandidateStore
+import com.anuj.obsidian.data.remote.unified.UnifiedTrackNormalizer
+import com.anuj.obsidian.data.remote.unified.UnifiedTrackRecord
+import com.anuj.obsidian.data.remote.ytdlp.ChaquopyYtDlpEngine
+import com.anuj.obsidian.data.remote.ytdlp.YtDlpEngine
+import com.anuj.obsidian.data.remote.ytdlp.YtDlpTrackInfo
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceTier
 import kotlinx.coroutines.CancellationException
@@ -19,6 +27,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import org.xmlpull.v1.XmlPullParser
+import java.io.StringReader
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -41,10 +51,16 @@ internal object MusicApiChartsModule {
     private const val SUGGESTIONS_TTL_MS = 3 * 60 * 1000L
     private const val MAX_SUGGESTION_CACHE_ENTRIES = 32
 
-    // Public official YouTube Music Top Charts playlists (credential-free flat-playlist extraction)
+    // Public official YouTube Music Top Charts playlists (Atom feed primary, yt-dlp flat-playlist fallback)
     internal const val YT_TOP_SONGS_GLOBAL_PLAYLIST = "https://www.youtube.com/playlist?list=PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i"
     internal const val YT_TOP_SONGS_INDIA_PLAYLIST = "https://www.youtube.com/playlist?list=PL4fGSI1pDJn40WjZ6utkIuj2rNg-7iGsq"
     internal const val YT_TOP_MUSIC_VIDEOS_VIRAL_PLAYLIST = "https://www.youtube.com/playlist?list=PL4fGSI1pDJn5kI81J1fYWK5eZRl1zJ5kM"
+
+    private const val YOUTUBE_ATOM_NAMESPACE = "http://www.w3.org/2005/Atom"
+    private const val YOUTUBE_VIDEO_NAMESPACE = "http://www.youtube.com/xml/schemas/2015"
+    private const val YOUTUBE_MEDIA_NAMESPACE = "http://search.yahoo.com/mrss/"
+    private val YOUTUBE_PLAYLIST_QUERY_ID_REGEX = Regex("""[?&](?:list|playlist_id)=([A-Za-z0-9_-]+)""")
+    private val YOUTUBE_PLAYLIST_ID_REGEX = Regex("""^[A-Za-z0-9_-]{10,}$""")
 
     @VisibleForTesting
     @Volatile
@@ -170,42 +186,191 @@ internal object MusicApiChartsModule {
         }
     }
 
+    internal fun extractYouTubePlaylistId(playlistUrl: String): String? {
+        val raw = playlistUrl.trim()
+        if (raw.isBlank()) return null
+        YOUTUBE_PLAYLIST_QUERY_ID_REGEX.find(raw)?.let { return it.groupValues[1] }
+        return raw.takeIf { YOUTUBE_PLAYLIST_ID_REGEX.matches(it) }
+    }
+
+    @VisibleForTesting
+    internal fun parseYouTubePlaylistAtomFeed(xml: String, limit: Int): List<YtDlpTrackInfo> {
+        if (xml.isBlank() || limit <= 0) return emptyList()
+        val safeLimit = limit.coerceAtMost(50)
+        val parser = Xml.newPullParser()
+        parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, true)
+        parser.setInput(StringReader(xml))
+        val tracks = ArrayList<YtDlpTrackInfo>(safeLimit)
+        var inEntry = false
+        var inAuthor = false
+        var videoId = ""
+        var title = ""
+        var channel = ""
+        var published = ""
+        var thumbnailUrl = ""
+
+        var eventType = parser.eventType
+        while (eventType != XmlPullParser.END_DOCUMENT && tracks.size < safeLimit) {
+            when (eventType) {
+                XmlPullParser.START_TAG -> {
+                    val name = parser.name
+                    val namespace = parser.namespace
+                    val isAtom = namespace == YOUTUBE_ATOM_NAMESPACE || namespace.isNullOrBlank()
+                    when {
+                        name == "entry" && isAtom -> {
+                            inEntry = true
+                            inAuthor = false
+                            videoId = ""
+                            title = ""
+                            channel = ""
+                            published = ""
+                            thumbnailUrl = ""
+                        }
+                        inEntry && name == "author" && isAtom -> inAuthor = true
+                        inEntry && name == "videoId" && namespace == YOUTUBE_VIDEO_NAMESPACE ->
+                            if (videoId.isBlank()) videoId = parser.nextText().trim()
+                        inEntry && name == "title" && namespace == YOUTUBE_ATOM_NAMESPACE ->
+                            if (title.isBlank()) title = parser.nextText().trim()
+                        inEntry && name == "name" && namespace == YOUTUBE_ATOM_NAMESPACE && inAuthor ->
+                            if (channel.isBlank()) channel = parser.nextText().trim()
+                        inEntry && name == "published" && namespace == YOUTUBE_ATOM_NAMESPACE ->
+                            published = parser.nextText().trim()
+                        inEntry && name == "thumbnail" && namespace == YOUTUBE_MEDIA_NAMESPACE ->
+                            if (thumbnailUrl.isBlank()) {
+                                thumbnailUrl = parser.getAttributeValue(null, "url")?.trim().orEmpty()
+                            }
+                    }
+                }
+                XmlPullParser.END_TAG -> {
+                    val name = parser.name
+                    val namespace = parser.namespace
+                    val isAtom = namespace == YOUTUBE_ATOM_NAMESPACE || namespace.isNullOrBlank()
+                    if (inEntry && name == "author" && isAtom) {
+                        inAuthor = false
+                    } else if (inEntry && name == "entry" && isAtom) {
+                        val cleanId = videoId.trim()
+                        val cleanTitle = title.trim()
+                        if (cleanId.isNotBlank() && cleanTitle.isNotBlank() &&
+                            !cleanTitle.equals("[deleted video]", ignoreCase = true) &&
+                            !cleanTitle.equals("[private video]", ignoreCase = true)
+                        ) {
+                            val cleanChannel = channel.trim()
+                            val releaseYear = published.take(4).takeIf { year ->
+                                year.length == 4 && year.all(Char::isDigit)
+                            }.orEmpty()
+                            tracks.add(
+                                YtDlpTrackInfo(
+                                    videoId = cleanId,
+                                    webpageUrl = "https://www.youtube.com/watch?v=$cleanId",
+                                    title = cleanTitle,
+                                    artist = cleanChannel.ifBlank { "YouTube" },
+                                    channel = cleanChannel,
+                                    durationSeconds = 0,
+                                    thumbnailUrl = thumbnailUrl,
+                                    releaseYear = releaseYear
+                                )
+                            )
+                        }
+                        inEntry = false
+                        inAuthor = false
+                    }
+                }
+            }
+            eventType = parser.next()
+        }
+        return tracks
+    }
+
+    private suspend fun fetchYouTubePlaylistFeedTracks(
+        playlistUrl: String,
+        limit: Int,
+        forceRefresh: Boolean
+    ): List<YtDlpTrackInfo> {
+        val playlistId = extractYouTubePlaylistId(playlistUrl) ?: return emptyList()
+        val feedUrl = "https://www.youtube.com/feeds/videos.xml?playlist_id=$playlistId"
+        val request = Request.Builder()
+            .url(feedUrl)
+            .cacheControl(chartCacheControl(forceRefresh))
+            .header("Accept", "application/atom+xml,application/xml;q=0.9,*/*;q=0.8")
+            .build()
+        return apiClient.executeCancellable(request) { response ->
+            if (!response.isSuccessful) {
+                Log.d(TAG, "YouTube chart feed HTTP ${response.code} for playlist $playlistId")
+                return@executeCancellable emptyList()
+            }
+            val body = response.body?.string().orEmpty()
+            parseYouTubePlaylistAtomFeed(body, limit.coerceIn(1, 50))
+        }
+    }
+
+    private suspend fun fetchYouTubeChartTracksViaYtDlp(
+        engine: YtDlpEngine,
+        playlistUrl: String,
+        limit: Int,
+        chartLabel: String
+    ): List<YtDlpTrackInfo> = com.anuj.obsidian.util.runCatchingCancellable {
+        val timeoutMs = if (engine is ChaquopyYtDlpEngine && !engine.isInitializedInMemory()) {
+            20_000L
+        } else {
+            15_000L
+        }
+        val response = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+            engine.fetchPlaylistTracks(playlistUrl, limit = limit)
+        }
+        if (response == null) {
+            Log.d(TAG, "YouTube top chart yt-dlp timed out after ${timeoutMs}ms ($chartLabel)")
+            return@runCatchingCancellable emptyList()
+        }
+        if (!response.ok || response.tracks.isEmpty()) {
+            Log.d(TAG, "YouTube top chart yt-dlp unavailable ($chartLabel): ${response.errorKind} ${response.errorMessage}")
+            return@runCatchingCancellable emptyList()
+        }
+        response.tracks
+    }.onFailure { err ->
+        Log.d(TAG, "YouTube top chart yt-dlp note ($chartLabel): ${err.message}")
+    }.getOrDefault(emptyList())
+
     /**
-     * Fetches live YouTube Top Chart tracks via embedded credential-free yt-dlp flat-playlist extraction,
-     * normalizes titles/artists, and registers each track's YouTube videoId in [UnifiedTrackCandidateStore]
-     * so tapping any trending song starts playback immediately with zero fallback search latency.
+     * Fetches live YouTube Top Chart tracks from YouTube's public Atom playlist feed (~1s, auto-updating),
+     * falling back to embedded credential-free yt-dlp flat-playlist extraction, normalizes titles/artists,
+     * and registers each track's YouTube videoId in [UnifiedTrackCandidateStore] so tapping any trending
+     * song starts playback immediately with zero fallback search latency.
      */
     internal suspend fun fetchYouTubeTopChartTracks(
         playlistUrl: String,
         limit: Int = 25,
-        chartLabel: String = "YouTube Top Charts"
+        chartLabel: String = "YouTube Top Charts",
+        forceRefresh: Boolean = false
     ): List<SearchResultItem> {
-        val engine = ytDlpEngineOverrideForTesting ?: run {
-            if (com.anuj.obsidian.ObsidianApplication.isInitialized) {
-                com.anuj.obsidian.data.remote.ytdlp.ChaquopyYtDlpEngine.getInstance(
-                    com.anuj.obsidian.ObsidianApplication.instance
-                )
-            } else null
-        } ?: return emptyList()
-
-        return com.anuj.obsidian.util.runCatchingCancellable {
-            val timeoutMs = if (engine is com.anuj.obsidian.data.remote.ytdlp.ChaquopyYtDlpEngine &&
-                !engine.isInitializedInMemory()
-            ) {
-                12_000L
+        val rawTracks: List<YtDlpTrackInfo> = ytDlpEngineOverrideForTesting?.let { overrideEngine ->
+            fetchYouTubeChartTracksViaYtDlp(overrideEngine, playlistUrl, limit, chartLabel)
+        } ?: run {
+            val feedTracks = com.anuj.obsidian.util.runCatchingCancellable {
+                fetchYouTubePlaylistFeedTracks(playlistUrl, limit, forceRefresh)
+            }.onFailure { err ->
+                Log.d(TAG, "YouTube top chart feed note ($chartLabel): ${err.message}")
+            }.getOrDefault(emptyList())
+            if (feedTracks.isNotEmpty()) {
+                feedTracks
             } else {
-                8_000L
+                val engine = if (ObsidianApplication.isInitialized) {
+                    ChaquopyYtDlpEngine.getInstance(ObsidianApplication.instance)
+                } else {
+                    null
+                }
+                if (engine != null) {
+                    fetchYouTubeChartTracksViaYtDlp(engine, playlistUrl, limit, chartLabel)
+                } else {
+                    emptyList()
+                }
             }
-            val response = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
-                engine.fetchPlaylistTracks(playlistUrl, limit = limit)
-            }
-            if (response == null || !response.ok || response.tracks.isEmpty()) {
-                return@runCatchingCancellable emptyList()
-            }
-            val total = response.tracks.size
+        }
+        if (rawTracks.isEmpty()) return emptyList()
+        return com.anuj.obsidian.util.runCatchingCancellable {
+            val total = rawTracks.size
             val results = ArrayList<SearchResultItem>(total)
-            for ((index, ytTrack) in response.tracks.withIndex()) {
-                val (item, candidate) = com.anuj.obsidian.data.remote.unified.UnifiedTrackCandidateStore
+            for ((index, ytTrack) in rawTracks.withIndex()) {
+                val (item, candidate) = UnifiedTrackCandidateStore
                     .toSearchResultItemAndCandidate(
                         track = ytTrack,
                         canResolveOnDemand = true
@@ -215,12 +380,12 @@ internal object MusicApiChartsModule {
                     popularityScore = item.popularityScore.coerceAtLeast(((total - index).coerceAtLeast(1) * 50_000L)),
                     isMetadataOnly = false
                 )
-                val norm = com.anuj.obsidian.data.remote.unified.UnifiedTrackNormalizer.normalizeItem(
+                val norm = UnifiedTrackNormalizer.normalizeItem(
                     rankedItem,
                     ytTrack.webpageUrl
                 )
-                com.anuj.obsidian.data.remote.unified.UnifiedTrackCandidateStore.registerRecord(
-                    com.anuj.obsidian.data.remote.unified.UnifiedTrackRecord(
+                UnifiedTrackCandidateStore.registerRecord(
+                    UnifiedTrackRecord(
                         primaryItem = rankedItem,
                         canonicalKey = norm.canonicalBucketKey,
                         candidates = listOf(candidate)
@@ -230,7 +395,7 @@ internal object MusicApiChartsModule {
             }
             results
         }.onFailure { err ->
-            Log.d(TAG, "YouTube top chart fetch note ($chartLabel): ${err.message}")
+            Log.d(TAG, "YouTube top chart normalization note ($chartLabel): ${err.message}")
         }.getOrDefault(emptyList())
     }
 
@@ -521,7 +686,8 @@ internal object MusicApiChartsModule {
                     fetchYouTubeTopChartTracks(
                         playlistUrl = YT_TOP_SONGS_INDIA_PLAYLIST,
                         limit = 25,
-                        chartLabel = "YouTube Top India"
+                        chartLabel = "YouTube Top India",
+                        forceRefresh = forceRefresh
                     )
                 }
 
@@ -796,12 +962,14 @@ internal object MusicApiChartsModule {
                         "global_top_50" -> fetchYouTubeTopChartTracks(
                             playlistUrl = YT_TOP_SONGS_GLOBAL_PLAYLIST,
                             limit = 25,
-                            chartLabel = "YouTube Top Global"
+                            chartLabel = "YouTube Top Global",
+                            forceRefresh = forceRefresh
                         )
                         "viral_hits" -> fetchYouTubeTopChartTracks(
                             playlistUrl = YT_TOP_MUSIC_VIDEOS_VIRAL_PLAYLIST,
                             limit = 22,
-                            chartLabel = "YouTube Trending"
+                            chartLabel = "YouTube Trending",
+                            forceRefresh = forceRefresh
                         )
                         else -> emptyList()
                     }
