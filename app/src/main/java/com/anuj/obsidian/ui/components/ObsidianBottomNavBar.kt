@@ -324,8 +324,10 @@ fun ObsidianSlidingBottomNavBar(
     val dockBorder = remember(mornyeTokens.glassHairlineTop) {
         BorderStroke(0.5.dp, mornyeTokens.glassHairlineTop)
     }
-    val dockColor = remember(mornyeTokens.glassSurfaceMedium, appColors.primary) {
-        lerp(mornyeTokens.glassSurfaceMedium, appColors.primary, 0.08f).copy(alpha = 0.94f)
+    // Same fix as the mini-player: tint an opaque palette surface so the dock stays
+    // dark glass instead of collapsing to near-white under the accent lerp.
+    val dockColor = remember(colorScheme.surfaceContainer, appColors.primary) {
+        lerp(colorScheme.surfaceContainer, appColors.primary, 0.10f).copy(alpha = 0.97f)
     }
     val activeSearchBorder = remember(appColors.primary) {
         BorderStroke(1.dp, appColors.primary.copy(alpha = 0.58f))

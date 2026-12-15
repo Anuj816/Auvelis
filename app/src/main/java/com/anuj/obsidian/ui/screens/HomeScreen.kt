@@ -514,7 +514,6 @@ fun HomeScreen(
                     }
                 }
             }
-            val handleOpenPlaylistDialog = remember { { showPlayPlaylistUrlDialog = true } }
             val handleExecuteSearch = remember(keyboardController, focusManager, viewModel) {
                 {
                     keyboardController?.hide()
@@ -549,7 +548,7 @@ fun HomeScreen(
                         onValueChange = handleQueryChange,
                         placeholder = {
                             Text(
-                                text = "Search track, artist or paste link...",
+                                text = "Search songs or artists...",
                                 color = appColors.textMuted,
                                 fontSize = 13.sp,
                                 maxLines = 1,
@@ -564,8 +563,14 @@ fun HomeScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                         },
+                        // The M3 text field lays out only ONE measurable in this slot: all
+                        // action buttons must stay inside this Row or they are silently dropped
+                        // (only the last sibling was rendered, crammed over the hint text).
                         trailingIcon = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(end = 4.dp)
+                            ) {
                                 if (query.isNotBlank()) {
                                     IconButton(
                                         onClick = onClearSearch,
@@ -579,47 +584,32 @@ fun HomeScreen(
                                         )
                                     }
                                 }
-                            }
-                            IconButton(
-                                onClick = handleOpenRecognition,
-                                modifier = Modifier
-                                    .size(width = 36.dp, height = 48.dp)
-                                    .testTag("home_song_recognition_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.GraphicEq,
-                                    contentDescription = "Recognize Playing Music",
-                                    tint = appColors.primaryLight,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = handlePasteClipboard,
-                                modifier = Modifier
-                                    .size(width = 36.dp, height = 48.dp)
-                                    .testTag("paste_clipboard_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.ContentPaste,
-                                    contentDescription = "Paste from clipboard",
-                                    tint = appColors.primaryLight,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = handleOpenPlaylistDialog,
-                                modifier = Modifier
-                                    .padding(end = 2.dp)
-                                    .size(width = 36.dp, height = 48.dp)
-                                    .testTag("play_playlist_dialog_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
-                                    contentDescription = "Play Whole Playlist from URL",
-                                    tint = appColors.primaryLight,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                IconButton(
+                                    onClick = handleOpenRecognition,
+                                    modifier = Modifier
+                                        .size(width = 36.dp, height = 48.dp)
+                                        .testTag("home_song_recognition_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.GraphicEq,
+                                        contentDescription = "Recognize Playing Music",
+                                        tint = appColors.primaryLight,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = handlePasteClipboard,
+                                    modifier = Modifier
+                                        .size(width = 36.dp, height = 48.dp)
+                                        .testTag("paste_clipboard_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ContentPaste,
+                                        contentDescription = "Paste from clipboard",
+                                        tint = appColors.primaryLight,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         },
                     keyboardOptions = searchKeyboardOptions,

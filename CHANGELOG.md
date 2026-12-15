@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.8.5] - 2026-12-15
+
+### Fixed
+- Mini-player and bottom navigation dock turned washed-out near-white on dark themes, making the light title/artist text unreadable and letting screen content bleed through: both now tint a dark palette surface instead of lerping the near-transparent glass token with the accent.
+- Home search bar action buttons were silently dropped by the text field (only the last icon rendered, jammed against the edge and duplicating the "Playlist Link" quick action): the recognize and paste actions now live in the same row and render correctly, and the duplicate playlist icon is gone.
+
 ## [2.8.4] - 2026-12-15
 
 ### Fixed

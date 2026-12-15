@@ -159,8 +159,10 @@ fun MiniPlayerBar(
         val m3Border = remember(mornyeTokens.glassHairlineTop) {
             BorderStroke(0.5.dp, mornyeTokens.glassHairlineTop)
         }
-        val miniBarContainerColor = remember(mornyeTokens.glassSurfaceMedium, colors.primary) {
-            androidx.compose.ui.graphics.lerp(mornyeTokens.glassSurfaceMedium, colors.primary, 0.08f).copy(alpha = 0.94f)
+        // Tint an opaque palette surface: lerping the near-transparent glass token with
+        // the accent produced a washed-out near-white bar whose light text was unreadable.
+        val miniBarContainerColor = remember(colors.surfaceElevated, colors.primary) {
+            androidx.compose.ui.graphics.lerp(colors.surfaceElevated, colors.primary, 0.10f).copy(alpha = 0.97f)
         }
         val miniArtRimColor = remember(colorScheme.outlineVariant) {
             colorScheme.outlineVariant.copy(alpha = 0.42f)
