@@ -719,6 +719,40 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        internal fun currentStateVersion(): Long = widgetStateVersion.get()
+
+        /**
+         * Immediate idle reset for "remove queue completely".
+         * Bumps state version so stale in-flight widget updates cannot overwrite idle visuals.
+         */
+        fun resetWidgetsToIdle(context: Context) {
+            val appCtx = context.applicationContext
+            val version = widgetStateVersion.incrementAndGet()
+            lastWidgetTrackId = -1L
+            lastWidgetTrackIdentityKey = "none"
+            lastWidgetPlaying = false
+            lastWidgetDurationMs = 0L
+            lastWidgetPositionMs = 0L
+            updateAllWidgets(
+                context = appCtx,
+                title = appCtx.getString(R.string.widget_default_title),
+                artist = appCtx.getString(R.string.widget_not_playing),
+                isPlaying = false,
+                art = null,
+                subtitleOverride = appCtx.getString(R.string.widget_not_playing),
+                positionMs = 0L,
+                durationMs = 0L,
+                isShuffle = false,
+                isFavorite = false,
+                formatBadge = appCtx.getString(R.string.widget_default_badge),
+                immediate = true,
+                forceFullRebuild = true,
+                trackIdentityOverride = "none",
+                trackIdOverride = -1L,
+                expectedVersion = version
+            )
+        }
+
         fun updateWidgetsFromSnapshot(context: Context, track: DownloadedTrack?, isPlaying: Boolean) {
             if (track == null) return
             val appCtx = context.applicationContext

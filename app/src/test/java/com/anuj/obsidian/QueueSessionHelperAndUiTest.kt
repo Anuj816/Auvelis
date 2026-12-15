@@ -251,6 +251,7 @@ class QueueSessionHelperAndUiTest {
         composeTestRule.onNodeWithText("tres veinte").assertIsDisplayed()
         composeTestRule.onNodeWithTag("play_track_spotify_track_1").assertIsDisplayed()
         composeTestRule.onNodeWithTag("download_track_spotify_track_1").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("more_actions_track_spotify_track_1").performClick()
         composeTestRule.onNodeWithTag("queue_track_spotify_track_1").assertIsDisplayed()
         composeTestRule.onNodeWithTag("radio_track_spotify_track_1").assertIsDisplayed()
     }

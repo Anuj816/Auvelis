@@ -249,6 +249,8 @@ internal object PlaybackQueueResolutionHelper {
         val seenEntryIds: HashSet<String>
 
         synchronized(playerLock) {
+            val currentTrack = currentPlayingTrackProvider()
+            if (currentTrack == null) return emptyList()
             val isShuffled = shuffleManager.isShuffleEnabled()
             val allLib = allLibraryTracksProvider()
             val activeCtx = shuffleManager.getPlaybackContext()
@@ -276,7 +278,7 @@ internal object PlaybackQueueResolutionHelper {
             result = ArrayList(base.size + 32)
             seenKeys = HashSet(base.size + 64)
             seenEntryIds = HashSet(base.size + 32)
-            currentPlayingTrackProvider()?.let { seenKeys.add(trackIdentityKey(it)) }
+            seenKeys.add(trackIdentityKey(currentTrack))
             for (entry in base) {
                 if (seenEntryIds.add(entry.entryId)) {
                     seenKeys.add(trackIdentityKey(entry.track))
@@ -305,7 +307,7 @@ internal object PlaybackQueueResolutionHelper {
                     seenKeys.size >= allLib.size
                 if (!allSongsAlreadyCovered) {
                     needsAutoplayFill = true
-                    currentTrackSnapshot = currentPlayingTrackProvider()
+                    currentTrackSnapshot = currentTrack
                     recProvider = nextRecommendedTrackProvider()
                     shuffleSeed = shuffleManager.getAutoplayShuffleSeed()
                     recentIdsSnapshot = recentAutoplayTrackIdsProvider()
@@ -383,6 +385,9 @@ internal object PlaybackQueueResolutionHelper {
         }
 
         synchronized(playerLock) {
+            val currentTrack = currentPlayingTrackProvider()
+            if (currentTrack == null) return emptyList()
+
             // 1. Explicit Queue has highest priority
             val explicit = shuffleManager.getExplicitQueueEntries()
             for (entry in explicit) {
@@ -418,7 +423,7 @@ internal object PlaybackQueueResolutionHelper {
             // 4. Smart Recommendation & Autoplay Library fallback (prepare provider call outside playerLock)
             if (autoplayModeProvider() == AutoplayMode.AUTOPLAY_LIBRARY && result.size < maxCount) {
                 needsAutoplayRecommendation = true
-                currentTrackSnapshot = currentPlayingTrackProvider()
+                currentTrackSnapshot = currentTrack
                 recProvider = nextRecommendedTrackProvider()
                 isShuffledSnapshot = shuffleManager.isShuffleEnabled()
                 shuffleSeed = shuffleManager.getAutoplayShuffleSeed()

@@ -415,8 +415,10 @@ class MediaNotificationManager(
         formatBadge: String
     ) {
         widgetUpdateJob?.cancel()
+        val expectedVersion = ObsidianWidgetProvider.widgetStateVersion.incrementAndGet()
         widgetUpdateJob = scope.launch(Dispatchers.Default) {
             try {
+                if (expectedVersion < ObsidianWidgetProvider.currentStateVersion()) return@launch
                 ObsidianWidgetProvider.updateAllWidgets(
                     context = context,
                     title = title,
@@ -428,7 +430,8 @@ class MediaNotificationManager(
                     durationMs = durationMs,
                     isShuffle = isShuffle,
                     isFavorite = isFavorite,
-                    formatBadge = formatBadge
+                    formatBadge = formatBadge,
+                    expectedVersion = expectedVersion
                 )
             } catch (ce: kotlinx.coroutines.CancellationException) {
                 throw ce

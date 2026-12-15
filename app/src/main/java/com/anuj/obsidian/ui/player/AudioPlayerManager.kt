@@ -728,6 +728,33 @@ class AudioPlayerManager(
         fallbackTrackByEntryId: Map<String, DownloadedTrack> = emptyMap()
     ): Int = queueOperationsHelper.removeQueueEntriesByIds(entryIds, fallbackTrackByEntryId)
     fun clearExcludedAutoplayTracks() = queueOperationsHelper.clearExcludedAutoplayTracks()
+    fun clearAllForFullPlaybackReset() {
+        synchronized(playerLock) {
+            currentPlayingTrack = null
+            currentQueueEntry = null
+            pendingLazyRestoreEntry = null
+            pendingLazyRestorePosSec = 0f
+            isPlayingState = false
+            playWhenReadyState = false
+            currentLoadingType = PlaybackLoadingType.NONE
+            currentPlaybackState = Player.STATE_IDLE
+            shuffleManager.clearAllForFullPlaybackReset()
+            recentAutoplayTrackIds.clear()
+            streamAndPositionHelper.lastObservedPlayerPosMs = 0L
+            streamAndPositionHelper.seekBasePositionMs = 0L
+            streamAndPositionHelper.lastKnownDurationSec = 0
+            streamAndPositionHelper.lastObservedBufferedAheadMs = 0L
+            streamAndPositionHelper.seekSettledByDiscontinuity = true
+            lastSeekTargetPositionMs = 0L
+            lastSeekCommitTimeMs = 0L
+            isUserSeeking = false
+        }
+        progressTracker.cancel()
+        transportCoordinator.resetPlayback()
+        emitAuthoritativeState()
+        ObsidianPlaybackService.updateNotification()
+        ObsidianPlaybackTileService.requestTileUpdate(context)
+    }
     fun playQueueIndex(index: Int): DownloadedTrack? = queueOperationsHelper.playQueueIndex(index)
     fun getAdvancedShuffleMode(): AdvancedShuffleMode = synchronized(playerLock) { shuffleManager.getShuffleTraversal().mode }
     fun getQueueReturnMode(): QueueReturnMode = synchronized(playerLock) { shuffleManager.getQueueReturnMode() }

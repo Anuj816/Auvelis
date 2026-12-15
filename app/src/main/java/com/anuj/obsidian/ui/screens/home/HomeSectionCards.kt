@@ -281,37 +281,6 @@ fun SearchResultCard(
                     modifier = Modifier.fillMaxSize()
                 )
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.35f)
-                            )
-                        ),
-                        SearchResultThumbShape
-                    )
-                    .clickable(onClick = onPlay),
-                contentAlignment = Alignment.BottomCenter
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(appColors.primary, CircleShape)
-                        .padding(4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = "Play Now",
-                        tint = appColors.onPrimary,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-            }
         }
 
         Spacer(modifier = Modifier.width(12.dp))
@@ -391,139 +360,118 @@ fun SearchResultCard(
 
         Spacer(modifier = Modifier.width(6.dp))
 
+        var showMoreActions by remember(item.id) { mutableStateOf(false) }
+        val hasMoreActions = onAddToQueue != null || onStartArtistRadio != null || onAddToPlaylist != null
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy((-6).dp)
         ) {
-            if (onAddToQueue != null) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onAddToQueue)
-                        .testTag("queue_track_${item.id}"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(actionChipBg, CircleShape)
-                            .border(0.75.dp, actionChipBorder, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                            contentDescription = "Add to Queue",
-                            tint = appColors.textPrimary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            }
-
-            if (onStartArtistRadio != null) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onStartArtistRadio)
-                        .testTag("radio_track_${item.id}"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(actionChipBg, CircleShape)
-                            .border(0.75.dp, actionChipBorder, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Radio,
-                            contentDescription = "Artist Radio",
-                            tint = appColors.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onPlay)
-                    .testTag("play_track_${item.id}"),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(appColors.primary, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = "Play Now",
-                        tint = appColors.onPrimary,
-                        modifier = Modifier.size(17.dp)
+            HomeTrackActionButton(
+                onClick = onPlay,
+                testTag = "play_track_${item.id}",
+                contentDescription = "Play Now",
+                icon = Icons.Default.PlayArrow,
+                iconTint = appColors.onPrimary,
+                circleColor = appColors.primary,
+                iconSize = 17.dp
+            )
+            HomeTrackActionButton(
+                onClick = onDownload,
+                testTag = "download_track_${item.id}",
+                contentDescription = if (isDownloaded) "Downloaded FLAC (Play)" else "Download FLAC",
+                icon = if (isDownloaded) Icons.Default.CheckCircle else Icons.Default.Download,
+                iconTint = if (isDownloaded) appColors.secondary else appColors.textPrimary,
+                circleColor = if (isDownloaded) downloadedChipBg else actionChipBg,
+                borderColor = if (isDownloaded) appColors.secondary.copy(alpha = 0.45f) else actionChipBorder
+            )
+            if (hasMoreActions) {
+                Box {
+                    HomeTrackActionButton(
+                        onClick = { showMoreActions = true },
+                        testTag = "more_actions_track_${item.id}",
+                        contentDescription = "More Actions",
+                        icon = Icons.Default.MoreVert,
+                        iconTint = appColors.textPrimary,
+                        circleColor = actionChipBg,
+                        borderColor = actionChipBorder
                     )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onDownload)
-                    .testTag("download_track_${item.id}"),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(if (isDownloaded) downloadedChipBg else actionChipBg, CircleShape)
-                        .border(0.75.dp, if (isDownloaded) appColors.secondary.copy(alpha = 0.45f) else actionChipBorder, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (isDownloaded) Icons.Default.CheckCircle else Icons.Default.Download,
-                        contentDescription = if (isDownloaded) "Downloaded FLAC (Play)" else "Download FLAC",
-                        tint = if (isDownloaded) appColors.secondary else appColors.textPrimary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-
-            if (onAddToPlaylist != null) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onAddToPlaylist)
-                        .testTag("add_to_playlist_track_${item.id}"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(actionChipBg, CircleShape)
-                            .border(0.75.dp, actionChipBorder, CircleShape),
-                        contentAlignment = Alignment.Center
+                    DropdownMenu(
+                        expanded = showMoreActions,
+                        onDismissRequest = { showMoreActions = false }
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
-                            contentDescription = "Add to Playlist",
-                            tint = appColors.textPrimary,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        if (onAddToQueue != null) {
+                            DropdownMenuItem(
+                                text = { Text("Add to Queue", color = appColors.textPrimary) },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, tint = appColors.textPrimary) },
+                                onClick = {
+                                    showMoreActions = false
+                                    onAddToQueue()
+                                },
+                                modifier = Modifier.testTag("queue_track_${item.id}")
+                            )
+                        }
+                        if (onStartArtistRadio != null) {
+                            DropdownMenuItem(
+                                text = { Text("Artist Radio", color = appColors.textPrimary) },
+                                leadingIcon = { Icon(Icons.Default.Radio, contentDescription = null, tint = appColors.primary) },
+                                onClick = {
+                                    showMoreActions = false
+                                    onStartArtistRadio()
+                                },
+                                modifier = Modifier.testTag("radio_track_${item.id}")
+                            )
+                        }
+                        if (onAddToPlaylist != null) {
+                            DropdownMenuItem(
+                                text = { Text("Add to Playlist", color = appColors.textPrimary) },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = appColors.textPrimary) },
+                                onClick = {
+                                    showMoreActions = false
+                                    onAddToPlaylist()
+                                },
+                                modifier = Modifier.testTag("add_to_playlist_track_${item.id}")
+                            )
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HomeTrackActionButton(
+    onClick: () -> Unit,
+    testTag: String,
+    contentDescription: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconTint: Color,
+    circleColor: Color,
+    borderColor: Color? = null,
+    iconSize: androidx.compose.ui.unit.Dp = 16.dp
+) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(circleColor, CircleShape)
+                .then(if (borderColor != null) Modifier.border(0.75.dp, borderColor, CircleShape) else Modifier),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = iconTint,
+                modifier = Modifier.size(iconSize)
+            )
         }
     }
 }

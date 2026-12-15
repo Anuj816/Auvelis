@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.8.7] - 2026-12-15
+
+### Fixed
+- Home trending/chart track rows: removed the duplicate Play button overlaid on the album-art thumbnail and replaced the five-button action strip with Play, Download and an overflow menu (Add to Queue, Artist Radio, Add to Playlist), so song titles are no longer squeezed on narrow screens.
+
+### Added
+- Queue overflow menu now includes "Remove Queue Completely" with a confirmation dialog. It clears the explicit queue, upcoming playback context, shuffle order/traversal, current track, position and queue state, the saved resume session (snapshot files, last-played and legacy resume prefs), dismisses any queue undo banner, resets the home-screen widget and playback tile to idle, and stops the playback notification/service without closing the app or recording a false skip. Library, playlists and listening/track history are preserved.
+
+### Changed
+- Full-reset persistence and guards: stale snapshot/last-played/queue/shuffle writers are discarded via a reset epoch, primary/backup/temp snapshot files and resume keys are removed atomically, autoplay refill, next/previous previews and progress/snapshot persistence no-op when there is no current track, cold-start tile restore requires a saved resume session, and widget updates are version-guarded so stale async updates cannot overwrite the idle reset.
+- Playback service shutdown for the full clear uses a safe stop path (user-requested stop, pending notification callbacks cancelled, foreground/notification/self stopped) without `ACTION_CLOSE_APP`; `onDestroy`/`onTaskRemoved` snapshot writes are skipped when no track is active.
+- Release signing: APKs are signed once with the release keystore (v1 + v2 + v3), CI verifies all three schemes with `--min-sdk-version 21` before upload, and each release now includes a `.sha256` checksum file.
+
 ## [2.8.6] - 2026-12-15
 
 ### Fixed

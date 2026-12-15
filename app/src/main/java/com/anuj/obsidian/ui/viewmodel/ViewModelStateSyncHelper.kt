@@ -244,16 +244,15 @@ internal class ViewModelStateSyncHelper(
                 scope.launch(Dispatchers.Main) {
                     val prevTrack = activeTrackedTrack ?: playerStateFlow.value.currentTrack
                     val prevTrackId = playerStateFlow.value.currentTrack?.id
-                    if (!isSameTrackedTrack(prevTrack, newTrack)) {
+                    if (newTrack == null) {
+                        // Full clear: drop tracked state without recording a misleading skip.
+                        activeTrackedTrack = null
+                        activeTrackMaxPosSec = 0f
+                        activeTrackDurationSec = 0
+                        activeTrackTerminalRecorded = false
+                    } else if (!isSameTrackedTrack(prevTrack, newTrack)) {
                         finalizeTrackedTrackOutcome(prevTrack, activeTrackMaxPosSec, activeTrackDurationSec)
-                        if (newTrack != null) {
-                            recordTrackedTrackStarted(newTrack)
-                        } else {
-                            activeTrackedTrack = null
-                            activeTrackMaxPosSec = 0f
-                            activeTrackDurationSec = 0
-                            activeTrackTerminalRecorded = false
-                        }
+                        recordTrackedTrackStarted(newTrack)
                     }
                     if (newTrack != null && newTrack.id != prevTrackId && !playerManager.isSettlingSeek()) {
                         currentPositionSecondsFlow.value = (playerManager.getCurrentPositionMs().coerceAtLeast(0L)) / 1000f
@@ -539,6 +538,7 @@ internal class ViewModelStateSyncHelper(
     }
 
     private fun handleProgressTick(posSec: Float, durSec: Int, lastSavedTime: Long): Long {
+        if (playerManager.getCurrentTrack() == null) return lastSavedTime
         if (!playerManager.isSettlingSeek()) {
             currentPositionSecondsFlow.value = posSec
             if (posSec.isFinite() && posSec > activeTrackMaxPosSec) {
@@ -568,16 +568,15 @@ internal class ViewModelStateSyncHelper(
         try {
             val auth = preFetchedAuth ?: playerManager.getAuthoritativeState()
             val playingNow = playerManager.isPlaying()
-            if (!playerManager.isSettlingSeek() && !playingNow) {
+            val prev = auth.previousTrack
+            val next = auth.nextTrack
+            val rawCurTrack = auth.currentTrack
+            if (rawCurTrack != null && !playerManager.isSettlingSeek() && !playingNow) {
                 val posSec = (playerManager.getCurrentPositionMs().coerceAtLeast(0L)) / 1000f
                 if (kotlin.math.abs(posSec - currentPositionSecondsFlow.value) > 0.25f) {
                     currentPositionSecondsFlow.value = posSec
                 }
             }
-
-            val prev = auth.previousTrack
-            val next = auth.nextTrack
-            val rawCurTrack = auth.currentTrack
             val currentSmartShuffle = playerManager.getSmartShuffleMode()
             val repeatModeVal = playerManager.getRepeatMode()
             val activeAutoplay = playerManager.getAutoplayMode()
@@ -680,12 +679,13 @@ internal class ViewModelStateSyncHelper(
             val currentSnapshot = playerStateFlow.value
             val trackDur = curTrack?.durationSeconds ?: 0
             val resolvedDuration = when {
+                curTrack == null -> 0
                 livePlayerDurationSec > 0 -> livePlayerDurationSec
                 trackDur > 0 -> trackDur
-                else -> currentSnapshot.durationSeconds
+                else -> 0
             }
             val nextState = currentSnapshot.copy(
-                currentTrack = curTrack ?: currentSnapshot.currentTrack,
+                currentTrack = curTrack,
                 previousTrack = prev,
                 nextTrack = next,
                 isPlaying = playingNow,
@@ -725,7 +725,7 @@ internal class ViewModelStateSyncHelper(
             if ((curChanged || prevChanged || nextChanged) && (curTrack != null || prev != null || next != null)) {
                 FastAlbumArtHelper.preloadPlaybackWindowArtwork(
                     context = application,
-                    currentTrack = curTrack ?: currentSnapshot.currentTrack,
+                    currentTrack = curTrack,
                     previousTrack = prev,
                     nextTrack = next
                 )
@@ -818,10 +818,13 @@ internal class ViewModelStateSyncHelper(
 
     fun persistPlaybackContext(immediate: Boolean = false) {
         persistPlaybackContextJob?.cancel()
+        if (playerManager.getCurrentTrack() == null) return
         if (immediate) {
             val snapshot = playerManager.buildSessionSnapshot()
             if (snapshot != null) {
+                if (playerManager.getCurrentTrack() == null) return
                 scope.launch(Dispatchers.IO) {
+                    if (playerManager.getCurrentTrack() == null) return@launch
                     repository.savePlaybackSessionSnapshot(snapshot)
                 }
                 return
@@ -829,17 +832,21 @@ internal class ViewModelStateSyncHelper(
             val cur = playerStateFlow.value.currentTrack ?: return
             val posSec = currentPositionSecondsFlow.value
             scope.launch(Dispatchers.IO) {
+                if (playerManager.getCurrentTrack() == null) return@launch
                 repository.saveLastPlaybackState(cur, posSec)
             }
             return
         }
         persistPlaybackContextJob = scope.launch(Dispatchers.IO) {
             delay(600L)
+            if (playerManager.getCurrentTrack() == null) return@launch
             val snapshot = playerManager.buildSessionSnapshot()
             if (snapshot != null) {
+                if (playerManager.getCurrentTrack() == null) return@launch
                 repository.savePlaybackSessionSnapshot(snapshot)
                 return@launch
             }
+            if (playerManager.getCurrentTrack() == null) return@launch
             val cur = playerStateFlow.value.currentTrack ?: return@launch
             repository.saveLastPlaybackState(cur, currentPositionSecondsFlow.value)
         }
@@ -890,5 +897,65 @@ internal class ViewModelStateSyncHelper(
             }
         }
         return result
+    }
+
+    /** Reset player state, caches, and lyrics/session sync for the full playback clear path. */
+    fun clearPlayerState() {
+        persistPlaybackContextJob?.cancel()
+        lazyTagEnrichJob?.cancel()
+        lyricsFetchJob?.cancel()
+        lyricsLookupGeneration.incrementAndGet()
+
+        activeTrackedTrack = null
+        activeTrackMaxPosSec = 0f
+        activeTrackDurationSec = 0
+        activeTrackTerminalRecorded = false
+
+        cachedExplicitEntries = emptyList()
+        cachedUpcomingEntries = emptyList()
+        cachedUpcomingTracks = emptyList()
+        cachedContextTracks = emptyList()
+        hasSyncedUpcomingCache = false
+        lastSyncedQueueFingerprint = Int.MIN_VALUE
+        hasCompletedStateSync = false
+
+        lastSyncQueueRevision = Long.MIN_VALUE
+        lastSyncPlayingNow = false
+        lastSyncRawTrack = null
+        lastSyncPrevTrack = null
+        lastSyncNextTrack = null
+        lastSyncDurationSec = Int.MIN_VALUE
+        lastSyncLoadingType = PlaybackLoadingType.NONE
+        lastSyncTracksCount = Int.MIN_VALUE
+        lastSyncDbFavorite = null
+        lastSyncRepeatMode = Int.MIN_VALUE
+        lastSyncSmartShuffle = ShuffleMode.OFF
+        lastSyncAutoplay = AutoplayMode.AUTOPLAY_LIBRARY
+        lastSyncFullPlayer = false
+        lastSyncLyrics = false
+        lastSyncDrive = false
+        lastSyncTagInspector = false
+        lastSyncTagInspectorTrack = null
+
+        currentPositionSecondsFlow.value = 0f
+        previousTrackFlow.value = null
+        nextTrackFlow.value = null
+        playbackSequenceFlow.value = emptyList()
+        isFetchingLyricsFlow.value = false
+        currentTrackLyricsFlow.value = ""
+        lyricsStatusHintFlow.value = null
+        playbackErrorMessageFlow.value = null
+
+        val previousState = playerStateFlow.value
+        playerStateFlow.value = PlayerState(
+            isFullPlayerVisible = false,
+            isLyricsVisible = isLyricsVisibleFlow.value,
+            isDriveModeVisible = isDriveModeVisibleFlow.value,
+            isTagInspectorVisible = isTagInspectorVisibleFlow.value,
+            tagInspectorTrack = tagInspectorTrackFlow.value,
+            isImmersiveVisualizerVisible = previousState.isImmersiveVisualizerVisible,
+            isVisualizerSelectorVisible = previousState.isVisualizerSelectorVisible
+        )
+        invalidateUpcomingCache()
     }
 }

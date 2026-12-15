@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Lock
@@ -196,6 +197,7 @@ fun QueueScreen(
     var showOptionsMenu by remember { mutableStateOf(false) }
     var showImportPlaylistDialog by remember { mutableStateOf(false) }
     var showSaveQueuePlaylistDialog by remember { mutableStateOf(false) }
+    var showRemoveQueueCompletelyDialog by remember { mutableStateOf(false) }
     var showShuffleSheet by remember { mutableStateOf(false) }
     var isQueueReorderDragging by remember { mutableStateOf(false) }
 
@@ -204,6 +206,7 @@ fun QueueScreen(
             showOptionsMenu ||
             showImportPlaylistDialog ||
             showSaveQueuePlaylistDialog ||
+            showRemoveQueueCompletelyDialog ||
             showShuffleSheet ||
             isQueueReorderDragging
         )
@@ -728,6 +731,15 @@ fun QueueScreen(
                                         Toast.makeText(context, "Cleared all queue and upcoming", Toast.LENGTH_SHORT).show()
                                     }
                                 )
+                                // Destructive "Remove Queue Completely" – clears everything including playback context/resume state
+                                DropdownMenuItem(
+                                    text = { Text("Remove Queue Completely", color = errorTint) },
+                                    leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = errorTint) },
+                                    onClick = {
+                                        showOptionsMenu = false
+                                        showRemoveQueueCompletelyDialog = true
+                                    }
+                                )
                             }
                             DropdownMenuItem(
                                 text = { Text("Play Web Playlist", color = appColors.primary, fontWeight = FontWeight.Bold) },
@@ -839,6 +851,44 @@ fun QueueScreen(
             upcomingTracks = upcomingTracks,
             viewModel = viewModel,
             onDismiss = { showSaveQueuePlaylistDialog = false }
+        )
+    }
+
+    if (showRemoveQueueCompletelyDialog) {
+        AlertDialog(
+            onDismissRequest = { showRemoveQueueCompletelyDialog = false },
+            containerColor = appColors.surfaceCard,
+            shape = ObsidianShapes.Dp22,
+            title = {
+                Text(
+                    text = "Remove Queue Completely",
+                    color = appColors.textPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "This will clear the entire playback queue, upcoming context, current track, shuffle state, and saved resume session, and reset the notification and playback service. Your library, playlists, and listening/track history will be preserved. Continue?",
+                    color = appColors.textSecondary,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRemoveQueueCompletelyDialog = false
+                        viewModel.clearPlaybackQueueCompletely()
+                        Toast.makeText(context, "Queue removed completely", Toast.LENGTH_SHORT).show()
+                    }
+                ) {
+                    Text("Remove", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRemoveQueueCompletelyDialog = false }) {
+                    Text("Cancel", color = appColors.textSecondary)
+                }
+            }
         )
     }
 

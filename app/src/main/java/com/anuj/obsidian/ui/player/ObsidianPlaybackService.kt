@@ -971,6 +971,27 @@ class ObsidianPlaybackService : MediaLibraryService() {
         mainHandler.post(dismissRunnable)
     }
 
+    /**
+     * Safe shutdown path for "remove queue completely".
+     * Sets userRequestedStop, cancels pending dismiss/coalesced runnables,
+     * releases wakelock, and stops foreground/notification/self without ACTION_CLOSE_APP.
+     */
+    fun safeStopPlayback() {
+        userRequestedStop = true
+        isNotificationForeground = false
+        pendingCoalescedNotifUpdate = false
+        cancelPendingDismissRunnable()
+        mainHandler.removeCallbacks(coalescedNotifRunnable)
+        try {
+            if (wakeLock?.isHeld == true) {
+                wakeLock?.release()
+            }
+        } catch (e: Exception) {
+            com.anuj.obsidian.ObsidianCrashLogger.logException(e, "ObsidianPlaybackService.safeStopPlayback - wakeLock")
+        }
+        stopForegroundAndSelfSafely()
+    }
+
     override fun onDestroy() {
         isNotificationForeground = false
         pendingCoalescedNotifUpdate = false

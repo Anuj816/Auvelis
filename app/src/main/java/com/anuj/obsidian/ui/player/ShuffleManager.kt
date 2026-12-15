@@ -1003,6 +1003,31 @@ class ShuffleManager {
         bumpRevision()
     }
 
+    /**
+     * Full playback reset for "remove queue completely".
+     * Clears active queue, playback context, shuffle traversal/order, back stack,
+     * exclusions, and queue-return markers. Preserves library tracks and user
+     * playback history (playHistory/fullPlaybackHistory/recentlyPlayedWindow).
+     */
+    @Synchronized
+    fun clearAllForFullPlaybackReset() {
+        explicitQueue.clear()
+        playbackContext = PlaybackContext()
+        shuffledEntries.clear()
+        shuffledIndexByEntryId.clear()
+        shuffleTraversal = ShuffleTraversal(isEnabled = false, mode = AdvancedShuffleMode.SHUFFLE_OFF)
+        isPlayingFromExplicitQueue = false
+        savedContextPositionBeforeQueue = null
+        savedShufflePositionBeforeQueue = null
+        lastPlayedQueueEntry = null
+        queueReturnMode = QueueReturnMode.RETURN_TO_PREVIOUS
+        playedEntryBackStack.clear()
+        excludedAutoplayTrackKeys.clear()
+        // Preserve: activeSmartShuffleMode, libraryTracks, playHistory,
+        // fullPlaybackHistory, recentlyPlayedWindow.
+        bumpRevision()
+    }
+
     @Synchronized
     fun isTrackExcludedFromAutoplay(track: DownloadedTrack): Boolean {
         return autoplayExclusionKey(track) in excludedAutoplayTrackKeys

@@ -902,55 +902,59 @@ class SettingsRepository(
     private var lastPersistedPositionSec: Float = -1f
 
     fun saveLastPlaybackState(track: DownloadedTrack?, positionSec: Float) {
+        val requestEpoch = playbackResetEpoch.get()
         scope.safeLaunch("SettingsRepositorySaveLastPlayback", Dispatchers.IO) {
             try {
-                if (track != null) {
-                    val trackChanged = track.id != lastPersistedTrackId || track.localFilePath != lastPersistedTrackPath
-                    if (!trackChanged && kotlin.math.abs(positionSec - lastPersistedPositionSec) < 2.0f) {
-                        return@safeLaunch
-                    }
-                    lastPersistedPositionSec = positionSec
-                    if (trackChanged) {
-                        lastPersistedTrackId = track.id
-                        lastPersistedTrackPath = track.localFilePath
-                        val json = JSONObject().apply {
-                            put("id", track.id)
-                            put("title", track.title)
-                            put("artist", track.artist)
-                            put("album", track.album)
-                            put("durationSeconds", track.durationSeconds)
-                            put("format", track.format)
-                            put("bitDepth", track.bitDepth)
-                            put("sampleRate", track.sampleRate)
-                            put("bitrateKbps", track.bitrateKbps)
-                            put("localFilePath", track.localFilePath)
-                            put("albumArtUrl", track.albumArtUrl)
-                            put("fileSizeMb", track.fileSizeMb.toDouble())
-                            put("lyrics", track.lyrics)
-                            put("isrc", track.isrc)
-                            put("releaseDate", track.releaseDate)
-                            put("genre", track.genre)
-                            put("providerSource", track.providerSource)
-                            put("isFavorite", track.isFavorite)
-                            put("dateAddedTimestamp", track.dateAddedTimestamp)
-                        }.toString()
+                synchronized(snapshotWriteLock) {
+                    if (requestEpoch != playbackResetEpoch.get()) return@safeLaunch
+                    if (track != null) {
+                        val trackChanged = track.id != lastPersistedTrackId || track.localFilePath != lastPersistedTrackPath
+                        if (!trackChanged && kotlin.math.abs(positionSec - lastPersistedPositionSec) < 2.0f) {
+                            return@safeLaunch
+                        }
+                        lastPersistedPositionSec = positionSec
+                        if (trackChanged) {
+                            lastPersistedTrackId = track.id
+                            lastPersistedTrackPath = track.localFilePath
+                            val json = JSONObject().apply {
+                                put("id", track.id)
+                                put("title", track.title)
+                                put("artist", track.artist)
+                                put("album", track.album)
+                                put("durationSeconds", track.durationSeconds)
+                                put("format", track.format)
+                                put("bitDepth", track.bitDepth)
+                                put("sampleRate", track.sampleRate)
+                                put("bitrateKbps", track.bitrateKbps)
+                                put("localFilePath", track.localFilePath)
+                                put("albumArtUrl", track.albumArtUrl)
+                                put("fileSizeMb", track.fileSizeMb.toDouble())
+                                put("lyrics", track.lyrics)
+                                put("isrc", track.isrc)
+                                put("releaseDate", track.releaseDate)
+                                put("genre", track.genre)
+                                put("providerSource", track.providerSource)
+                                put("isFavorite", track.isFavorite)
+                                put("dateAddedTimestamp", track.dateAddedTimestamp)
+                            }.toString()
 
-                        prefs.edit()
-                            .putLong("lastPlayedTrackId", track.id)
-                            .putFloat("lastPlayedPositionSec", positionSec)
-                            .putString("lastPlayedTrackJson", json)
-                            .apply()
+                            prefs.edit()
+                                .putLong("lastPlayedTrackId", track.id)
+                                .putFloat("lastPlayedPositionSec", positionSec)
+                                .putString("lastPlayedTrackJson", json)
+                                .apply()
+                        } else {
+                            prefs.edit()
+                                .putFloat("lastPlayedPositionSec", positionSec)
+                                .apply()
+                        }
                     } else {
+                        if (kotlin.math.abs(positionSec - lastPersistedPositionSec) < 2.0f) return@safeLaunch
+                        lastPersistedPositionSec = positionSec
                         prefs.edit()
                             .putFloat("lastPlayedPositionSec", positionSec)
                             .apply()
                     }
-                } else {
-                    if (kotlin.math.abs(positionSec - lastPersistedPositionSec) < 2.0f) return@safeLaunch
-                    lastPersistedPositionSec = positionSec
-                    prefs.edit()
-                        .putFloat("lastPlayedPositionSec", positionSec)
-                        .apply()
                 }
             } catch (e: Exception) {
                 ObsidianCrashLogger.logException(e, "SettingsRepository.saveLastPlaybackState")
@@ -959,11 +963,15 @@ class SettingsRepository(
     }
 
     fun saveActiveQueue(trackIds: List<Long>) {
+        val requestEpoch = playbackResetEpoch.get()
         scope.safeLaunch("SettingsRepositorySaveQueue", Dispatchers.IO) {
             try {
-                val jsonArray = JSONArray()
-                trackIds.forEach { jsonArray.put(it) }
-                prefs.edit().putString("activeQueueIds", jsonArray.toString()).apply()
+                synchronized(snapshotWriteLock) {
+                    if (requestEpoch != playbackResetEpoch.get()) return@safeLaunch
+                    val jsonArray = JSONArray()
+                    trackIds.forEach { jsonArray.put(it) }
+                    prefs.edit().putString("activeQueueIds", jsonArray.toString()).apply()
+                }
             } catch (e: Throwable) {
                 ObsidianCrashLogger.logException(e, "SettingsRepository.saveActiveQueue")
             }
@@ -971,14 +979,18 @@ class SettingsRepository(
     }
 
     fun saveShuffledQueue(trackIds: List<Long>, shuffledIndex: Int) {
+        val requestEpoch = playbackResetEpoch.get()
         scope.safeLaunch("SettingsRepositorySaveShuffledQueue", Dispatchers.IO) {
             try {
-                val jsonArray = JSONArray()
-                trackIds.forEach { jsonArray.put(it) }
-                prefs.edit()
-                    .putString("shuffledTrackIds", jsonArray.toString())
-                    .putInt("shuffledIndex", shuffledIndex)
-                    .apply()
+                synchronized(snapshotWriteLock) {
+                    if (requestEpoch != playbackResetEpoch.get()) return@safeLaunch
+                    val jsonArray = JSONArray()
+                    trackIds.forEach { jsonArray.put(it) }
+                    prefs.edit()
+                        .putString("shuffledTrackIds", jsonArray.toString())
+                        .putInt("shuffledIndex", shuffledIndex)
+                        .apply()
+                }
             } catch (e: Throwable) {
                 ObsidianCrashLogger.logException(e, "SettingsRepository.saveShuffledQueue")
             }
@@ -1012,6 +1024,7 @@ class SettingsRepository(
         shuffledTrackIds: List<Long> = emptyList(),
         shuffledIndex: Int = 0
     ) {
+        val requestEpoch = playbackResetEpoch.get()
         scope.safeLaunch("SettingsRepositorySaveFullState", Dispatchers.IO) {
             try {
                 val json = if (track != null) {
@@ -1044,20 +1057,23 @@ class SettingsRepository(
                 val shuffledJsonArray = JSONArray()
                 shuffledTrackIds.forEach { shuffledJsonArray.put(it) }
 
-                val editor = prefs.edit()
-                    .putLong("lastPlayedTrackId", track?.id ?: 0L)
-                    .putFloat("lastPlayedPositionSec", positionSec)
-                    .putString("lastPlayedTrackJson", json)
-                    .putBoolean("isPlaying", isPlaying)
-                    .putBoolean("isShuffle", isShuffle)
-                    .putInt("repeatMode", repeatMode)
-                    .putFloat("playbackSpeed", speed)
-                    .putString("autoplayMode", autoplayMode)
-                    .putString("activeQueueIds", queueJsonArray.toString())
-                    .putString("shuffledTrackIds", shuffledJsonArray.toString())
-                    .putInt("shuffledIndex", shuffledIndex)
+                synchronized(snapshotWriteLock) {
+                    if (requestEpoch != playbackResetEpoch.get()) return@safeLaunch
+                    val editor = prefs.edit()
+                        .putLong("lastPlayedTrackId", track?.id ?: 0L)
+                        .putFloat("lastPlayedPositionSec", positionSec)
+                        .putString("lastPlayedTrackJson", json)
+                        .putBoolean("isPlaying", isPlaying)
+                        .putBoolean("isShuffle", isShuffle)
+                        .putInt("repeatMode", repeatMode)
+                        .putFloat("playbackSpeed", speed)
+                        .putString("autoplayMode", autoplayMode)
+                        .putString("activeQueueIds", queueJsonArray.toString())
+                        .putString("shuffledTrackIds", shuffledJsonArray.toString())
+                        .putInt("shuffledIndex", shuffledIndex)
 
-                editor.apply()
+                    editor.apply()
+                }
             } catch (e: Exception) {
                 ObsidianCrashLogger.logException(e, "SettingsRepository.saveFullPlaybackState")
             }
@@ -1239,10 +1255,12 @@ class SettingsRepository(
 
     private data class PendingSnapshotWrite(
         val snapshot: com.anuj.obsidian.data.model.PlaybackSessionSnapshot,
-        val urgent: Boolean
+        val urgent: Boolean,
+        val epoch: Long
     )
 
     private val snapshotWriteLock = Any()
+    private val playbackResetEpoch = java.util.concurrent.atomic.AtomicLong(0L)
     private val pendingSnapshotWrite = java.util.concurrent.atomic.AtomicReference<PendingSnapshotWrite?>(null)
     private val snapshotWorkerActive = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile
@@ -1272,11 +1290,13 @@ class SettingsRepository(
         snapshot: com.anuj.obsidian.data.model.PlaybackSessionSnapshot,
         urgent: Boolean = false
     ) {
+        val requestEpoch = playbackResetEpoch.get()
         while (true) {
             val prev = pendingSnapshotWrite.get()
             val merged = PendingSnapshotWrite(
                 snapshot = snapshot,
-                urgent = urgent || (prev?.urgent == true)
+                urgent = urgent || (prev?.urgent == true),
+                epoch = requestEpoch
             )
             if (pendingSnapshotWrite.compareAndSet(prev, merged)) {
                 break
@@ -1293,7 +1313,8 @@ class SettingsRepository(
                     val next = pendingSnapshotWrite.getAndSet(null) ?: break
                     savePlaybackSessionSnapshotInternal(
                         snapshot = next.snapshot,
-                        bypassThrottle = next.urgent
+                        bypassThrottle = next.urgent,
+                        expectedEpoch = next.epoch
                     )
                 }
             } finally {
@@ -1325,9 +1346,11 @@ class SettingsRepository(
 
     private fun savePlaybackSessionSnapshotInternal(
         snapshot: com.anuj.obsidian.data.model.PlaybackSessionSnapshot,
-        bypassThrottle: Boolean
+        bypassThrottle: Boolean,
+        expectedEpoch: Long = playbackResetEpoch.get()
     ): Boolean {
         synchronized(snapshotWriteLock) {
+            if (expectedEpoch != playbackResetEpoch.get()) return false
             var tmpFile: java.io.File? = null
             try {
                 val encoded = snapshot.toJsonString()
@@ -1513,6 +1536,18 @@ class SettingsRepository(
         internal const val SNAPSHOT_TMP_FILE_NAME = "playback_context_snapshot.json.tmp"
     }
 
+    private val snapshotPrimaryFile by lazy {
+        java.io.File(context.filesDir, SNAPSHOT_FILE_NAME)
+    }
+
+    private val snapshotBackupFile by lazy {
+        java.io.File(context.filesDir, SNAPSHOT_BACKUP_FILE_NAME)
+    }
+
+    private val snapshotTmpFile by lazy {
+        java.io.File(context.filesDir, SNAPSHOT_TMP_FILE_NAME)
+    }
+
     fun addLinkedCustomPresetFolder(folderUri: String, folderName: String) = synchronized(prefsWriteLock) {
         val currentSet = prefs.getStringSet("linkedCustomPresetFolders", emptySet())?.toMutableSet() ?: mutableSetOf()
         val entry = "$folderUri|$folderName"
@@ -1525,6 +1560,49 @@ class SettingsRepository(
             if (parts.size == 2) Pair(parts[0], parts[1]) else null
         }
         _settings.value = _settings.value.copy(linkedCustomPresetFolders = parsed)
+    }
+
+    /**
+     * Full playback session reset for "remove queue completely".
+     * - Advances the reset epoch under the snapshot lock so stale in-flight/pending
+     *   snapshot, last-played, queue, shuffle, and serialized-state writes are discarded.
+     * - Deletes primary snapshot, backup, temp, and backup-mirror temp files on disk.
+     * - Clears persisted playback/resume prefs atomically, including legacy resume keys.
+     * - Updates last-played fields in-memory and does NOT touch library/track history.
+     */
+    fun clearPlaybackSessionSnapshot() {
+        synchronized(snapshotWriteLock) {
+            playbackResetEpoch.incrementAndGet()
+            pendingSnapshotWrite.set(null)
+            lastSnapshotEncodedHash = 0
+            lastSnapshotWriteAtMs = 0L
+            lastPersistedTrackId = Long.MIN_VALUE
+            lastPersistedTrackPath = ""
+            lastPersistedPositionSec = -1f
+            snapshotPrimaryFile.delete()
+            snapshotBackupFile.delete()
+            snapshotTmpFile.delete()
+            java.io.File(context.filesDir, "$SNAPSHOT_BACKUP_FILE_NAME.tmp").delete()
+            synchronized(prefsWriteLock) {
+                prefs.edit()
+                    .remove("lastPlayedTrackId")
+                    .remove("lastPlayedPositionSec")
+                    .remove("lastPlayedTrackJson")
+                    .remove("isShuffle")
+                    .remove("activeQueueIds")
+                    .remove("shuffledTrackIds")
+                    .remove("shuffledIndex")
+                    .remove("isPlaying")
+                    .remove("last_track_id")
+                    .remove("session_snapshot_v1")
+                    .commit()
+                _settings.value = _settings.value.copy(
+                    lastPlayedTrackId = 0L,
+                    lastPlayedPositionSec = 0f,
+                    lastPlayedTrackJson = ""
+                )
+            }
+        }
     }
 
     fun removeLinkedCustomPresetFolder(folderUri: String) = synchronized(prefsWriteLock) {

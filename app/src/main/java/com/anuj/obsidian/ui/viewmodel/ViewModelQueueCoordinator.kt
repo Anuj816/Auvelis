@@ -166,6 +166,18 @@ internal class ViewModelQueueCoordinator(
         syncPlayerState()
     }
 
+    /**
+     * Full playback queue reset for "remove queue completely".
+     * Dismisses undo, clears explicit queue and all playback/shuffle/session state,
+     * and invalidates upcoming cache. Preserves library/track history.
+     */
+    fun clearPlaybackQueueCompletely() {
+        dismissQueueUndo()
+        queueController.clearExplicitQueue()
+        playerManager.clearAllForFullPlaybackReset()
+        invalidateUpcomingCache()
+    }
+
     fun shuffleExplicitQueue() {
         playerManager.shuffleExplicitQueue()
         invalidateUpcomingCache()

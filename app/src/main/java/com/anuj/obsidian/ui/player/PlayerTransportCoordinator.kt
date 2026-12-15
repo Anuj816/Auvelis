@@ -118,6 +118,8 @@ internal class PlayerTransportCoordinator(
         val autoplayMode = autoplayModeProvider()
         val currentRepeatMode = currentRepeatModeProvider()
         synchronized(playerLock) {
+            val currentTrack = currentPlayingTrackProvider()
+            if (currentTrack == null) return null
             val effectiveRepeat = if (currentRepeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_ALL else currentRepeatMode
             val entry = shuffleManager.peekNextEntry(effectiveRepeat, currentQueueEntryProvider())
             if (entry != null) return entry.track
@@ -126,7 +128,7 @@ internal class PlayerTransportCoordinator(
             }
             if (autoplayMode == AutoplayMode.AUTOPLAY_LIBRARY) {
                 checkAutoplayRec = true
-                currentTrackSnapshot = currentPlayingTrackProvider()
+                currentTrackSnapshot = currentTrack
                 recProvider = getNextRecommendedTrackProvider()
                 isShuffledSnapshot = shuffleManager.isShuffleEnabled()
                 shuffleSeed = shuffleManager.getAutoplayShuffleSeed()
@@ -170,6 +172,7 @@ internal class PlayerTransportCoordinator(
         val currentRepeatMode = currentRepeatModeProvider()
         val autoplayMode = autoplayModeProvider()
         synchronized(playerLock) {
+            if (currentPlayingTrackProvider() == null) return null
             val effectiveRepeat = if (currentRepeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_ALL else currentRepeatMode
             val entry = shuffleManager.peekPreviousEntry(effectiveRepeat, currentQueueEntryProvider())
             if (entry == null && (autoplayMode == AutoplayMode.REPEAT_ALL || autoplayMode == AutoplayMode.AUTOPLAY_LIBRARY)) {
@@ -465,6 +468,30 @@ internal class PlayerTransportCoordinator(
             stop()
             clearMediaItems()
         }
+    }
+
+    /**
+     * Transport cleanup for the full playback reset path.
+     * Cancels in-flight work, clears media items, resets pause/seek state.
+     * Queue/shuffle reset and state emission are owned by AudioPlayerManager.
+     */
+    fun resetPlayback() {
+        cancelSleepFade()
+        activePlaybackRequestId.incrementAndGet()
+        activePrefetchRequestId.incrementAndGet()
+        cancelJobsOnPause()
+        cancelJobsOnStop()
+        queuePrefetchManager.cancelPendingPrefetches(null)
+        cancelDualDeckAutoMixIfActive()
+        withPlayer {
+            stop()
+            clearMediaItems()
+        }
+        synchronized(playerLock) {
+            applyPauseStateLocked()
+        }
+        cancelProgressTracker()
+        setSeekTrackingValues(0L, 0L, 0L, true, 0L, false)
     }
 
     fun play() {

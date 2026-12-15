@@ -44,6 +44,9 @@ import com.anuj.obsidian.ui.controller.QueueController
 import com.anuj.obsidian.ui.controller.SearchPlaybackCoordinator
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
 import com.anuj.obsidian.ui.player.AudioPlayerManager
+import com.anuj.obsidian.ui.player.ObsidianPlaybackService
+import com.anuj.obsidian.ui.player.ObsidianPlaybackTileService
+import com.anuj.obsidian.ui.player.ObsidianWidgetProvider
 import com.anuj.obsidian.ui.player.ShuffleMode
 import com.anuj.obsidian.ui.viewmodel.ViewModelLibraryFlows
 import com.anuj.obsidian.ui.visualizer.VisualizerFadeController
@@ -800,6 +803,17 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     fun clearQueue() = queueCoordinator.clearQueue()
     fun clearUpcomingTracks() = queueCoordinator.clearUpcomingTracks()
     fun clearAllQueueAndUpcoming() = queueCoordinator.clearAllQueueAndUpcoming()
+    fun clearPlaybackQueueCompletely() {
+        queueCoordinator.clearPlaybackQueueCompletely()
+        stateSyncHelper.clearPlayerState()
+        showFullPlayer(false)
+        repository.clearPlaybackSessionSnapshot()
+        stateSyncHelper.invalidateUpcomingCache()
+        val appContext = getApplication<Application>().applicationContext
+        ObsidianWidgetProvider.resetWidgetsToIdle(appContext)
+        ObsidianPlaybackTileService.requestTileUpdate(appContext)
+        ObsidianPlaybackService.instance?.safeStopPlayback()
+    }
     fun shuffleExplicitQueue() = queueCoordinator.shuffleExplicitQueue()
     fun reshuffle() = queueCoordinator.reshuffle()
     fun removeDuplicateQueueTracks(): Int = queueCoordinator.removeDuplicateQueueTracks()

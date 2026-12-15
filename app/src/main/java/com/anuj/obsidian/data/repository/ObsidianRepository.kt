@@ -266,6 +266,9 @@ class ObsidianRepository(
     ) = settingsRepository.savePlaybackSessionSnapshot(snapshot, urgent = urgent)
     fun savePlaybackSessionSnapshotSync(snapshot: com.anuj.obsidian.data.model.PlaybackSessionSnapshot) =
         settingsRepository.savePlaybackSessionSnapshotSync(snapshot)
+
+    fun clearPlaybackSessionSnapshot() = settingsRepository.clearPlaybackSessionSnapshot()
+
     suspend fun restorePlaybackSessionSnapshot(): com.anuj.obsidian.data.model.PlaybackSessionSnapshot? =
         settingsRepository.restorePlaybackSessionSnapshot()
 
