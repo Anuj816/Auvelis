@@ -8,7 +8,6 @@ import java.security.SecureRandom
 import java.util.ArrayDeque
 import java.util.PriorityQueue
 import kotlin.math.abs
-import kotlin.math.ln
 import kotlin.random.Random
 
 /**
@@ -20,10 +19,11 @@ import kotlin.random.Random
  *   [AdvancedShuffleMode.SHUFFLE_SONGS_AND_CATEGORIES]) use a 100% unbiased, uniform
  *   Fisher-Yates shuffle backed by [SecureRandom] — zero artist-count, popularity,
  *   language, alphabetical, genre, or play-history weighting.
- * - Specialized smart modes (e.g. [ShuffleMode.SMART_SHUFFLE] artist spacing) use
- *   unbiased per-track uniform exponential-race sampling so large-catalog artists never
- *   dominate single-track artists while respecting the artist cooldown window.
- * - Zero heap corruption: [ArtistBucket.cachedScore] is strictly immutable while inside [PriorityQueue].
+ * - Specialized smart modes (e.g. [ShuffleMode.SMART_SHUFFLE] artist spacing) pick the
+ *   eligible artist with the most remaining tracks (randomized ties) and automatically fall
+ *   back to the widest cooldown window that is actually feasible for the catalog, so the
+ *   requested artist spacing is guaranteed whenever mathematically possible.
+ * - Zero heap corruption: heap nodes are immutable values lazily invalidated by bucket version.
  */
 internal object SmartShuffleAlgorithms {
 
@@ -77,58 +77,25 @@ internal object SmartShuffleAlgorithms {
         }
     }
 
-    /**
-     * Heap node for artist-cooldown distribution ([ShuffleMode.SMART_SHUFFLE]).
-     * Uses unbiased exponential-race sampling (`score = ln(U) / remaining`, max-heap) so every
-     * eligible individual track across all non-cooldown artists has an exact equal `1 / eligibleTracks`
-     * probability of being picked next — never favoring large-catalog or alphabetically earlier artists.
-     * [cachedScore] is ONLY recomputed via [refreshScore] while the bucket is NOT inside the heap.
-     */
-    private class ArtistBucket(
+    private class ArtistCooldownBucket(
         val artistKey: String,
         val tracks: ArrayDeque<QueueEntry>,
         var lastPlayedStep: Int = -1_000,
-        var cachedScore: Double = 0.0,
         var tieBreaker: Long = 0L,
         var version: Int = 0
-    ) {
+    )
 
-        fun refreshScore(rng: Random) {
-            val remaining = tracks.size.coerceAtLeast(1).toDouble()
-            // Avoid ln(0.0) by clamping U to (1e-12, 1.0]; larger (less negative) score wins max-heap.
-            // Equivalent to selecting min(-ln(U) / remaining), whose probability is strictly proportional
-            // to `remaining` -> mathematically uniform across all individual eligible tracks.
-            val u = rng.nextDouble().coerceAtLeast(1e-12)
-            cachedScore = ln(u) / remaining
-            tieBreaker = rng.nextLong()
-        }
-    }
-
-    /** Immutable score-heap entry enabling O(log K) lazy invalidation without O(K) PriorityQueue.remove(). */
-    private class ScoreHeapNode(
-        val bucket: ArtistBucket,
-        val score: Double,
+    /** Immutable max-remaining-heap entry with lazy invalidation by [ArtistCooldownBucket.version]. */
+    private class RemainingHeapNode(
+        val bucket: ArtistCooldownBucket,
+        val remainingCount: Int,
         val tieBreaker: Long,
         val version: Int
-    ) : Comparable<ScoreHeapNode> {
-        override fun compareTo(other: ScoreHeapNode): Int {
-            val scoreCmp = other.score.compareTo(this.score)
-            if (scoreCmp != 0) return scoreCmp
-            return other.tieBreaker.compareTo(this.tieBreaker)
-        }
-    }
-
-    /** Immutable max-remaining-heap entry enabling O(log K) lazy invalidation without O(K) PriorityQueue.remove(). */
-    private class MaxRemainingHeapNode(
-        val bucket: ArtistBucket,
-        val remainingCount: Int,
-        val lastPlayedStep: Int,
-        val version: Int
-    ) : Comparable<MaxRemainingHeapNode> {
-        override fun compareTo(other: MaxRemainingHeapNode): Int {
-            val cmp = other.remainingCount.compareTo(this.remainingCount)
-            if (cmp != 0) return cmp
-            return this.lastPlayedStep.compareTo(other.lastPlayedStep)
+    ) : Comparable<RemainingHeapNode> {
+        override fun compareTo(other: RemainingHeapNode): Int {
+            val remainingCmp = other.remainingCount.compareTo(remainingCount)
+            if (remainingCmp != 0) return remainingCmp
+            return other.tieBreaker.compareTo(tieBreaker)
         }
     }
 
@@ -167,16 +134,12 @@ internal object SmartShuffleAlgorithms {
             it.isNotBlank() && it != "unknown artist" && it != "<unknown>"
         }
 
-        val bucketCount = grouped.size.coerceAtLeast(1)
-        val priorityQueue = PriorityQueue<ScoreHeapNode>(bucketCount)
-        // Secondary max-by-remaining heap solely to detect when a dominant artist MUST alternate
-        // now (remaining * 2 >= remainingSteps) to prevent unavoidable clumping at the tail.
-        val maxRemainingQueue = PriorityQueue<MaxRemainingHeapNode>(bucketCount)
+        val shuffledByArtist = ArrayList<Pair<String, List<QueueEntry>>>(grouped.size)
         for ((artistKey, artistEntries) in grouped) {
-            val deque = ArrayDeque<QueueEntry>(artistEntries.size)
+            val ordered = ArrayList<QueueEntry>(artistEntries.size)
             if (recentTrackIds.isEmpty()) {
-                artistEntries.fisherYatesShuffle(rng)
-                deque.addAll(artistEntries)
+                ordered.addAll(artistEntries)
+                ordered.fisherYatesShuffle(rng)
             } else {
                 val unplayed = ArrayList<QueueEntry>(artistEntries.size)
                 val played = ArrayList<QueueEntry>((artistEntries.size / 4) + 1)
@@ -185,142 +148,151 @@ internal object SmartShuffleAlgorithms {
                 }
                 unplayed.fisherYatesShuffle(rng)
                 played.fisherYatesShuffle(rng)
-                deque.addAll(unplayed)
-                deque.addAll(played)
+                ordered.addAll(unplayed)
+                ordered.addAll(played)
             }
-
-            val initialLastStep = if (anchorKey != null && artistKey == anchorKey) -1 else -1_000
-            val bucket = ArtistBucket(
-                artistKey = artistKey,
-                tracks = deque,
-                lastPlayedStep = initialLastStep
-            )
-            bucket.refreshScore(rng)
-            priorityQueue.add(ScoreHeapNode(bucket, bucket.cachedScore, bucket.tieBreaker, bucket.version))
-            maxRemainingQueue.add(MaxRemainingHeapNode(bucket, deque.size, initialLastStep, bucket.version))
+            shuffledByArtist.add(artistKey to ordered)
         }
 
-        val recentArtistQueue = ArrayDeque<String>(effectiveWindow + 1)
-        val recentArtistSet = HashSet<String>((effectiveWindow + 2) * 2)
-        if (anchorKey != null && effectiveWindow > 0) {
+        // Upper bound from the classic cooldown-feasibility condition (with a phantom anchor
+        // occurrence when the anchor artist is present), then verify against the real sequence.
+        val counts = LinkedHashMap<String, Int>()
+        for ((key, list) in shuffledByArtist) counts[key] = list.size
+        var totalSpan = entries.size
+        if (anchorKey != null && counts.containsKey(anchorKey)) {
+            counts[anchorKey] = counts[anchorKey]!! + 1
+            totalSpan++
+        }
+        val maxCount = counts.values.maxOrNull() ?: 1
+        val maxCountArtists = counts.values.count { it == maxCount }
+        val boundedWindow = if (maxCount <= 1) {
+            effectiveWindow
+        } else {
+            ((totalSpan - maxCountArtists) / (maxCount - 1)) - 1
+        }
+        var window = minOf(
+            effectiveWindow,
+            boundedWindow.coerceAtLeast(0),
+            (shuffledByArtist.size - 1).coerceAtLeast(0)
+        )
+
+        while (true) {
+            val order = buildCooldownOrder(shuffledByArtist, entries.size, anchorKey, window, rng)
+            if (window == 0 || isCooldownSatisfied(order, window, anchorKey)) {
+                return order
+            }
+            window--
+        }
+    }
+
+    private fun buildCooldownOrder(
+        shuffledByArtist: List<Pair<String, List<QueueEntry>>>,
+        totalEntries: Int,
+        anchorKey: String?,
+        window: Int,
+        rng: Random
+    ): List<QueueEntry> {
+        val maxHeap = PriorityQueue<RemainingHeapNode>(shuffledByArtist.size.coerceAtLeast(1))
+        for ((artistKey, entries) in shuffledByArtist) {
+            val initialLastStep = if (anchorKey != null && artistKey == anchorKey) -1 else -1_000
+            val bucket = ArtistCooldownBucket(
+                artistKey = artistKey,
+                tracks = ArrayDeque(entries),
+                lastPlayedStep = initialLastStep,
+                tieBreaker = rng.nextLong()
+            )
+            maxHeap.add(RemainingHeapNode(bucket, bucket.tracks.size, bucket.tieBreaker, bucket.version))
+        }
+
+        val recentArtistQueue = ArrayDeque<String>(window + 1)
+        val recentArtistSet = HashSet<String>((window + 2) * 2)
+        if (anchorKey != null && window > 0) {
             recentArtistQueue.addLast(anchorKey)
             recentArtistSet.add(anchorKey)
         }
 
-        val result = ArrayList<QueueEntry>(entries.size)
-        val deferredNodes = ArrayList<ScoreHeapNode>((effectiveWindow + 2).coerceAtLeast(4))
-        val deferredMaxNodes = ArrayList<MaxRemainingHeapNode>(2)
+        val result = ArrayList<QueueEntry>(totalEntries)
+        val deferredNodes = ArrayList<RemainingHeapNode>((window + 2).coerceAtLeast(4))
 
-        for (step in entries.indices) {
-            val remainingSteps = entries.size - step
-            var chosen: ArtistBucket? = null
-
-            // Check if any artist must alternate immediately to avoid forced tail clumping.
-            while (maxRemainingQueue.isNotEmpty()) {
-                val top = maxRemainingQueue.peek() ?: break
-                val topBucket = top.bucket
-                if (top.version != topBucket.version || topBucket.tracks.isEmpty()) {
-                    maxRemainingQueue.poll()
-                    continue
+        for (step in 0 until totalEntries) {
+            var chosen: ArtistCooldownBucket? = null
+            while (maxHeap.isNotEmpty()) {
+                val node = maxHeap.poll() ?: break
+                val candidate = node.bucket
+                if (node.version != candidate.version || candidate.tracks.isEmpty()) continue
+                if (window == 0 || candidate.artistKey !in recentArtistSet) {
+                    chosen = candidate
+                    break
                 }
-                if (top.remainingCount * 2 >= remainingSteps) {
-                    val artistOnCooldown = effectiveWindow > 0 && topBucket.artistKey in recentArtistSet
-                    if (!artistOnCooldown) {
-                        maxRemainingQueue.poll()
-                        chosen = topBucket
-                        break
-                    } else {
-                        maxRemainingQueue.poll()?.let { deferredMaxNodes.add(it) }
-                        continue
-                    }
-                }
-                break
-            }
-            if (deferredMaxNodes.isNotEmpty()) {
-                for (i in deferredMaxNodes.indices) {
-                    maxRemainingQueue.add(deferredMaxNodes[i])
-                }
-                deferredMaxNodes.clear()
-            }
-
-            if (chosen == null) {
-                while (priorityQueue.isNotEmpty()) {
-                    val node = priorityQueue.poll() ?: break
-                    val candidate = node.bucket
-                    if (node.version != candidate.version || candidate.tracks.isEmpty()) continue
-                    if (effectiveWindow == 0 || candidate.artistKey !in recentArtistSet) {
-                        chosen = candidate
-                        break
-                    } else {
-                        deferredNodes.add(node)
-                    }
-                }
+                deferredNodes.add(node)
             }
 
             if (chosen == null && deferredNodes.isNotEmpty()) {
-                var bestFallbackIdx = 0
+                var bestIdx = 0
                 for (i in 1 until deferredNodes.size) {
-                    val candidateNode = deferredNodes[i]
-                    val currentBestNode = deferredNodes[bestFallbackIdx]
+                    val candidate = deferredNodes[i].bucket
+                    val best = deferredNodes[bestIdx].bucket
                     if (
-                        candidateNode.bucket.lastPlayedStep < currentBestNode.bucket.lastPlayedStep ||
-                        (candidateNode.bucket.lastPlayedStep == currentBestNode.bucket.lastPlayedStep &&
-                            candidateNode.score > currentBestNode.score)
+                        candidate.lastPlayedStep < best.lastPlayedStep ||
+                        (candidate.lastPlayedStep == best.lastPlayedStep &&
+                            deferredNodes[i].tieBreaker > deferredNodes[bestIdx].tieBreaker)
                     ) {
-                        bestFallbackIdx = i
+                        bestIdx = i
                     }
                 }
-                chosen = deferredNodes.removeAt(bestFallbackIdx).bucket
+                chosen = deferredNodes.removeAt(bestIdx).bucket
             }
 
-            val selectedBucket = chosen ?: break
-            val nextEntry = selectedBucket.tracks.removeFirst()
-            result.add(nextEntry)
+            for (node in deferredNodes) {
+                maxHeap.add(node)
+            }
+            deferredNodes.clear()
 
+            val selectedBucket = chosen ?: break
+            result.add(selectedBucket.tracks.removeFirst())
             selectedBucket.lastPlayedStep = step
             selectedBucket.version++
-            if (effectiveWindow > 0) {
-                if (recentArtistSet.contains(selectedBucket.artistKey)) {
+
+            if (window > 0) {
+                if (!recentArtistSet.add(selectedBucket.artistKey)) {
                     recentArtistQueue.remove(selectedBucket.artistKey)
-                } else {
-                    recentArtistSet.add(selectedBucket.artistKey)
                 }
                 recentArtistQueue.addLast(selectedBucket.artistKey)
-                while (recentArtistQueue.size > effectiveWindow) {
+                while (recentArtistQueue.size > window) {
                     val evicted = recentArtistQueue.removeFirst()
                     recentArtistSet.remove(evicted)
                 }
             }
 
             if (selectedBucket.tracks.isNotEmpty()) {
-                selectedBucket.refreshScore(rng)
-                priorityQueue.add(
-                    ScoreHeapNode(
+                selectedBucket.tieBreaker = rng.nextLong()
+                maxHeap.add(
+                    RemainingHeapNode(
                         bucket = selectedBucket,
-                        score = selectedBucket.cachedScore,
+                        remainingCount = selectedBucket.tracks.size,
                         tieBreaker = selectedBucket.tieBreaker,
                         version = selectedBucket.version
                     )
                 )
-                maxRemainingQueue.add(
-                    MaxRemainingHeapNode(
-                        bucket = selectedBucket,
-                        remainingCount = selectedBucket.tracks.size,
-                        lastPlayedStep = selectedBucket.lastPlayedStep,
-                        version = selectedBucket.version
-                    )
-                )
-            }
-
-            if (deferredNodes.isNotEmpty()) {
-                for (i in deferredNodes.indices) {
-                    priorityQueue.add(deferredNodes[i])
-                }
-                deferredNodes.clear()
             }
         }
-
         return result
+    }
+
+    private fun isCooldownSatisfied(
+        order: List<QueueEntry>,
+        window: Int,
+        anchorKey: String?
+    ): Boolean {
+        if (window <= 0) return true
+        val lastIndexByArtist = HashMap<String, Int>()
+        if (anchorKey != null) lastIndexByArtist[anchorKey] = -1
+        for ((index, entry) in order.withIndex()) {
+            val key = normalizeArtistKey(entry.track.artist, entry.entryId)
+            val previous = lastIndexByArtist.put(key, index)
+            if (previous != null && index - previous <= window) return false
+        }
+        return true
     }
 
     fun balanceTracksWithArtistPriorityQueue(

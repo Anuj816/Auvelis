@@ -238,6 +238,7 @@ class WidgetRegressionTest {
         val shadowMgr = shadowOf(appWidgetManager)
         val compactId = shadowMgr.createWidget(ObsidianWidgetProvider::class.java, R.layout.widget_obsidian)
         val expandedId = shadowMgr.createWidget(ObsidianExpandedWidgetProvider::class.java, R.layout.widget_obsidian_expanded)
+        settleInitialWidgetCreation()
 
         val track = sampleTrack(id = 3L, durationSec = 200)
         ObsidianWidgetProvider.updateProgressTickIfNeeded(

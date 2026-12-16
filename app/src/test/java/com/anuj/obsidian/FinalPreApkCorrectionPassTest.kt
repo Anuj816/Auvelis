@@ -70,6 +70,7 @@ class FinalPreApkCorrectionPassTest {
         ObsidianStorageCleanupManager.fileDeleteHookForTesting = null
         ObsidianStorageCleanupManager.listFilesHookForTesting = null
         ObsidianStorageCleanupManager.beforeCleanupStepHookForTesting = null
+        ObsidianCacheDataSourceFactory.resetSharedCacheStateForTest()
     }
 
     @After
@@ -80,7 +81,7 @@ class FinalPreApkCorrectionPassTest {
         ObsidianStorageCleanupManager.fileDeleteHookForTesting = null
         ObsidianStorageCleanupManager.listFilesHookForTesting = null
         ObsidianStorageCleanupManager.beforeCleanupStepHookForTesting = null
-        ObsidianCacheDataSourceFactory.releaseSharedCacheIfIdle()
+        ObsidianCacheDataSourceFactory.resetSharedCacheStateForTest()
     }
 
     // -------------------------------------------------------------------------

@@ -36,6 +36,7 @@ class PreApkCacheProtectionRegressionTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
+        ObsidianCacheDataSourceFactory.resetSharedCacheStateForTest()
     }
 
     @After
@@ -48,7 +49,7 @@ class PreApkCacheProtectionRegressionTest {
             ObsidianCacheDataSourceFactory.unregisterActivePlayer(token)
         }
         registeredPlayerTokens.clear()
-        ObsidianCacheDataSourceFactory.releaseSharedCacheIfIdle()
+        ObsidianCacheDataSourceFactory.resetSharedCacheStateForTest()
     }
 
     @Test

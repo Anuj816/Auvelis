@@ -609,6 +609,37 @@ class ObsidianCacheDataSourceFactory(
         }
 
         /**
+         * Test-only hard reset: drops all leases/players/writers and releases any open cache or
+         * database handle so Robolectric SDK sandboxes cannot leak static cache state across tests.
+         */
+        @VisibleForTesting
+        internal fun resetSharedCacheStateForTest() {
+            synchronized(cacheLifecycleLock) {
+                for (lease in activeConsumerLeases.toList()) {
+                    runCatching { lease.close() }
+                }
+                activeConsumerLeases.clear()
+                boundPlayerLeases.clear()
+                for (writer in activeCacheWriters) {
+                    runCatching { writer.cancel() }
+                }
+                activeCacheWriters.clear()
+                releaseCacheHookForTesting = null
+                deleteFileHookForTesting = null
+                val cacheToRelease = simpleCacheInstance
+                simpleCacheInstance = null
+                if (cacheToRelease != null) {
+                    runCatching { cacheToRelease.release() }
+                }
+                val dbProvider = databaseProviderInstance
+                databaseProviderInstance = null
+                if (dbProvider != null) {
+                    runCatching { dbProvider.close() }
+                }
+            }
+        }
+
+        /**
          * Coordinates active playback and prefetch operations before releasing and resetting the
          * shared Media3 [SimpleCache].
          *
