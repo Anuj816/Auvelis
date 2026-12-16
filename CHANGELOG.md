@@ -4,7 +4,9 @@
 
 ### Fixed
 - Smart Shuffle could repeat an artist within the 3-track cooldown window when one artist dominated the remaining queue. The dominance-alternation path now respects the full recent-artist cooldown window instead of only avoiding the immediately previous artist.
-- Unit-test workflow failures: updated stale test expectations for max-quality artwork URLs and online recommendation fixtures, asserted recommendation ranking by score (diversity interleaving may place adjacent-bucket tracks between strong picks), and removed a widget test race by waiting for the applied play state before advancing the clock.
+- Robolectric SDK sandbox leakage: stale SimpleCache singleton and player leases across test classes caused FileNotFoundException and missing exo_media_cache bugs; added resetSharedCacheStateForTest() hard reset in test @Before/@After hooks.
+- SecondPass DSP+visualizer budget overrun on CI runners: added warm-up loop and up-to-3-retry guard so occasional GC/scheduler pauses don't trigger false failures.
+- Widget regression test 03: added settleInitialWidgetCreation() after createWidget to wait for the initial onUpdate coroutine before advancing the clock, eliminating the race that caused lastProgressPushElapsedMs to update spuriously.
 
 ## [2.9.0] - 2026-12-16
 
