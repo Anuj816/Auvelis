@@ -167,7 +167,6 @@ class SettingsRepository(
             val savedAutoSwitchDspByDevice = prefs.getBoolean("autoSwitchDspByDevice", true)
             val savedScheduledAutoBackupEnabled = prefs.getBoolean("scheduledAutoBackupEnabled", false)
             val savedLastAutoBackupTimestamp = prefs.getLong("lastAutoBackupTimestamp", 0L)
-            val savedDiscordRichPresenceEnabled = prefs.getBoolean("discordRichPresenceEnabled", false)
             val savedSkipSilenceEnabled = prefs.getBoolean("skipSilenceEnabled", false)
             val savedFoldersSet = prefs.getStringSet("linkedMusicFolders", emptySet()) ?: emptySet()
             val savedHiddenFoldersSet = prefs.getStringSet("hiddenLibraryFolders", emptySet()) ?: emptySet()
@@ -276,8 +275,7 @@ class SettingsRepository(
                 progressiveBlurEnabled = savedProgressiveBlurEnabled,
                 autoSwitchDspByDevice = savedAutoSwitchDspByDevice,
                 scheduledAutoBackupEnabled = savedScheduledAutoBackupEnabled,
-                lastAutoBackupTimestamp = savedLastAutoBackupTimestamp,
-                discordRichPresenceEnabled = savedDiscordRichPresenceEnabled
+                lastAutoBackupTimestamp = savedLastAutoBackupTimestamp
             )
         } catch (e: Throwable) {
             ObsidianCrashLogger.logException(e, "SettingsRepository.loadSettings")
@@ -335,7 +333,6 @@ class SettingsRepository(
             .putBoolean("scheduledAutoBackupEnabled", updated.scheduledAutoBackupEnabled)
             .putLong("lastAutoBackupTimestamp", updated.lastAutoBackupTimestamp)
             .putBoolean("skipSilenceEnabled", updated.skipSilenceEnabled)
-            .putBoolean("discordRichPresenceEnabled", updated.discordRichPresenceEnabled)
             .apply()
     }
 
@@ -382,11 +379,6 @@ class SettingsRepository(
     fun persistProgressiveBlurEnabled(enabled: Boolean) = synchronized(prefsWriteLock) {
         prefs.edit().putBoolean("progressiveBlurEnabled", enabled).apply()
         _settings.value = _settings.value.copy(progressiveBlurEnabled = enabled)
-    }
-
-    fun persistDiscordRichPresence(enabled: Boolean) = synchronized(prefsWriteLock) {
-        prefs.edit().putBoolean("discordRichPresenceEnabled", enabled).apply()
-        _settings.value = _settings.value.copy(discordRichPresenceEnabled = enabled)
     }
 
     fun persistDeviceDspAutoSwitch(enabled: Boolean) = synchronized(prefsWriteLock) {

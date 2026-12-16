@@ -181,9 +181,9 @@ class WrappedAndGitHubUpdatesTest {
         GitHubUpdateManager.savePreReleasePreference(context, includePreReleases = true)
         val loaded = GitHubUpdateManager.loadConfig(context)
         assertTrue(loaded.includePreReleases)
-        assertEquals("Anuj816/obsidian-music-player-", loaded.repoSlug)
-        assertEquals("Anuj816/obsidian-music-player-", GitHubUpdateManager.resolveConfiguredRepo())
-        assertEquals("Anuj816/obsidian-music-player-", GitHubUpdateManager.normalizeRepoSlug("https://github.com/Anuj816/obsidian-music-player-"))
+        assertEquals("Anuj816/Auvelis", loaded.repoSlug)
+        assertEquals("Anuj816/Auvelis", GitHubUpdateManager.resolveConfiguredRepo())
+        assertEquals("Anuj816/Auvelis", GitHubUpdateManager.normalizeRepoSlug("https://github.com/Anuj816/Auvelis"))
     }
 
     @Test

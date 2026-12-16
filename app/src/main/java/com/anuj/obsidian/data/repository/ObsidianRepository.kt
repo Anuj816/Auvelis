@@ -191,9 +191,6 @@ class ObsidianRepository(
         settingsRepository.persistDynamicMaterialYou(enabled)
     fun persistLiveLyricsInNotification(enabled: Boolean) =
         settingsRepository.persistLiveLyricsInNotification(enabled)
-
-    fun persistDiscordRichPresence(enabled: Boolean) =
-        settingsRepository.persistDiscordRichPresence(enabled)
     fun persistProgressiveBlurEnabled(enabled: Boolean) =
         settingsRepository.persistProgressiveBlurEnabled(enabled)
     fun persistDeviceDspAutoSwitch(enabled: Boolean) =

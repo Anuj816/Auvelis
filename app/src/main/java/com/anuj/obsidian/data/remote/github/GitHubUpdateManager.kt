@@ -66,7 +66,7 @@ object GitHubUpdateManager {
      * Developer-configured GitHub repository (`"owner/repo"` or full `https://github.com/owner/repo` URL).
      * Set this once before publishing releases so users can update with 1 tap without seeing repo settings.
      */
-    const val DEFAULT_GITHUB_REPO: String = "Anuj816/obsidian-music-player-"
+    const val DEFAULT_GITHUB_REPO: String = "Anuj816/Auvelis"
 
     private const val PREFS_NAME = "obsidian_github_updates_prefs"
     private const val KEY_INCLUDE_PRERELEASES = "include_prereleases"

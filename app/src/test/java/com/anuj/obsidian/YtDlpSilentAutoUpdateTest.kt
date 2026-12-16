@@ -605,6 +605,13 @@ class YtDlpSilentAutoUpdateTest {
     // -------------------------------------------------------------------------
 
     @Test
+    fun legacyDisabledPolicy_migratesToSilentUnmeteredUpdates() {
+        context.getSharedPreferences("obsidian_ytdlp_prefs", Context.MODE_PRIVATE)
+            .edit().putString("auto_update_policy", "disabled").commit()
+        assertEquals(YtDlpAutoUpdatePolicy.UNMETERED_ONLY, YtDlpRuntimePolicy.getAutoUpdatePolicy(context))
+    }
+
+    @Test
     fun workManager_enforcesUnmeteredDefaultAnyNetworkDisabledNoDuplicatesAndBackoff() {
         assertEquals(YtDlpAutoUpdatePolicy.UNMETERED_ONLY, YtDlpRuntimePolicy.getAutoUpdatePolicy(context))
         val unmeteredRequest = YtDlpAutoUpdateWorker.buildPeriodicWorkRequest(YtDlpAutoUpdatePolicy.UNMETERED_ONLY)

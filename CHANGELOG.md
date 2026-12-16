@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.8.9] - 2026-12-16
+
+### Changed
+- Settings → Updates no longer shows the yt-dlp engine card, version strings, manual check/install buttons or network policy controls. yt-dlp now updates silently in the background (periodic worker plus startup check) with no user action; a legacy "Disabled" policy is migrated back to unmetered auto-update so hidden installs cannot get stuck on an old extractor.
+- Removed the non-functional Discord Rich Presence switch and its unused payload code. Android Discord no longer lets music apps set Rich Presence directly, so the setting did nothing. Settings now states that Auvelis publishes title, artist, album, artwork and progress through the system media session, which companion apps such as Kizzy or DiscordRP can mirror to a Discord profile.
+
+### Fixed
+- In-app update check looked at the wrong GitHub repository (`Anuj816/obsidian-music-player-`), so update checks could never find a release. It now uses the real repository, `Anuj816/Auvelis`.
+
 ## [2.8.8] - 2026-12-15
 
 ### Fixed

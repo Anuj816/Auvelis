@@ -94,10 +94,6 @@ internal class ViewModelSettingsPersistenceCoordinator(
         ObsidianPlaybackService.onLyricsStateChanged()
     }
 
-    fun setDiscordRichPresenceEnabled(enabled: Boolean) {
-        repository.persistDiscordRichPresence(enabled)
-    }
-
     fun setAutoSwitchDspByDevice(enabled: Boolean) {
         repository.persistDeviceDspAutoSwitch(enabled)
         DspDeviceProfileManager.setAutoSwitchEnabled(enabled)

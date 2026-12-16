@@ -125,7 +125,10 @@ object YtDlpRuntimePolicy {
         val raw = context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_AUTO_UPDATE_POLICY, null)
-        return YtDlpAutoUpdatePolicy.fromPrefValue(raw)
+        val policy = YtDlpAutoUpdatePolicy.fromPrefValue(raw)
+        // Updates are silent and have no UI anymore, so a legacy DISABLED value would strand
+        // users on an outdated extractor with no way to re-enable it.
+        return if (policy == YtDlpAutoUpdatePolicy.DISABLED) YtDlpAutoUpdatePolicy.UNMETERED_ONLY else policy
     }
 
     fun setAutoUpdatePolicy(context: Context, policy: YtDlpAutoUpdatePolicy) {
