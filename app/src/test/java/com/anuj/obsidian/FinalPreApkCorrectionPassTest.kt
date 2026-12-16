@@ -133,6 +133,9 @@ class FinalPreApkCorrectionPassTest {
     fun media3Cache_resetPropagatesCancellation_andAbortsOnReleaseOrDeleteFailure() = runBlocking {
         assertNotNull(ObsidianCacheDataSourceFactory.getOrCreateSimpleCache(context))
         val exoDir = File(context.cacheDir, ObsidianCacheDataSourceFactory.CACHE_DIR_NAME)
+        // SimpleCache creates cacheDir asynchronously on its init thread; create before writing.
+        exoDir.mkdirs()
+        assertTrue(exoDir.isDirectory)
         val payload = File(exoDir, "shard_keep.exo").apply { writeBytes(ByteArray(4096) { 5 }) }
 
         // A. CancellationException in cancelPrefetch MUST propagate without deleting files
