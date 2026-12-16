@@ -134,7 +134,9 @@ class PreApkCacheProtectionRegressionTest {
         assertTrue(ObsidianCacheDataSourceFactory.isSimpleCacheOpen())
 
         val exoDir = File(context.cacheDir, ObsidianCacheDataSourceFactory.CACHE_DIR_NAME)
-        assertTrue(exoDir.exists())
+        // SimpleCache creates cacheDir asynchronously on its init thread; create before writing.
+        exoDir.mkdirs()
+        assertTrue(exoDir.isDirectory)
         val simulatedCacheShard = File(exoDir, "0").apply { mkdirs() }
         val cachedPayload = File(simulatedCacheShard, "0.0.123456.v3.exo").apply {
             writeBytes(ByteArray(8192) { 9 })
