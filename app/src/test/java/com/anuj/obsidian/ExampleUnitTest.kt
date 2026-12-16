@@ -14,7 +14,7 @@ class ExampleUnitTest {
     fun artworkUrlUpgrade_upgradesRemoteProvidersToOptimalQuality() {
         val appleLowRes = "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/ab/cd/ef/cover/170x170bb.jpg"
         assertEquals(
-            "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/ab/cd/ef/cover/600x600bb.jpg",
+            "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/ab/cd/ef/cover/1200x1200bb.jpg",
             FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(appleLowRes)
         )
 
@@ -26,13 +26,13 @@ class ExampleUnitTest {
 
         val tidalLowRes = "https://resources.tidal.com/images/abcd/320x320.jpg"
         assertEquals(
-            "https://resources.tidal.com/images/abcd/640x640.jpg",
+            "https://resources.tidal.com/images/abcd/1280x1280.jpg",
             FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(tidalLowRes)
         )
 
         val deezerLowRes = "https://e-cdns-images.dzcdn.net/images/cover/abcd/250x250-000000-80-0-0.jpg"
         assertEquals(
-            "https://e-cdns-images.dzcdn.net/images/cover/abcd/500x500-000000-80-0-0.jpg",
+            "https://e-cdns-images.dzcdn.net/images/cover/abcd/1000x1000-000000-80-0-0.jpg",
             FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(deezerLowRes)
         )
     }

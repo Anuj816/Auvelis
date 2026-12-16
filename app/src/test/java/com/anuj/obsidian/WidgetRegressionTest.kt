@@ -249,8 +249,9 @@ class WidgetRegressionTest {
             force = true
         )
         waitForWidgetCondition {
-            shadowMgr.getViewFor(compactId)?.findViewById<ImageButton>(R.id.widget_btn_play)?.contentDescription ==
-                context.getString(R.string.notif_action_pause)
+            ObsidianWidgetProvider.lastAppliedPlaying == true &&
+                shadowMgr.getViewFor(compactId)?.findViewById<ImageButton>(R.id.widget_btn_play)?.contentDescription ==
+                    context.getString(R.string.notif_action_pause)
         }
 
         // Transition to paused
@@ -263,8 +264,11 @@ class WidgetRegressionTest {
             force = false
         )
         waitForWidgetCondition {
-            shadowMgr.getViewFor(compactId)?.findViewById<ImageButton>(R.id.widget_btn_play)?.contentDescription ==
-                context.getString(R.string.notif_action_play)
+            ObsidianWidgetProvider.lastAppliedPlaying == false &&
+                shadowMgr.getViewFor(compactId)?.findViewById<ImageButton>(R.id.widget_btn_play)?.contentDescription ==
+                    context.getString(R.string.notif_action_play) &&
+                shadowMgr.getViewFor(expandedId)?.findViewById<ImageButton>(R.id.widget_expanded_btn_play)?.contentDescription ==
+                    context.getString(R.string.notif_action_play)
         }
         assertEquals(
             context.getString(R.string.notif_action_play),

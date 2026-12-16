@@ -364,14 +364,18 @@ class RecommendationEngineUnitTest {
             nowMs = now
         )
 
-        val chronicIdx = result.tracks.indexOfFirst { it.id == 11L }
-        val matchedIdx = result.tracks.indexOfFirst { it.id == 10L }
-        val freshIdx = result.tracks.indexOfFirst { it.id == 12L }
+        // Diversity interleaves adjacent-bucket tracks between strong-bucket picks, so ranking is
+        // verified on the underlying scores instead of raw list positions.
+        val scoredById = result.scoredItems.associateBy { it.track.id }
+        val chronic = scoredById[11L]
+        val matched = scoredById[10L]
+        val fresh = scoredById[12L]
 
-        assertTrue(freshIdx >= 0)
-        assertTrue(matchedIdx >= 0)
-        assertTrue(freshIdx < chronicIdx)
-        assertTrue(matchedIdx < chronicIdx)
+        assertNotNull(fresh)
+        assertNotNull(matched)
+        assertNotNull(chronic)
+        assertTrue(fresh!!.score > chronic!!.score)
+        assertTrue(matched!!.score > chronic!!.score)
     }
 
     @Test

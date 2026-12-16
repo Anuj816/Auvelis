@@ -213,7 +213,6 @@ internal object SmartShuffleAlgorithms {
 
         for (step in entries.indices) {
             val remainingSteps = entries.size - step
-            val lastArtistKey = recentArtistQueue.peekLast()
             var chosen: ArtistBucket? = null
 
             // Check if any artist must alternate immediately to avoid forced tail clumping.
@@ -225,7 +224,8 @@ internal object SmartShuffleAlgorithms {
                     continue
                 }
                 if (top.remainingCount * 2 >= remainingSteps) {
-                    if (topBucket.artistKey != lastArtistKey) {
+                    val artistOnCooldown = effectiveWindow > 0 && topBucket.artistKey in recentArtistSet
+                    if (!artistOnCooldown) {
                         maxRemainingQueue.poll()
                         chosen = topBucket
                         break

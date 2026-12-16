@@ -215,7 +215,8 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
         @Volatile
         private var lastAppliedSubtitle: String? = null
         @Volatile
-        private var lastAppliedPlaying: Boolean? = null
+        internal var lastAppliedPlaying: Boolean? = null
+            private set
         @Volatile
         private var lastAppliedMaxSec: Int = -1
         @Volatile

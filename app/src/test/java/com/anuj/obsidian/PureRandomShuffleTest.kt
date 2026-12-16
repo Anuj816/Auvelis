@@ -135,7 +135,7 @@ class PureRandomShuffleTest {
             title = "Global Top 50 Mega Hit",
             artist = "Chart Megastar",
             genre = "English Pop"
-        )
+        ).copy(localFilePath = "https://stream.example.com/9999.mp3")
 
         val trials = 600
         var sameGenreFirst = 0

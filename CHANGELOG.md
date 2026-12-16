@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.9.1] - 2026-12-16
+
+### Fixed
+- Smart Shuffle could repeat an artist within the 3-track cooldown window when one artist dominated the remaining queue. The dominance-alternation path now respects the full recent-artist cooldown window instead of only avoiding the immediately previous artist.
+- Unit-test workflow failures: updated stale test expectations for max-quality artwork URLs and online recommendation fixtures, asserted recommendation ranking by score (diversity interleaving may place adjacent-bucket tracks between strong picks), and removed a widget test race by waiting for the applied play state before advancing the clock.
+
 ## [2.9.0] - 2026-12-16
 
 ### Changed
