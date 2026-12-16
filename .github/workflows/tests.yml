@@ -42,9 +42,15 @@ jobs:
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Run JVM and Robolectric tests
+        # AGP 9 only creates unit tests for the tested build type (debug), so run the
+        # top-level `test` task instead of pinning a per-variant task name.
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:testReleaseUnitTest --max-workers=1
+          ./gradlew :app:test --max-workers=1
+
+      - name: Fail if no tests ran
+        run: |
+          test -n "$(find app/build/test-results -name 'TEST-*.xml' -print -quit)"
 
       - name: Upload test reports on failure
         if: failure()
