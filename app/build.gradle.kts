@@ -1,5 +1,4 @@
 import java.util.Properties
-import java.util.concurrent.TimeUnit
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -28,9 +27,8 @@ android {
   ndkVersion = "28.2.13676358"
 
   // Chaquopy strictly requires ndk.abiFilters in defaultConfig (or productFlavors) and ignores buildTypes[].ndk.abiFilters.
-  // Keep debugSymbolLevel variant-scoped in buildTypes.release.ndk below, and restrict defaultConfig.ndk.abiFilters
-  // to debug ABIs only when Gradle was invoked exclusively for Debug/UnitTest tasks so generic `assemble`/`build`
-  // invocations always configure release ABIs (`arm64-v8a`, `armeabi-v7a`) accurately.
+  // CI passes -PabiTarget=arm64 to publish a smaller per-CPU APK; every other build stays universal.
+  // Keep debugSymbolLevel variant-scoped in buildTypes.release.ndk below.
   val taskNames = gradle.startParameter.taskNames
   val isDebugOnlyInvocation = taskNames.isNotEmpty() && taskNames.all { task ->
     (task.contains("Debug", ignoreCase = true) || task.contains("UnitTest", ignoreCase = true)) &&
@@ -38,26 +36,29 @@ android {
       !task.contains("Bundle", ignoreCase = true)
   }
   val includeX86_64Release = project.findProperty("includeX86_64Release")?.toString()?.toBoolean() == true
+  val abiTarget = project.findProperty("abiTarget")?.toString()?.trim()?.lowercase()
 
   defaultConfig {
     applicationId = "com.anuj.auvelis"
     minSdk = 24
     targetSdk = 35
-    versionCode = 24
-    versionName = "2.8.9"
+    versionCode = 25
+    versionName = "2.9.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("String", "BUNDLED_YTDLP_VERSION", "\"$bundledYtDlpVersion\"")
     buildConfigField("String", "BUNDLED_YTDLP_EJS_VERSION", "\"$bundledYtDlpEjsVersion\"")
 
     ndk {
-      // Play Store per-ABI delivery is handled by `bundle { abi { enableSplit = true } }` below.
-      // Release targets ARM64 + legacy ARMv7 Android devices (opt-in `-PincludeX86_64Release=true` adds x86_64).
-      abiFilters += if (isDebugOnlyInvocation) {
-        listOf("arm64-v8a", "x86_64")
-      } else if (includeX86_64Release) {
-        listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-      } else {
-        listOf("arm64-v8a", "armeabi-v7a")
+      abiFilters += when (abiTarget) {
+        "arm64" -> listOf("arm64-v8a")
+        "universal" -> listOf("arm64-v8a", "armeabi-v7a")
+        else -> if (isDebugOnlyInvocation) {
+          listOf("arm64-v8a", "x86_64")
+        } else if (includeX86_64Release) {
+          listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        } else {
+          listOf("arm64-v8a", "armeabi-v7a")
+        }
       }
     }
 
@@ -73,12 +74,6 @@ android {
           "-DBUILD_SHARED_LIBS=OFF"
         )
       }
-    }
-  }
-
-  splits {
-    abi {
-      isEnable = false
     }
   }
 
@@ -219,7 +214,6 @@ kotlin {
 }
 
 composeCompiler {
-  stabilityConfigurationFiles.add(project.layout.projectDirectory.file("compose_compiler_config.conf"))
   if (project.findProperty("obsidian.composeReports") == "true") {
     reportsDestination = layout.buildDirectory.dir("compose_compiler")
     metricsDestination = layout.buildDirectory.dir("compose_compiler")

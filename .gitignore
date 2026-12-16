@@ -13,6 +13,7 @@
 /captures
 .externalNativeBuild
 .cxx
+/buildSrc/build
 local.properties
 .env
 debug.keystore

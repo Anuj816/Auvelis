@@ -40,7 +40,7 @@ jobs:
           yes | sdkmanager --licenses || true
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
-      - name: Build release APK (signed with release keystore)
+      - name: Build arm64 release APK (signed with release keystore)
         env:
           OBSIDIAN_RELEASE_STORE_FILE: ${{ github.workspace }}/signing/auvelis-release.keystore
           OBSIDIAN_RELEASE_STORE_PASSWORD: auvelis123
@@ -48,28 +48,57 @@ jobs:
           OBSIDIAN_RELEASE_KEY_PASSWORD: auvelis123
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:assembleRelease
-
-      - name: Verify signed release APK (v1 + v2 + v3) and checksum
-        run: |
-          BT="$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          ./gradlew :app:assembleRelease -PabiTarget=arm64
           mkdir -p dist
-          APK_NAME="Auvelis-${GITHUB_REF_NAME}-signed.apk"
-          cp app/build/outputs/apk/release/*.apk "dist/$APK_NAME"
-          VERIFY_OUT="$("$BT/apksigner" verify --verbose --min-sdk-version 21 --print-certs "dist/$APK_NAME" 2>&1)"
-          echo "$VERIFY_OUT"
-          echo "$VERIFY_OUT" | grep -q "Verified using v1 scheme (JAR signing): true"
-          echo "$VERIFY_OUT" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
-          echo "$VERIFY_OUT" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true"
-          (cd dist && sha256sum "$APK_NAME" > "$APK_NAME.sha256")
-          cat "dist/$APK_NAME.sha256"
+          cp app/build/outputs/apk/release/*.apk "dist/Auvelis-${GITHUB_REF_NAME}-arm64-v8a-release.apk"
+
+      - name: Build universal release APK (signed with release keystore)
+        env:
+          OBSIDIAN_RELEASE_STORE_FILE: ${{ github.workspace }}/signing/auvelis-release.keystore
+          OBSIDIAN_RELEASE_STORE_PASSWORD: auvelis123
+          OBSIDIAN_RELEASE_KEY_ALIAS: auvelis
+          OBSIDIAN_RELEASE_KEY_PASSWORD: auvelis123
+        run: |
+          ./gradlew :app:assembleRelease -PabiTarget=universal
+          cp app/build/outputs/apk/release/*.apk "dist/Auvelis-${GITHUB_REF_NAME}-universal-release.apk"
+
+      - name: Verify signed APKs (v1 + v2 + v3), CPU contents and checksums
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_SDK_ROOT/build-tools/35.0.0"
+          for APK in dist/*.apk; do
+            VERIFY_OUT="$("$BT/apksigner" verify --verbose --min-sdk-version 21 --print-certs "$APK" 2>&1)"
+            echo "$VERIFY_OUT"
+            echo "$VERIFY_OUT" | grep -q "Verified using v1 scheme (JAR signing): true"
+            echo "$VERIFY_OUT" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true"
+            echo "$VERIFY_OUT" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true"
+          done
+
+          ARM64_APK="dist/Auvelis-${GITHUB_REF_NAME}-arm64-v8a-release.apk"
+          UNIVERSAL_APK="dist/Auvelis-${GITHUB_REF_NAME}-universal-release.apk"
+          ARM64_LISTING="$(unzip -l "$ARM64_APK")"
+          UNIVERSAL_LISTING="$(unzip -l "$UNIVERSAL_APK")"
+
+          echo "$ARM64_LISTING" | grep -q "lib/arm64-v8a/libpython3.11.so"
+          if echo "$ARM64_LISTING" | grep -q "armeabi-v7a"; then
+            echo "arm64 APK unexpectedly contains armeabi-v7a entries"
+            exit 1
+          fi
+          echo "$UNIVERSAL_LISTING" | grep -q "lib/arm64-v8a/libpython3.11.so"
+          echo "$UNIVERSAL_LISTING" | grep -q "lib/armeabi-v7a/libpython3.11.so"
+
+          for APK in dist/*.apk; do
+            NAME="$(basename "$APK")"
+            (cd dist && sha256sum "$NAME" > "$NAME.sha256")
+          done
+          cat dist/*.sha256
           ls -la dist
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: auvelis-apks
-          path: dist/*.apk
+          path: dist/*
 
       - name: Prepare release notes from CHANGELOG
         if: startsWith(github.ref, 'refs/tags/')
@@ -84,7 +113,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/*-signed.apk
-            dist/*-signed.apk.sha256
+            dist/*.apk
+            dist/*.sha256
           body_path: release-body.md
           generate_release_notes: true

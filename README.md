@@ -7,10 +7,10 @@ Studio-grade Hi-Res & Lossless Audio Player for Android built with Kotlin, Jetpa
 ## Download
 
 - **Latest signed APK:** https://github.com/Anuj816/Auvelis/releases/latest
-- Recommended: `Auvelis-v2.8.2-signed.apk` (works on most devices).
+- Recommended: `Auvelis-v2.9.0-arm64-v8a-release.apk` on 64-bit ARM devices (smaller download); `Auvelis-v2.9.0-universal-release.apk` for 32-bit ARM and every other device.
 
 - **Application ID**: `com.anuj.auvelis` (`namespace = "com.anuj.obsidian"`)
-- **Platform Targets**: `minSdk = 24` · `compileSdk = 35` · `targetSdk = 35` · `versionName = "2.8.2"` (`versionCode = 17`)
+- **Platform Targets**: `minSdk = 24` · `compileSdk = 35` · `targetSdk = 35` · `versionName = "2.9.0"` (`versionCode = 25`)
 - **Visual Identity**: Geometric circular aperture mark, **Studio Velvet** default AMOLED theme (`#000000` canvas, `#FA243C` crimson-rose accent), **Auvelis Signature** preset (`#080B10` obsidian canvas, `#C8CDD4` brushed silver, `#D6BE96` champagne), **Emerald Studio**, additional curated palettes, and optional **Material You** dynamic color on Android 12+
 
 ---
@@ -73,7 +73,9 @@ Auvelis follows an MVVM + Repository architecture under `app/src/main/java/com/a
 2. Build or run tests via Gradle:
    - Debug APK: `gradle assembleDebug`
    - Unit & Robolectric Tests (JVM-only, skips native CMake automatically): `gradle :app:testDebugUnitTest`
-   - Release APKs & App Bundle: `gradle :app:assembleRelease :app:bundleRelease`
+   - Release APK (universal, arm64 + armv7): `gradle :app:assembleRelease`
+   - Release APK (arm64 only, used for the smaller CI artifact): `gradle :app:assembleRelease -PabiTarget=arm64`
+   - App Bundle: `gradle :app:bundleRelease`
 3. Optional third-party API keys can be configured via `.env` (never committed) or the AI Studio Secrets panel; no key is required to build or play local audio libraries.
 
 ---
@@ -85,16 +87,16 @@ Release builds read signing credentials from environment variables or an uncommi
 - **Environment variables**: `OBSIDIAN_RELEASE_STORE_FILE`, `OBSIDIAN_RELEASE_STORE_PASSWORD`, `OBSIDIAN_RELEASE_KEY_ALIAS`, `OBSIDIAN_RELEASE_KEY_PASSWORD`
 - **Or `keystore.properties`**: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`
 - Release artifacts (`assembleRelease` / `bundleRelease`) are **only signed when all four credentials are present and the keystore file exists**; otherwise debug builds use `debug.keystore` and local release builds produce unsigned artifacts.
-- Release APKs emit ABI splits for `arm64-v8a`, `armeabi-v7a`, `x86_64`, plus a universal APK, with R8 minification, resource shrinking, and `SYMBOL_TABLE` native debug symbols.
+- CI publishes two signed release APKs: an arm64-only package (`-PabiTarget=arm64`) and a universal package (arm64 + armv7). Both use R8 minification, resource shrinking, and `SYMBOL_TABLE` native debug symbols. The in-app updater prefers the arm64 package on arm64 devices and falls back to the universal package.
 
 ---
 
 ## Release Checklist
 
-- [ ] **Version & Schema**: Verify `versionCode` (`17`) and `versionName` (`"2.8.2"`) in `app/build.gradle.kts` and ensure `app/schemas/` contains the latest Room v11 schema JSON.
+- [ ] **Version & Schema**: Verify `versionCode` (`25`) and `versionName` (`"2.9.0"`) in `app/build.gradle.kts` and ensure `app/schemas/` contains the latest Room v11 schema JSON.
 - [ ] **Unit & Robolectric Suite**: Run `gradle :app:testDebugUnitTest --max-workers=1` and verify all suites pass (`WidgetRegressionTest`, `ShuffleEngineRegressionTest`, `ShuffleManagerUnitTest`, `PlaybackArchitectureTests`, `WrappedAndGitHubUpdatesTest`, `DjEngineThemeAndSpotifyUnitTest`, `ProjectMLifecycleRegressionTest`, `MilkdropRuntimeUnitTest`, `BackupRestoreUnitTest`, `HardeningPassVerificationTest`, `FinalAuditRegressionTest`).
 - [ ] **Signing & Secrets**: Confirm `keystore.properties` and `.env` are uncommitted and signing credentials are injected for signed releases.
-- [ ] **R8 & Release Dry-Run**: Run `gradle :app:assembleRelease :app:bundleRelease` and verify all 3 ABI APKs, the universal APK, the `.aab`, and ProGuard keep rules for JNI/projectM and JAudioTagger.
+- [ ] **R8 & Release Dry-Run**: Run `gradle :app:assembleRelease :app:bundleRelease` and verify the universal APK, the arm64 APK (`-PabiTarget=arm64`), the `.aab`, and ProGuard keep rules for JNI/projectM and JAudioTagger.
 - [ ] **Device Smoke Pass**: Verify gapless playback, Dual-Deck AutoMix, unlimited queue & smart shuffle modes, smooth full/mini player timelines, edge-to-edge visualizers & projectM exit/re-open, compact & expanded home-screen widgets with live lyrics, live notification lyrics, Auvelis Wrapped, App Updates, Drive Mode `keepScreenOn`, Party Link PIN/token gate, and backup secret stripping.
 
 ---

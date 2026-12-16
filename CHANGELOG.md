@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.9.0] - 2026-12-16
+
+### Changed
+- Release downloads are now per-CPU. Arm64 devices get a smaller package (~18 MB instead of ~24 MB) containing only arm64 native libraries and Python runtime assets; a universal package remains available for 32-bit ARM and every other device. In-app updates automatically pick the arm64 package on arm64 devices and the universal package elsewhere.
+- CI builds, signs, checksums and publishes both packages, and fails the release if either package contains the wrong CPU architecture.
+
+### Added
+- Unit-test workflow runs the JVM/Robolectric suite on every push to `main`, with test reports uploaded when something fails.
+
+### Fixed
+- Removed dead build configuration: a Compose compiler stability file that did not exist, a disabled APK split block, and an unused build-script import. `buildSrc/build/` is now ignored by Git.
+
 ## [2.8.9] - 2026-12-16
 
 ### Changed
