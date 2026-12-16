@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.anuj.obsidian.ui.theme.ObsidianShapes
@@ -447,7 +448,8 @@ fun ObsidianInlineQueueView(
                     directPromote(entry.track)
                 } else {
                     val updatedUpcoming = localUpcomingState.value.filterNot { it.entryId == entry.entryId }
-                    val updatedQueue = listOf(entry) + localQueueState.value.filterNot { it.entryId == entry.entryId }
+                    val promotedEntry = entry.copy(isPlayNext = true)
+                    val updatedQueue = listOf(promotedEntry) + localQueueState.value.filterNot { it.entryId == entry.entryId }
                     localUpcomingState.value = updatedUpcoming
                     localQueueState.value = updatedQueue
                     latestOnCommitQueueOrder?.let { commitQ ->
@@ -547,7 +549,9 @@ fun ObsidianInlineQueueView(
             val packed = findEntryPairIndices(currentList, fromId, toId)
             val fromIdx = (packed shr 32).toInt()
             val toIdx = packed.toInt()
-            if (fromIdx in currentList.indices && toIdx in currentList.indices && fromIdx != toIdx) {
+            if (fromIdx in currentList.indices && toIdx in currentList.indices && fromIdx != toIdx &&
+                currentList[fromIdx].isPlayNext == currentList[toIdx].isPlayNext
+            ) {
                 val mut = ArrayList<QueueEntry>(currentList)
                 val moved = mut.removeAt(fromIdx)
                 val safeTo = toIdx.coerceIn(0, mut.size)
@@ -628,6 +632,24 @@ fun ObsidianInlineQueueView(
     val filteredPair = if (useAsyncQueueFilter) asyncFilteredPair else syncFilteredPair
     val filteredQueueIndexed = filteredPair.first
     val filteredUpcomingIndexed = filteredPair.second
+    val filteredPlayNextIndexed = remember(filteredQueueIndexed) {
+        filteredQueueIndexed.filter { it.entry.isPlayNext }
+    }
+    val filteredQueueRegularIndexed = remember(filteredQueueIndexed) {
+        filteredQueueIndexed.filterNot { it.entry.isPlayNext }
+    }
+    val localPlayNext = remember(localQueue) {
+        localQueue.filter { it.isPlayNext }
+    }
+    val localQueueRegular = remember(localQueue) {
+        localQueue.filterNot { it.isPlayNext }
+    }
+    val visiblePlayNextCount = if (isSearchFiltering) filteredPlayNextIndexed.size else localPlayNext.size
+    val visibleRegularCount = if (isSearchFiltering) filteredQueueRegularIndexed.size else localQueueRegular.size
+    val playNextFirstId = localPlayNext.firstOrNull()?.entryId
+    val playNextLastId = localPlayNext.lastOrNull()?.entryId
+    val regularFirstId = localQueueRegular.firstOrNull()?.entryId
+    val regularLastId = localQueueRegular.lastOrNull()?.entryId
     val visibleQueueCount = if (isSearchFiltering) filteredQueueIndexed.size else localQueue.size
     val visibleUpcomingCount = if (isSearchFiltering) filteredUpcomingIndexed.size else localUpcoming.size
     val totalRemainingCount = localQueue.size + localUpcoming.size
@@ -636,10 +658,222 @@ fun ObsidianInlineQueueView(
     val shouldTrimQueueMemory = (visibleQueueCount + visibleUpcomingCount) > 80
     val canDragReorder = !isSearchFiltering && !isQueueLocked && !isSelectionMode
     val effectiveBottomPadding = if (isSelectionMode) bottomContentPadding + 84.dp else bottomContentPadding
-    val queueFirstId = localQueue.firstOrNull()?.entryId
-    val queueLastId = localQueue.lastOrNull()?.entryId
     val upcomingFirstId = localUpcoming.firstOrNull()?.entryId
     val upcomingLastId = localUpcoming.lastOrNull()?.entryId
+
+    val filteredQueueRowContent: @Composable (Int, IndexedQueueEntry) -> Unit = { itemIndex, indexed ->
+        val originalIndex = indexed.originalIndex
+        val entry = indexed.entry
+        val entryId = entry.entryId
+        val track = entry.track
+        val isCurrent = currentTrack?.id == track.id
+        val isSelected = if (!isSelectionMode) {
+            false
+        } else {
+            remember(entryId) {
+                derivedStateOf { entryId in selectedIdsState.value }
+            }.value
+        }
+        val rowClick = remember(originalIndex, entryId, onPlayQueueIndex) {
+            {
+                haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                if (isSelectionModeState.value) {
+                    toggleEntrySelection(entryId)
+                } else {
+                    onPlayQueueIndex(originalIndex)
+                }
+            }
+        }
+        val rowLongClick = remember(entryId, haptic) {
+            {
+                haptic.safePerform(HapticFeedbackType.LongPress)
+                toggleEntrySelection(entryId)
+            }
+        }
+        val rowRemove = remember(originalIndex, onRemoveQueueTrack) {
+            {
+                haptic.safePerform(HapticFeedbackType.LongPress)
+                onRemoveQueueTrack(originalIndex)
+            }
+        }
+        val rowMoveToTop = remember(entryId, entry.isPlayNext) {
+            {
+                reorderQueueEntryToIndex(entryId) { _, _ ->
+                    if (entry.isPlayNext) {
+                        0
+                    } else {
+                        localQueueState.value.indexOfFirst { !it.isPlayNext }.coerceAtLeast(0)
+                    }
+                }
+            }
+        }
+        val rowToggleFav = remember(entryId, track) {
+            { latestOnToggleFavorite(track) }
+        }
+        val rowEditTags = remember(entryId, track) {
+            { latestOnOpenTagInspector(track) }
+        }
+        val rowShare = remember(entryId, track) {
+            { shareSingleQueueTrack(track) }
+        }
+        ObsidianQueueSongRow(
+            track = track,
+            isCurrent = isCurrent,
+            isPlaying = isCurrent && isPlaying,
+            isDragging = false,
+            accentColor = accentColor,
+            isPlayNext = entry.isPlayNext,
+            onClick = rowClick,
+            onRemove = if (isQueueLocked) null else rowRemove,
+            onLongClick = rowLongClick,
+            onMoveToTop = if (!isQueueLocked && itemIndex > 0) rowMoveToTop else null,
+            onToggleFavorite = rowToggleFav,
+            onEditTags = rowEditTags,
+            onShare = rowShare,
+            inSelectionMode = isSelectionMode,
+            isSelected = isSelected,
+            dragHandleModifier = Modifier,
+            showDragHandle = false,
+            isScrollingProvider = isQueueScrollingProvider,
+            trimOffscreenMemory = shouldTrimQueueMemory,
+            playbackArtRevision = playbackArtRevisionState.value,
+            allowRgb565 = allowRgb565,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+
+    val reorderableQueueRowContent: @Composable LazyItemScope.(QueueEntry) -> Unit = { entry ->
+        val track = entry.track
+        val entryId = entry.entryId
+        val isPlayNext = entry.isPlayNext
+        val itemKey = "m_queue_$entryId"
+        val isCurrent = currentTrack?.id == track.id
+        val isSelected = if (!isSelectionMode) {
+            false
+        } else {
+            remember(entryId) {
+                derivedStateOf { entryId in selectedIdsState.value }
+            }.value
+        }
+        // Keyed by entryId rather than shifting list index so reordering/removing one row
+        // never recomposes all subsequent visible rows.
+        val rowClick = remember(entryId, haptic) {
+            {
+                haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                if (isSelectionModeState.value) {
+                    toggleEntrySelection(entryId)
+                } else {
+                    val idx = localQueueState.value.indexOfFirst { it.entryId == entryId }
+                    if (idx >= 0) {
+                        latestOnPlayQueueIndex(idx)
+                    }
+                }
+            }
+        }
+        val rowLongClick = remember(entryId, haptic) {
+            {
+                haptic.safePerform(HapticFeedbackType.LongPress)
+                toggleEntrySelection(entryId)
+            }
+        }
+        val rowRemove = remember(entryId, haptic) {
+            {
+                val idx = localQueueState.value.indexOfFirst { it.entryId == entryId }
+                if (idx >= 0) {
+                    haptic.safePerform(HapticFeedbackType.LongPress)
+                    latestOnRemoveQueueTrack(idx)
+                }
+            }
+        }
+        val rowMoveToTop = remember(entryId, isPlayNext) {
+            {
+                reorderQueueEntryToIndex(entryId) { _, _ ->
+                    if (isPlayNext) {
+                        0
+                    } else {
+                        localQueueState.value.indexOfFirst { !it.isPlayNext }.coerceAtLeast(0)
+                    }
+                }
+            }
+        }
+        val rowMoveUp = remember(entryId) {
+            { reorderQueueEntryToIndex(entryId) { idx, _ -> idx - 1 } }
+        }
+        val rowMoveDown = remember(entryId) {
+            { reorderQueueEntryToIndex(entryId) { idx, _ -> idx + 1 } }
+        }
+        val rowToggleFav = remember(entryId, track) {
+            { latestOnToggleFavorite(track) }
+        }
+        val rowEditTags = remember(entryId, track) {
+            { latestOnOpenTagInspector(track) }
+        }
+        val rowShare = remember(entryId, track) {
+            { shareSingleQueueTrack(track) }
+        }
+
+        ReorderableItem(
+            state = reorderState,
+            key = itemKey,
+            enabled = canDragReorder && (activeDragSection == null || activeDragSection == "queue"),
+            animateItemModifier = if (animateReorderRows) {
+                Modifier.animateItem(
+                    fadeInSpec = null,
+                    fadeOutSpec = null,
+                    placementSpec = MotionSpec.SpringSmoothIntOffset
+                )
+            } else {
+                Modifier
+            }
+        ) { isDragging ->
+            // Non-delegated State<Float> read strictly in graphicsLayer: zero row recompositions during drag pickup/drop
+            val dragScaleState = animateFloatAsState(
+                targetValue = if (isDragging) 1.028f else 1f,
+                animationSpec = MotionSpec.SpringMicro,
+                label = "queue_drag_scale"
+            )
+            val isFirstInSection = if (isPlayNext) entryId == playNextFirstId else entryId == regularFirstId
+            val isLastInSection = if (isPlayNext) entryId == playNextLastId else entryId == regularLastId
+            val canMoveQueueUp = !isQueueLocked && !isFirstInSection
+            val canMoveQueueDown = !isQueueLocked && !isLastInSection
+            ObsidianQueueSongRow(
+                track = track,
+                isCurrent = isCurrent,
+                isPlaying = isCurrent && isPlaying,
+                isDragging = isDragging,
+                accentColor = accentColor,
+                isPlayNext = isPlayNext,
+                onClick = rowClick,
+                onRemove = if (isQueueLocked) null else rowRemove,
+                onLongClick = rowLongClick,
+                onMoveToTop = if (canMoveQueueUp) rowMoveToTop else null,
+                onMoveUp = if (canMoveQueueUp) rowMoveUp else null,
+                onMoveDown = if (canMoveQueueDown) rowMoveDown else null,
+                onToggleFavorite = rowToggleFav,
+                onEditTags = rowEditTags,
+                onShare = rowShare,
+                inSelectionMode = isSelectionMode,
+                isSelected = isSelected,
+                dragHandleModifier = Modifier.draggableHandle(
+                    enabled = canDragReorder,
+                    onDragStarted = onQueueDragStarted,
+                    onDragStopped = onQueueDragStopped
+                ),
+                showDragHandle = canDragReorder,
+                isScrollingProvider = isQueueScrollingProvider,
+                trimOffscreenMemory = shouldTrimQueueMemory,
+                playbackArtRevision = playbackArtRevisionState.value,
+                allowRgb565 = allowRgb565,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val s = dragScaleState.value
+                        scaleX = s
+                        scaleY = s
+                    }
+            )
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -803,209 +1037,68 @@ fun ObsidianInlineQueueView(
                 }
             }
         } else {
-            // Explicit Queue Items
+            // Explicit Queue Items (Play Next section shown separately from regular queue)
+            if (visiblePlayNextCount > 0) {
+                item(key = "queue_play_next_header", contentType = "queue_section_header") {
+                    InlineQueueSectionHeader(
+                        title = "Play Next",
+                        count = visiblePlayNextCount,
+                        accentColor = accentColor,
+                        modifier = Modifier.testTag("queue_play_next_header")
+                    )
+                }
+            }
             if (isSearchFiltering) {
                 itemsIndexed(
-                    items = filteredQueueIndexed,
+                    items = filteredPlayNextIndexed,
                     key = { _, indexed -> "m_queue_${indexed.entry.entryId}" },
                     contentType = { _, _ -> "obsidian_queue_row" }
-                ) { _, indexed ->
-                        val originalIndex = indexed.originalIndex
-                        val entry = indexed.entry
-                        val entryId = entry.entryId
-                        val track = entry.track
-                        val isCurrent = currentTrack?.id == track.id
-                        val isSelected = if (!isSelectionMode) {
-                            false
-                        } else {
-                            remember(entryId) {
-                                derivedStateOf { entryId in selectedIdsState.value }
-                            }.value
-                        }
-                        val rowClick = remember(originalIndex, entryId, onPlayQueueIndex) {
-                            {
-                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                                if (isSelectionModeState.value) {
-                                    toggleEntrySelection(entryId)
-                                } else {
-                                    onPlayQueueIndex(originalIndex)
-                                }
-                            }
-                        }
-                        val rowLongClick = remember(entryId, haptic) {
-                            {
-                                haptic.safePerform(HapticFeedbackType.LongPress)
-                                toggleEntrySelection(entryId)
-                            }
-                        }
-                        val rowRemove = remember(originalIndex, onRemoveQueueTrack) {
-                            {
-                                haptic.safePerform(HapticFeedbackType.LongPress)
-                                onRemoveQueueTrack(originalIndex)
-                            }
-                        }
-                        val rowMoveToTop = remember(entryId) {
-                            { reorderQueueEntryToIndex(entryId) { _, _ -> 0 } }
-                        }
-                        val rowToggleFav = remember(entryId, track) {
-                            { latestOnToggleFavorite(track) }
-                        }
-                        val rowEditTags = remember(entryId, track) {
-                            { latestOnOpenTagInspector(track) }
-                        }
-                        val rowShare = remember(entryId, track) {
-                            { shareSingleQueueTrack(track) }
-                        }
-                        ObsidianQueueSongRow(
-                            track = track,
-                            isCurrent = isCurrent,
-                            isPlaying = isCurrent && isPlaying,
-                            isDragging = false,
+                ) { itemIndex, indexed ->
+                    filteredQueueRowContent(itemIndex, indexed)
+                }
+                if (visiblePlayNextCount > 0 && visibleRegularCount > 0) {
+                    item(key = "queue_up_next_header", contentType = "queue_section_header") {
+                        InlineQueueSectionHeader(
+                            title = "Up Next",
+                            count = visibleRegularCount,
                             accentColor = accentColor,
-                            onClick = rowClick,
-                            onRemove = if (isQueueLocked) null else rowRemove,
-                            onLongClick = rowLongClick,
-                            onMoveToTop = if (!isQueueLocked && originalIndex > 0) rowMoveToTop else null,
-                            onToggleFavorite = rowToggleFav,
-                            onEditTags = rowEditTags,
-                            onShare = rowShare,
-                            inSelectionMode = isSelectionMode,
-                            isSelected = isSelected,
-                            dragHandleModifier = Modifier,
-                            showDragHandle = false,
-                            isScrollingProvider = isQueueScrollingProvider,
-                            trimOffscreenMemory = shouldTrimQueueMemory,
-                            playbackArtRevision = playbackArtRevisionState.value,
-                            allowRgb565 = allowRgb565,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.testTag("queue_up_next_header")
                         )
                     }
-                } else {
-                    itemsIndexed(
-                        items = localQueue,
-                        key = { _, entry -> "m_queue_${entry.entryId}" },
-                        contentType = { _, _ -> "obsidian_queue_row" }
-                    ) { _, entry ->
-                        val track = entry.track
-                        val entryId = entry.entryId
-                        val itemKey = "m_queue_$entryId"
-                        val isCurrent = currentTrack?.id == track.id
-                        val isSelected = if (!isSelectionMode) {
-                            false
-                        } else {
-                            remember(entryId) {
-                                derivedStateOf { entryId in selectedIdsState.value }
-                            }.value
-                        }
-                        // Keyed by entryId rather than shifting list index so reordering/removing one row
-                        // never recomposes all subsequent visible rows.
-                        val rowClick = remember(entryId, haptic) {
-                            {
-                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                                if (isSelectionModeState.value) {
-                                    toggleEntrySelection(entryId)
-                                } else {
-                                    val idx = localQueueState.value.indexOfFirst { it.entryId == entryId }
-                                    if (idx >= 0) {
-                                        latestOnPlayQueueIndex(idx)
-                                    }
-                                }
-                            }
-                        }
-                        val rowLongClick = remember(entryId, haptic) {
-                            {
-                                haptic.safePerform(HapticFeedbackType.LongPress)
-                                toggleEntrySelection(entryId)
-                            }
-                        }
-                        val rowRemove = remember(entryId, haptic) {
-                            {
-                                val idx = localQueueState.value.indexOfFirst { it.entryId == entryId }
-                                if (idx >= 0) {
-                                    haptic.safePerform(HapticFeedbackType.LongPress)
-                                    latestOnRemoveQueueTrack(idx)
-                                }
-                            }
-                        }
-                        val rowMoveToTop = remember(entryId) {
-                            { reorderQueueEntryToIndex(entryId) { _, _ -> 0 } }
-                        }
-                        val rowMoveUp = remember(entryId) {
-                            { reorderQueueEntryToIndex(entryId) { idx, _ -> idx - 1 } }
-                        }
-                        val rowMoveDown = remember(entryId) {
-                            { reorderQueueEntryToIndex(entryId) { idx, _ -> idx + 1 } }
-                        }
-                        val rowToggleFav = remember(entryId, track) {
-                            { latestOnToggleFavorite(track) }
-                        }
-                        val rowEditTags = remember(entryId, track) {
-                            { latestOnOpenTagInspector(track) }
-                        }
-                        val rowShare = remember(entryId, track) {
-                            { shareSingleQueueTrack(track) }
-                        }
-
-                        ReorderableItem(
-                            state = reorderState,
-                            key = itemKey,
-                            enabled = canDragReorder && (activeDragSection == null || activeDragSection == "queue"),
-                            animateItemModifier = if (animateReorderRows) {
-                                Modifier.animateItem(
-                                    fadeInSpec = null,
-                                    fadeOutSpec = null,
-                                    placementSpec = MotionSpec.SpringSmoothIntOffset
-                                )
-                            } else {
-                                Modifier
-                            }
-                        ) { isDragging ->
-                            // Non-delegated State<Float> read strictly in graphicsLayer: zero row recompositions during drag pickup/drop
-                            val dragScaleState = animateFloatAsState(
-                                targetValue = if (isDragging) 1.028f else 1f,
-                                animationSpec = MotionSpec.SpringMicro,
-                                label = "queue_drag_scale"
-                            )
-                            val canMoveQueueUp = !isQueueLocked && queueFirstId != null && entryId != queueFirstId
-                            val canMoveQueueDown = !isQueueLocked && queueLastId != null && entryId != queueLastId
-                            ObsidianQueueSongRow(
-                                track = track,
-                                isCurrent = isCurrent,
-                                isPlaying = isCurrent && isPlaying,
-                                isDragging = isDragging,
-                                accentColor = accentColor,
-                                onClick = rowClick,
-                                onRemove = if (isQueueLocked) null else rowRemove,
-                                onLongClick = rowLongClick,
-                                onMoveToTop = if (canMoveQueueUp) rowMoveToTop else null,
-                                onMoveUp = if (canMoveQueueUp) rowMoveUp else null,
-                                onMoveDown = if (canMoveQueueDown) rowMoveDown else null,
-                                onToggleFavorite = rowToggleFav,
-                                onEditTags = rowEditTags,
-                                onShare = rowShare,
-                                inSelectionMode = isSelectionMode,
-                                isSelected = isSelected,
-                                dragHandleModifier = Modifier.draggableHandle(
-                                    enabled = canDragReorder,
-                                    onDragStarted = onQueueDragStarted,
-                                    onDragStopped = onQueueDragStopped
-                                ),
-                                showDragHandle = canDragReorder,
-                                isScrollingProvider = isQueueScrollingProvider,
-                                trimOffscreenMemory = shouldTrimQueueMemory,
-                                playbackArtRevision = playbackArtRevisionState.value,
-                                allowRgb565 = allowRgb565,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .graphicsLayer {
-                                        val s = dragScaleState.value
-                                        scaleX = s
-                                        scaleY = s
-                                    }
-                            )
-                        }
+                }
+                itemsIndexed(
+                    items = filteredQueueRegularIndexed,
+                    key = { _, indexed -> "m_queue_${indexed.entry.entryId}" },
+                    contentType = { _, _ -> "obsidian_queue_row" }
+                ) { itemIndex, indexed ->
+                    filteredQueueRowContent(itemIndex, indexed)
+                }
+            } else {
+                itemsIndexed(
+                    items = localPlayNext,
+                    key = { _, entry -> "m_queue_${entry.entryId}" },
+                    contentType = { _, _ -> "obsidian_queue_row" }
+                ) { _, entry ->
+                    reorderableQueueRowContent(entry)
+                }
+                if (visiblePlayNextCount > 0 && visibleRegularCount > 0) {
+                    item(key = "queue_up_next_header", contentType = "queue_section_header") {
+                        InlineQueueSectionHeader(
+                            title = "Up Next",
+                            count = visibleRegularCount,
+                            accentColor = accentColor,
+                            modifier = Modifier.testTag("queue_up_next_header")
+                        )
                     }
                 }
+                itemsIndexed(
+                    items = localQueueRegular,
+                    key = { _, entry -> "m_queue_${entry.entryId}" },
+                    contentType = { _, _ -> "obsidian_queue_row" }
+                ) { _, entry ->
+                    reorderableQueueRowContent(entry)
+                }
+            }
 
                 // Full Upcoming Context / Shuffled Library Items (virtualized by LazyColumn — zero artificial truncation)
                 if (isSearchFiltering) {

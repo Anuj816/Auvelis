@@ -247,6 +247,12 @@ object MusicApiService {
     suspend fun resolveAmazonMusicLink(url: String): List<SearchResultItem> =
         MusicApiLinkResolvers.resolveAmazonMusicLink(url)
 
+    suspend fun resolveJamendoLink(url: String): List<SearchResultItem> =
+        MusicApiLinkResolvers.resolveJamendoLink(url)
+
+    suspend fun resolveBandcampLink(url: String): List<SearchResultItem> =
+        MusicApiLinkResolvers.resolveBandcampLink(url)
+
     suspend fun queryTidalIsrcOrMetadata(isrc: String, title: String, artist: String): SearchResultItem? =
         MusicApiLinkResolvers.queryTidalIsrcOrMetadata(isrc, title, artist)
 
@@ -483,6 +489,8 @@ object MusicApiService {
                 query.contains("tidal.com") -> resolveTidalLink(query)
                 query.contains("qobuz.com") -> resolveQobuzLink(query)
                 query.contains("music.amazon.") || query.contains("amazon.com/music") -> resolveAmazonMusicLink(query)
+                query.contains("jamendo.com") -> resolveJamendoLink(query)
+                query.contains("bandcamp.com") -> resolveBandcampLink(query)
                 else -> emptyList()
             }
             if (fallbackLinkResults.isNotEmpty()) {

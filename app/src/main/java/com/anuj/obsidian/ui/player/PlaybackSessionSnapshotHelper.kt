@@ -29,6 +29,11 @@ internal object PlaybackSessionSnapshotHelper {
             } else 0
             val traversal = shuffleManager.getShuffleTraversal()
             val isShuffled = shuffleManager.isShuffleEnabled()
+            val explicitEntries = shuffleManager.getExplicitQueueEntries()
+            var playNextPrefixCount = 0
+            while (playNextPrefixCount < explicitEntries.size && explicitEntries[playNextPrefixCount].isPlayNext) {
+                playNextPrefixCount++
+            }
             PlaybackSessionSnapshot(
                 currentTrack = cur,
                 positionSec = currentPosSec,
@@ -37,7 +42,8 @@ internal object PlaybackSessionSnapshotHelper {
                 sourceType = ctx.sourceType,
                 sourceId = ctx.sourceId,
                 sourceTitle = ctx.sourceTitle,
-                explicitQueueTracks = shuffleManager.getExplicitQueue(),
+                explicitQueueTracks = explicitEntries.map { it.track },
+                explicitQueuePlayNextCount = playNextPrefixCount,
                 isShuffle = isShuffled,
                 advancedShuffleMode = traversal.mode,
                 smartShuffleMode = shuffleManager.getSmartShuffleMode().name,
@@ -143,7 +149,11 @@ internal object PlaybackSessionSnapshotHelper {
             }
             shuffleManager.clearQueue()
             if (snapshot.explicitQueueTracks.isNotEmpty()) {
-                shuffleManager.addToExplicitQueue(snapshot.explicitQueueTracks)
+                shuffleManager.addToExplicitQueueEntries(
+                    snapshot.explicitQueueTracks.mapIndexed { index, track ->
+                        track.toQueueEntry().copy(isPlayNext = index < snapshot.explicitQueuePlayNextCount)
+                    }
+                )
             }
 
             val selectedEntry = ctx.entries.getOrNull(resolvedIdx) ?: targetTrack.toQueueEntry()

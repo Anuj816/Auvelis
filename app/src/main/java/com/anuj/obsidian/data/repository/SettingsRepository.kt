@@ -167,6 +167,7 @@ class SettingsRepository(
             val savedAutoSwitchDspByDevice = prefs.getBoolean("autoSwitchDspByDevice", true)
             val savedScheduledAutoBackupEnabled = prefs.getBoolean("scheduledAutoBackupEnabled", false)
             val savedLastAutoBackupTimestamp = prefs.getLong("lastAutoBackupTimestamp", 0L)
+            val savedDiscordRichPresenceEnabled = prefs.getBoolean("discordRichPresenceEnabled", false)
             val savedSkipSilenceEnabled = prefs.getBoolean("skipSilenceEnabled", false)
             val savedFoldersSet = prefs.getStringSet("linkedMusicFolders", emptySet()) ?: emptySet()
             val savedHiddenFoldersSet = prefs.getStringSet("hiddenLibraryFolders", emptySet()) ?: emptySet()
@@ -266,6 +267,7 @@ class SettingsRepository(
                 liquidGlassIntensity = savedLiquidGlassIntensity.coerceIn(0.25f, 1.0f),
                 lastFmEnabled = savedLastFmEnabled,
                 lastFmUsername = savedLastFmUsername,
+                discordRichPresenceEnabled = savedDiscordRichPresenceEnabled,
                 lastFmSessionKey = savedLastFmSessionKey,
                 lastFmApiKey = savedLastFmApiKey,
                 lastFmApiSecret = savedLastFmApiSecret,
@@ -384,6 +386,11 @@ class SettingsRepository(
     fun persistDeviceDspAutoSwitch(enabled: Boolean) = synchronized(prefsWriteLock) {
         prefs.edit().putBoolean("autoSwitchDspByDevice", enabled).apply()
         _settings.value = _settings.value.copy(autoSwitchDspByDevice = enabled)
+    }
+
+    fun persistDiscordRichPresence(enabled: Boolean) = synchronized(prefsWriteLock) {
+        prefs.edit().putBoolean("discordRichPresenceEnabled", enabled).apply()
+        _settings.value = _settings.value.copy(discordRichPresenceEnabled = enabled)
     }
 
     fun persistAutoBackupConfig(enabled: Boolean, lastTimestamp: Long = _settings.value.lastAutoBackupTimestamp) = synchronized(prefsWriteLock) {

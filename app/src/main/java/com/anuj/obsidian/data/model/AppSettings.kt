@@ -115,6 +115,8 @@ data class AppSettings(
     val autoSwitchDspByDevice: Boolean = true,
     val scheduledAutoBackupEnabled: Boolean = false,
     val lastAutoBackupTimestamp: Long = 0L,
+    // Discord Rich Presence
+    val discordRichPresenceEnabled: Boolean = false,
 )
 
 @androidx.compose.runtime.Immutable

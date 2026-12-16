@@ -463,6 +463,47 @@ internal fun ObsidianFourPillControlStrip(
 }
 
 @Composable
+internal fun InlineQueueSectionHeader(
+    title: String,
+    count: Int,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val appColors = ObsidianTheme.colors
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(13.dp)
+                .background(accentColor, ObsidianShapes.Dp4)
+        )
+        Text(
+            text = title,
+            color = appColors.textPrimary,
+            fontFamily = ObsidianTheme.displayFont,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = count.toString(),
+            color = appColors.textMuted,
+            fontFamily = ObsidianTheme.monoFont,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
 internal fun InlineQueueContinueHeader(
     isShuffle: Boolean,
     autoplayMode: AutoplayMode,

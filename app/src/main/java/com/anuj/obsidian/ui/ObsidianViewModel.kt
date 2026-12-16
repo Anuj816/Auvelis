@@ -51,6 +51,7 @@ import com.anuj.obsidian.ui.player.ShuffleMode
 import com.anuj.obsidian.ui.viewmodel.ViewModelLibraryFlows
 import com.anuj.obsidian.ui.visualizer.VisualizerFadeController
 import com.anuj.obsidian.util.AvailableUpdate
+import com.anuj.obsidian.util.DiscordRichPresenceManager
 import com.anuj.obsidian.util.GitHubUpdateChecker
 import com.anuj.obsidian.util.StorageCleanupStats
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +62,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -90,6 +92,18 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     val batchTagController = BatchTagController(application, repository.trackDaoRef)
     internal val searchPlaybackCoordinator = SearchPlaybackCoordinator()
     internal val latestUiPlaybackEpoch = java.util.concurrent.atomic.AtomicLong(0L)
+
+    /** Discord Rich Presence manager — mirrors playback state into a Discord ACTIVITY payload. */
+    internal val discordRichPresenceManager by lazy {
+        DiscordRichPresenceManager(
+            scope = safeViewModelScope,
+            enabledFlow = settings.map { it.discordRichPresenceEnabled },
+            currentTrackProvider = { _playerState.value.currentTrack },
+            isPlayingProvider = { _playerState.value.isPlaying },
+            positionSecondsProvider = { _currentPositionSeconds.value },
+            durationSecondsProvider = { _playerState.value.durationSeconds }
+        )
+    }
 
     /** Latest GitHub release if an update is available; null when up to date. */
     private val _updateInfo = MutableStateFlow<AvailableUpdate?>(null)
@@ -483,12 +497,22 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
         safeViewModelScope.launch(Dispatchers.IO) {
             discoveryCandidatePoolManager.hydrateFromCache()
         }
+        // Start collecting enabled state immediately so presence stays accurate when toggled.
+        discordRichPresenceManager
+        safeViewModelScope.launch {
+            combine(_playerState, _currentPositionSeconds) { state, pos ->
+                Triple(state.currentTrack?.id, state.isPlaying, (pos.coerceAtLeast(0f) / 5f).toInt())
+            }
+                .distinctUntilChanged()
+                .collect { discordRichPresenceManager.refresh() }
+        }
     }
 
     override fun onCleared() {
         super.onCleared()
         com.anuj.obsidian.audio.dj.ObsidianDjDeckEngine.pauseAllDecks()
         com.anuj.obsidian.audio.recognition.AudioFingerprintRecognizer.stopListening()
+        discordRichPresenceManager.clear()
     }
 
     fun syncPlayerState(): Unit = stateSyncHelper.syncPlayerState()
@@ -1073,6 +1097,9 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
         repository.persistGaplessSettings(enabled, settings.value.crossfadeDurationSec)
     fun setVolumeNormalizationEnabled(enabled: Boolean) = repository.persistVolumeNormalization(enabled)
     fun setSkipSilenceEnabled(enabled: Boolean) = repository.updateSettings { it.copy(skipSilenceEnabled = enabled) }
+    fun setDiscordRichPresenceEnabled(enabled: Boolean) {
+        settingsPersistenceCoordinator.setDiscordRichPresenceEnabled(enabled)
+    }
     fun setCrossfadeDuration(seconds: Float) =
         repository.persistGaplessSettings(settings.value.gaplessPlayback, seconds)
     fun setCrossfadeDuration(seconds: Int) = setCrossfadeDuration(seconds.toFloat())

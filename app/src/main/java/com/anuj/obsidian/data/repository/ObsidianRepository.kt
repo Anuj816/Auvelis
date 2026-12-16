@@ -195,6 +195,8 @@ class ObsidianRepository(
         settingsRepository.persistProgressiveBlurEnabled(enabled)
     fun persistDeviceDspAutoSwitch(enabled: Boolean) =
         settingsRepository.persistDeviceDspAutoSwitch(enabled)
+    fun persistDiscordRichPresence(enabled: Boolean) =
+        settingsRepository.persistDiscordRichPresence(enabled)
     fun persistAutoBackupConfig(enabled: Boolean, lastTimestamp: Long = settings.value.lastAutoBackupTimestamp) =
         settingsRepository.persistAutoBackupConfig(enabled, lastTimestamp)
     fun persistScrobbleSettings(

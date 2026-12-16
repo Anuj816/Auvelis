@@ -59,7 +59,6 @@ import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.dsp.DspDeviceProfileManager
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
-import com.anuj.obsidian.ui.theme.AudioPaletteHelper
 import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
@@ -85,24 +84,11 @@ internal fun dspPanelExit(isReducedMotion: Boolean): ExitTransition =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ObsidianDspBottomSheet(
-    onDismiss: () -> Unit,
-    primaryColor: Color? = null,
-    secondaryColor: Color? = null,
-    surfaceColor: Color? = null
+    onDismiss: () -> Unit
 ) {
     val dspState by ObsidianDspEngine.dspState.collectAsStateWithLifecycle()
-    val baseColors = ObsidianTheme.colors
-    val appColors = remember(baseColors, primaryColor, secondaryColor, surfaceColor) {
-        if (primaryColor == null && secondaryColor == null && surfaceColor == null) {
-            baseColors
-        } else {
-            AudioPaletteHelper.createHarmonizedThemePalette(
-                primary = primaryColor ?: baseColors.primary,
-                secondary = secondaryColor ?: baseColors.secondary,
-                bg = surfaceColor ?: baseColors.background
-            )
-        }
-    }
+    // DSP controls always follow the app theme, never album-art-derived colors.
+    val appColors = ObsidianTheme.colors
 
     val context = LocalContext.current
     val activeRoute by DspDeviceProfileManager.currentRoute.collectAsStateWithLifecycle()

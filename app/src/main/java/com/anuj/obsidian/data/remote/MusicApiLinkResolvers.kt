@@ -38,6 +38,10 @@ internal object MusicApiLinkResolvers {
     )
     private val DEEZER_TRACK_REGEX = Regex("""track[/:]([0-9]+)""")
     private val DEEZER_ALBUM_REGEX = Regex("""album[/:]([0-9]+)""")
+    private val JAMENDO_TRACK_REGEX = Regex("""track[/:]([0-9]+)""")
+    private val JAMENDO_ALBUM_REGEX = Regex("""album[/:]([0-9]+)""")
+    private val BANDCAMP_TRACK_REGEX = Regex("""track/([a-zA-Z0-9_-]+)""")
+    private val BANDCAMP_ALBUM_REGEX = Regex("""album/([a-zA-Z0-9_-]+)""")
 
     suspend fun resolveSpotifyMetadata(url: String): Pair<String, String>? = withContext(Dispatchers.IO) {
         try {
@@ -820,6 +824,57 @@ internal object MusicApiLinkResolvers {
         val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
         val searchResults = fetchDeezerTracks(enc).ifEmpty { fetchSaavnTracks(enc) }
         searchResults.map { it.copy(id = "amzn_${it.id.removePrefix("deezer_")}", provider = "Amazon Music HD", bitDepth = "16-bit", sampleRate = "44.1 kHz") }
+    }
+
+    suspend fun resolveJamendoLink(url: String): List<SearchResultItem> = withContext(Dispatchers.IO) {
+        val query = extractMusicServiceSlugQuery(url).ifBlank { "Jamendo" }
+        val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
+        try {
+            fetchJamendoTracks(enc).map { it.copy(provider = "Jamendo Music") }
+        } catch (e: Exception) {
+            Log.d(TAG, "Jamendo link resolution note: ${e.message}")
+            emptyList()
+        }
+    }
+
+    suspend fun resolveBandcampLink(url: String): List<SearchResultItem> = withContext(Dispatchers.IO) {
+        val query = extractMusicServiceSlugQuery(url).ifBlank { "Bandcamp" }
+        val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
+        val bandcampSearchUrl = "https://bandcamp.com/api/search?search_type=track&q=$enc&pretty=true"
+        val request = Request.Builder().url(bandcampSearchUrl).header("User-Agent", BROWSER_USER_AGENT).build()
+        try {
+            apiClient.executeCancellable(request) { response ->
+                if (!response.isSuccessful) return@executeCancellable emptyList()
+                val body = response.body?.string() ?: return@executeCancellable emptyList()
+                val json = JSONObject(body)
+                val results = json.optJSONArray("items") ?: json.optJSONArray("tracks") ?: JSONArray()
+                buildList {
+                    for (i in 0 until results.length()) {
+                        val item = results.optJSONObject(i) ?: continue
+                        val trackTitle = item.optString("name", "")
+                        if (trackTitle.isBlank()) continue
+                        add(SearchResultItem(
+                            id = "bandcamp_${item.optString("id", "")}",
+                            title = trackTitle,
+                            artist = item.optString("artist", ""),
+                            album = item.optString("album", ""),
+                            durationSeconds = item.optInt("duration", 0),
+                            coverUrl = item.optString("art_url", ""),
+                            bitDepth = "16-bit",
+                            sampleRate = "44.1 kHz",
+                            provider = "Bandcamp",
+                            isrc = "",
+                            releaseYear = "",
+                            isExplicit = false,
+                            streamUrl = ""
+                        ))
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.d(TAG, "Bandcamp link resolution note: ${e.message}")
+            emptyList()
+        }
     }
 
     suspend fun queryTidalIsrcOrMetadata(isrc: String, title: String, artist: String): SearchResultItem? = withContext(Dispatchers.IO) {

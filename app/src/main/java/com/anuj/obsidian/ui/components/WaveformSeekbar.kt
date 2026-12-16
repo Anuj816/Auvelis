@@ -223,7 +223,7 @@ internal class WaveformScrubState(initialPositionSec: Float) {
         }
 
         val drift = sanitized - smoothPositionSec
-        if (!isPlaying || abs(drift) > 0.65f || sanitized < 0.08f) {
+        if (!isPlaying || abs(drift) > SmoothSnapThresholdSec || sanitized < 0.08f) {
             smoothPositionSec = sanitized
         }
         // Otherwise let the VSync PLL gently phase-lock onto anchorPositionSec without teleporting
@@ -241,29 +241,37 @@ internal class WaveformScrubState(initialPositionSec: Float) {
         val speed = playbackSpeed.coerceIn(0.25f, 3.0f)
 
         timeSinceAnchorSec += dt
-        // Bound open-loop extrapolation to 0.65s if playback stalls/buffers without emitting ticks
-        if (timeSinceAnchorSec > 0.65f) return
+        // Keep extrapolating across slow background ticks (up to 1s); stop at 2s if playback stalls.
+        if (timeSinceAnchorSec > SmoothMaxExtrapolationSec) return
 
         val targetSec = (anchorPositionSec + timeSinceAnchorSec * speed).coerceIn(0f, durationSec)
         val current = smoothPositionSec
         val error = targetSec - current
 
-        val next = when {
-            abs(error) > 0.65f -> targetSec
-            error >= -0.02f -> {
-                // Phase-locked forward advance: steady speed + smooth proportional drift convergence
-                val correction = error * (dt * 6.5f).coerceIn(0f, 0.35f)
-                val step = (dt * speed + correction).coerceAtLeast(0f)
-                (current + step).coerceIn(0f, durationSec)
-            }
-            else -> {
-                // Slightly ahead of audio clock: gently ease forward at 30% speed instead of jumping backward
-                (current + dt * speed * 0.30f).coerceIn(0f, durationSec)
-            }
+        // Only jump for real seeks / track changes; everything else converges continuously.
+        if (abs(error) > SmoothSnapThresholdSec) {
+            smoothPositionSec = targetSec
+            return
         }
+
+        // Phase-locked advance: never move backward, catch up by speeding up slightly when behind
+        // and slow down (but keep creeping forward) when ahead of the audio clock.
+        val intensity = (abs(error) / 0.25f).coerceIn(0f, 1f)
+        val rateMultiplier = if (error >= 0f) {
+            1f + 0.6f * intensity
+        } else {
+            (1f - 0.9f * intensity).coerceAtLeast(0.1f)
+        }
+        val next = (current + dt * speed * rateMultiplier).coerceIn(0f, durationSec)
         if (next != current) {
             smoothPositionSec = next
         }
+    }
+
+    private companion object {
+        // Larger than any drift caused by 1s background ticks, small enough to resync after a seek.
+        const val SmoothSnapThresholdSec = 1.25f
+        const val SmoothMaxExtrapolationSec = 2.0f
     }
 }
 
@@ -416,11 +424,11 @@ private fun WaveformPositionCollectorEffect(
     }
 
     // Choreographer VSync PLL interpolator: drives continuous 60/90/120Hz progress strictly in draw phase
-    // while ExoPlayer ticks arrive (~every 250ms << 650ms coast window), and suspends cleanly on stalls
-    // or Reduced Motion with zero extra recompositions of the seekbar, slider, timestamps, or FullPlayer.
-    val isReducedMotion = com.anuj.obsidian.ui.animation.LocalReducedMotion.current
-    LaunchedEffect(scrubState, lifecycleOwner, isPlaying, hasVerifiedDuration, isReducedMotion) {
-        if (!isPlaying || !hasVerifiedDuration || isReducedMotion) {
+    // while ExoPlayer ticks arrive (including 650/1000ms background ticks), and suspends cleanly on
+    // drags, post-seek holds, or stalls with zero extra recompositions of the seekbar or FullPlayer.
+    // Always runs regardless of Reduced Motion: playhead motion is functional progress, not decoration.
+    LaunchedEffect(scrubState, lifecycleOwner, isPlaying, hasVerifiedDuration) {
+        if (!isPlaying || !hasVerifiedDuration) {
             scrubState.syncSmoothToLive(latestHasVerifiedDuration, latestDuration)
             return@LaunchedEffect
         }
@@ -428,7 +436,12 @@ private fun WaveformPositionCollectorEffect(
             scrubState.syncSmoothToLive(latestHasVerifiedDuration, latestDuration)
             var lastFrameNanos = 0L
             while (true) {
-                if (scrubState.isDragging || scrubState.postSeekHoldPos != null || scrubState.timeSinceAnchorSec >= 0.65f) {
+                if (scrubState.isDragging || scrubState.postSeekHoldPos != null) {
+                    lastFrameNanos = 0L
+                    scrubState.wakeVSyncChannel.receive()
+                    continue
+                }
+                if (scrubState.timeSinceAnchorSec > 2.0f) {
                     lastFrameNanos = 0L
                     scrubState.wakeVSyncChannel.receive()
                     continue

@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.9.2] - 2026-12-16
+
+### Added
+- "Play Next" now has its own clearly separated section at the top of the queue with a header, count and tinted rows carrying a `PLAY NEXT` badge. Reordering, drag-and-drop and "move to top" stay inside their own section, and the Play Next split survives app restarts via the session snapshot.
+- Promoting an upcoming track from its overflow (triple-dot) menu now marks it as a Play Next item so it appears in the Play Next section.
+- Jamendo and Bandcamp links are now resolved in search/discovery (alongside the Amazon Music resolver).
+- Discord Presence setting is back as a working toggle. Auvelis builds the Discord ACTIVITY payload (title, artist, album, elapsed/remaining time, artwork and deep link) and updates it only when the track, play state or 5-second progress bucket changes; it does not connect to Discord's Gateway or use user tokens, so companion apps can mirror it safely.
+
+### Fixed
+- Queue row triple-dot menu closed immediately due to the background dismiss handler; the menu now stays open until an action is picked.
+- DSP sheet no longer derives its colors from album art, which could make controls hard to read; it always uses the app theme colors.
+- Waveform playhead no longer jumps/teleports: the VSync interpolator keeps running in Reduced Motion, extrapolates smoothly across slow background ticks (up to 2s) and only snaps on real seeks or track changes.
+- Link resolution for Jamendo and Bandcamp now uses the shared HTTP client with cancellation support.
+
 ## [2.9.1] - 2026-12-16
 
 ### Fixed

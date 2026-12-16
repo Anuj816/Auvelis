@@ -753,19 +753,15 @@ fun LazyListScope.settingsDacEngineSection(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "Discord Presence",
-                        color = colors.textPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "Android Discord no longer lets music apps set Rich Presence directly. Auvelis publishes the title, artist, album, artwork and progress through the system media session, so a companion app such as Kizzy or DiscordRP mirrors the current song to your profile.",
-                        color = colors.textSecondary,
-                        fontSize = 11.5.sp
-                    )
-                }
+                SettingsStudioToggleRow(
+                    title = "Discord Presence",
+                    description = "Publishes the title, artist, album, artwork and progress through the system media session so a companion app such as Kizzy or DiscordRP can mirror it to Discord.",
+                    checked = settings.discordRichPresenceEnabled,
+                    onCheckedChange = { enabled ->
+                        viewModel.setDiscordRichPresenceEnabled(enabled)
+                    },
+                    switchTestTag = "switch_discord_rich_presence"
+                )
 
                 if (!scrobbleAuthStatus.isNullOrBlank()) {
                     Text(

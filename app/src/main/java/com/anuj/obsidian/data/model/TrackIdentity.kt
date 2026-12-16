@@ -66,7 +66,8 @@ data class QueueEntry(
     val trackIdentity: TrackIdentity,
     val location: TrackLocation,
     val track: DownloadedTrack,
-    val addedTimestamp: Long = System.currentTimeMillis()
+    val addedTimestamp: Long = System.currentTimeMillis(),
+    val isPlayNext: Boolean = false
 )
 
 /**

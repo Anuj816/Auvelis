@@ -1009,6 +1009,7 @@ object ObsidianBackupManager {
             put("autoplayOnLaunch", s.autoplayOnLaunch)
             put("lastVisualizerPresetId", s.lastVisualizerPresetId)
             put("lastVisualizerPresetName", s.lastVisualizerPresetName)
+            put("discordRichPresenceEnabled", s.discordRichPresenceEnabled)
             put("lastVisualizerPresetPath", s.lastVisualizerPresetPath)
             put("visualizerMasterEnabled", s.visualizerMasterEnabled)
             put("visualizerAboveChrome", s.visualizerAboveChrome)
@@ -1257,6 +1258,11 @@ object ObsidianBackupManager {
         settingsRepository.persistAutoBackupConfig(
             enabled = obj.optBoolean("scheduledAutoBackupEnabled", current.scheduledAutoBackupEnabled)
         )
+        if (obj.has("discordRichPresenceEnabled")) {
+            settingsRepository.persistDiscordRichPresence(
+                obj.optBoolean("discordRichPresenceEnabled", current.discordRichPresenceEnabled)
+            )
+        }
         if (obj.has("liveLyricsInNotificationEnabled")) {
             settingsRepository.persistLiveLyricsInNotification(
                 obj.optBoolean("liveLyricsInNotificationEnabled", current.liveLyricsInNotificationEnabled)

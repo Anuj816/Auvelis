@@ -19,6 +19,7 @@ data class PlaybackSessionSnapshot(
     val sourceId: String = "",
     val sourceTitle: String = "",
     val explicitQueueTracks: List<DownloadedTrack> = emptyList(),
+    val explicitQueuePlayNextCount: Int = 0,
     val isShuffle: Boolean = false,
     val advancedShuffleMode: AdvancedShuffleMode = AdvancedShuffleMode.SHUFFLE_OFF,
     val smartShuffleMode: String = ShuffleMode.OFF.name,
@@ -60,6 +61,7 @@ data class PlaybackSessionSnapshot(
                     put(trackToJson(explicitQueueTracks[i], includeLyrics = false))
                 }
             })
+            put("explicitQueuePlayNextCount", explicitQueuePlayNextCount)
             if (isShuffle && shuffledTrackIds.isNotEmpty()) {
                 put("shuffledPosition", shuffledPosition)
                 put("shuffledTrackIds", JSONArray().apply {
@@ -118,6 +120,7 @@ data class PlaybackSessionSnapshot(
                     sourceId = root.optString("sourceId", ""),
                     sourceTitle = root.optString("sourceTitle", ""),
                     explicitQueueTracks = explicitQueue,
+                    explicitQueuePlayNextCount = root.optInt("explicitQueuePlayNextCount", 0).coerceIn(0, explicitQueue.size),
                     isShuffle = root.optBoolean("isShuffle", false),
                     advancedShuffleMode = advMode,
                     smartShuffleMode = root.optString("smartShuffleMode", ShuffleMode.OFF.name),

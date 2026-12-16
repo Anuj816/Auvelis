@@ -807,7 +807,7 @@ class ShuffleManager {
 
     @Synchronized
     fun addToExplicitQueueNext(tracks: List<DownloadedTrack>): List<QueueEntry> {
-        val newEntries = tracks.map { it.toQueueEntry() }
+        val newEntries = tracks.map { it.toQueueEntry().copy(isPlayNext = true) }
         explicitQueue.addAll(0, newEntries)
         bumpRevision()
         return newEntries
@@ -815,7 +815,9 @@ class ShuffleManager {
 
     @Synchronized
     fun moveQueueItem(from: Int, to: Int) {
-        if (from in explicitQueue.indices && to in explicitQueue.indices) {
+        if (from in explicitQueue.indices && to in explicitQueue.indices &&
+            explicitQueue[from].isPlayNext == explicitQueue[to].isPlayNext
+        ) {
             val item = explicitQueue.removeAt(from)
             explicitQueue.add(to, item)
             bumpRevision()

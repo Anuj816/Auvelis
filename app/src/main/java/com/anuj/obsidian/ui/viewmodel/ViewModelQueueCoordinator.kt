@@ -132,7 +132,9 @@ internal class ViewModelQueueCoordinator(
         if (!hasQueue && !hasUpcoming) return false
         captureQueueUndo("Reversed queue")
         if (hasQueue) {
-            commitExplicitQueueOrder(state.queueEntries.asReversed())
+            val reversedQueue = state.queueEntries.filter { it.isPlayNext }.asReversed() +
+                state.queueEntries.filterNot { it.isPlayNext }.asReversed()
+            commitExplicitQueueOrder(reversedQueue)
         }
         if (hasUpcoming) {
             commitUpcomingOrder(state.upcomingEntries.asReversed())

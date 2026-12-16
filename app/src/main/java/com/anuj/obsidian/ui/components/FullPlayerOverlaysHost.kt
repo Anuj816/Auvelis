@@ -188,10 +188,7 @@ internal fun FullPlayerOverlaysHost(
 
     if (showDspSheet) {
         ObsidianDspBottomSheet(
-            onDismiss = onDismissDspSheet,
-            primaryColor = dynamicPrimaryColor,
-            secondaryColor = dynamicSecondaryColor,
-            surfaceColor = dynamicBackgroundColor
+            onDismiss = onDismissDspSheet
         )
     }
 

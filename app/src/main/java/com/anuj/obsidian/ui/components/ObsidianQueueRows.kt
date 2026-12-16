@@ -90,6 +90,7 @@ internal fun ObsidianQueueSongRow(
     isPlaying: Boolean,
     isDragging: Boolean,
     accentColor: Color,
+    isPlayNext: Boolean = false,
     onClick: () -> Unit,
     onRemove: (() -> Unit)?,
     onLongClick: (() -> Unit)? = null,
@@ -119,6 +120,7 @@ internal fun ObsidianQueueSongRow(
         isSelected,
         isDragging,
         isCurrent,
+        isPlayNext,
         accentColor,
         appColors.surfaceCard,
         appColors.surfaceElevated
@@ -127,13 +129,15 @@ internal fun ObsidianQueueSongRow(
             isSelected -> lerp(appColors.surfaceCard, accentColor, 0.20f)
             isDragging -> appColors.surfaceElevated
             isCurrent -> lerp(appColors.surfaceCard, accentColor, 0.14f)
+            isPlayNext -> lerp(appColors.surfaceCard, accentColor, 0.08f)
             else -> Color.Transparent
         }
     }
-    val rowBorderColor = remember(isSelected, isDragging, isCurrent, accentColor) {
+    val rowBorderColor = remember(isSelected, isDragging, isCurrent, isPlayNext, accentColor) {
         when {
             isSelected || isDragging -> accentColor.copy(alpha = 0.50f)
             isCurrent -> accentColor.copy(alpha = 0.34f)
+            isPlayNext -> accentColor.copy(alpha = 0.26f)
             else -> Color.Transparent
         }
     }
@@ -380,6 +384,24 @@ internal fun ObsidianQueueSongRow(
                     val badgeBorderColor = remember(appColors.surfaceBorder) {
                         appColors.surfaceBorder.copy(alpha = 0.6f)
                     }
+                    if (isPlayNext) {
+                        Box(
+                            modifier = Modifier
+                                .background(accentColor.copy(alpha = 0.16f), ObsidianShapes.Dp3)
+                                .border(0.5.dp, accentColor.copy(alpha = 0.55f), ObsidianShapes.Dp3)
+                                .padding(horizontal = 4.dp, vertical = 0.5.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "PLAY NEXT",
+                                color = accentColor,
+                                fontFamily = ObsidianTheme.monoFont,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
                     if (isExplicitTrack) {
                         Box(
                             modifier = Modifier
@@ -481,10 +503,15 @@ internal fun ObsidianQueueSongRow(
                             )
                         }
                         if (showRowMenu) {
+                            // Block background interaction while menu is open
+                            // by using a full-coverage modifier that consumes touches
                             DropdownMenu(
                                 expanded = true,
-                                onDismissRequest = { showRowMenu = false },
-                                modifier = Modifier.background(appColors.surfaceElevated)
+                                // No-op dismiss keeps the menu open until an action is selected.
+                                onDismissRequest = {},
+                                modifier = Modifier
+                                    .background(appColors.surfaceElevated)
+                                    .then(Modifier.clickable {})  // consume clicks to block background
                             ) {
                             if (onMoveToPlayNext != null) {
                                 DropdownMenuItem(
