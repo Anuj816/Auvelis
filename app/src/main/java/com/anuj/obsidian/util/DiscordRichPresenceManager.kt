@@ -6,30 +6,35 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 /**
- * Builds Discord Rich Presence payloads from playback state.
+ * Mirrors Auvelis playback directly into Discord Rich Presence via [DiscordGatewayClient].
  *
- * Android has no public Discord RPC SDK, so this manager does not talk to Discord itself: it
- * exposes [presence], the exact ACTIVITY payload a bridge/companion needs (details, state,
- * elapsed timer, album-art URL, Auvelis deep link). It emits only when the track, play/pause
- * state, or playback progress (5s buckets) changes, and clears when disabled or stopped.
+ * Connects only when the setting is enabled and a user token is saved. Presence is pushed on
+ * track / play-pause / 5-second progress bucket changes, cleared when playback stops, and the
+ * gateway is torn down when the setting is disabled or the ViewModel is cleared.
  */
 class DiscordRichPresenceManager(
     scope: CoroutineScope,
     enabledFlow: Flow<Boolean>,
+    tokenFlow: Flow<String>,
     private val currentTrackProvider: () -> DownloadedTrack?,
     private val isPlayingProvider: () -> Boolean,
     private val positionSecondsProvider: () -> Float,
     private val durationSecondsProvider: () -> Int
 ) {
+    private val gateway = DiscordGatewayClient(scope)
+    val connectionState: StateFlow<DiscordGatewayState> = gateway.state
+
     private val _presence = MutableStateFlow<DiscordPresencePayload?>(null)
     val presence: StateFlow<DiscordPresencePayload?> = _presence.asStateFlow()
 
     @Volatile
-    private var enabled: Boolean = false
+    private var active: Boolean = false
     private var hasPayload: Boolean = false
     private var lastTrackId: Long = Long.MIN_VALUE
     private var lastPlaying: Boolean = false
@@ -37,16 +42,30 @@ class DiscordRichPresenceManager(
 
     init {
         scope.launch {
-            enabledFlow.distinctUntilChanged().collect { isEnabled ->
-                enabled = isEnabled
-                if (isEnabled) refresh() else clear()
+            try {
+                combine(enabledFlow, tokenFlow) { enabled, token -> enabled to token.trim() }
+                    .distinctUntilChanged()
+                    .collect { (enabled, token) ->
+                        resetCache()
+                        if (enabled && token.isNotEmpty()) {
+                            active = true
+                            gateway.connect(token)
+                            refresh()
+                        } else {
+                            active = false
+                            gateway.disconnect()
+                            _presence.value = null
+                        }
+                    }
+            } finally {
+                gateway.disconnect()
             }
         }
     }
 
     /** Recomputes the payload from the current playback state, if it changed meaningfully. */
     fun refresh() {
-        if (!enabled) {
+        if (!active) {
             clear()
             return
         }
@@ -67,7 +86,7 @@ class DiscordRichPresenceManager(
         lastBucket = bucket
 
         val startMs = System.currentTimeMillis() - (position * 1000f).toLong()
-        _presence.value = DiscordPresencePayload(
+        val payload = DiscordPresencePayload(
             state = if (playing) "Playing ${track.title}" else "Paused on ${track.title}",
             details = listOf(track.artist, track.album).filter { it.isNotBlank() }
                 .joinToString(" • ").ifBlank { "Unknown Artist" },
@@ -78,12 +97,29 @@ class DiscordRichPresenceManager(
             deepLink = buildTrackDeepLink(track.id),
             isPlaying = playing
         )
+        _presence.value = payload
+        gateway.updateActivity(buildDiscordActivityJson(payload))
     }
 
+    /** Clears the mirrored Discord activity while keeping the gateway connected. */
     fun clear() {
+        resetCache()
         _presence.value = null
+        gateway.updateActivity(null)
+    }
+
+    /** Ends the gateway session; called when the owning ViewModel is cleared. */
+    fun shutdown() {
+        active = false
+        resetCache()
+        _presence.value = null
+        gateway.disconnect()
+    }
+
+    private fun resetCache() {
         hasPayload = false
         lastTrackId = Long.MIN_VALUE
+        lastPlaying = false
         lastBucket = Int.MIN_VALUE
     }
 }
@@ -99,3 +135,31 @@ data class DiscordPresencePayload(
     val deepLink: String,        // auvelis://track/<id>
     val isPlaying: Boolean
 )
+
+/** Builds the Gateway op 3 activity object for a listening presence. */
+internal fun buildDiscordActivityJson(payload: DiscordPresencePayload): JSONObject {
+    val details = payload.state.take(128)
+    val state = payload.details.take(128)
+    val activity = JSONObject()
+        .put("name", "Auvelis")
+        .put("type", 2)
+        .put("details", details)
+        .put("state", state)
+    if (payload.isPlaying) {
+        val timestamps = JSONObject().put("start", payload.startTimestampMs)
+        if (payload.endTimestampMs > payload.startTimestampMs) {
+            timestamps.put("end", payload.endTimestampMs)
+        }
+        activity.put("timestamps", timestamps)
+    }
+    // Raw https URLs are accepted by the Gateway; Discord resolves them through its media proxy.
+    payload.albumArtUrl?.let { url ->
+        activity.put(
+            "assets",
+            JSONObject()
+                .put("large_image", url)
+                .put("large_text", state)
+        )
+    }
+    return activity
+}

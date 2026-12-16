@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.9.3] - 2026-12-16
+
+### Changed
+- Discord Rich Presence now mirrors directly to Discord from Auvelis over the Gateway WebSocket using a user-supplied token — no Kizzy or DiscordRP companion app needed. Settings has a masked token field with an explicit Save button plus a live connection status; the token stays on the device and is excluded from backups.
+- Supersedes the 2.9.2 note about not using Discord's Gateway or user tokens. Note: unofficial user-token use is outside Discord's official client scope and may put the account at risk; a warning is shown in Settings.
+
+### Fixed
+- Unit test coverage for the Discord activity payload (listening type, timestamps only while playing, artwork asset, 128-character truncation).
+
 ## [2.9.2] - 2026-12-16
 
 ### Added

@@ -51,6 +51,7 @@ import com.anuj.obsidian.ui.player.ShuffleMode
 import com.anuj.obsidian.ui.viewmodel.ViewModelLibraryFlows
 import com.anuj.obsidian.ui.visualizer.VisualizerFadeController
 import com.anuj.obsidian.util.AvailableUpdate
+import com.anuj.obsidian.util.DiscordGatewayState
 import com.anuj.obsidian.util.DiscordRichPresenceManager
 import com.anuj.obsidian.util.GitHubUpdateChecker
 import com.anuj.obsidian.util.StorageCleanupStats
@@ -98,6 +99,7 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
         DiscordRichPresenceManager(
             scope = safeViewModelScope,
             enabledFlow = settings.map { it.discordRichPresenceEnabled },
+            tokenFlow = settings.map { it.discordUserToken },
             currentTrackProvider = { _playerState.value.currentTrack },
             isPlayingProvider = { _playerState.value.isPlaying },
             positionSecondsProvider = { _currentPositionSeconds.value },
@@ -512,7 +514,7 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
         super.onCleared()
         com.anuj.obsidian.audio.dj.ObsidianDjDeckEngine.pauseAllDecks()
         com.anuj.obsidian.audio.recognition.AudioFingerprintRecognizer.stopListening()
-        discordRichPresenceManager.clear()
+        discordRichPresenceManager.shutdown()
     }
 
     fun syncPlayerState(): Unit = stateSyncHelper.syncPlayerState()
@@ -1100,6 +1102,11 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     fun setDiscordRichPresenceEnabled(enabled: Boolean) {
         settingsPersistenceCoordinator.setDiscordRichPresenceEnabled(enabled)
     }
+    fun setDiscordUserToken(token: String) {
+        settingsPersistenceCoordinator.setDiscordUserToken(token)
+    }
+    val discordPresenceState: StateFlow<DiscordGatewayState>
+        get() = discordRichPresenceManager.connectionState
     fun setCrossfadeDuration(seconds: Float) =
         repository.persistGaplessSettings(settings.value.gaplessPlayback, seconds)
     fun setCrossfadeDuration(seconds: Int) = setCrossfadeDuration(seconds.toFloat())

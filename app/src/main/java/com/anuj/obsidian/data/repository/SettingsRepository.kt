@@ -168,6 +168,7 @@ class SettingsRepository(
             val savedScheduledAutoBackupEnabled = prefs.getBoolean("scheduledAutoBackupEnabled", false)
             val savedLastAutoBackupTimestamp = prefs.getLong("lastAutoBackupTimestamp", 0L)
             val savedDiscordRichPresenceEnabled = prefs.getBoolean("discordRichPresenceEnabled", false)
+            val savedDiscordUserToken = prefs.getString("discordUserToken", "") ?: ""
             val savedSkipSilenceEnabled = prefs.getBoolean("skipSilenceEnabled", false)
             val savedFoldersSet = prefs.getStringSet("linkedMusicFolders", emptySet()) ?: emptySet()
             val savedHiddenFoldersSet = prefs.getStringSet("hiddenLibraryFolders", emptySet()) ?: emptySet()
@@ -268,6 +269,7 @@ class SettingsRepository(
                 lastFmEnabled = savedLastFmEnabled,
                 lastFmUsername = savedLastFmUsername,
                 discordRichPresenceEnabled = savedDiscordRichPresenceEnabled,
+                discordUserToken = savedDiscordUserToken,
                 lastFmSessionKey = savedLastFmSessionKey,
                 lastFmApiKey = savedLastFmApiKey,
                 lastFmApiSecret = savedLastFmApiSecret,
@@ -391,6 +393,11 @@ class SettingsRepository(
     fun persistDiscordRichPresence(enabled: Boolean) = synchronized(prefsWriteLock) {
         prefs.edit().putBoolean("discordRichPresenceEnabled", enabled).apply()
         _settings.value = _settings.value.copy(discordRichPresenceEnabled = enabled)
+    }
+
+    fun persistDiscordUserToken(token: String) = synchronized(prefsWriteLock) {
+        prefs.edit().putString("discordUserToken", token).apply()
+        _settings.value = _settings.value.copy(discordUserToken = token)
     }
 
     fun persistAutoBackupConfig(enabled: Boolean, lastTimestamp: Long = _settings.value.lastAutoBackupTimestamp) = synchronized(prefsWriteLock) {
