@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://anuj816.github.io/Auvelis/sitemap.xml
