@@ -2,9 +2,12 @@ package com.anuj.obsidian
 
 import com.anuj.obsidian.util.DiscordPresencePayload
 import com.anuj.obsidian.util.buildDiscordActivityJson
+import com.anuj.obsidian.util.buildDiscordRpcFrame
+import com.anuj.obsidian.util.isRejectedDiscordCloseCode
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,5 +71,34 @@ class DiscordPresenceUnitTest {
         val json = buildDiscordActivityJson(payload(state = longTitle, details = longMeta))
         assertEquals(128, json.getString("details").length)
         assertEquals(128, json.getString("state").length)
+    }
+
+    @Test
+    fun `rpc frame wraps the activity in a SET_ACTIVITY command`() {
+        val activity = buildDiscordActivityJson(payload())
+        val frame = JSONObject(buildDiscordRpcFrame(activity))
+        assertEquals("SET_ACTIVITY", frame.getString("cmd"))
+        assertEquals(0, frame.getJSONObject("args").getInt("pid"))
+        assertEquals(activity.getString("details"), frame.getJSONObject("args").getJSONObject("activity").getString("details"))
+        assertTrue(frame.getString("nonce").isNotBlank())
+        assertNotEquals(
+            frame.getString("nonce"),
+            JSONObject(buildDiscordRpcFrame(activity)).getString("nonce")
+        )
+    }
+
+    @Test
+    fun `rpc frame clears the activity with a null payload`() {
+        val args = JSONObject(buildDiscordRpcFrame(null)).getJSONObject("args")
+        assertTrue(args.isNull("activity"))
+    }
+
+    @Test
+    fun `rejected close codes use the long retry path`() {
+        assertTrue(isRejectedDiscordCloseCode(1003))
+        (4000..4005).forEach { assertTrue(isRejectedDiscordCloseCode(it)) }
+        assertFalse(isRejectedDiscordCloseCode(1000))
+        assertFalse(isRejectedDiscordCloseCode(4006))
+        assertFalse(isRejectedDiscordCloseCode(0))
     }
 }

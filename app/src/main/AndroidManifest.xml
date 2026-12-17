@@ -25,6 +25,11 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
+    <!-- Android 11+ package visibility: Discord Rich Presence binds the installed Discord app. -->
+    <queries>
+        <package android:name="com.discord" />
+    </queries>
+
     <uses-feature
         android:name="android.hardware.usb.host"
         android:required="false" />

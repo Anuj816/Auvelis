@@ -117,7 +117,6 @@ data class AppSettings(
     val lastAutoBackupTimestamp: Long = 0L,
     // Discord Rich Presence
     val discordRichPresenceEnabled: Boolean = false,
-    val discordUserToken: String = "",
 )
 
 @androidx.compose.runtime.Immutable

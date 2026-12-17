@@ -1,34 +1,35 @@
 package com.anuj.obsidian.util
 
+import android.content.Context
 import com.anuj.obsidian.data.model.DownloadedTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /**
- * Mirrors Auvelis playback directly into Discord Rich Presence via [DiscordGatewayClient].
+ * Mirrors Auvelis playback into Discord Rich Presence through the installed Discord app's own RPC
+ * service, so no user token is needed.
  *
- * Connects only when the setting is enabled and a user token is saved. Presence is pushed on
- * track / play-pause / 5-second progress bucket changes, cleared when playback stops, and the
- * gateway is torn down when the setting is disabled or the ViewModel is cleared.
+ * Connects only when the setting is enabled and a Discord Application ID is configured. Presence is
+ * pushed on track / play-pause / 5-second progress bucket changes, cleared when playback stops, and
+ * the connection is torn down when the setting is disabled or the ViewModel is cleared.
  */
 class DiscordRichPresenceManager(
+    context: Context,
     scope: CoroutineScope,
     enabledFlow: Flow<Boolean>,
-    tokenFlow: Flow<String>,
     private val currentTrackProvider: () -> DownloadedTrack?,
     private val isPlayingProvider: () -> Boolean,
     private val positionSecondsProvider: () -> Float,
     private val durationSecondsProvider: () -> Int
 ) {
-    private val gateway = DiscordGatewayClient(scope)
-    val connectionState: StateFlow<DiscordGatewayState> = gateway.state
+    private val rpc = DiscordRpcClient(context)
+    val connectionState: StateFlow<DiscordRpcState> = rpc.state
 
     private val _presence = MutableStateFlow<DiscordPresencePayload?>(null)
     val presence: StateFlow<DiscordPresencePayload?> = _presence.asStateFlow()
@@ -43,22 +44,19 @@ class DiscordRichPresenceManager(
     init {
         scope.launch {
             try {
-                combine(enabledFlow, tokenFlow) { enabled, token -> enabled to token.trim() }
-                    .distinctUntilChanged()
-                    .collect { (enabled, token) ->
-                        resetCache()
-                        if (enabled && token.isNotEmpty()) {
-                            active = true
-                            gateway.connect(token)
-                            refresh()
-                        } else {
-                            active = false
-                            gateway.disconnect()
-                            _presence.value = null
-                        }
+                enabledFlow.distinctUntilChanged().collect { enabled ->
+                    resetCache()
+                    val usable = enabled && DiscordRpcClient.APPLICATION_ID > 0L
+                    active = usable
+                    if (usable) {
+                        refresh()
+                    } else {
+                        rpc.disconnect()
+                        _presence.value = null
                     }
+                }
             } finally {
-                gateway.disconnect()
+                rpc.disconnect()
             }
         }
     }
@@ -98,22 +96,23 @@ class DiscordRichPresenceManager(
             isPlaying = playing
         )
         _presence.value = payload
-        gateway.updateActivity(buildDiscordActivityJson(payload))
+        rpc.update(buildDiscordActivityJson(payload))
     }
 
-    /** Clears the mirrored Discord activity while keeping the gateway connected. */
+    /** Clears the mirrored Discord activity while keeping the connection available. */
     fun clear() {
+        val hadPresence = hasPayload || _presence.value != null
         resetCache()
         _presence.value = null
-        gateway.updateActivity(null)
+        if (active && hadPresence) rpc.update(null)
     }
 
-    /** Ends the gateway session; called when the owning ViewModel is cleared. */
+    /** Ends the RPC session; called when the owning ViewModel is cleared. */
     fun shutdown() {
         active = false
         resetCache()
         _presence.value = null
-        gateway.disconnect()
+        rpc.shutdown()
     }
 
     private fun resetCache() {

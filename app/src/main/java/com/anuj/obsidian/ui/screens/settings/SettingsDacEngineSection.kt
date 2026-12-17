@@ -754,66 +754,46 @@ fun LazyListScope.settingsDacEngineSection(
                 )
 
                 val discordState by viewModel.discordPresenceState.collectAsStateWithLifecycle()
-                var discordToken by remember(settings.discordUserToken) { mutableStateOf(settings.discordUserToken) }
-                SettingsStudioToggleRow(
-                    title = "Discord Rich Presence (Direct)",
-                    description = "Connects directly to Discord's Gateway from Auvelis — no Kizzy or DiscordRP companion app needed.",
-                    checked = settings.discordRichPresenceEnabled,
-                    onCheckedChange = { enabled ->
-                        viewModel.setDiscordRichPresenceEnabled(enabled)
-                    },
-                    switchTestTag = "switch_discord_rich_presence"
-                )
+                if (com.anuj.obsidian.util.DiscordRpcClient.APPLICATION_ID > 0L) {
+                    SettingsStudioToggleRow(
+                        title = "Discord Rich Presence",
+                        description = "Shows what you are playing in the installed Discord app. No token or companion app needed.",
+                        checked = settings.discordRichPresenceEnabled,
+                        onCheckedChange = { enabled ->
+                            viewModel.setDiscordRichPresenceEnabled(enabled)
+                        },
+                        switchTestTag = "switch_discord_rich_presence"
+                    )
 
-                androidx.compose.material3.OutlinedTextField(
-                    value = discordToken,
-                    onValueChange = { nextTok: String -> discordToken = nextTok },
-                    label = { Text("Discord User Token", fontSize = 11.sp) },
-                    singleLine = true,
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                    supportingText = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val statusText = when {
+                            !settings.discordRichPresenceEnabled -> "Off"
+                            discordState == com.anuj.obsidian.util.DiscordRpcState.CONNECTING -> "Connecting…"
+                            discordState == com.anuj.obsidian.util.DiscordRpcState.CONNECTED -> "Connected"
+                            discordState == com.anuj.obsidian.util.DiscordRpcState.NOT_INSTALLED -> "Discord app not installed"
+                            discordState == com.anuj.obsidian.util.DiscordRpcState.UNAVAILABLE -> "Discord app unavailable"
+                            discordState == com.anuj.obsidian.util.DiscordRpcState.ERROR -> "Error (retrying)"
+                            else -> "Not connected"
+                        }
                         Text(
-                            text = "Unofficial use of a user token may violate Discord's Terms of Service and can result in account action. Token stays on this device and is excluded from backups.",
+                            text = statusText,
+                            color = if (discordState == com.anuj.obsidian.util.DiscordRpcState.CONNECTED) colors.primary else colors.textSecondary,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    if (settings.discordRichPresenceEnabled) {
+                        Text(
+                            text = "In Discord, turn on Settings → Content & Social → Activity Sharing → Share my activity.",
+                            color = colors.textSecondary,
                             fontSize = 10.sp
                         )
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = {
-                            viewModel.setDiscordUserToken(discordToken.trim())
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.primary,
-                            contentColor = colors.onPrimary
-                        ),
-                        shape = ObsidianShapes.Dp10,
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
-                    ) {
-                        Text("Save Token", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
-                    val statusText = when {
-                        !settings.discordRichPresenceEnabled -> "Off"
-                        discordState == com.anuj.obsidian.util.DiscordGatewayState.CONNECTING -> "Connecting…"
-                        discordState == com.anuj.obsidian.util.DiscordGatewayState.CONNECTED -> "Connected"
-                        discordState == com.anuj.obsidian.util.DiscordGatewayState.INVALID_TOKEN -> "Invalid token"
-                        discordState == com.anuj.obsidian.util.DiscordGatewayState.ERROR -> "Error (retrying)"
-                        settings.discordUserToken.isBlank() -> "Add a token"
-                        else -> "Not connected"
-                    }
-                    Text(
-                        text = statusText,
-                        color = if (discordState == com.anuj.obsidian.util.DiscordGatewayState.CONNECTED) colors.primary else colors.textSecondary,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
                 }
 
                 if (!scrobbleAuthStatus.isNullOrBlank()) {

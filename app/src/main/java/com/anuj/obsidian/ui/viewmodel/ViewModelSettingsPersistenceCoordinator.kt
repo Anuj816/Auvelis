@@ -98,10 +98,6 @@ internal class ViewModelSettingsPersistenceCoordinator(
         repository.persistDiscordRichPresence(enabled)
     }
 
-    fun setDiscordUserToken(token: String) {
-        repository.persistDiscordUserToken(token)
-    }
-
     fun setAutoSwitchDspByDevice(enabled: Boolean) {
         repository.persistDeviceDspAutoSwitch(enabled)
         DspDeviceProfileManager.setAutoSwitchEnabled(enabled)
