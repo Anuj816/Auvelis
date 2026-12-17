@@ -1,14 +1,20 @@
 package com.anuj.obsidian.util
 
 import android.content.Context
+import com.anuj.obsidian.data.local.FastAlbumArtHelper
 import com.anuj.obsidian.data.model.DownloadedTrack
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
@@ -21,12 +27,17 @@ import org.json.JSONObject
  */
 class DiscordRichPresenceManager(
     context: Context,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     enabledFlow: Flow<Boolean>,
     private val currentTrackProvider: () -> DownloadedTrack?,
     private val isPlayingProvider: () -> Boolean,
     private val positionSecondsProvider: () -> Float,
-    private val durationSecondsProvider: () -> Int
+    private val durationSecondsProvider: () -> Int,
+    private val onlineArtLookup: suspend (String, String) -> String = { title, artist ->
+        withContext(Dispatchers.IO) {
+            FastAlbumArtHelper.fetchOnlineCoverArtUrlQuick(title, artist, waitIfBusy = true)
+        }
+    }
 ) {
     private val rpc = DiscordRpcClient(context)
     val connectionState: StateFlow<DiscordRpcState> = rpc.state
@@ -39,16 +50,27 @@ class DiscordRichPresenceManager(
     private var hasPayload: Boolean = false
     private var lastTrackId: Long = Long.MIN_VALUE
     private var lastPlaying: Boolean = false
-    private var lastBucket: Int = Int.MIN_VALUE
+    private var lastStartMs: Long = 0L
+    private var lastDuration: Int = -1
+    private var lastAlbumArtUrl: String? = null
+    private var refreshSequence: Long = 0L
+
+    private val artResolver = DiscordArtResolver(
+        scope = scope,
+        lookup = onlineArtLookup,
+        onArtResolved = { if (active) refresh(force = true) }
+    )
 
     init {
         scope.launch {
             try {
                 enabledFlow.distinctUntilChanged().collect { enabled ->
                     resetCache()
+                    artResolver.clear()
                     val usable = enabled && DiscordRpcClient.APPLICATION_ID > 0L
                     active = usable
                     if (usable) {
+                        rpc.warmUp()
                         refresh()
                     } else {
                         rpc.disconnect()
@@ -62,7 +84,9 @@ class DiscordRichPresenceManager(
     }
 
     /** Recomputes the payload from the current playback state, if it changed meaningfully. */
-    fun refresh() {
+    fun refresh() = refresh(force = false)
+
+    private fun refresh(force: Boolean) {
         if (!active) {
             clear()
             return
@@ -75,15 +99,29 @@ class DiscordRichPresenceManager(
         val playing = isPlayingProvider()
         val position = positionSecondsProvider().coerceAtLeast(0f)
         val duration = durationSecondsProvider()
+        val startMs = System.currentTimeMillis() - (position * 1000f).toLong()
 
-        val bucket = (position / 5f).toInt()
-        if (hasPayload && track.id == lastTrackId && playing == lastPlaying && bucket == lastBucket) return
+        val samePlayback = hasPayload && track.id == lastTrackId && playing == lastPlaying &&
+            duration == lastDuration
+        // Discord advances elapsed time itself; resend only after a real seek while playing.
+        val unchanged = !force && samePlayback &&
+            (!playing || kotlin.math.abs(startMs - lastStartMs) < SEEK_RESEND_THRESHOLD_MS)
+        val sequence = ++refreshSequence
+        val albumArtUrl = artResolver.resolve(track)
+        if (sequence != refreshSequence) return
+        if (unchanged && albumArtUrl == lastAlbumArtUrl) return
+        val clearBeforeUpdate = shouldClearDiscordPresenceBeforeUpdate(
+            hadPresence = hasPayload,
+            wasPlaying = lastPlaying,
+            isPlaying = playing
+        )
         hasPayload = true
         lastTrackId = track.id
         lastPlaying = playing
-        lastBucket = bucket
+        lastStartMs = startMs
+        lastDuration = duration
+        lastAlbumArtUrl = albumArtUrl
 
-        val startMs = System.currentTimeMillis() - (position * 1000f).toLong()
         val payload = DiscordPresencePayload(
             state = if (playing) "Playing ${track.title}" else "Paused on ${track.title}",
             details = listOf(track.artist, track.album).filter { it.isNotBlank() }
@@ -91,18 +129,23 @@ class DiscordRichPresenceManager(
             trackId = track.id,
             startTimestampMs = startMs,
             endTimestampMs = if (duration > 0) startMs + duration * 1000L else 0L,
-            albumArtUrl = track.albumArtUrl.takeIf { it.startsWith("http") },
+            albumArtUrl = albumArtUrl,
             deepLink = buildTrackDeepLink(track.id),
             isPlaying = playing
         )
         _presence.value = payload
-        rpc.update(buildDiscordActivityJson(payload))
+        val activity = buildDiscordActivityJson(payload)
+        // Discord keeps the previous playing timestamps if a paused activity is sent bare;
+        // explicitly clearing first resets the elapsed timer.
+        if (clearBeforeUpdate) rpc.update(null)
+        rpc.update(activity)
     }
 
     /** Clears the mirrored Discord activity while keeping the connection available. */
     fun clear() {
         val hadPresence = hasPayload || _presence.value != null
         resetCache()
+        artResolver.cancelPending()
         _presence.value = null
         if (active && hadPresence) rpc.update(null)
     }
@@ -111,15 +154,19 @@ class DiscordRichPresenceManager(
     fun shutdown() {
         active = false
         resetCache()
+        artResolver.clear()
         _presence.value = null
         rpc.shutdown()
     }
 
     private fun resetCache() {
+        refreshSequence++
         hasPayload = false
         lastTrackId = Long.MIN_VALUE
         lastPlaying = false
-        lastBucket = Int.MIN_VALUE
+        lastStartMs = 0L
+        lastDuration = -1
+        lastAlbumArtUrl = null
     }
 }
 
@@ -161,4 +208,135 @@ internal fun buildDiscordActivityJson(payload: DiscordPresencePayload): JSONObje
         )
     }
     return activity
+}
+
+internal const val MAX_DISCORD_ART_URL_LENGTH = 512
+
+private const val DISCORD_ART_LOOKUP_ATTEMPTS = 3
+private const val DISCORD_ART_LOOKUP_RETRY_DELAY_MS = 300L
+private const val MAX_DISCORD_ART_CACHE_ENTRIES = 64
+private const val SEEK_RESEND_THRESHOLD_MS = 2_000L
+
+/**
+ * Normalizes album art for Discord's external image proxy. Only short public HTTPS URLs are usable
+ * there, so local files, content URIs and placeholder art return null and trigger an online lookup.
+ */
+internal fun normalizeDiscordArtUrl(rawUrl: String?): String? {
+    val trimmed = rawUrl?.trim().orEmpty()
+    if (trimmed.isEmpty() || trimmed.equals("NO_ART", ignoreCase = true)) return null
+    if (trimmed.contains("picsum.photos", ignoreCase = true)) return null
+    val isHttp = trimmed.startsWith("http://", ignoreCase = true) ||
+        trimmed.startsWith("https://", ignoreCase = true)
+    if (!isHttp || trimmed.any { it.isWhitespace() }) return null
+    val upgraded = runCatching { FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(trimmed) }
+        .getOrElse {
+            if (trimmed.startsWith("http://", ignoreCase = true)) "https://" + trimmed.substring(7) else trimmed
+        }
+    if (!upgraded.startsWith("https://", ignoreCase = true)) return null
+    if (upgraded.length > MAX_DISCORD_ART_URL_LENGTH) return null
+    return upgraded
+}
+
+internal fun discordArtCacheKey(track: DownloadedTrack): String =
+    "${track.id}|${track.title.lowercase()}|${track.artist.lowercase()}|${track.albumArtUrl}"
+
+internal fun shouldClearDiscordPresenceBeforeUpdate(
+    hadPresence: Boolean,
+    wasPlaying: Boolean,
+    isPlaying: Boolean
+): Boolean = hadPresence && wasPlaying && !isPlaying
+
+/** Resolves online cover art with a few quick retries while the shared lookup slots are busy. */
+internal suspend fun lookupDiscordOnlineArt(
+    title: String,
+    artist: String,
+    lookup: suspend (String, String) -> String,
+    maxAttempts: Int = DISCORD_ART_LOOKUP_ATTEMPTS,
+    retryDelayMs: Long = DISCORD_ART_LOOKUP_RETRY_DELAY_MS
+): String {
+    if (title.isBlank() && artist.isBlank()) return ""
+    val attempts = maxAttempts.coerceAtLeast(1)
+    var lastResult = ""
+    repeat(attempts) { index ->
+        val raw = try {
+            lookup(title, artist)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            FastAlbumArtHelper.ONLINE_LOOKUP_BUSY_SENTINEL
+        }
+        val result = raw.trim()
+        if (result != FastAlbumArtHelper.ONLINE_LOOKUP_BUSY_SENTINEL) return result
+        lastResult = result
+        if (index < attempts - 1 && retryDelayMs > 0L) delay(retryDelayMs * (index + 1))
+    }
+    return lastResult
+}
+
+/**
+ * Resolves and caches external art per track. A missing/local/placeholder URL starts one online
+ * lookup on [scope] (callers run it on the main dispatcher; the default lookup uses Dispatchers.IO),
+ * stale lookups are cancelled on track change, and busy retries do not poison the negative cache.
+ */
+internal class DiscordArtResolver(
+    private val scope: CoroutineScope,
+    private val lookup: suspend (String, String) -> String,
+    private val onArtResolved: (String) -> Unit,
+    private val maxAttempts: Int = DISCORD_ART_LOOKUP_ATTEMPTS,
+    private val retryDelayMs: Long = DISCORD_ART_LOOKUP_RETRY_DELAY_MS
+) {
+    private val cache = object : LinkedHashMap<String, String>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
+            size > MAX_DISCORD_ART_CACHE_ENTRIES
+    }
+    private var pendingKey: String? = null
+    private var pendingJob: Job? = null
+    private var generation: Int = 0
+
+    fun resolve(track: DownloadedTrack): String? {
+        val key = discordArtCacheKey(track)
+        normalizeDiscordArtUrl(track.albumArtUrl)?.let { url ->
+            cancelPending()
+            cache[key] = url
+            return url
+        }
+        cache[key]?.let { cached ->
+            cancelPending()
+            return cached.ifBlank { null }
+        }
+        if (pendingKey != key) {
+            cancelPending()
+            pendingKey = key
+            val jobGeneration = ++generation
+            pendingJob = scope.launch {
+                val result = lookupDiscordOnlineArt(
+                    title = track.title,
+                    artist = track.artist,
+                    lookup = lookup,
+                    maxAttempts = maxAttempts,
+                    retryDelayMs = retryDelayMs
+                )
+                if (pendingKey != key || generation != jobGeneration) return@launch
+                pendingKey = null
+                pendingJob = null
+                if (result == FastAlbumArtHelper.ONLINE_LOOKUP_BUSY_SENTINEL) return@launch
+                val normalized = normalizeDiscordArtUrl(result)
+                cache[key] = normalized ?: ""
+                if (normalized != null) onArtResolved(normalized)
+            }
+        }
+        return null
+    }
+
+    fun cancelPending() {
+        generation++
+        pendingJob?.cancel()
+        pendingJob = null
+        pendingKey = null
+    }
+
+    fun clear() {
+        cancelPending()
+        cache.clear()
+    }
 }

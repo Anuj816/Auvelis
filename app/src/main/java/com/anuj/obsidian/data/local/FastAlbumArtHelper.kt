@@ -973,7 +973,7 @@ object FastAlbumArtHelper {
     @Volatile
     var isAppOfflineMode: Boolean = false
 
-    private const val ONLINE_LOOKUP_BUSY_SENTINEL = FastAlbumArtOnlineAndFallbackHelper.ONLINE_LOOKUP_BUSY_SENTINEL
+    internal const val ONLINE_LOOKUP_BUSY_SENTINEL = FastAlbumArtOnlineAndFallbackHelper.ONLINE_LOOKUP_BUSY_SENTINEL
 
     internal fun fetchOnlineCoverArtUrlQuick(
         title: String,

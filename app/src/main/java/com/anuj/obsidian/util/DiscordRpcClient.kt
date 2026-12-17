@@ -52,6 +52,13 @@ class DiscordRpcClient(
     private var failures = 0
     private var retry: Runnable? = null
 
+    /** Opens the Discord connection ahead of the first activity so updates go out immediately. */
+    fun warmUp() {
+        post {
+            if (!bound && !ready && retry == null) connect()
+        }
+    }
+
     /** Shows [activity] from now on, connecting when needed; null clears it. */
     fun update(activity: JSONObject?) {
         post {
@@ -164,7 +171,7 @@ class DiscordRpcClient(
                 ready = true
                 failures = 0
                 _state.value = DiscordRpcState.CONNECTED
-                sendFrame(wanted)
+                wanted?.let { sendFrame(it) }
             }
             message.optString("evt") == "ERROR" -> {
                 val data = message.optJSONObject("data")

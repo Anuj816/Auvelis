@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.9.6] - 2026-12-17
+
+### Changed
+- Discord Rich Presence now resolves public HTTPS album artwork for every song: direct artwork URLs are trimmed and upgraded to high quality, local/placeholder art falls back to an async online cover lookup with per-track caching and busy-slot retries, and Discord is refreshed as soon as the art arrives.
+- Play, pause and track changes are pushed to Discord immediately, and the RPC connection is pre-warmed as soon as presence is enabled so the first update no longer waits for the Discord bind handshake.
+- Removed the 5-second progress resends. Discord keeps elapsed time from the activity timestamps itself, so Auvelis now only resends on real playback changes, seeks or artwork arrival, staying well inside Discord's update rate limit.
+
+### Fixed
+- Pausing now clears the Discord activity before sending the paused state, so the old playing elapsed timer is no longer left visible in Discord.
+- Guarded against stale refreshes overwriting newly resolved artwork or a newer playback state.
+
 ## [2.9.5] - 2026-12-17
 
 ### Changed
