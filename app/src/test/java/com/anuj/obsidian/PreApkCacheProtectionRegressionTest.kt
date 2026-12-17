@@ -36,6 +36,7 @@ class PreApkCacheProtectionRegressionTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
+        clearCleanupHooks()
         ObsidianCacheDataSourceFactory.resetSharedCacheStateForTest()
     }
 
@@ -49,7 +50,16 @@ class PreApkCacheProtectionRegressionTest {
             ObsidianCacheDataSourceFactory.unregisterActivePlayer(token)
         }
         registeredPlayerTokens.clear()
+        clearCleanupHooks()
         ObsidianCacheDataSourceFactory.resetSharedCacheStateForTest()
+    }
+
+    private fun clearCleanupHooks() {
+        ObsidianCacheDataSourceFactory.releaseCacheHookForTesting = null
+        ObsidianCacheDataSourceFactory.deleteFileHookForTesting = null
+        ObsidianStorageCleanupManager.fileDeleteHookForTesting = null
+        ObsidianStorageCleanupManager.listFilesHookForTesting = null
+        ObsidianStorageCleanupManager.beforeCleanupStepHookForTesting = null
     }
 
     @Test
@@ -131,10 +141,10 @@ class PreApkCacheProtectionRegressionTest {
     fun media3SimpleCache_excludedFromGenericCleanupAndCoordinatedOnReset() = runBlocking {
         val initialCache = ObsidianCacheDataSourceFactory.getOrCreateSimpleCache(context)
         assertNotNull("SimpleCache should initialize cleanly", initialCache)
+        initialCache!!.checkInitialization()
         assertTrue(ObsidianCacheDataSourceFactory.isSimpleCacheOpen())
 
         val exoDir = File(context.cacheDir, ObsidianCacheDataSourceFactory.CACHE_DIR_NAME)
-        // SimpleCache creates cacheDir asynchronously on its init thread; create before writing.
         exoDir.mkdirs()
         assertTrue(exoDir.isDirectory)
         val simulatedCacheShard = File(exoDir, "0").apply { mkdirs() }

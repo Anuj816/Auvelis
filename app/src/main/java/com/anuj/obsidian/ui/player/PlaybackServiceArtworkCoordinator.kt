@@ -113,6 +113,24 @@ internal class PlaybackServiceArtworkCoordinator(
         }
     }
 
+    private fun commitEncodedArtwork(
+        trackIdentity: String,
+        artKey: String,
+        bytes: ByteArray,
+        pinned: Bitmap,
+        isFallback: Boolean
+    ): Boolean = synchronized(stateLock) {
+        val stillPinned = cachedArtTrackIdentity == trackIdentity &&
+            cachedArtBitmap === pinned &&
+            cachedArtIsFallback == isFallback
+        if (stillPinned) {
+            cachedArtJpegKey = artKey
+            cachedArtJpegBytes = bytes
+            cachedLiveMetaKey = null
+        }
+        stillPinned
+    }
+
     fun getPinnedArtworkTrack(): DownloadedTrack? = synchronized(stateLock) { cachedArtTrack }
 
     fun getPinnedArtworkBitmap(track: DownloadedTrack?): Bitmap? {
@@ -165,7 +183,7 @@ internal class PlaybackServiceArtworkCoordinator(
         if (bitmap.isRecycled) return
         val trackIdentity = buildTrackArtIdentity(track)
         val activeNow = ObsidianApplication.getPlayerManagerOrNull()?.getCurrentTrack()
-        if (activeNow != null && buildTrackArtIdentity(activeNow) != trackIdentity && !isFallback) {
+        if (activeNow == null || buildTrackArtIdentity(activeNow) != trackIdentity) {
             return
         }
         if (isFallback && cachedArtTrackIdentity == trackIdentity && !cachedArtIsFallback && cachedArtBitmap?.isRecycled == false) {
@@ -175,16 +193,14 @@ internal class PlaybackServiceArtworkCoordinator(
         val artKey = "${trackIdentity}_${if (isFallback) "fb" else "real"}_${pinned.generationId}"
         var jobToCancel: Job? = null
         var handledEarly = false
+        var committedEarly = false
         synchronized(stateLock) {
             if (!isFallback) {
                 jobToCancel = artworkLoadJob
                 artworkLoadJob = null
             }
             if (preEncodedJpegBytes != null && preEncodedJpegBytes.isNotEmpty()) {
-                cachedArtTrackIdentity = trackIdentity
-                cachedArtJpegKey = artKey
-                cachedArtJpegBytes = preEncodedJpegBytes
-                cachedLiveMetaKey = null
+                committedEarly = commitEncodedArtwork(trackIdentity, artKey, preEncodedJpegBytes, pinned, isFallback)
                 handledEarly = true
             } else if (cachedArtTrackIdentity == trackIdentity && cachedArtJpegKey == artKey && cachedArtJpegBytes != null) {
                 cachedLiveMetaKey = null
@@ -197,7 +213,9 @@ internal class PlaybackServiceArtworkCoordinator(
         }
         jobToCancel?.cancel()
         if (handledEarly) {
-            scheduleCoalescedNotificationUpdate()
+            if (committedEarly || preEncodedJpegBytes == null) {
+                scheduleCoalescedNotificationUpdate()
+            }
             return
         }
 
@@ -210,23 +228,10 @@ internal class PlaybackServiceArtworkCoordinator(
                         FastAlbumArtHelper.putMemoryCachedBitmap(memKey, pinned)
                     }
                     val current = ObsidianApplication.getPlayerManagerOrNull()?.getCurrentTrack()
-                    if (current != null && buildTrackArtIdentity(current) != trackIdentity) {
+                    if (current == null || buildTrackArtIdentity(current) != trackIdentity) {
                         return@launch
                     }
-                    val committed = synchronized(stateLock) {
-                        val canCommit = cachedArtTrackIdentity != trackIdentity ||
-                            !isFallback ||
-                            cachedArtIsFallback ||
-                            cachedArtJpegBytes == null
-                        if (canCommit) {
-                            cachedArtTrackIdentity = trackIdentity
-                            cachedArtJpegKey = artKey
-                            cachedArtJpegBytes = encoded
-                            cachedLiveMetaKey = null
-                        }
-                        canCommit
-                    }
-                    if (committed) {
+                    if (commitEncodedArtwork(trackIdentity, artKey, encoded, pinned, isFallback)) {
                         scheduleCoalescedNotificationUpdate()
                     }
                 }
@@ -274,7 +279,7 @@ internal class PlaybackServiceArtworkCoordinator(
                 val finalBmp = loadedBmp ?: FastAlbumArtHelper.getOrCreateFallbackNotificationBitmap(context)
                 if (finalBmp != null && !finalBmp.isRecycled) {
                     val latestBeforeCommit = ObsidianApplication.getPlayerManagerOrNull()?.getCurrentTrack()
-                    if (latestBeforeCommit != null && buildTrackArtIdentity(latestBeforeCommit) != trackIdentity) {
+                    if (latestBeforeCommit == null || buildTrackArtIdentity(latestBeforeCommit) != trackIdentity) {
                         return@launch
                     }
                     val skipFallback = synchronized(stateLock) {
@@ -286,7 +291,7 @@ internal class PlaybackServiceArtworkCoordinator(
                     val safeBmp = toSafeSoftwareArgb8888(finalBmp)
                     val encoded = encodeBitmapToJpegBytes(safeBmp)
                     val latestAfterEncode = ObsidianApplication.getPlayerManagerOrNull()?.getCurrentTrack()
-                    if (latestAfterEncode != null && buildTrackArtIdentity(latestAfterEncode) != trackIdentity) {
+                    if (latestAfterEncode == null || buildTrackArtIdentity(latestAfterEncode) != trackIdentity) {
                         return@launch
                     }
                     val pinned = pinTrackArtwork(trackIdentity, safeBmp, isFallback) ?: return@launch
@@ -296,12 +301,7 @@ internal class PlaybackServiceArtworkCoordinator(
                     }
                     if (encoded != null) {
                         val artKey = "${trackIdentity}_${if (isFallback) "fb" else "real"}_${pinned.generationId}"
-                        synchronized(stateLock) {
-                            cachedArtTrackIdentity = trackIdentity
-                            cachedArtJpegKey = artKey
-                            cachedArtJpegBytes = encoded
-                            cachedLiveMetaKey = null
-                        }
+                        commitEncodedArtwork(trackIdentity, artKey, encoded, pinned, isFallback)
                     }
                     // Always refresh: even when JPEG encoding failed, the pinned bitmap
                     // must reach the notification via the provider path this frame.
@@ -409,23 +409,11 @@ internal class PlaybackServiceArtworkCoordinator(
                 try {
                     val encodedAsync = encodeBitmapToJpegBytes(bmpSnapshot)
                     if (encodedAsync != null) {
-                        val committed = synchronized(stateLock) {
-                            val canCommit = cachedArtTrackIdentity != trackIdentity ||
-                                !cachedArtIsFallback ||
-                                cachedArtJpegBytes == null
-                            if (canCommit) {
-                                cachedArtTrackIdentity = trackIdentity
-                                cachedArtJpegKey = artTag
-                                cachedArtJpegBytes = encodedAsync
-                                cachedLiveMetaKey = null
-                            }
-                            canCommit
-                        }
-                        if (committed) {
-                            val current = ObsidianApplication.getPlayerManagerOrNull()?.getCurrentTrack()
-                            if (current != null && buildTrackArtIdentity(current) == trackIdentity) {
-                                scheduleCoalescedNotificationUpdate()
-                            }
+                        val current = ObsidianApplication.getPlayerManagerOrNull()?.getCurrentTrack()
+                        if (current != null && buildTrackArtIdentity(current) == trackIdentity &&
+                            commitEncodedArtwork(trackIdentity, artTag, encodedAsync, bmpSnapshot, isFallbackNow)
+                        ) {
+                            scheduleCoalescedNotificationUpdate()
                         }
                     }
                 } finally {

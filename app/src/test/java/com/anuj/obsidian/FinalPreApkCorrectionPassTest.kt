@@ -131,9 +131,10 @@ class FinalPreApkCorrectionPassTest {
 
     @Test
     fun media3Cache_resetPropagatesCancellation_andAbortsOnReleaseOrDeleteFailure() = runBlocking {
-        assertNotNull(ObsidianCacheDataSourceFactory.getOrCreateSimpleCache(context))
+        val initialCache = ObsidianCacheDataSourceFactory.getOrCreateSimpleCache(context)
+        assertNotNull(initialCache)
+        initialCache!!.checkInitialization()
         val exoDir = File(context.cacheDir, ObsidianCacheDataSourceFactory.CACHE_DIR_NAME)
-        // SimpleCache creates cacheDir asynchronously on its init thread; create before writing.
         exoDir.mkdirs()
         assertTrue(exoDir.isDirectory)
         val payload = File(exoDir, "shard_keep.exo").apply { writeBytes(ByteArray(4096) { 5 }) }
@@ -156,23 +157,29 @@ class FinalPreApkCorrectionPassTest {
         ObsidianCacheDataSourceFactory.releaseCacheHookForTesting = {
             throw IllegalStateException("simulated release lock failure")
         }
-        val failedRelease = ObsidianCacheDataSourceFactory.resetSharedCacheSafelyBlocking(context)
-        assertFalse("performed must be false when SimpleCache.release() fails", failedRelease.performed)
-        assertEquals(0L, failedRelease.freedBytes)
-        assertTrue("Cache file must remain intact when release fails", payload.exists())
-        assertTrue("SimpleCache must remain open when release fails", ObsidianCacheDataSourceFactory.isSimpleCacheOpen())
-        ObsidianCacheDataSourceFactory.releaseCacheHookForTesting = null
+        try {
+            val failedRelease = ObsidianCacheDataSourceFactory.resetSharedCacheSafelyBlocking(context)
+            assertFalse("performed must be false when SimpleCache.release() fails", failedRelease.performed)
+            assertEquals(0L, failedRelease.freedBytes)
+            assertTrue("Cache file must remain intact when release fails", payload.exists())
+            assertTrue("SimpleCache must remain open when release fails", ObsidianCacheDataSourceFactory.isSimpleCacheOpen())
+        } finally {
+            ObsidianCacheDataSourceFactory.releaseCacheHookForTesting = null
+        }
 
         // C. If a cache file fails to delete, freedBytes must not count it and performed must be false
         val deletable = File(exoDir, "shard_del.exo").apply { writeBytes(ByteArray(2048) { 2 }) }
         ObsidianCacheDataSourceFactory.deleteFileHookForTesting = { f ->
             if (f.name == "shard_keep.exo") false else null
         }
-        val partialDelete = ObsidianCacheDataSourceFactory.resetSharedCacheSafelyBlocking(
-            context = context,
-            recreateAfterReset = true
-        )
-        ObsidianCacheDataSourceFactory.deleteFileHookForTesting = null
+        val partialDelete = try {
+            ObsidianCacheDataSourceFactory.resetSharedCacheSafelyBlocking(
+                context = context,
+                recreateAfterReset = true
+            )
+        } finally {
+            ObsidianCacheDataSourceFactory.deleteFileHookForTesting = null
+        }
         assertFalse("performed must be false when a file cannot be deleted", partialDelete.performed)
         assertTrue("Protected undeletable file still exists", payload.exists())
         assertFalse("Deletable file was removed", deletable.exists())

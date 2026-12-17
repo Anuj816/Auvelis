@@ -22,6 +22,7 @@ import com.anuj.obsidian.ui.player.ObsidianExpandedWidgetProvider
 import com.anuj.obsidian.ui.player.ObsidianPlaybackService
 import com.anuj.obsidian.ui.player.ObsidianWidgetProvider
 import com.anuj.obsidian.ui.player.SafeArtworkBitmapHelper
+import kotlinx.coroutines.Job
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -33,6 +34,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -78,6 +80,18 @@ class WidgetRegressionTest {
             ObsidianWidgetProvider.lastPublishedSnapshot != null
         }
         Thread.sleep(50L)
+    }
+
+    private fun settleWidgetAsyncWork(timeoutMs: Long = 5_000L) {
+        ShadowLooper.idleMainLooper()
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val children = ObsidianWidgetProvider.widgetIoScope.coroutineContext[Job]?.children?.toList().orEmpty()
+            if (children.none { !it.isCompleted }) break
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(25L)
+        }
+        ShadowLooper.idleMainLooper()
     }
 
     @Before
@@ -310,6 +324,7 @@ class WidgetRegressionTest {
         val shadowMgr = shadowOf(appWidgetManager)
         val compactId = shadowMgr.createWidget(ObsidianWidgetProvider::class.java, R.layout.widget_obsidian)
         val expandedId = shadowMgr.createWidget(ObsidianExpandedWidgetProvider::class.java, R.layout.widget_obsidian_expanded)
+        settleWidgetAsyncWork()
 
         val trackA = sampleTrack(id = 10L, title = "Track Alpha", artist = "Artist A", durationSec = 180)
         val trackB = sampleTrack(id = 20L, title = "Track Beta", artist = "Artist B", durationSec = 300, format = "WAV", sampleRate = "192 kHz")
@@ -516,6 +531,7 @@ class WidgetRegressionTest {
         val shadowMgr = shadowOf(appWidgetManager)
         val compactId = shadowMgr.createWidget(ObsidianWidgetProvider::class.java, R.layout.widget_obsidian)
         val expandedId = shadowMgr.createWidget(ObsidianExpandedWidgetProvider::class.java, R.layout.widget_obsidian_expanded)
+        settleWidgetAsyncWork()
 
         appWidgetManager.updateAppWidgetOptions(compactId, Bundle().apply {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
@@ -524,6 +540,7 @@ class WidgetRegressionTest {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 150)
         })
+        settleWidgetAsyncWork()
 
         ObsidianWidgetProvider.updateCompactWidget(
             context = context,
@@ -561,6 +578,7 @@ class WidgetRegressionTest {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 185)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 115)
         })
+        settleWidgetAsyncWork()
 
         ObsidianWidgetProvider.updateCompactWidget(
             context = context,
@@ -709,6 +727,7 @@ class WidgetRegressionTest {
         val shadowMgr = shadowOf(appWidgetManager)
         val compactId = shadowMgr.createWidget(ObsidianWidgetProvider::class.java, R.layout.widget_obsidian)
         val expandedId = shadowMgr.createWidget(ObsidianExpandedWidgetProvider::class.java, R.layout.widget_obsidian_expanded)
+        settleWidgetAsyncWork()
 
         ObsidianWidgetProvider.updateCompactWidget(
             context = context,
