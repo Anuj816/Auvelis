@@ -310,13 +310,10 @@ internal fun truncateDiscordField(
 /** Sanitizes a lyric line to a single Discord-safe line of text. */
 internal fun sanitizeDiscordLyricText(raw: String): String {
     if (raw.isBlank()) return ""
-    val clean = if (raw.indexOf('\n') >= 0 || raw.indexOf('\r') >= 0) {
-        raw.replace('\n', ' ').replace('\r', ' ')
-    } else {
-        raw
-    }
-    return clean.trim()
+    return raw.replace(DISCORD_WHITESPACE_RUN, " ").trim()
 }
+
+private val DISCORD_WHITESPACE_RUN = Regex("\\s+")
 
 private const val DISCORD_LYRIC_COMBINE_LINES = 3
 private const val DISCORD_LYRIC_JOINER = " • "

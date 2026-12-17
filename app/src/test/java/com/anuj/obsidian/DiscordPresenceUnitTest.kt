@@ -139,8 +139,8 @@ class DiscordPresenceUnitTest {
         assertEquals("", truncateDiscordField(ascii, maxBytes = 0))
 
         val json = buildDiscordActivityJson(payload(state = emoji, details = accents))
-        assertEquals(32, json.getString("details").length)
-        assertEquals(64, json.getString("state").length)
+        assertEquals(truncateDiscordField(emoji), json.getString("details"))
+        assertEquals(truncateDiscordField(accents), json.getString("state"))
     }
 
     @Test
