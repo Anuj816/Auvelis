@@ -210,6 +210,23 @@ object FastAlbumArtHelper {
         }
     }
 
+    internal fun isOfflineForArtwork(): Boolean = isAppOfflineMode ||
+        com.anuj.obsidian.data.remote.ObsidianHttpClient.isAppOfflineMode ||
+        !com.anuj.obsidian.util.NetworkReachabilityObserver.isNetworkAvailable
+
+    internal fun hasReadableLocalAudioFile(track: DownloadedTrack): Boolean {
+        val raw = track.localFilePath.trim()
+        if (raw.isEmpty() || raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) return false
+        if (raw.startsWith("content://", ignoreCase = true)) return true
+        val realPath = resolveRealFilePathFromPathOrSafUri(raw)
+        if (realPath.isBlank()) return false
+        val file = File(realPath)
+        return file.isFile && file.length() > 0L
+    }
+
+    private fun isRemoteHttpUrl(value: String): Boolean =
+        value.startsWith("http://", ignoreCase = true) || value.startsWith("https://", ignoreCase = true)
+
     fun peekCachedArtworkPath(
         track: DownloadedTrack,
         allowNetworkLookup: Boolean = false,
@@ -220,19 +237,32 @@ object FastAlbumArtHelper {
         return when (cached) {
             NEGATIVE_SENTINEL -> {
                 // Playback window tracks (current/previous/next) should re-verify if source path/URI may have become readable.
-                if (requireFullLocalScan && allowNetworkLookup && track.localFilePath.isNotBlank()) {
+                // Tracks without any local path keep the sentinel: re-resolving them on every bind only burns CPU.
+                if (requireFullLocalScan && track.localFilePath.isNotBlank() &&
+                    (allowNetworkLookup || isOfflineForArtwork())
+                ) {
                     resolvedPathCache.remove(pathCacheKey)
                     null
                 } else {
                     ""
                 }
             }
-            NEGATIVE_FAST_LOCAL_SENTINEL -> if (requireFullLocalScan || allowNetworkLookup) null else ""
-            NEGATIVE_LOCAL_SENTINEL -> if (allowNetworkLookup) null else ""
+            NEGATIVE_FAST_LOCAL_SENTINEL, NEGATIVE_LOCAL_SENTINEL -> {
+                if (requireFullLocalScan || allowNetworkLookup) {
+                    resolvedPathCache.remove(pathCacheKey)
+                    null
+                } else {
+                    ""
+                }
+            }
             else -> {
                 if ((cached.startsWith("/") || cached.startsWith("file://")) &&
                     com.anuj.obsidian.ui.components.ArtworkAvailabilityCache.isKnownMissing(cached)
                 ) {
+                    resolvedPathCache.remove(pathCacheKey)
+                    null
+                } else if (isRemoteHttpUrl(cached) && isOfflineForArtwork() && hasReadableLocalAudioFile(track)) {
+                    // Offline local file: never let a previously cached remote URL shadow embedded artwork.
                     resolvedPathCache.remove(pathCacheKey)
                     null
                 } else {
@@ -290,9 +320,7 @@ object FastAlbumArtHelper {
                     ordered.add(previousTrack to false)
                 }
 
-                val isOffline = isAppOfflineMode ||
-                    com.anuj.obsidian.data.remote.ObsidianHttpClient.isAppOfflineMode ||
-                    !com.anuj.obsidian.util.NetworkReachabilityObserver.isNetworkAvailable
+                val isOffline = isOfflineForArtwork()
                 val imageLoader = runCatching { coil.Coil.imageLoader(appCtx) }.getOrNull()
                 var resolvedAnyTrack = false
 
@@ -521,7 +549,8 @@ object FastAlbumArtHelper {
         context: Context,
         selection: String,
         selectionArgs: Array<String>,
-        track: DownloadedTrack
+        track: DownloadedTrack,
+        acceptUniqueRowFallback: Boolean = false
     ): Pair<Long, Long> {
         val projection = arrayOf(
             MediaStore.Audio.Media._ID,
@@ -529,6 +558,9 @@ object FastAlbumArtHelper {
             MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.ARTIST
         )
+        var fallbackRowId = -1L
+        var fallbackAlbumId = -1L
+        var unmatchedValidRowCount = 0
         context.contentResolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
             projection,
@@ -542,16 +574,26 @@ object FastAlbumArtHelper {
             val artistIdx = c.getColumnIndex(MediaStore.Audio.Media.ARTIST)
             if (idIdx != -1 && titleIdx != -1) {
                 while (c.moveToNext()) {
+                    val rowId = c.getLong(idIdx)
+                    if (rowId <= 0L) continue
                     val rowTitle = c.getString(titleIdx).orEmpty()
                     val rowArtist = if (artistIdx != -1) c.getString(artistIdx).orEmpty() else ""
-                    if (!TrackMetadataMatcher.matches(track.title, track.artist, rowTitle, rowArtist)) continue
-                    val rowId = c.getLong(idIdx)
-                    if (rowId > 0L) {
-                        val rowAlbumId = if (albIdx != -1) c.getLong(albIdx) else -1L
+                    val rowAlbumId = if (albIdx != -1) c.getLong(albIdx) else -1L
+                    if (TrackMetadataMatcher.matches(track.title, track.artist, rowTitle, rowArtist)) {
                         return Pair(rowId, rowAlbumId)
+                    }
+                    if (acceptUniqueRowFallback) {
+                        unmatchedValidRowCount++
+                        if (unmatchedValidRowCount == 1) {
+                            fallbackRowId = rowId
+                            fallbackAlbumId = rowAlbumId
+                        }
                     }
                 }
             }
+        }
+        if (acceptUniqueRowFallback && unmatchedValidRowCount == 1) {
+            return Pair(fallbackRowId, fallbackAlbumId)
         }
         return Pair(-1L, -1L)
     }
@@ -568,27 +610,34 @@ object FastAlbumArtHelper {
         isPlaybackPriority: Boolean = false
     ): String {
         val pathCacheKey = pathCacheKeyFor(track)
-        var skipLocalScan = false
+        val offline = isOfflineForArtwork()
+        val effectiveAllowNetworkLookup = allowNetworkLookup && !offline
+        val hasReadableLocalFile = offline && hasReadableLocalAudioFile(track)
         resolvedPathCache[pathCacheKey]?.let { cached ->
             when {
-                cached != NEGATIVE_SENTINEL && cached != NEGATIVE_LOCAL_SENTINEL && cached != NEGATIVE_FAST_LOCAL_SENTINEL -> return cached
+                cached != NEGATIVE_SENTINEL && cached != NEGATIVE_LOCAL_SENTINEL && cached != NEGATIVE_FAST_LOCAL_SENTINEL -> {
+                    if (hasReadableLocalFile && isRemoteHttpUrl(cached)) {
+                        // Offline local file: never let a previously cached remote URL shadow embedded artwork.
+                        resolvedPathCache.remove(pathCacheKey)
+                    } else {
+                        return cached
+                    }
+                }
                 isPlaybackPriority -> {
                     // Active playback window tracks always re-verify rather than trusting any stale negative sentinel
                     resolvedPathCache.remove(pathCacheKey)
                 }
                 cached == NEGATIVE_FAST_LOCAL_SENTINEL -> {
                     // Partial fast-scroll scan previously found nothing; if caller wants full extraction or network, re-run full local scan!
-                    if (skipHeavyTagParser && !allowNetworkLookup) {
+                    if (skipHeavyTagParser && !effectiveAllowNetworkLookup) {
                         if (hasStorageReadPermission(context) || track.localFilePath.isBlank()) return ""
                     }
                 }
-                cached == NEGATIVE_LOCAL_SENTINEL && !allowNetworkLookup -> {
+                cached == NEGATIVE_LOCAL_SENTINEL && !effectiveAllowNetworkLookup -> {
                     if (hasStorageReadPermission(context) || track.localFilePath.isBlank()) return ""
                 }
-                cached == NEGATIVE_LOCAL_SENTINEL && allowNetworkLookup -> {
-                    if (hasStorageReadPermission(context) || track.localFilePath.isBlank()) {
-                        skipLocalScan = true
-                    }
+                cached == NEGATIVE_LOCAL_SENTINEL && effectiveAllowNetworkLookup -> {
+                    // Re-run full local scan before any online lookup.
                 }
                 else -> {
                     if (hasStorageReadPermission(context) || track.localFilePath.isBlank()) return ""
@@ -599,7 +648,7 @@ object FastAlbumArtHelper {
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
             val fastFallback = when {
                 track.albumArtUrl.startsWith("http://", ignoreCase = true) || track.albumArtUrl.startsWith("https://", ignoreCase = true) ->
-                    upgradeArtworkUrlToMaxQuality(track.albumArtUrl)
+                    if (hasReadableLocalFile) "" else upgradeArtworkUrlToMaxQuality(track.albumArtUrl)
                 track.albumArtUrl.startsWith("/") || track.albumArtUrl.startsWith("file://") || track.albumArtUrl.startsWith("content://") ->
                     track.albumArtUrl
                 else -> ""
@@ -622,9 +671,9 @@ object FastAlbumArtHelper {
             var localExtractionTimedOut = false
             // Never let online providers fill in art when local embedded extraction was skipped or contended;
             // otherwise iTunes/Deezer art can be cached for a local file that has its own embedded cover.
-            var canUseOnlineLookup = allowNetworkLookup && (!skipHeavyTagParser || isPlaybackPriority)
+            var canUseOnlineLookup = effectiveAllowNetworkLookup && (!skipHeavyTagParser || isPlaybackPriority)
             val resolvedFsPath = resolveRealFilePathFromPathOrSafUri(track.localFilePath)
-            if (!skipLocalScan) {
+            run {
                 val artCacheDir = getArtCacheDir(context)
                 val cachedThumb = File(artCacheDir, "art_v2_${uniqueTrackIdentity}.jpg")
                 val legacyThumb = File(artCacheDir, "art_${(track.localFilePath.ifBlank { track.albumArtUrl }).hashCode()}.jpg")
@@ -760,7 +809,7 @@ object FastAlbumArtHelper {
                 localExtractionTimedOut = true
             }
         }
-        canUseOnlineLookup = allowNetworkLookup &&
+        canUseOnlineLookup = effectiveAllowNetworkLookup &&
             !localExtractionTimedOut &&
             (!skipHeavyTagParser || isPlaybackPriority)
 
@@ -802,7 +851,8 @@ object FastAlbumArtHelper {
                         context,
                         "${MediaStore.Audio.Media.DISPLAY_NAME} = ?",
                         arrayOf(displayName),
-                        track
+                        track,
+                        acceptUniqueRowFallback = true
                     )
                     if (verifiedId > 0L) {
                         resolvedMediaStoreId = verifiedId
@@ -948,7 +998,7 @@ object FastAlbumArtHelper {
 
         // 3. If albumArtUrl is an online HTTP/HTTPS URL, upgrade it and use it for this track.
         // YouTube video thumbnails are not album art, so try the official release cover first.
-        if (track.albumArtUrl.isNotBlank() && !track.albumArtUrl.contains("picsum.photos") && track.albumArtUrl != "NO_ART") {
+        if (!hasReadableLocalFile && track.albumArtUrl.isNotBlank() && !track.albumArtUrl.contains("picsum.photos") && track.albumArtUrl != "NO_ART") {
             if (track.albumArtUrl.startsWith("http://", ignoreCase = true) || track.albumArtUrl.startsWith("https://", ignoreCase = true)) {
                 if (canUseOnlineLookup &&
                     FastAlbumArtOnlineAndFallbackHelper.isYouTubeImageHost(track.albumArtUrl) &&
@@ -976,7 +1026,7 @@ object FastAlbumArtHelper {
                 return@synchronized upgraded
             }
         }
-        } // end if (!skipLocalScan)
+        }
 
             // 4. Online artwork lookup fallback for local files that have title/artist but lack embedded cover art
             var onlineLookupContended = false
@@ -999,7 +1049,7 @@ object FastAlbumArtHelper {
             if (!localExtractionTimedOut && !onlineLookupContended && (hasStorageReadPermission(context) || track.localFilePath.isBlank())) {
                 val negativeSentinel = when {
                     skipHeavyTagParser -> NEGATIVE_FAST_LOCAL_SENTINEL
-                    allowNetworkLookup -> NEGATIVE_SENTINEL
+                    effectiveAllowNetworkLookup -> NEGATIVE_SENTINEL
                     else -> NEGATIVE_LOCAL_SENTINEL
                 }
                 putPathCache(pathCacheKey, negativeSentinel)

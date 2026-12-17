@@ -911,7 +911,8 @@ fun ObsidianApp(
                 miniSnapJobProvider = { miniSnapJob },
                 onUpdateMiniSnapJob = { miniSnapJob = it },
                 fullSheetSnapJobProvider = { fullSheetSnapJob },
-                onUpdateFullSheetSnapJob = { fullSheetSnapJob = it }
+                onUpdateFullSheetSnapJob = { fullSheetSnapJob = it },
+                isDockCollapsed = navBarCollapseState.isCollapsed
             )
 
             // Floating Search Orb -> Global Search Overlay (edge-zoomed from bottom-right orb)

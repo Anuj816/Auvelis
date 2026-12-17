@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.9.9] - 2026-12-17
+
+### Changed
+- Discord Rich Presence now combines the current synced lyric line with the next two lines in place of the artist/album line, falling back to artist • album before the first line, during instrumental gaps and for plain lyrics.
+- When the playing track has public album artwork, the following synced lyric line is shown as the artwork tooltip. Presence refreshes on lyric line, seek and track changes.
+- Discord Rich Presence now also shows artwork for offline/local songs. Discord can only render public images, so a track without a public artwork URL keeps its embedded cover in the app and Discord gets a verified title/artist cover instead of a blank card.
+- The MiniPlayer now slides down toward the tab dock as the bottom navigation collapses, staying clear of the Search orb with a stable layout height and snapping instantly under reduced motion.
+
+### Fixed
+- Offline and local playback now prefer the file's own embedded artwork: while a readable local file exists and the device is offline, a cached online cover URL is no longer used and no new online lookup starts. Artwork lookup also accepts the only MediaStore row when the file name differs from the embedded tags.
+- Discord Rich Presence now binds Discord's RPC service through its explicit component when it is resolvable (falling back to the package intent), and a connection that stalls before the handshake times out and retries instead of staying on Connecting. An installed Discord app that cannot be bound now reports "unavailable" rather than "not installed".
+
 ## [2.9.8] - 2026-12-17
 
 ### Changed

@@ -69,8 +69,7 @@ class TrackArtworkInterceptor(private val context: Context) : Interceptor {
         val request = chain.request
         val data = request.data
 
-        val isOffline = com.anuj.obsidian.data.remote.ObsidianHttpClient.isAppOfflineMode ||
-            !com.anuj.obsidian.util.NetworkReachabilityObserver.isNetworkAvailable
+        val isOffline = FastAlbumArtHelper.isOfflineForArtwork()
 
         suspend fun proceedOptimized(resolvedData: Any, isThumbnailRequest: Boolean = false): ImageResult {
             val isHttpData = (resolvedData is String && (resolvedData.startsWith("http://") || resolvedData.startsWith("https://"))) ||
@@ -146,7 +145,7 @@ class TrackArtworkInterceptor(private val context: Context) : Interceptor {
             val cachedResolved = FastAlbumArtHelper.peekCachedArtworkPath(
                 track = data,
                 allowNetworkLookup = allowNetLookup,
-                requireFullLocalScan = isPlaybackWindowKey
+                requireFullLocalScan = isPlaybackWindowKey || !isScrollSuppressedThumb
             )
             if (cachedResolved != null) {
                 if (cachedResolved.isBlank()) {
@@ -243,8 +242,12 @@ class TrackArtworkInterceptor(private val context: Context) : Interceptor {
                                     Uri.parse(effectiveArt)
                                 }
                             } else {
-                                com.anuj.obsidian.ui.components.ArtworkAvailabilityCache.clearTrackMissing(data)
-                                effectiveArt
+                                if (isOffline && FastAlbumArtHelper.hasReadableLocalAudioFile(data)) {
+                                    ""
+                                } else {
+                                    com.anuj.obsidian.ui.components.ArtworkAvailabilityCache.clearTrackMissing(data)
+                                    effectiveArt
+                                }
                             }
                         }
                         else -> ""

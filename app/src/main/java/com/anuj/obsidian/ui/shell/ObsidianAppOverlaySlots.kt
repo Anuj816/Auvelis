@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -126,7 +127,9 @@ internal fun ObsidianMiniPlayerSlot(
     miniDragOffsetProvider: () -> Float,
     onVerticalDrag: (Float) -> Unit,
     onVerticalDragEnd: (Float) -> Unit,
-    onClosePlayer: () -> Unit
+    onClosePlayer: () -> Unit,
+    dockCollapseProgress: Float = 0f,
+    bottomNavOffsetPx: Float = 0f
 ) {
     val miniSlice by remember(viewModel) {
         viewModel.playerState
@@ -157,8 +160,12 @@ internal fun ObsidianMiniPlayerSlot(
     MiniPlayerBar(
         modifier = Modifier
             .widthIn(max = 720.dp)
+            .fillMaxWidth()
+            .padding(end = miniPlayerDockCollapseReserveDp(dockCollapseProgress).dp)
             .offset {
-                IntOffset(0, round(miniDragOffsetProvider()).toInt())
+                val dy = miniDragOffsetProvider() +
+                    miniPlayerDockCollapseTranslationPx(dockCollapseProgress, bottomNavOffsetPx)
+                IntOffset(0, round(dy).toInt())
             }
             .graphicsLayer {
                 val dy = miniDragOffsetProvider()

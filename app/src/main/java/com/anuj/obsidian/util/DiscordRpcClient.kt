@@ -51,6 +51,7 @@ class DiscordRpcClient(
     private var wanted: JSONObject? = null
     private var failures = 0
     private var retry: Runnable? = null
+    private var connectTimeout: Runnable? = null
 
     /** Opens the Discord connection ahead of the first activity so updates go out immediately. */
     fun warmUp() {
@@ -118,16 +119,49 @@ class DiscordRpcClient(
     private fun connect() {
         if (bound) return
         _state.value = DiscordRpcState.CONNECTING
-        val intent = Intent(SERVICE_DESCRIPTOR).setPackage(DISCORD_PACKAGE)
-        if (app.packageManager.resolveService(intent, 0) == null) {
-            Log.i(TAG, "The Discord app is not installed")
-            fail(DiscordRpcState.NOT_INSTALLED, persistent = true)
+        val implicitIntent = Intent(SERVICE_DESCRIPTOR).setPackage(DISCORD_PACKAGE)
+        // Explicit binding resolves on every Android version; some ROMs fail to match the
+        // package-scoped implicit service intent even though the service is exported.
+        val explicitIntent = runCatching {
+            app.packageManager.queryIntentServices(implicitIntent, 0)
+                .firstOrNull()?.serviceInfo
+                ?.let { Intent(SERVICE_DESCRIPTOR).setComponent(ComponentName(it.packageName, it.name)) }
+        }.getOrNull()
+        val intents = if (explicitIntent != null) listOf(explicitIntent, implicitIntent) else listOf(implicitIntent)
+        bound = intents.any { intent ->
+            runCatching { app.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE) }
+                .onFailure { Log.w(TAG, "Binding Discord failed", it) }
+                .getOrDefault(false)
+        }
+        if (!bound) {
+            val installed = runCatching { app.packageManager.getPackageInfo(DISCORD_PACKAGE, 0) }.isSuccess
+            fail(if (installed) DiscordRpcState.UNAVAILABLE else DiscordRpcState.NOT_INSTALLED, persistent = true)
             return
         }
-        bound = runCatching { app.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE) }
-            .onFailure { Log.w(TAG, "Binding Discord failed", it) }
-            .getOrDefault(false)
-        if (!bound) fail(DiscordRpcState.ERROR, persistent = false)
+        armConnectTimeout()
+    }
+
+    /**
+     * A bind can be accepted while the Discord process is only started later (background
+     * service-start throttling on older Android), leaving the client waiting forever.
+     * Time out and retry instead of staying stuck in CONNECTING.
+     */
+    private fun armConnectTimeout() {
+        cancelConnectTimeout()
+        val timeout = Runnable {
+            connectTimeout = null
+            if (bound && !ready) {
+                Log.w(TAG, "Discord RPC connect timed out")
+                fail(DiscordRpcState.ERROR, persistent = false)
+            }
+        }
+        connectTimeout = timeout
+        ensureHandler().postDelayed(timeout, CONNECT_TIMEOUT_MS)
+    }
+
+    private fun cancelConnectTimeout() {
+        connectTimeout?.let { handler?.removeCallbacks(it) }
+        connectTimeout = null
     }
 
     private fun handshake(service: IBinder) {
@@ -170,6 +204,7 @@ class DiscordRpcClient(
                 Log.i(TAG, "Connected to the Discord app")
                 ready = true
                 failures = 0
+                cancelConnectTimeout()
                 _state.value = DiscordRpcState.CONNECTED
                 wanted?.let { sendFrame(it) }
             }
@@ -205,6 +240,7 @@ class DiscordRpcClient(
     }
 
     private fun drop(disconnect: Boolean) {
+        cancelConnectTimeout()
         val conn = connection
         connection = null
         callback = null
@@ -226,7 +262,10 @@ class DiscordRpcClient(
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, service: IBinder) =
-            post { if (bound && connection == null) handshake(service) }
+            post {
+                Log.i(TAG, "Discord service connected: $name (${runCatching { service.interfaceDescriptor }.getOrNull()})")
+                if (bound && connection == null) handshake(service)
+            }
 
         override fun onServiceDisconnected(name: ComponentName) =
             post { if (bound) fail(DiscordRpcState.ERROR, persistent = false) }
@@ -304,6 +343,7 @@ class DiscordRpcClient(
         private const val TRANSACT_ON_CLOSE = IBinder.FIRST_CALL_TRANSACTION + 1
 
         // RPC close codes for a bad client id, origin, token, version or encoding, and rate limiting
+        private const val CONNECT_TIMEOUT_MS = 20_000L
         private const val RETRY_MS = 15_000L
         private const val PERSISTENT_RETRY_MS = 60_000L
         private const val MAX_RETRY_MS = 15 * 60_000L

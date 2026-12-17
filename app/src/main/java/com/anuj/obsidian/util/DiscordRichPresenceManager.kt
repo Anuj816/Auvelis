@@ -240,7 +240,7 @@ class DiscordRichPresenceManager(
 /** Discord ACTIVITY payload fields needed to render a now-playing card. */
 data class DiscordPresencePayload(
     val state: String,           // "Playing <title>"
-    val details: String,         // synced lyric line or "<artist> • <album>"
+    val details: String,         // up to three combined synced lyric lines or "<artist> • <album>"
     val trackId: Long,
     val startTimestampMs: Long,
     val endTimestampMs: Long,    // 0 when duration is unknown
@@ -318,10 +318,14 @@ internal fun sanitizeDiscordLyricText(raw: String): String {
     return clean.trim()
 }
 
+private const val DISCORD_LYRIC_COMBINE_LINES = 3
+private const val DISCORD_LYRIC_JOINER = " • "
+
 /**
- * Resolves the active synced lyric line at [positionMs], with the next nonblank line as a bonus
- * line. Returns an empty snapshot before the first line, for unsynced/plain lyrics, and inside
- * instrumental gaps so callers fall back to track metadata.
+ * Resolves the active synced lyric line plus up to two following nonblank lines at [positionMs],
+ * combined into one line for Discord's state field, with the next nonblank line after that as the
+ * bonus artwork tooltip line. Returns an empty snapshot before the first line, for unsynced/plain
+ * lyrics, and inside instrumental gaps so callers fall back to track metadata.
  */
 internal fun resolveDiscordLyricSnapshot(rawLyrics: String, positionMs: Long): DiscordLyricSnapshot {
     if (rawLyrics.isBlank()) return DiscordLyricSnapshot()
@@ -346,17 +350,23 @@ internal fun resolveDiscordLyricSnapshot(
     }
     val currentLyric = sanitizeDiscordLyricText(activeLine.rawText)
     if (currentLyric.isBlank()) return DiscordLyricSnapshot()
-    var nextIndex = activeIndex + 1
+    val combinedLyric = StringBuilder(currentLyric)
+    var collected = 1
     var nextLyric = ""
+    var nextIndex = activeIndex + 1
     while (nextIndex < lines.size) {
         val candidate = sanitizeDiscordLyricText(lines[nextIndex].rawText)
         nextIndex++
-        if (candidate.isNotBlank()) {
+        if (candidate.isBlank()) continue
+        if (collected < DISCORD_LYRIC_COMBINE_LINES) {
+            combinedLyric.append(DISCORD_LYRIC_JOINER).append(candidate)
+            collected++
+        } else {
             nextLyric = candidate
             break
         }
     }
-    return DiscordLyricSnapshot(currentLyric = currentLyric, nextLyric = nextLyric)
+    return DiscordLyricSnapshot(currentLyric = combinedLyric.toString(), nextLyric = nextLyric)
 }
 
 /** Sliding-window limiter for Discord's ~5 SET_ACTIVITY updates per 20 seconds. */
@@ -484,12 +494,8 @@ internal class DiscordArtResolver(
             cache[key] = url
             return url
         }
-        // Local files use their own embedded/offline artwork. Discord cannot display local paths,
-        // so skip iTunes/Deezer instead of fetching a different cover for an offline file.
-        if (track.localFilePath.isNotBlank()) {
-            cancelPending()
-            return null
-        }
+        // Discord only renders public HTTPS images, never embedded or local artwork. Offline tracks
+        // therefore fall through to the same verified title/artist lookup as online ones.
         cache[key]?.let { cached ->
             cancelPending()
             return cached.ifBlank { null }

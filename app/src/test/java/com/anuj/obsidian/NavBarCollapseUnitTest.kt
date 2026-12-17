@@ -102,4 +102,33 @@ class NavBarCollapseUnitTest {
         state.onVerticalScroll(-1f)
         assertTrue(state.isCollapsed)
     }
+
+    @Test
+    fun miniPlayerCollapseTargetIsDisabledOnExpandedLayout() {
+        assertEquals(0f, miniPlayerDockCollapseTarget(isDockCollapsed = true, isExpandedLayout = true), 0.001f)
+        assertEquals(0f, miniPlayerDockCollapseTarget(isDockCollapsed = false, isExpandedLayout = false), 0.001f)
+        assertEquals(1f, miniPlayerDockCollapseTarget(isDockCollapsed = true, isExpandedLayout = false), 0.001f)
+    }
+
+    @Test
+    fun miniPlayerCollapseTranslationAndReserveClampInputs() {
+        assertEquals(0f, miniPlayerDockCollapseTranslationPx(Float.NaN, 74f), 0.001f)
+        assertEquals(0f, miniPlayerDockCollapseTranslationPx(1f, Float.POSITIVE_INFINITY), 0.001f)
+        assertEquals(37f, miniPlayerDockCollapseTranslationPx(0.5f, 74f), 0.001f)
+        assertEquals(74f, miniPlayerDockCollapseTranslationPx(1.5f, 74f), 0.001f)
+        assertEquals(0f, miniPlayerDockCollapseReserveDp(0f), 0.001f)
+        assertEquals(68f, miniPlayerDockCollapseReserveDp(1.5f), 0.001f)
+    }
+
+    @Test
+    fun collapsedMiniPlayerCardStopsBeforeSearchOrb() {
+        val screenWidthDp = 400f
+        val reserve = miniPlayerDockCollapseReserveDp(1f)
+        // MiniPlayerBar adds 12dp horizontal padding inside the reserved-end slot.
+        val cardRight = screenWidthDp - reserve - 12f
+        // Nav row end padding 14dp + 56dp orb.
+        val orbLeft = screenWidthDp - 14f - 56f
+        assertEquals(10f, orbLeft - cardRight, 0.001f)
+        assertTrue(cardRight <= orbLeft)
+    }
 }

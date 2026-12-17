@@ -152,11 +152,11 @@ class DiscordPresenceUnitTest {
             lyricLine(3, 12_000L, 16_000L, "   Third line  ")
         )
         assertEquals(
-            DiscordLyricSnapshot("First line", "Second line"),
+            DiscordLyricSnapshot("First line • Second line • Third line", ""),
             resolveDiscordLyricSnapshot(lines, 500L)
         )
         assertEquals(
-            DiscordLyricSnapshot("Second line", "Third line"),
+            DiscordLyricSnapshot("Second line • Third line", ""),
             resolveDiscordLyricSnapshot(lines, 8_500L)
         )
         // Pause and seek simply resolve at the current position without advancing.
@@ -166,6 +166,30 @@ class DiscordPresenceUnitTest {
         )
         assertEquals(DiscordLyricSnapshot(), resolveDiscordLyricSnapshot(lines, 4_500L))
         assertEquals("Second line", sanitizeDiscordLyricText("  Second\r\nline "))
+    }
+
+    @Test
+    fun `lyric resolver combines three lines and keeps fourth as next lyric`() {
+        val lines = listOf(
+            lyricLine(0, 0L, 4_000L, "One"),
+            lyricLine(1, 4_000L, 8_000L, "  "),
+            lyricLine(2, 8_000L, 16_000L, "Two"),
+            lyricLine(3, 16_000L, 20_000L, "Three"),
+            lyricLine(4, 20_000L, 24_000L, "Four"),
+            lyricLine(5, 24_000L, 28_000L, "Five")
+        )
+        assertEquals(
+            DiscordLyricSnapshot("One • Two • Three", "Four"),
+            resolveDiscordLyricSnapshot(lines, 500L)
+        )
+        assertEquals(
+            DiscordLyricSnapshot("Two • Three • Four", "Five"),
+            resolveDiscordLyricSnapshot(lines, 8_500L)
+        )
+        assertEquals(
+            DiscordLyricSnapshot("Four • Five", ""),
+            resolveDiscordLyricSnapshot(lines, 20_500L)
+        )
     }
 
     @Test
@@ -184,7 +208,7 @@ class DiscordPresenceUnitTest {
     fun `lyric resolver parses synced lrc`() {
         val lrc = "[00:01.00]Hello\n[00:05.00]World"
         assertEquals(
-            DiscordLyricSnapshot("Hello", "World"),
+            DiscordLyricSnapshot("Hello • World", ""),
             resolveDiscordLyricSnapshot(lrc, 2_000L)
         )
         assertEquals(
@@ -200,7 +224,7 @@ class DiscordPresenceUnitTest {
             lyricLine(1, 20_000L, 28_000L, "Verse")
         )
         assertEquals(
-            DiscordLyricSnapshot("Intro", "Verse"),
+            DiscordLyricSnapshot("Intro • Verse", ""),
             resolveDiscordLyricSnapshot(lines, 10_499L)
         )
         assertEquals(DiscordLyricSnapshot(), resolveDiscordLyricSnapshot(lines, 10_500L))
@@ -413,7 +437,9 @@ class DiscordPresenceUnitTest {
 
         val local = track(id = 3L, albumArtUrl = "/data/art.jpg", localFilePath = "/storage/emulated/0/Music/song.mp3")
         assertNull(resolver.resolve(local))
-        assertEquals(1, calls)
+        assertEquals(2, calls)
+        assertEquals("https://img.example/resolved.jpg", resolver.resolve(local))
+        assertEquals(2, calls)
     }
 
     @Test

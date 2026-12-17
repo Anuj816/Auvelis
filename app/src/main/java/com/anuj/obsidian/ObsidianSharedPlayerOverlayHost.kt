@@ -8,6 +8,8 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -31,9 +34,26 @@ import com.anuj.obsidian.ui.animation.LocalNavAnimatedVisibilityScope
 import com.anuj.obsidian.ui.animation.LocalSharedTransitionScope
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+internal const val MINI_PLAYER_DOCK_COLLAPSE_RESERVE_DP = 68f
+
+internal fun miniPlayerDockCollapseTarget(isDockCollapsed: Boolean, isExpandedLayout: Boolean): Float =
+    if (isDockCollapsed && !isExpandedLayout) 1f else 0f
+
+internal fun miniPlayerDockCollapseTranslationPx(progress: Float, bottomNavOffsetPx: Float): Float {
+    val p = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
+    val offset = if (bottomNavOffsetPx.isFinite()) bottomNavOffsetPx.coerceAtLeast(0f) else 0f
+    return p * offset
+}
+
+internal fun miniPlayerDockCollapseReserveDp(progress: Float): Float {
+    val p = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
+    return p * MINI_PLAYER_DOCK_COLLAPSE_RESERVE_DP
+}
 
 /**
  * Dedicated Scoped [SharedTransitionLayout] for MiniPlayer <-> FullPlayer continuity.
@@ -64,12 +84,14 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
     miniSnapJobProvider: () -> Job?,
     onUpdateMiniSnapJob: (Job?) -> Unit,
     fullSheetSnapJobProvider: () -> Job?,
-    onUpdateFullSheetSnapJob: (Job?) -> Unit
+    onUpdateFullSheetSnapJob: (Job?) -> Unit,
+    isDockCollapsed: Boolean = false
 ) {
     SharedTransitionLayout(
         modifier = Modifier.fillMaxSize()
     ) {
         val isReducedPlayerMotion = unifiedReducedMotion
+        val isReducedDockMotion = isObsidianReducedMotion()
         val bottomNavOffsetDp = if (isExpandedLayout) {
             12.dp
         } else if (bottomNavHeightPx > 0) {
@@ -77,6 +99,12 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
         } else {
             76.dp
         }
+        val bottomNavOffsetPx = with(density) { bottomNavOffsetDp.toPx() }
+        val dockCollapseProgress by animateFloatAsState(
+            targetValue = miniPlayerDockCollapseTarget(isDockCollapsed, isExpandedLayout),
+            animationSpec = if (isReducedDockMotion) snap() else ObsidianMotion.Navigation.LensReducedSpring,
+            label = "mini_player_dock_collapse"
+        )
 
         // 1. Floating MiniPlayer Layer (aligned seamlessly above Bottom Navigation Bar)
         Box(
@@ -106,6 +134,8 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
                 ) {
                     ObsidianMiniPlayerSlot(
                         viewModel = viewModel,
+                        dockCollapseProgress = dockCollapseProgress,
+                        bottomNavOffsetPx = bottomNavOffsetPx,
                         miniDragOffsetProvider = { miniDragOffsetState.floatValue },
                         onVerticalDrag = { deltaY ->
                             miniSnapJobProvider()?.cancel()
