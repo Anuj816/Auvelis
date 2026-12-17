@@ -244,7 +244,8 @@ fun ObsidianSlidingBottomNavBar(
     pagerTabCount: Int = items.size,
     pagerEdgeOverscrollProvider: () -> Float = { 0f },
     isSearchActive: Boolean = false,
-    onOpenSearch: (() -> Unit)? = null
+    onOpenSearch: (() -> Unit)? = null,
+    isDockCollapsed: Boolean = false
 ) {
     if (items.isEmpty()) return
     val haptic = LocalHapticFeedback.current
@@ -255,6 +256,11 @@ fun ObsidianSlidingBottomNavBar(
     val isReducedMotion = isObsidianReducedMotion()
     val scope = rememberCoroutineScope()
     val clampedActive = activeIndex.coerceIn(0, items.lastIndex)
+    val dockCollapseProgress by animateFloatAsState(
+        targetValue = if (isDockCollapsed) 1f else 0f,
+        animationSpec = if (isReducedMotion) snap() else MotionSpec.Navigation.LensReducedSpring,
+        label = "nav_dock_collapse"
+    )
 
     var isDraggingBar by remember { mutableStateOf(false) }
     var settleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -350,6 +356,10 @@ fun ObsidianSlidingBottomNavBar(
             modifier = Modifier
                 .weight(1f)
                 .height(62.dp)
+                .graphicsLayer {
+                    translationY = dockCollapseProgress * (size.height + 12.dp.toPx())
+                    alpha = 1f - dockCollapseProgress
+                }
                 .testTag("nav_dock_container")
         ) {
             BoxWithConstraints(

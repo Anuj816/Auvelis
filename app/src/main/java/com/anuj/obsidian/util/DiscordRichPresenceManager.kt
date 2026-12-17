@@ -1,6 +1,8 @@
 package com.anuj.obsidian.util
 
 import android.content.Context
+import com.anuj.obsidian.audio.lyrics.SyncedLyricLine
+import com.anuj.obsidian.audio.lyrics.SyncedLyricsParser
 import com.anuj.obsidian.data.local.FastAlbumArtHelper
 import com.anuj.obsidian.data.model.DownloadedTrack
 import kotlinx.coroutines.CancellationException
@@ -16,14 +18,17 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.nio.ByteBuffer
+import java.nio.CharBuffer
+import java.nio.charset.CodingErrorAction
 
 /**
  * Mirrors Auvelis playback into Discord Rich Presence through the installed Discord app's own RPC
  * service, so no user token is needed.
  *
  * Connects only when the setting is enabled and a Discord Application ID is configured. Presence is
- * pushed on track / play-pause / 5-second progress bucket changes, cleared when playback stops, and
- * the connection is torn down when the setting is disabled or the ViewModel is cleared.
+ * pushed on track / play-pause / seek / lyric-line changes, cleared when playback stops, and the
+ * connection is torn down when the setting is disabled or the ViewModel is cleared.
  */
 class DiscordRichPresenceManager(
     context: Context,
@@ -33,6 +38,7 @@ class DiscordRichPresenceManager(
     private val isPlayingProvider: () -> Boolean,
     private val positionSecondsProvider: () -> Float,
     private val durationSecondsProvider: () -> Int,
+    private val lyricsProvider: () -> String = { "" },
     private val onlineArtLookup: suspend (String, String) -> String = { title, artist ->
         withContext(Dispatchers.IO) {
             FastAlbumArtHelper.fetchOnlineCoverArtUrlQuick(title, artist, waitIfBusy = true)
@@ -53,7 +59,14 @@ class DiscordRichPresenceManager(
     private var lastStartMs: Long = 0L
     private var lastDuration: Int = -1
     private var lastAlbumArtUrl: String? = null
+    private var lastStateLine: String = ""
+    private var lastNextLyric: String = ""
     private var refreshSequence: Long = 0L
+    private var queuedActivity: JSONObject? = null
+    private var hasQueuedActivity: Boolean = false
+    private var queuedClearBeforeUpdate: Boolean = false
+    private var flushJob: Job? = null
+    private val rateLimiter = DiscordActivityRateLimiter()
 
     private val artResolver = DiscordArtResolver(
         scope = scope,
@@ -101,8 +114,18 @@ class DiscordRichPresenceManager(
         val duration = durationSecondsProvider()
         val startMs = System.currentTimeMillis() - (position * 1000f).toLong()
 
+        val lyricSnapshot = resolveDiscordLyricSnapshot(
+            rawLyrics = lyricsProvider(),
+            positionMs = (position * 1000f).toLong()
+        )
+        val stateLine = lyricSnapshot.currentLyric.ifBlank {
+            listOf(track.artist, track.album).filter { it.isNotBlank() }
+                .joinToString(" • ").ifBlank { "Unknown Artist" }
+        }
+        val nextLyric = lyricSnapshot.nextLyric
+
         val samePlayback = hasPayload && track.id == lastTrackId && playing == lastPlaying &&
-            duration == lastDuration
+            duration == lastDuration && stateLine == lastStateLine && nextLyric == lastNextLyric
         // Discord advances elapsed time itself; resend only after a real seek while playing.
         val unchanged = !force && samePlayback &&
             (!playing || kotlin.math.abs(startMs - lastStartMs) < SEEK_RESEND_THRESHOLD_MS)
@@ -121,24 +144,25 @@ class DiscordRichPresenceManager(
         lastStartMs = startMs
         lastDuration = duration
         lastAlbumArtUrl = albumArtUrl
+        lastStateLine = stateLine
+        lastNextLyric = nextLyric
 
         val payload = DiscordPresencePayload(
             state = if (playing) "Playing ${track.title}" else "Paused on ${track.title}",
-            details = listOf(track.artist, track.album).filter { it.isNotBlank() }
-                .joinToString(" • ").ifBlank { "Unknown Artist" },
+            details = stateLine,
             trackId = track.id,
             startTimestampMs = startMs,
             endTimestampMs = if (duration > 0) startMs + duration * 1000L else 0L,
             albumArtUrl = albumArtUrl,
             deepLink = buildTrackDeepLink(track.id),
-            isPlaying = playing
+            isPlaying = playing,
+            nextLyric = nextLyric.ifBlank { null }
         )
         _presence.value = payload
         val activity = buildDiscordActivityJson(payload)
         // Discord keeps the previous playing timestamps if a paused activity is sent bare;
         // explicitly clearing first resets the elapsed timer.
-        if (clearBeforeUpdate) rpc.update(null)
-        rpc.update(activity)
+        dispatchActivity(activity, clearBeforeUpdate)
     }
 
     /** Clears the mirrored Discord activity while keeping the connection available. */
@@ -159,33 +183,77 @@ class DiscordRichPresenceManager(
         rpc.shutdown()
     }
 
+    private fun dispatchActivity(activity: JSONObject, clearBeforeUpdate: Boolean) {
+        queuedActivity = activity
+        hasQueuedActivity = true
+        if (clearBeforeUpdate) queuedClearBeforeUpdate = true
+        if (flushJob?.isActive == true) return
+        flushJob = scope.launch {
+            // Discord allows ~5 SET_ACTIVITY frames per 20s; coalesce to the latest frame and
+            // keep an explicit clear ordered ahead of the update that needs it.
+            while (hasQueuedActivity) {
+                if (queuedClearBeforeUpdate) {
+                    if (!rateLimiter.tryAcquire()) {
+                        delay(rateLimiter.delayUntilNextSlotMs().coerceAtLeast(1L))
+                        continue
+                    }
+                    queuedClearBeforeUpdate = false
+                    rpc.update(null)
+                    continue
+                }
+                val activity = queuedActivity
+                if (activity == null) {
+                    hasQueuedActivity = false
+                    break
+                }
+                if (!rateLimiter.tryAcquire()) {
+                    delay(rateLimiter.delayUntilNextSlotMs().coerceAtLeast(1L))
+                    continue
+                }
+                queuedActivity = null
+                hasQueuedActivity = false
+                rpc.update(activity)
+            }
+            flushJob = null
+        }
+    }
+
     private fun resetCache() {
         refreshSequence++
+        flushJob?.cancel()
+        flushJob = null
+        queuedActivity = null
+        hasQueuedActivity = false
+        queuedClearBeforeUpdate = false
+        rateLimiter.reset()
         hasPayload = false
         lastTrackId = Long.MIN_VALUE
         lastPlaying = false
         lastStartMs = 0L
         lastDuration = -1
         lastAlbumArtUrl = null
+        lastStateLine = ""
+        lastNextLyric = ""
     }
 }
 
 /** Discord ACTIVITY payload fields needed to render a now-playing card. */
 data class DiscordPresencePayload(
     val state: String,           // "Playing <title>"
-    val details: String,         // "<artist> • <album>"
+    val details: String,         // synced lyric line or "<artist> • <album>"
     val trackId: Long,
     val startTimestampMs: Long,
     val endTimestampMs: Long,    // 0 when duration is unknown
     val albumArtUrl: String?,    // large image
     val deepLink: String,        // auvelis://track/<id>
-    val isPlaying: Boolean
+    val isPlaying: Boolean,
+    val nextLyric: String? = null // "assets.large_text" when album art is available
 )
 
 /** Builds the RPC SET_ACTIVITY activity object for a listening presence. */
 internal fun buildDiscordActivityJson(payload: DiscordPresencePayload): JSONObject {
-    val details = payload.state.take(128)
-    val state = payload.details.take(128)
+    val details = truncateDiscordField(payload.state)
+    val state = truncateDiscordField(payload.details)
     val activity = JSONObject()
         .put("name", "Auvelis")
         .put("type", 2)
@@ -199,11 +267,131 @@ internal fun buildDiscordActivityJson(payload: DiscordPresencePayload): JSONObje
         activity.put("timestamps", timestamps)
     }
     // Raw https URLs are accepted in activities; Discord resolves them through its media proxy.
-    // large_text is rendered as a second line under state on the profile card, so omit it.
+    // large_text is only a bonus line when public art exists, so omit it otherwise.
     payload.albumArtUrl?.let { url ->
-        activity.put("assets", JSONObject().put("large_image", url))
+        val assets = JSONObject().put("large_image", url)
+        val nextLyric = truncateDiscordField(payload.nextLyric.orEmpty())
+        if (nextLyric.isNotBlank()) {
+            assets.put("large_text", nextLyric)
+        }
+        activity.put("assets", assets)
     }
     return activity
+}
+
+internal const val DISCORD_FIELD_MAX_BYTES = 128
+internal const val DISCORD_RATE_LIMIT_MAX_SENDS = 5
+internal const val DISCORD_RATE_LIMIT_WINDOW_MS = 20_000L
+private const val DISCORD_LYRIC_GAP_GRACE_MS = 2500L
+
+/** Current and upcoming synced lyric lines for Discord's state/large_text fields. */
+data class DiscordLyricSnapshot(
+    val currentLyric: String = "",
+    val nextLyric: String = ""
+)
+
+/** Truncates to Discord's 128-byte field limit without splitting UTF-8 code points. */
+internal fun truncateDiscordField(
+    value: String,
+    maxBytes: Int = DISCORD_FIELD_MAX_BYTES
+): String {
+    if (value.isEmpty() || maxBytes <= 0) return ""
+    val raw = value.toByteArray(Charsets.UTF_8)
+    if (raw.size <= maxBytes) return value
+    val encoder = Charsets.UTF_8.newEncoder()
+        .onMalformedInput(CodingErrorAction.REPLACE)
+        .onUnmappableCharacter(CodingErrorAction.REPLACE)
+    val out = ByteBuffer.allocate(maxBytes)
+    encoder.encode(CharBuffer.wrap(value), out, true)
+    out.flip()
+    return Charsets.UTF_8.decode(out).toString()
+}
+
+/** Sanitizes a lyric line to a single Discord-safe line of text. */
+internal fun sanitizeDiscordLyricText(raw: String): String {
+    if (raw.isBlank()) return ""
+    val clean = if (raw.indexOf('\n') >= 0 || raw.indexOf('\r') >= 0) {
+        raw.replace('\n', ' ').replace('\r', ' ')
+    } else {
+        raw
+    }
+    return clean.trim()
+}
+
+/**
+ * Resolves the active synced lyric line at [positionMs], with the next nonblank line as a bonus
+ * line. Returns an empty snapshot before the first line, for unsynced/plain lyrics, and inside
+ * instrumental gaps so callers fall back to track metadata.
+ */
+internal fun resolveDiscordLyricSnapshot(rawLyrics: String, positionMs: Long): DiscordLyricSnapshot {
+    if (rawLyrics.isBlank()) return DiscordLyricSnapshot()
+    return resolveDiscordLyricSnapshot(SyncedLyricsParser.parse(rawLyrics), positionMs)
+}
+
+internal fun resolveDiscordLyricSnapshot(
+    lines: List<SyncedLyricLine>,
+    positionMs: Long
+): DiscordLyricSnapshot {
+    if (lines.isEmpty()) return DiscordLyricSnapshot()
+    val firstSyncedStart = lines[0].startMs
+    if (firstSyncedStart < 0L || positionMs < firstSyncedStart) return DiscordLyricSnapshot()
+    val activeIndex = SyncedLyricsParser.findActiveLineIndex(lines, positionMs)
+    val activeLine = lines.getOrNull(activeIndex) ?: return DiscordLyricSnapshot()
+    val immediateNext = lines.getOrNull(activeIndex + 1)
+    if (activeLine.endMs > activeLine.startMs &&
+        positionMs >= activeLine.endMs + DISCORD_LYRIC_GAP_GRACE_MS &&
+        (immediateNext == null || positionMs < immediateNext.startMs)
+    ) {
+        return DiscordLyricSnapshot()
+    }
+    val currentLyric = sanitizeDiscordLyricText(activeLine.rawText)
+    if (currentLyric.isBlank()) return DiscordLyricSnapshot()
+    var nextIndex = activeIndex + 1
+    var nextLyric = ""
+    while (nextIndex < lines.size) {
+        val candidate = sanitizeDiscordLyricText(lines[nextIndex].rawText)
+        nextIndex++
+        if (candidate.isNotBlank()) {
+            nextLyric = candidate
+            break
+        }
+    }
+    return DiscordLyricSnapshot(currentLyric = currentLyric, nextLyric = nextLyric)
+}
+
+/** Sliding-window limiter for Discord's ~5 SET_ACTIVITY updates per 20 seconds. */
+internal class DiscordActivityRateLimiter(
+    maxSends: Int = DISCORD_RATE_LIMIT_MAX_SENDS,
+    private val windowMs: Long = DISCORD_RATE_LIMIT_WINDOW_MS,
+    private val clockMs: () -> Long = { System.currentTimeMillis() }
+) {
+    private val maxSends = maxSends.coerceAtLeast(1)
+    private val sendTimestamps = ArrayDeque<Long>()
+
+    fun tryAcquire(): Boolean {
+        val now = clockMs()
+        pruneExpired(now)
+        if (sendTimestamps.size >= maxSends) return false
+        sendTimestamps.addLast(now)
+        return true
+    }
+
+    fun delayUntilNextSlotMs(): Long {
+        val now = clockMs()
+        pruneExpired(now)
+        if (sendTimestamps.size < maxSends) return 0L
+        return (sendTimestamps.first() + windowMs - now).coerceAtLeast(0L)
+    }
+
+    fun reset() {
+        sendTimestamps.clear()
+    }
+
+    private fun pruneExpired(now: Long) {
+        while (sendTimestamps.isNotEmpty() && now - sendTimestamps.first() >= windowMs) {
+            sendTimestamps.removeFirst()
+        }
+    }
 }
 
 internal const val MAX_DISCORD_ART_URL_LENGTH = 512

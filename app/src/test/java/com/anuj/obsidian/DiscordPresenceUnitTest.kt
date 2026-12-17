@@ -1,8 +1,14 @@
 package com.anuj.obsidian
 
+import com.anuj.obsidian.audio.lyrics.SyncedLyricLine
 import com.anuj.obsidian.data.local.FastAlbumArtHelper
 import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.util.DISCORD_FIELD_MAX_BYTES
+import com.anuj.obsidian.util.DISCORD_RATE_LIMIT_MAX_SENDS
+import com.anuj.obsidian.util.DISCORD_RATE_LIMIT_WINDOW_MS
+import com.anuj.obsidian.util.DiscordActivityRateLimiter
 import com.anuj.obsidian.util.DiscordArtResolver
+import com.anuj.obsidian.util.DiscordLyricSnapshot
 import com.anuj.obsidian.util.DiscordPresencePayload
 import com.anuj.obsidian.util.MAX_DISCORD_ART_URL_LENGTH
 import com.anuj.obsidian.util.buildDiscordActivityJson
@@ -10,7 +16,10 @@ import com.anuj.obsidian.util.buildDiscordRpcFrame
 import com.anuj.obsidian.util.isRejectedDiscordCloseCode
 import com.anuj.obsidian.util.lookupDiscordOnlineArt
 import com.anuj.obsidian.util.normalizeDiscordArtUrl
+import com.anuj.obsidian.util.resolveDiscordLyricSnapshot
+import com.anuj.obsidian.util.sanitizeDiscordLyricText
 import com.anuj.obsidian.util.shouldClearDiscordPresenceBeforeUpdate
+import com.anuj.obsidian.util.truncateDiscordField
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -37,7 +46,8 @@ class DiscordPresenceUnitTest {
         start: Long = 1_700_000_000_000L,
         end: Long = 1_700_000_180_000L,
         art: String? = "https://img.example/art.jpg",
-        playing: Boolean = true
+        playing: Boolean = true,
+        nextLyric: String? = null
     ) = DiscordPresencePayload(
         state = state,
         details = details,
@@ -46,8 +56,12 @@ class DiscordPresenceUnitTest {
         endTimestampMs = end,
         albumArtUrl = art,
         deepLink = "auvelis://track/42",
-        isPlaying = playing
+        isPlaying = playing,
+        nextLyric = nextLyric
     )
+
+    private fun lyricLine(index: Int, startMs: Long, endMs: Long, text: String) =
+        SyncedLyricLine(index = index, startMs = startMs, endMs = endMs, rawText = text)
 
     @Test
     fun `playing activity mirrors listening presence with timestamps and artwork`() {
@@ -84,6 +98,144 @@ class DiscordPresenceUnitTest {
         val json = buildDiscordActivityJson(payload(state = longTitle, details = longMeta))
         assertEquals(128, json.getString("details").length)
         assertEquals(128, json.getString("state").length)
+    }
+
+    @Test
+    fun `large_text carries next lyric only when album art exists`() {
+        val withLyric = buildDiscordActivityJson(payload(nextLyric = "Next line"))
+        val assets = withLyric.getJSONObject("assets")
+        assertEquals("https://img.example/art.jpg", assets.getString("large_image"))
+        assertEquals("Next line", assets.getString("large_text"))
+
+        assertFalse(buildDiscordActivityJson(payload(nextLyric = "   ")).getJSONObject("assets").has("large_text"))
+        assertFalse(buildDiscordActivityJson(payload(nextLyric = null)).getJSONObject("assets").has("large_text"))
+        assertFalse(buildDiscordActivityJson(payload(art = null, nextLyric = "Next line")).has("assets"))
+
+        val longEmoji = buildDiscordActivityJson(payload(nextLyric = "😀".repeat(50)))
+        assertEquals("😀".repeat(32), longEmoji.getJSONObject("assets").getString("large_text"))
+    }
+
+    @Test
+    fun `discord field truncation respects 128 byte utf8 limit`() {
+        assertEquals(128, DISCORD_FIELD_MAX_BYTES)
+        val ascii = "A".repeat(200)
+        assertEquals(128, truncateDiscordField(ascii).length)
+
+        val accents = "é".repeat(200)
+        val truncatedAccents = truncateDiscordField(accents)
+        assertEquals("é".repeat(64), truncatedAccents)
+        assertEquals(128, truncatedAccents.toByteArray(Charsets.UTF_8).size)
+
+        val emoji = "😀".repeat(50)
+        val truncatedEmoji = truncateDiscordField(emoji)
+        assertEquals("😀".repeat(32), truncatedEmoji)
+        assertEquals(128, truncatedEmoji.toByteArray(Charsets.UTF_8).size)
+
+        // 127 ASCII bytes leave room for only one byte; the 4-byte emoji is dropped whole.
+        val mixed = "a".repeat(127) + "😀"
+        assertEquals("a".repeat(127), truncateDiscordField(mixed))
+        assertEquals("", truncateDiscordField("😀", maxBytes = 3))
+        assertEquals("", truncateDiscordField("", 128))
+        assertEquals("", truncateDiscordField(ascii, maxBytes = 0))
+
+        val json = buildDiscordActivityJson(payload(state = emoji, details = accents))
+        assertEquals(32, json.getString("details").length)
+        assertEquals(64, json.getString("state").length)
+    }
+
+    @Test
+    fun `lyric resolver picks active line and skips blank next lines`() {
+        val lines = listOf(
+            lyricLine(0, 0L, 4_000L, "First line"),
+            lyricLine(1, 4_000L, 8_000L, "  "),
+            lyricLine(2, 8_000L, 12_000L, "Second\nline"),
+            lyricLine(3, 12_000L, 16_000L, "   Third line  ")
+        )
+        assertEquals(
+            DiscordLyricSnapshot("First line", "Second line"),
+            resolveDiscordLyricSnapshot(lines, 500L)
+        )
+        assertEquals(
+            DiscordLyricSnapshot("Second line", "Third line"),
+            resolveDiscordLyricSnapshot(lines, 8_500L)
+        )
+        // Pause and seek simply resolve at the current position without advancing.
+        assertEquals(
+            resolveDiscordLyricSnapshot(lines, 8_500L),
+            resolveDiscordLyricSnapshot(lines, 8_500L)
+        )
+        assertEquals(DiscordLyricSnapshot(), resolveDiscordLyricSnapshot(lines, 4_500L))
+        assertEquals("Second line", sanitizeDiscordLyricText("  Second\r\nline "))
+    }
+
+    @Test
+    fun `lyric resolver falls back before first line and for plain lyrics`() {
+        val lines = listOf(lyricLine(0, 2_000L, 6_000L, "Hello"))
+        assertEquals(DiscordLyricSnapshot(), resolveDiscordLyricSnapshot(lines, 1_999L))
+        assertEquals(DiscordLyricSnapshot("Hello", ""), resolveDiscordLyricSnapshot(lines, 2_000L))
+
+        val unsynced = listOf(lyricLine(0, -1L, -1L, "Plain lyric"))
+        assertEquals(DiscordLyricSnapshot(), resolveDiscordLyricSnapshot(unsynced, 0L))
+        assertEquals(DiscordLyricSnapshot(), resolveDiscordLyricSnapshot("Plain lyric\nSecond line", 5_000L))
+        assertEquals(DiscordLyricSnapshot(), resolveDiscordLyricSnapshot("", 0L))
+    }
+
+    @Test
+    fun `lyric resolver parses synced lrc`() {
+        val lrc = "[00:01.00]Hello\n[00:05.00]World"
+        assertEquals(
+            DiscordLyricSnapshot("Hello", "World"),
+            resolveDiscordLyricSnapshot(lrc, 2_000L)
+        )
+        assertEquals(
+            DiscordLyricSnapshot("World", ""),
+            resolveDiscordLyricSnapshot(lrc, 5_500L)
+        )
+    }
+
+    @Test
+    fun `lyric resolver falls back in instrumental gaps after grace`() {
+        val lines = listOf(
+            lyricLine(0, 0L, 8_000L, "Intro"),
+            lyricLine(1, 20_000L, 28_000L, "Verse")
+        )
+        assertEquals(
+            DiscordLyricSnapshot("Intro", "Verse"),
+            resolveDiscordLyricSnapshot(lines, 10_499L)
+        )
+        assertEquals(DiscordLyricSnapshot(), resolveDiscordLyricSnapshot(lines, 10_500L))
+        assertEquals(DiscordLyricSnapshot(), resolveDiscordLyricSnapshot(lines, 19_999L))
+        assertEquals(
+            DiscordLyricSnapshot("Verse", ""),
+            resolveDiscordLyricSnapshot(lines, 20_000L)
+        )
+    }
+
+    @Test
+    fun `activity rate limiter allows five sends per twenty seconds and reports wait`() {
+        assertEquals(5, DISCORD_RATE_LIMIT_MAX_SENDS)
+        assertEquals(20_000L, DISCORD_RATE_LIMIT_WINDOW_MS)
+        var now = 0L
+        val limiter = DiscordActivityRateLimiter(clockMs = { now })
+        for (t in 0L..4_000L step 1_000L) {
+            now = t
+            assertTrue(limiter.tryAcquire())
+        }
+        now = 4_000L
+        assertFalse(limiter.tryAcquire())
+        assertEquals(16_000L, limiter.delayUntilNextSlotMs())
+
+        now = 19_000L
+        assertFalse(limiter.tryAcquire())
+        assertEquals(1_000L, limiter.delayUntilNextSlotMs())
+
+        now = 20_000L
+        assertTrue(limiter.tryAcquire())
+        assertFalse(limiter.tryAcquire())
+        assertEquals(1_000L, limiter.delayUntilNextSlotMs())
+
+        limiter.reset()
+        assertTrue(limiter.tryAcquire())
     }
 
     @Test

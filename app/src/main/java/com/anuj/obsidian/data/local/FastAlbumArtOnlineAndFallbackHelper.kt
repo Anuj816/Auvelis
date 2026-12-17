@@ -25,8 +25,38 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+
+internal class OnlineCoverLookupSingleFlight(
+    private val waitMs: Long = 2500L
+) {
+    private class InFlight {
+        val done = CountDownLatch(1)
+        @Volatile
+        var result: String = FastAlbumArtOnlineAndFallbackHelper.ONLINE_LOOKUP_BUSY_SENTINEL
+    }
+
+    private val inFlight = ConcurrentHashMap<String, InFlight>()
+
+    fun joinOrLead(key: String, waitIfBusy: Boolean, block: () -> String): String {
+        val leader = InFlight()
+        val existing = inFlight.putIfAbsent(key, leader)
+        if (existing != null) {
+            if (!waitIfBusy) return FastAlbumArtOnlineAndFallbackHelper.ONLINE_LOOKUP_BUSY_SENTINEL
+            val completed = runCatching { existing.done.await(waitMs, TimeUnit.MILLISECONDS) }.getOrDefault(false)
+            return if (completed) existing.result else FastAlbumArtOnlineAndFallbackHelper.ONLINE_LOOKUP_BUSY_SENTINEL
+        }
+        return try {
+            block().also { leader.result = it }
+        } finally {
+            inFlight.remove(key, leader)
+            leader.done.countDown()
+        }
+    }
+}
 
 internal object FastAlbumArtOnlineAndFallbackHelper {
     private const val TAG = "FastAlbumArtHelper"
@@ -52,6 +82,7 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
     )
 
     private val onlineCoverLookupLimiter = Semaphore(4, true)
+    private val onlineCoverSingleFlight = OnlineCoverLookupSingleFlight()
     private val onlineCoverQueryCache: MutableMap<String, String> = Collections.synchronizedMap(
         object : LinkedHashMap<String, String>(128, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean {
@@ -301,6 +332,18 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
         onlineCoverQueryCache[cacheKey]?.let { cached ->
             return if (cached == NEGATIVE_SENTINEL) "" else cached
         }
+        return onlineCoverSingleFlight.joinOrLead(cacheKey, waitIfBusy) {
+            fetchOnlineCoverArtUrlUncached(title, artist, query, cacheKey, waitIfBusy)
+        }
+    }
+
+    private fun fetchOnlineCoverArtUrlUncached(
+        title: String,
+        artist: String,
+        query: String,
+        cacheKey: String,
+        waitIfBusy: Boolean
+    ): String {
         val acquired = if (waitIfBusy) {
             runCatching { onlineCoverLookupLimiter.tryAcquire(2500L, TimeUnit.MILLISECONDS) }.getOrDefault(false)
         } else {

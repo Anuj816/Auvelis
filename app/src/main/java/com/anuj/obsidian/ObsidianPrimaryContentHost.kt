@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -105,7 +107,8 @@ internal fun ObsidianBottomNavigationSection(
     bottomNavHeightPx: Int,
     onBottomNavHeightChanged: (Int) -> Unit,
     appColors: AppThemePalette,
-    colorScheme: ColorScheme
+    colorScheme: ColorScheme,
+    isDockCollapsed: Boolean = false
 ) {
     Column(
         modifier = Modifier
@@ -156,6 +159,7 @@ internal fun ObsidianBottomNavigationSection(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clipToBounds()
                     .onSizeChanged { sz ->
                         if (sz.height > 0 && sz.height != bottomNavHeightPx) {
                             onBottomNavHeightChanged(sz.height)
@@ -174,7 +178,8 @@ internal fun ObsidianBottomNavigationSection(
                     onSelectTab = { tab ->
                         onCloseSearch()
                         onSelectTab(tab)
-                    }
+                    },
+                    isDockCollapsed = isDockCollapsed
                 )
             }
         }
@@ -328,9 +333,28 @@ internal fun ObsidianPrimaryContentRow(
     onUpdatePagerEdgeSnapJob: (Job?) -> Unit,
     haptic: HapticFeedback,
     appColors: AppThemePalette,
-    colorScheme: ColorScheme
+    colorScheme: ColorScheme,
+    navBarCollapseState: NavBarCollapseState? = null
 ) {
     val coroutineScope = rememberCoroutineScope()
+
+    val navBarCollapseNestedScroll = remember(navBarCollapseState, isExpandedLayout) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                // Tablet rail never collapses; horizontal pager swipes have ~zero consumed.y.
+                if (isExpandedLayout || source != NestedScrollSource.UserInput) return Offset.Zero
+                val deltaY = navBarCollapseDeltaY(consumed)
+                if (deltaY != 0f) {
+                    navBarCollapseState?.onVerticalScroll(deltaY)
+                }
+                return Offset.Zero
+            }
+        }
+    }
 
     Row(
         modifier = Modifier
@@ -353,6 +377,7 @@ internal fun ObsidianPrimaryContentRow(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
+                .nestedScroll(navBarCollapseNestedScroll)
         ) {
             val isSecondaryTab = currentTab == AppTab.SETTINGS ||
                 currentTab == AppTab.FOLDER_SELECTION ||
@@ -645,6 +670,69 @@ internal fun ObsidianPrimaryContentRow(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Returns the vertical scroll delta only when the gesture is vertically dominant. */
+internal fun navBarCollapseDeltaY(consumed: Offset): Float {
+    if (!consumed.y.isFinite() || consumed.y == 0f) return 0f
+    if (abs(consumed.y) < abs(consumed.x)) return 0f
+    return consumed.y
+}
+
+internal data class NavBarCollapseScrollResult(
+    val isCollapsed: Boolean,
+    val accumulatorPx: Float
+)
+
+/**
+ * Advances the collapse accumulator from a post-scroll delta.
+ * Negative [deltaY] means the content scrolls down (collapse); positive means scroll up (expand).
+ * Reversing direction resets the residual accumulator, and flipping resets it to zero.
+ */
+internal fun advanceNavBarCollapseScroll(
+    isCollapsed: Boolean,
+    accumulatorPx: Float,
+    deltaY: Float,
+    thresholdPx: Float
+): NavBarCollapseScrollResult {
+    if (!deltaY.isFinite() || deltaY == 0f) {
+        return NavBarCollapseScrollResult(isCollapsed, accumulatorPx)
+    }
+    val safeThreshold = if (thresholdPx.isFinite()) thresholdPx.coerceAtLeast(1f) else 1f
+    val pointingToCollapsed = deltaY < 0f
+    if (pointingToCollapsed == isCollapsed) {
+        return NavBarCollapseScrollResult(isCollapsed, 0f)
+    }
+    val sameDirection = accumulatorPx != 0f && (accumulatorPx < 0f) == pointingToCollapsed
+    val nextAccumulator = (if (sameDirection) accumulatorPx else 0f) + deltaY
+    if (abs(nextAccumulator) >= safeThreshold) {
+        return NavBarCollapseScrollResult(!isCollapsed, 0f)
+    }
+    return NavBarCollapseScrollResult(isCollapsed, nextAccumulator)
+}
+
+@Stable
+internal class NavBarCollapseState(collapseThresholdPx: Float) {
+    private val thresholdPx = if (collapseThresholdPx.isFinite()) collapseThresholdPx.coerceAtLeast(1f) else 1f
+    private var accumulatorPx = 0f
+
+    var isCollapsed by mutableStateOf(false)
+        private set
+
+    fun onVerticalScroll(deltaY: Float) {
+        val next = advanceNavBarCollapseScroll(isCollapsed, accumulatorPx, deltaY, thresholdPx)
+        accumulatorPx = next.accumulatorPx
+        if (next.isCollapsed != isCollapsed) {
+            isCollapsed = next.isCollapsed
+        }
+    }
+
+    fun expand() {
+        accumulatorPx = 0f
+        if (isCollapsed) {
+            isCollapsed = false
         }
     }
 }

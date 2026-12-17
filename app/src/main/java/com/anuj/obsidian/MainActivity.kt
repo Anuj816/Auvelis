@@ -678,6 +678,13 @@ fun ObsidianApp(
         val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
         val density = androidx.compose.ui.platform.LocalDensity.current
         var bottomNavHeightPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        val navBarCollapseState = remember(density) {
+            NavBarCollapseState(with(density) { 24.dp.toPx() })
+        }
+        LaunchedEffect(currentTab) { navBarCollapseState.expand() }
+        LaunchedEffect(isGlobalSearchVisible) {
+            if (isGlobalSearchVisible) navBarCollapseState.expand()
+        }
 
         // Direct BoxWithConstraints (Scaffold + 988-track LazyColumns remain OUTSIDE SharedTransitionLayout LookaheadScope):
         // preserves 120Hz list scrolling while the floating MiniPlayer <-> FullPlayer overlay gets true SharedTransition continuity.
@@ -821,9 +828,13 @@ fun ObsidianApp(
                             primaryTabs = primaryTabs,
                             pagerEdgeOverscrollLive = pagerEdgeOverscrollLive,
                             isGlobalSearchVisible = isGlobalSearchVisible,
-                            onToggleSearch = { isGlobalSearchVisible = !isGlobalSearchVisible },
+                            onToggleSearch = {
+                                navBarCollapseState.expand()
+                                isGlobalSearchVisible = !isGlobalSearchVisible
+                            },
                             onCloseSearch = { isGlobalSearchVisible = false },
                             onSelectTab = { tab ->
+                                navBarCollapseState.expand()
                                 if (currentTab != tab) {
                                     viewModel.setTab(tab)
                                 }
@@ -831,7 +842,8 @@ fun ObsidianApp(
                             bottomNavHeightPx = bottomNavHeightPx,
                             onBottomNavHeightChanged = { bottomNavHeightPx = it },
                             appColors = appColors,
-                            colorScheme = colorScheme
+                            colorScheme = colorScheme,
+                            isDockCollapsed = navBarCollapseState.isCollapsed
                         )
                     }
                 ) { innerPadding ->
@@ -848,7 +860,10 @@ fun ObsidianApp(
                         primaryTabs = primaryTabs,
                         unifiedReducedMotion = unifiedReducedMotion,
                         isGlobalSearchVisible = isGlobalSearchVisible,
-                        onToggleSearch = { isGlobalSearchVisible = !isGlobalSearchVisible },
+                        onToggleSearch = {
+                            navBarCollapseState.expand()
+                            isGlobalSearchVisible = !isGlobalSearchVisible
+                        },
                         hasCompletedOnboarding = rootSettings.hasCompletedOnboarding,
                         isPlayerOverlayBlocking = rootPlayerShell.isBlockingTabSwipeOverlayOpen,
                         isFullPlayerVisible = rootPlayerShell.isFullPlayerVisible,
@@ -869,7 +884,8 @@ fun ObsidianApp(
                         onUpdatePagerEdgeSnapJob = { pagerEdgeSnapJob = it },
                         haptic = haptic,
                         appColors = appColors,
-                        colorScheme = colorScheme
+                        colorScheme = colorScheme,
+                        navBarCollapseState = navBarCollapseState
                     )
                 }
 

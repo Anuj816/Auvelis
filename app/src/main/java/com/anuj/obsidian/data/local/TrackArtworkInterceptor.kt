@@ -271,7 +271,9 @@ class TrackArtworkInterceptor(private val context: Context) : Interceptor {
             } else {
                 FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(rawCover)
             }
+            var onlineLookupAttempted = false
             if (finalCover.isBlank() && !isOffline && data.title.isNotBlank()) {
+                onlineLookupAttempted = true
                 val resolvedOnline = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val url = FastAlbumArtHelper.fetchOnlineCoverArtUrlQuick(
                         title = data.title,
@@ -292,7 +294,7 @@ class TrackArtworkInterceptor(private val context: Context) : Interceptor {
             } else {
                 proceedOptimized(finalCover, isThumb)
             }
-            if (result is coil.request.ErrorResult && !isOffline && data.title.isNotBlank()) {
+            if (result is coil.request.ErrorResult && !isOffline && data.title.isNotBlank() && !onlineLookupAttempted) {
                 val fallbackOnline = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val url = FastAlbumArtHelper.fetchOnlineCoverArtUrlQuick(
                         title = data.title,

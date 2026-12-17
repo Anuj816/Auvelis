@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.9.8] - 2026-12-17
+
+### Changed
+- Discord Rich Presence now shows the current synced lyric line in place of the artist/album line, falling back to artist • album before the first line, during instrumental gaps and for plain lyrics.
+- When the playing track has public album artwork, the next synced lyric line is shown as the artwork tooltip. Presence refreshes on lyric line, seek and track changes.
+- Discord updates are queued and coalesced to the latest playback state within Discord's update rate limit, keeping pauses and explicit clears in order.
+- On phones, the bottom navigation dock now tucks away while scrolling down, leaving the Search button and MiniPlayer visible. Scrolling up, switching tabs or tapping Search brings it back, with reduced-motion support and tablet navigation unchanged.
+- Duplicate online album-art lookups for the same track now share a single in-flight request, and a blank-cover lookup that already tried online providers no longer repeats the same lookup after a failure.
+
+### Fixed
+- Discord text fields are truncated to Discord's 128-byte UTF-8 limit without splitting multibyte characters or emoji.
+
 ## [2.9.7] - 2026-12-17
 
 ### Fixed

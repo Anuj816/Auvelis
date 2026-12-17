@@ -54,6 +54,7 @@ import com.anuj.obsidian.util.AvailableUpdate
 import com.anuj.obsidian.util.DiscordRpcState
 import com.anuj.obsidian.util.DiscordRichPresenceManager
 import com.anuj.obsidian.util.GitHubUpdateChecker
+import com.anuj.obsidian.util.resolveDiscordLyricSnapshot
 import com.anuj.obsidian.util.StorageCleanupStats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -103,7 +104,12 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
             currentTrackProvider = { _playerState.value.currentTrack },
             isPlayingProvider = { _playerState.value.isPlaying },
             positionSecondsProvider = { _currentPositionSeconds.value },
-            durationSecondsProvider = { _playerState.value.durationSeconds }
+            durationSecondsProvider = { _playerState.value.durationSeconds },
+            lyricsProvider = {
+                _currentTrackLyrics.value.ifBlank {
+                    _playerState.value.currentTrack?.lyrics.orEmpty()
+                }
+            }
         )
     }
 
@@ -502,8 +508,21 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
         // Start collecting enabled state immediately so presence stays accurate when toggled.
         discordRichPresenceManager
         safeViewModelScope.launch {
-            combine(_playerState, _currentPositionSeconds) { state, pos ->
-                Triple(state.currentTrack?.id, state.isPlaying, (pos.coerceAtLeast(0f) / 5f).toInt())
+            combine(_playerState, _currentPositionSeconds, _currentTrackLyrics) { state, pos, lyrics ->
+                val positionMs = (pos.coerceAtLeast(0f) * 1000f).toLong()
+                val lyricSnapshot = resolveDiscordLyricSnapshot(
+                    lyrics.ifBlank { state.currentTrack?.lyrics.orEmpty() },
+                    positionMs
+                )
+                listOf(
+                    state.currentTrack?.id,
+                    state.currentTrack?.localFilePath,
+                    state.isPlaying,
+                    state.durationSeconds,
+                    (pos.coerceAtLeast(0f) / 5f).toInt(),
+                    lyricSnapshot.currentLyric,
+                    lyricSnapshot.nextLyric
+                )
             }
                 .distinctUntilChanged()
                 .collect { discordRichPresenceManager.refresh() }
