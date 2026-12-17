@@ -135,7 +135,7 @@ data class DiscordPresencePayload(
     val isPlaying: Boolean
 )
 
-/** Builds the Gateway op 3 activity object for a listening presence. */
+/** Builds the RPC SET_ACTIVITY activity object for a listening presence. */
 internal fun buildDiscordActivityJson(payload: DiscordPresencePayload): JSONObject {
     val details = payload.state.take(128)
     val state = payload.details.take(128)
@@ -151,7 +151,7 @@ internal fun buildDiscordActivityJson(payload: DiscordPresencePayload): JSONObje
         }
         activity.put("timestamps", timestamps)
     }
-    // Raw https URLs are accepted by the Gateway; Discord resolves them through its media proxy.
+    // Raw https URLs are accepted in activities; Discord resolves them through its media proxy.
     payload.albumArtUrl?.let { url ->
         activity.put(
             "assets",

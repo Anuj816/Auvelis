@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.9.4] - 2026-12-17
+
+### Changed
+- Discord Rich Presence now works without a Discord user token or companion app. Auvelis binds the installed Discord app's own RPC service (`IDiscordRpcService`), performs the handshake and sends standard `SET_ACTIVITY` frames directly, replacing the 2.9.3 token-based Gateway connection. Presence mirrors title, artist, album, artwork and elapsed timestamps while playing, and clears when playback stops or the setting is turned off.
+- Settings shows a token-free Discord Rich Presence toggle with live status (connecting, connected, Discord not installed/unavailable, error). The old saved user token is wiped from preferences on first launch after updating and is no longer collected anywhere.
+- Presence requires Discord installed and signed in with Activity Sharing enabled in Discord's settings, and requires a Discord Application ID configured in the build; until one is configured the setting stays hidden.
+- The in-app update check now uses the shared HTTP client, so it fails instantly when offline or in Offline Mode instead of waiting on connection timeouts.
+
 ## [2.9.3] - 2026-12-16
 
 ### Changed

@@ -2,10 +2,8 @@ package com.anuj.obsidian.util
 
 import android.content.Context
 import android.content.pm.PackageManager
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.net.HttpURLConnection
-import java.net.URL
+import com.anuj.obsidian.data.remote.ObsidianHttpClient
+import okhttp3.Request
 import java.util.regex.Pattern
 
 /**
@@ -32,8 +30,6 @@ object GitHubUpdateChecker {
     private const val REPO = "Anuj816/Auvelis"
     private const val API_URL = "https://api.github.com/repos/$REPO/releases/latest"
     private const val USER_AGENT = "Auvelis/UpdateChecker"
-    private const val CONNECT_TIMEOUT_MS = 8000
-    private const val READ_TIMEOUT_MS = 8000
 
     private val VERSION_REGEX = Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)")
 
@@ -52,25 +48,17 @@ object GitHubUpdateChecker {
             return null
         }
 
-        val connection = URL(API_URL).openConnection() as HttpURLConnection
-        connection.apply {
-            requestMethod = "GET"
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", USER_AGENT)
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            instanceFollowRedirects = true
-        }
+        val request = Request.Builder()
+            .url(API_URL)
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", USER_AGENT)
+            .build()
 
-        return try {
-            val code = connection.responseCode
-            if (code != 200) {
-                throw RuntimeException("GitHub API returned HTTP $code")
+        return ObsidianHttpClient.baseClient.newCall(request).execute().use { response ->
+            if (response.code != 200) {
+                throw RuntimeException("GitHub API returned HTTP ${response.code}")
             }
-            val body = BufferedReader(InputStreamReader(connection.inputStream, "UTF-8")).use { it.readText() }
-            parseLatestRelease(body, currentVersion)
-        } finally {
-            connection.disconnect()
+            parseLatestRelease(response.body?.string().orEmpty(), currentVersion)
         }
     }
 
