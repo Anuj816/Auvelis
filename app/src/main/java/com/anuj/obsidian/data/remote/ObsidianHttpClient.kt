@@ -140,9 +140,7 @@ object ObsidianHttpClient {
             cachedBaseClient ?: buildBaseClient().also { cachedBaseClient = it }
         }
 
-    fun newBuilder(): OkHttpClient.Builder = baseClient.newBuilder().apply {
-        sharedHttpCache?.let { cache(it) }
-    }
+    fun newBuilder(): OkHttpClient.Builder = baseClient.newBuilder()
 }
 
 /**

@@ -516,6 +516,46 @@ object FastAlbumArtHelper {
         return granted
     }
 
+    /** Returns (mediaId, albumId) for the first MediaStore row whose metadata matches the requested track; (-1, -1) if none. */
+    private fun queryVerifiedMediaStoreRow(
+        context: Context,
+        selection: String,
+        selectionArgs: Array<String>,
+        track: DownloadedTrack
+    ): Pair<Long, Long> {
+        val projection = arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.ALBUM_ID,
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST
+        )
+        context.contentResolver.query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            projection,
+            selection,
+            selectionArgs,
+            null
+        )?.use { c ->
+            val idIdx = c.getColumnIndex(MediaStore.Audio.Media._ID)
+            val albIdx = c.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID)
+            val titleIdx = c.getColumnIndex(MediaStore.Audio.Media.TITLE)
+            val artistIdx = c.getColumnIndex(MediaStore.Audio.Media.ARTIST)
+            if (idIdx != -1 && titleIdx != -1) {
+                while (c.moveToNext()) {
+                    val rowTitle = c.getString(titleIdx).orEmpty()
+                    val rowArtist = if (artistIdx != -1) c.getString(artistIdx).orEmpty() else ""
+                    if (!TrackMetadataMatcher.matches(track.title, track.artist, rowTitle, rowArtist)) continue
+                    val rowId = c.getLong(idIdx)
+                    if (rowId > 0L) {
+                        val rowAlbumId = if (albIdx != -1) c.getLong(albIdx) else -1L
+                        return Pair(rowId, rowAlbumId)
+                    }
+                }
+            }
+        }
+        return Pair(-1L, -1L)
+    }
+
     /**
      * Synchronous artwork path resolver for instant notification and UI building.
      * Resolves embedded artwork, MediaStore audio thumbnails (Android 10+), companion folder covers, and online art.
@@ -580,6 +620,9 @@ object FastAlbumArtHelper {
         val uniqueTrackIdentity = computeUniqueTrackIdentity(track)
         return synchronized(lockForTrackIdentity(uniqueTrackIdentity)) {
             var localExtractionTimedOut = false
+            // Never let online providers fill in art when local embedded extraction was skipped or contended;
+            // otherwise iTunes/Deezer art can be cached for a local file that has its own embedded cover.
+            var canUseOnlineLookup = allowNetworkLookup && (!skipHeavyTagParser || isPlaybackPriority)
             val resolvedFsPath = resolveRealFilePathFromPathOrSafUri(track.localFilePath)
             if (!skipLocalScan) {
                 val artCacheDir = getArtCacheDir(context)
@@ -717,6 +760,9 @@ object FastAlbumArtHelper {
                 localExtractionTimedOut = true
             }
         }
+        canUseOnlineLookup = allowNetworkLookup &&
+            !localExtractionTimedOut &&
+            (!skipHeavyTagParser || isPlaybackPriority)
 
         // 2b. MediaStore correlation by DATA / DISPLAY_NAME / TITLE for Scoped Storage Android 10-15+ devices
         var resolvedMediaStoreId = -1L
@@ -752,35 +798,27 @@ object FastAlbumArtHelper {
                     }
                 }
                 if (resolvedMediaStoreId <= 0L && displayName.isNotBlank()) {
-                    context.contentResolver.query(
-                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                        projection,
+                    val (verifiedId, verifiedAlbumId) = queryVerifiedMediaStoreRow(
+                        context,
                         "${MediaStore.Audio.Media.DISPLAY_NAME} = ?",
                         arrayOf(displayName),
-                        null
-                    )?.use { c ->
-                        if (c.moveToFirst()) {
-                            val idIdx = c.getColumnIndex(MediaStore.Audio.Media._ID)
-                            val albIdx = c.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID)
-                            if (idIdx != -1) resolvedMediaStoreId = c.getLong(idIdx)
-                            if (albIdx != -1) resolvedAlbumId = c.getLong(albIdx)
-                        }
+                        track
+                    )
+                    if (verifiedId > 0L) {
+                        resolvedMediaStoreId = verifiedId
+                        resolvedAlbumId = verifiedAlbumId
                     }
                 }
                 if (resolvedMediaStoreId <= 0L && track.title.isNotBlank()) {
-                    context.contentResolver.query(
-                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                        projection,
+                    val (verifiedId, verifiedAlbumId) = queryVerifiedMediaStoreRow(
+                        context,
                         "${MediaStore.Audio.Media.TITLE} = ?",
                         arrayOf(track.title),
-                        null
-                    )?.use { c ->
-                        if (c.moveToFirst()) {
-                            val idIdx = c.getColumnIndex(MediaStore.Audio.Media._ID)
-                            val albIdx = c.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID)
-                            if (idIdx != -1) resolvedMediaStoreId = c.getLong(idIdx)
-                            if (albIdx != -1) resolvedAlbumId = c.getLong(albIdx)
-                        }
+                        track
+                    )
+                    if (verifiedId > 0L) {
+                        resolvedMediaStoreId = verifiedId
+                        resolvedAlbumId = verifiedAlbumId
                     }
                 }
             } catch (_: Throwable) {
@@ -912,7 +950,7 @@ object FastAlbumArtHelper {
         // YouTube video thumbnails are not album art, so try the official release cover first.
         if (track.albumArtUrl.isNotBlank() && !track.albumArtUrl.contains("picsum.photos") && track.albumArtUrl != "NO_ART") {
             if (track.albumArtUrl.startsWith("http://", ignoreCase = true) || track.albumArtUrl.startsWith("https://", ignoreCase = true)) {
-                if (allowNetworkLookup &&
+                if (canUseOnlineLookup &&
                     FastAlbumArtOnlineAndFallbackHelper.isYouTubeImageHost(track.albumArtUrl) &&
                     track.title.isNotBlank() && !track.title.equals("Unknown", ignoreCase = true)
                 ) {
@@ -942,7 +980,7 @@ object FastAlbumArtHelper {
 
             // 4. Online artwork lookup fallback for local files that have title/artist but lack embedded cover art
             var onlineLookupContended = false
-            if (allowNetworkLookup && track.localFilePath.isNotBlank() && track.title.isNotBlank() && !track.title.equals("Unknown", ignoreCase = true)) {
+            if (canUseOnlineLookup && track.localFilePath.isNotBlank() && track.title.isNotBlank() && !track.title.equals("Unknown", ignoreCase = true)) {
                 val onlineArtUrl = fetchOnlineCoverArtUrlQuick(
                     title = track.title,
                     artist = track.artist.takeUnless { it.equals("Unknown Artist", ignoreCase = true) }.orEmpty(),

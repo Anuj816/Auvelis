@@ -250,6 +250,44 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
         return sampleSize.coerceAtLeast(1)
     }
 
+    private data class CoverLookupResult(val validResponse: Boolean, val coverUrl: String)
+
+    private fun lookupItunesCover(body: String, title: String, artist: String): CoverLookupResult {
+        val results = runCatching { JSONObject(body).optJSONArray("results") }.getOrNull()
+            ?: return CoverLookupResult(false, "")
+        for (i in 0 until results.length()) {
+            val item = results.optJSONObject(i) ?: continue
+            val art100 = item.optString("artworkUrl100", "")
+            if (art100.isBlank()) continue
+            val candidateTitle = item.optString("trackName", "")
+            val candidateArtist = item.optString("artistName", "")
+            if (TrackMetadataMatcher.matches(title, artist, candidateTitle, candidateArtist)) {
+                return CoverLookupResult(true, upgradeArtworkUrlToMaxQuality(art100))
+            }
+        }
+        return CoverLookupResult(true, "")
+    }
+
+    private fun lookupDeezerCover(body: String, title: String, artist: String): CoverLookupResult {
+        val dataArr = runCatching { JSONObject(body).optJSONArray("data") }.getOrNull()
+            ?: return CoverLookupResult(false, "")
+        for (i in 0 until dataArr.length()) {
+            val item = dataArr.optJSONObject(i) ?: continue
+            val candidateTitle = item.optString("title", "")
+            val candidateArtist = item.optJSONObject("artist")?.optString("name", "").orEmpty()
+            if (!TrackMetadataMatcher.matches(title, artist, candidateTitle, candidateArtist)) continue
+            val albumObj = item.optJSONObject("album")
+            val coverUrl = albumObj?.optString("cover_big", "")
+                ?.ifBlank { albumObj.optString("cover_xl", "") }
+                ?.ifBlank { albumObj.optString("cover_medium", "") }
+                .orEmpty()
+            if (coverUrl.isNotBlank()) {
+                return CoverLookupResult(true, upgradeArtworkUrlToMaxQuality(coverUrl))
+            }
+        }
+        return CoverLookupResult(true, "")
+    }
+
     fun fetchOnlineCoverArtUrlQuick(
         title: String,
         artist: String,
@@ -259,7 +297,7 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
         val cleanTitle = title.replace(COVER_TITLE_STRIP_REGEX, "").trim()
         val query = if (artist.isNotBlank()) "$cleanTitle $artist" else cleanTitle
         if (query.length < 2) return ""
-        val cacheKey = query.lowercase()
+        val cacheKey = if (artist.isNotBlank()) "${title.trim()} ${artist.trim()}".lowercase() else title.trim().lowercase()
         onlineCoverQueryCache[cacheKey]?.let { cached ->
             return if (cached == NEGATIVE_SENTINEL) "" else cached
         }
@@ -271,51 +309,45 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
         if (!acquired) return ONLINE_LOOKUP_BUSY_SENTINEL
         return try {
             val encoded = Uri.encode(query)
+            var anyValidResponse = false
             val req = Request.Builder()
-                .url("https://itunes.apple.com/search?term=$encoded&entity=song&limit=1")
+                .url("https://itunes.apple.com/search?term=$encoded&entity=song&limit=5")
                 .header("User-Agent", MusicApiService.BROWSER_USER_AGENT)
                 .build()
             MusicApiService.apiClient.newCall(req).execute().use { resp ->
                 if (resp.isSuccessful) {
                     val body = resp.body?.string().orEmpty()
                     if (body.isNotBlank()) {
-                        val results = JSONObject(body).optJSONArray("results")
-                        if (results != null && results.length() > 0) {
-                            val art100 = results.optJSONObject(0)?.optString("artworkUrl100", "").orEmpty()
-                            if (art100.isNotBlank()) {
-                                val upgraded = upgradeArtworkUrlToMaxQuality(art100)
-                                onlineCoverQueryCache[cacheKey] = upgraded
-                                return upgraded
-                            }
+                        val result = lookupItunesCover(body, title, artist)
+                        if (result.validResponse) anyValidResponse = true
+                        if (result.coverUrl.isNotBlank()) {
+                            onlineCoverQueryCache[cacheKey] = result.coverUrl
+                            return result.coverUrl
                         }
                     }
                 }
             }
             val deezerReq = Request.Builder()
-                .url("https://api.deezer.com/search?q=$encoded&limit=1")
+                .url("https://api.deezer.com/search?q=$encoded&limit=5")
                 .header("User-Agent", MusicApiService.BROWSER_USER_AGENT)
                 .build()
             MusicApiService.apiClient.newCall(deezerReq).execute().use { resp ->
                 if (resp.isSuccessful) {
                     val body = resp.body?.string().orEmpty()
                     if (body.isNotBlank()) {
-                        val dataArr = JSONObject(body).optJSONArray("data")
-                        if (dataArr != null && dataArr.length() > 0) {
-                            val albumObj = dataArr.optJSONObject(0)?.optJSONObject("album")
-                            val coverUrl = albumObj?.optString("cover_big", "")
-                                ?.ifBlank { albumObj.optString("cover_xl", "") }
-                                ?.ifBlank { albumObj.optString("cover_medium", "") }
-                                .orEmpty()
-                            if (coverUrl.isNotBlank()) {
-                                val upgraded = upgradeArtworkUrlToMaxQuality(coverUrl)
-                                onlineCoverQueryCache[cacheKey] = upgraded
-                                return upgraded
-                            }
+                        val result = lookupDeezerCover(body, title, artist)
+                        if (result.validResponse) anyValidResponse = true
+                        if (result.coverUrl.isNotBlank()) {
+                            onlineCoverQueryCache[cacheKey] = result.coverUrl
+                            return result.coverUrl
                         }
                     }
                 }
             }
-            onlineCoverQueryCache[cacheKey] = NEGATIVE_SENTINEL
+            // Only cache a miss when at least one provider returned a real response, never on network/HTTP failure.
+            if (anyValidResponse) {
+                onlineCoverQueryCache[cacheKey] = NEGATIVE_SENTINEL
+            }
             ""
         } catch (_: Exception) {
             ONLINE_LOOKUP_BUSY_SENTINEL

@@ -61,7 +61,7 @@ class DiscordPresenceUnitTest {
         assertEquals(1_700_000_180_000L, timestamps.getLong("end"))
         val assets = json.getJSONObject("assets")
         assertEquals("https://img.example/art.jpg", assets.getString("large_image"))
-        assertEquals("Daft Punk • Random Access Memories", assets.getString("large_text"))
+        assertFalse(assets.has("large_text"))
         assertFalse(json.has("buttons"))
     }
 
@@ -119,14 +119,16 @@ class DiscordPresenceUnitTest {
         id: Long = 1L,
         title: String = "Get Lucky",
         artist: String = "Daft Punk",
-        albumArtUrl: String = ""
+        albumArtUrl: String = "",
+        localFilePath: String = ""
     ) = DownloadedTrack(
         id = id,
         title = title,
         artist = artist,
         album = "Random Access Memories",
         durationSeconds = 180,
-        albumArtUrl = albumArtUrl
+        albumArtUrl = albumArtUrl,
+        localFilePath = localFilePath
     )
 
     @Test
@@ -251,10 +253,14 @@ class DiscordPresenceUnitTest {
         assertEquals("https://img.example/direct.jpg", resolver.resolve(direct))
         assertEquals(0, calls)
 
-        val local = track(id = 1L, albumArtUrl = "/data/art.jpg")
-        assertNull(resolver.resolve(local))
+        val remote = track(id = 1L, albumArtUrl = "NO_ART")
+        assertNull(resolver.resolve(remote))
         assertEquals(listOf("https://img.example/resolved.jpg"), resolved)
-        assertEquals("https://img.example/resolved.jpg", resolver.resolve(local))
+        assertEquals("https://img.example/resolved.jpg", resolver.resolve(remote))
+        assertEquals(1, calls)
+
+        val local = track(id = 3L, albumArtUrl = "/data/art.jpg", localFilePath = "/storage/emulated/0/Music/song.mp3")
+        assertNull(resolver.resolve(local))
         assertEquals(1, calls)
     }
 

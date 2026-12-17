@@ -199,13 +199,9 @@ internal fun buildDiscordActivityJson(payload: DiscordPresencePayload): JSONObje
         activity.put("timestamps", timestamps)
     }
     // Raw https URLs are accepted in activities; Discord resolves them through its media proxy.
+    // large_text is rendered as a second line under state on the profile card, so omit it.
     payload.albumArtUrl?.let { url ->
-        activity.put(
-            "assets",
-            JSONObject()
-                .put("large_image", url)
-                .put("large_text", state)
-        )
+        activity.put("assets", JSONObject().put("large_image", url))
     }
     return activity
 }
@@ -219,7 +215,7 @@ private const val SEEK_RESEND_THRESHOLD_MS = 2_000L
 
 /**
  * Normalizes album art for Discord's external image proxy. Only short public HTTPS URLs are usable
- * there, so local files, content URIs and placeholder art return null and trigger an online lookup.
+ * there, so local files, content URIs and placeholder art return null.
  */
 internal fun normalizeDiscordArtUrl(rawUrl: String?): String? {
     val trimmed = rawUrl?.trim().orEmpty()
@@ -299,6 +295,12 @@ internal class DiscordArtResolver(
             cancelPending()
             cache[key] = url
             return url
+        }
+        // Local files use their own embedded/offline artwork. Discord cannot display local paths,
+        // so skip iTunes/Deezer instead of fetching a different cover for an offline file.
+        if (track.localFilePath.isNotBlank()) {
+            cancelPending()
+            return null
         }
         cache[key]?.let { cached ->
             cancelPending()

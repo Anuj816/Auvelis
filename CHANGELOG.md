@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.9.7] - 2026-12-17
+
+### Fixed
+- Discord Rich Presence no longer shows the artist/album line twice on the Discord profile card. The artwork tooltip text duplicated the activity state line, so the image now carries no `large_text`.
+- Artwork now loads only for the exact song that is playing instead of another track by the same artist. Online iTunes/Deezer results and MediaStore fallbacks verify title, artist and version markers (live, remix, acoustic, etc.), only verified matches or genuine misses are cached, and different versions of a song no longer share one artwork cache entry.
+- Local files with embedded metadata and cover art now use their own offline artwork directly. Online lookup no longer steps in while embedded extraction is skipped during fast scrolling or waiting on a busy slot; iTunes/Deezer is only used after the local file has been fully checked and truly has no cover art.
+- Discord Rich Presence no longer sends local files through an iTunes/Deezer lookup, so offline tracks keep their own embedded metadata instead of replacing it with a different online cover.
+
 ## [2.9.6] - 2026-12-17
 
 ### Changed
