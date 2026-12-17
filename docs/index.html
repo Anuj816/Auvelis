@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090c">
+  <title>Auvelis — Hi-Res Music Player for Android</title>
+  <meta name="description" content="Meet Auvelis: a studio-grade Android music player for hi-res and lossless audio, powerful DSP, smart shuffle, MilkDrop visualizers, synced lyrics and more.">
+  <meta name="keywords" content="Auvelis, Auvelis Audio, Android music player, lossless music player, FLAC player, hi-res audio, audiophile music player, Android audio DSP, MilkDrop visualizer">
+  <meta name="author" content="Anuj">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <link rel="canonical" href="https://anuj816.github.io/Auvelis/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Auvelis — Sound Without Compromise">
+  <meta property="og:description" content="A studio-grade hi-res and lossless music player for Android.">
+  <meta property="og:url" content="https://anuj816.github.io/Auvelis/">
+  <meta name="twitter:card" content="summary">
+  <script type="application/ld+json">
+  {
+    "@context":"https://schema.org",
+    "@type":"SoftwareApplication",
+    "name":"Auvelis",
+    "alternateName":"Auvelis Audio",
+    "applicationCategory":"MultimediaApplication",
+    "operatingSystem":"Android",
+    "description":"A studio-grade Android music player for hi-res and lossless audio, with advanced DSP, smart shuffle, MilkDrop visualizers and synced lyrics.",
+    "softwareVersion":"2.9.8",
+    "author":{"@type":"Person","name":"Anuj","url":"https://github.com/Anuj816"},
+    "downloadUrl":"https://github.com/Anuj816/Auvelis/releases/latest",
+    "codeRepository":"https://github.com/Anuj816/Auvelis",
+    "license":"https://github.com/Anuj816/Auvelis"
+  }
+  </script>
+  <style>
+    :root{color-scheme:dark;--bg:#08090c;--panel:#111319;--line:#252832;--text:#f4f4f5;--muted:#a2a5af;--accent:#fa4058;--silver:#d6d9df}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 78% 0%,#28131c 0,transparent 38%),var(--bg);color:var(--text);font:16px/1.65 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    a{color:inherit}.wrap{width:min(1080px,calc(100% - 40px));margin:auto}.top{display:flex;align-items:center;justify-content:space-between;padding:24px 0;border-bottom:1px solid #ffffff12}.brand{display:flex;align-items:center;gap:12px;text-decoration:none;font-weight:750;letter-spacing:.08em}.mark{width:34px;height:34px;border:1.5px solid var(--silver);border-radius:50%;display:grid;place-items:center;position:relative}.mark:before{content:"";width:13px;height:13px;border:2px solid var(--accent);border-radius:50%}.nav{display:flex;gap:22px;color:var(--muted);font-size:14px}.nav a{text-decoration:none}.nav a:hover{color:white}
+    .hero{padding:100px 0 82px;max-width:850px}.eyebrow{color:#ff8292;text-transform:uppercase;letter-spacing:.19em;font-size:12px;font-weight:750}.hero h1{font-size:clamp(48px,8vw,88px);line-height:.99;letter-spacing:-.065em;margin:18px 0 24px}.hero h1 span{color:var(--silver)}.lead{font-size:clamp(18px,2.4vw,22px);color:#c2c4cc;max-width:690px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:34px}.button{display:inline-flex;align-items:center;justify-content:center;padding:13px 20px;border-radius:9px;text-decoration:none;font-weight:700;border:1px solid var(--line);background:#171a21}.button.primary{background:var(--accent);border-color:var(--accent);color:white}.button:hover{transform:translateY(-1px);filter:brightness(1.08)}.note{color:#858995;font-size:13px;margin-top:14px}
+    .section{padding:64px 0;border-top:1px solid #ffffff12}.section h2{font-size:clamp(28px,4vw,42px);line-height:1.12;letter-spacing:-.04em;margin:0 0 12px}.intro{color:var(--muted);max-width:700px;margin:0 0 28px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.card{padding:23px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,#151820,#0e1015)}.card h3{margin:0 0 7px;font-size:18px}.card p{margin:0;color:var(--muted);font-size:14px}.tag{display:inline-block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#ff8292;margin-bottom:10px;font-weight:750}
+    .download{padding:30px;border:1px solid #63313a;border-radius:16px;background:linear-gradient(120deg,#241219,#111319 70%)}.download p{color:#c3c4cb}.links{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}.links a{font-weight:650;text-decoration:none;border-bottom:1px solid #ffffff55}.details{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.detail{padding:16px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:13px}.detail strong{display:block;color:var(--text);font-size:15px;margin-bottom:3px}
+    footer{padding:30px 0 46px;border-top:1px solid #ffffff12;color:#858995;font-size:13px;display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap}footer a{color:#c6c8ce}
+    @media(max-width:650px){.nav{gap:12px;font-size:12px}.hero{padding:74px 0 62px}.grid{grid-template-columns:1fr}.details{grid-template-columns:1fr}.wrap{width:min(100% - 30px,1080px)}}
+  </style>
+</head>
+<body>
+  <header class="wrap top">
+    <a class="brand" href="#top" aria-label="Auvelis home"><span class="mark" aria-hidden="true"></span><span>AUVELIS</span></a>
+    <nav class="nav" aria-label="Main navigation"><a href="#features">Features</a><a href="#download">Download</a><a href="#project">Project</a></nav>
+  </header>
+  <main id="top" class="wrap">
+    <section class="hero">
+      <div class="eyebrow">Auvelis Audio · Android</div>
+      <h1>Sound without<br><span>compromise.</span></h1>
+      <p class="lead">A studio-grade music player built for people who care about how their music sounds. Explore hi-res and lossless playback, expressive audio tools, intelligent listening and immersive visualizers.</p>
+      <div class="actions">
+        <a class="button primary" href="https://github.com/Anuj816/Auvelis/releases/latest">Get the latest APK ↗</a>
+        <a class="button" href="https://github.com/Anuj816/Auvelis">Explore the source ↗</a>
+      </div>
+      <p class="note">Free to download. Open-source project. Android 7.0 (API 24) and newer.</p>
+    </section>
+    <section id="features" class="section">
+      <div class="eyebrow">Made for listening</div>
+      <h2>Your library. Your sound.</h2>
+      <p class="intro">Auvelis combines a local music library with detailed playback controls and tools designed for long listening sessions.</p>
+      <div class="grid">
+        <article class="card"><span class="tag">Playback</span><h3>Hi-res & lossless audio</h3><p>Play formats including FLAC, ALAC, WAV, Opus, OGG, AAC/M4A and MP3, with CUE sheet virtual track support.</p></article>
+        <article class="card"><span class="tag">Audio tools</span><h3>Shape your sound</h3><p>Parametric and 10-band graphic EQ, AutoEQ profile import/export, convolution reverb, DDC headphone profiles and per-device DSP settings.</p></article>
+        <article class="card"><span class="tag">Discovery</span><h3>Smarter shuffle</h3><p>Choose from multiple shuffle approaches, including artist-spread, energy-flow, genre transitions, discovery and smart mix modes.</p></article>
+        <article class="card"><span class="tag">Visuals</span><h3>MilkDrop & shaders</h3><p>Explore immersive visualizations powered by projectM, MilkDrop presets and custom GLSL shaders.</p></article>
+        <article class="card"><span class="tag">Lyrics</span><h3>Lyrics in sync</h3><p>Synced LRC and karaoke lyrics can appear in playback notifications, alongside shareable lyric cards.</p></article>
+        <article class="card"><span class="tag">Your setup</span><h3>More ways to listen</h3><p>USB DAC routing, gapless playback, Dual-Deck AutoMix, Android Auto and Wear OS media browsing, NAS streaming and more.</p></article>
+      </div>
+    </section>
+    <section id="download" class="section">
+      <div class="download">
+        <div class="eyebrow">Latest release · v2.9.8</div>
+        <h2>Take your music with you.</h2>
+        <p>Download Auvelis from the official GitHub Releases page. Choose the arm64 build for most modern 64-bit Android phones, or the universal build for broader device compatibility.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/Anuj816/Auvelis/releases/latest">All downloads & release notes ↗</a>
+          <a class="button" href="https://github.com/Anuj816/Auvelis/releases/latest/download/Auvelis-v2.9.8-arm64-v8a-release.apk">Arm64 APK ↗</a>
+          <a class="button" href="https://github.com/Anuj816/Auvelis/releases/latest/download/Auvelis-v2.9.8-universal-release.apk">Universal APK ↗</a>
+        </div>
+        <p class="note">Only download builds from the official Auvelis repository. Review release notes before installing updates.</p>
+      </div>
+    </section>
+    <section id="project" class="section">
+      <div class="eyebrow">Built in the open</div>
+      <h2>Created by Anuj.</h2>
+      <p class="intro">Auvelis is an independent Android music player project built with Kotlin, Jetpack Compose and AndroidX Media3. Its source code, changelog, build instructions and releases are available on GitHub.</p>
+      <div class="details">
+        <div class="detail"><strong>Kotlin + Compose</strong>Android application UI and architecture</div>
+        <div class="detail"><strong>Media3</strong>Playback and media-session foundation</div>
+        <div class="detail"><strong>ProjectM</strong>Native visualizer engine integration</div>
+      </div>
+      <div class="links">
+        <a href="https://github.com/Anuj816/Auvelis">GitHub repository ↗</a>
+        <a href="https://github.com/Anuj816/Auvelis/releases">Release history ↗</a>
+        <a href="https://github.com/Anuj816/Auvelis/blob/main/CHANGELOG.md">Changelog ↗</a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <span>© <span id="year">2026</span> Auvelis Audio. Made for music lovers.</span>
+    <span><a href="https://github.com/Anuj816/Auvelis">GitHub</a> · <a href="https://github.com/Anuj816">Developer</a></span>
+  </footer>
+</body>
+</html>
