@@ -282,7 +282,7 @@ class DiscordRpcClient(
          * Discord Application ID of Auvelis. The Developer Portal must have the Social SDK enabled
          * for this application. Presence stays hidden while this is 0.
          */
-        val APPLICATION_ID: Long = 0L
+        val APPLICATION_ID: Long = 1583064206037749843L
 
         private const val TAG = "DiscordPresence"
         private const val DISCORD_PACKAGE = "com.discord"

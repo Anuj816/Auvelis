@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.9.5] - 2026-12-17
+
+### Changed
+- Enabled tokenless Discord Rich Presence for Auvelis with its Discord Application ID. The Rich Presence toggle and live connection status now appear in Settings, and playback is mirrored to the installed Discord app without a user token or companion app.
+
 ## [2.9.4] - 2026-12-17
 
 ### Changed
