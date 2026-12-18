@@ -987,6 +987,16 @@ fun HomeScreen(
             }
         }
 
+        // Playlists & Albums shelf with its own Top / Mine / Albums selector
+        if (searchResults.isEmpty() && !isSearching && query.isBlank()) {
+            item(key = "home_playlist_album_hub", contentType = "playlist_album_hub") {
+                HomePlaylistAlbumHub(
+                    viewModel = viewModel,
+                    appColors = appColors
+                )
+            }
+        }
+
         // If search results are empty & not currently searching, display TRENDING CHARTS section
         if (searchResults.isEmpty() && !isSearching) {
             if (isChartsLoading && trendingCharts.isEmpty()) {

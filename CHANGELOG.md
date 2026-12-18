@@ -4,6 +4,7 @@
 
 ### Added
 - Playlist detail now shows album artwork on each track row and uses the first track's cover in the playlist header instead of a generic icon.
+- Home has a new Playlists & Albums shelf with its own Top / Mine / Albums selector, so chart playlists, your saved playlists and library albums can be picked and played without leaving Home.
 - Auvelis Rewind / Wrapped now counts up its metric tiles and grows the 24-hour activity chart when it opens (both skipped under reduced motion).
 
 ### Changed
