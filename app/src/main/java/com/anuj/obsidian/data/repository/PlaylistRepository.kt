@@ -72,10 +72,7 @@ class PlaylistRepository(
             row.local?.let { updatedLocals.add(it.copy(orderIndex = index)) }
             row.online?.let { updatedOnline.add(it.copy(orderIndex = index)) }
         }
-        playlistDao.clearPlaylistTracks(playlistId)
-        playlistDao.clearPlaylistOnlineTracks(playlistId)
-        if (updatedLocals.isNotEmpty()) playlistDao.insertPlaylistTracks(updatedLocals)
-        updatedOnline.forEach { playlistDao.insertPlaylistOnlineTrack(it) }
+        playlistDao.replacePlaylistTracks(playlistId, updatedLocals, updatedOnline)
     }
 
     fun observePlaylistOnlineTracks(playlistId: Long): Flow<List<PlaylistOnlineTrack>> =

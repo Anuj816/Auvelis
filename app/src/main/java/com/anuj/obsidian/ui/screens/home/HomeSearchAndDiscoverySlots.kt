@@ -53,6 +53,7 @@ import com.anuj.obsidian.data.model.SearchResultItem
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.pressSpring
+import com.anuj.obsidian.ui.animation.staggeredListItemEnter
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
@@ -151,12 +152,13 @@ internal fun HomeAutocompleteSuggestionsSlot(
                     items = onlineSearchSuggestions,
                     key = { index, _ -> suggestionKeys.getOrElse(index) { "sug_fallback_$index" } },
                     contentType = { _, _ -> "online_search_suggestion" }
-                ) { _, suggestion ->
+                ) { index, suggestion ->
                     Surface(
                         shape = HomeGlassShape14,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         border = obsidianOutlineBorder(),
                         modifier = Modifier
+                            .staggeredListItemEnter(index = index)
                             .pressSpring(scaleDown = 0.94f, shape = HomeGlassShape14)
                             .clickable { onSelectSuggestion(suggestion) }
                     ) {
@@ -245,6 +247,7 @@ internal fun HomeSearchScopeChipsSlot(
                     }
                     Surface(
                         onClick = { onSelectScope(scope) },
+                        modifier = Modifier.staggeredListItemEnter(index = scope.ordinal),
                         shape = ObsidianShapes.Dp20,
                         color = if (isSelected) appColors.primary else Color.White.copy(alpha = 0.08f),
                         border = BorderStroke(
@@ -329,12 +332,13 @@ internal fun HomeRecentSearchesSlot(
                 items = searchHistory,
                 key = { index, _ -> historyKeys.getOrElse(index) { "hist_fallback_$index" } },
                 contentType = { _, _ -> "recent_search_chip" }
-            ) { _, historyItem ->
+            ) { index, historyItem ->
                 Surface(
                     shape = HomeGlassShape16,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = obsidianOutlineBorder(),
                     modifier = Modifier
+                        .staggeredListItemEnter(index = index)
                         .pressSpring(scaleDown = 0.94f, shape = HomeGlassShape16)
                         .clickable {
                             viewModel.onQueryChange(historyItem.query)

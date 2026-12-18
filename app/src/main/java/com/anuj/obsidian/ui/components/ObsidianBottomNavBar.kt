@@ -258,7 +258,12 @@ fun ObsidianSlidingBottomNavBar(
     val clampedActive = activeIndex.coerceIn(0, items.lastIndex)
     val dockCollapseProgress by animateFloatAsState(
         targetValue = if (isDockCollapsed) 1f else 0f,
-        animationSpec = if (isReducedMotion) snap() else ObsidianMotion.Navigation.LensReducedSpring,
+        animationSpec = when {
+            isReducedMotion -> snap()
+            // Hide quickly, then visibly spring the bar back when scrolling up.
+            isDockCollapsed -> ObsidianMotion.Navigation.LensReducedSpring
+            else -> ObsidianMotion.Navigation.LensSpring
+        },
         label = "nav_dock_collapse"
     )
 

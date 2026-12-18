@@ -94,6 +94,7 @@ import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.components.DirectoryFolderBrowserSheet
 import com.anuj.obsidian.ui.components.LibraryIntegrityDoctorSheet
+import com.anuj.obsidian.ui.components.OnlinePlaylistBrowserDialog
 import com.anuj.obsidian.ui.components.ObsidianRewindSheet
 import com.anuj.obsidian.ui.components.ObsidianVerticalFastScroller
 import com.anuj.obsidian.ui.theme.AppThemePalette
@@ -844,6 +845,25 @@ internal fun LibraryPlaylistsTab(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Stream URL", fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
                     }
+                }
+
+                var showOnlinePlaylistBrowser by remember { mutableStateOf(false) }
+                TextButton(
+                    onClick = { showOnlinePlaylistBrowser = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Browse Online Playlists", color = appColors.primary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                }
+                if (showOnlinePlaylistBrowser) {
+                    OnlinePlaylistBrowserDialog(
+                        viewModel = viewModel,
+                        appColors = appColors,
+                        onDismiss = { showOnlinePlaylistBrowser = false }
+                    )
                 }
 
                 val playlistListPrefetch = remember {

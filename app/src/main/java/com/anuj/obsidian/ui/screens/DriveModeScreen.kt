@@ -636,12 +636,15 @@ private fun DriveModeTimelineSection(
     }
 
     LaunchedEffect(trackId) {
-        androidx.compose.runtime.snapshotFlow { postSeekHoldGenState.longValue }.collect {
+        androidx.compose.runtime.snapshotFlow { postSeekHoldGenState.longValue }.collect { gen ->
             if (postSeekHoldDriveState.value != null) {
                 kotlinx.coroutines.delay(1600L)
-                postSeekHoldDriveState.value = null
-                anchorPosRef[1] = 0f
-                wakeVSyncChannel.trySend(Unit)
+                // A newer seek during the delay owns the hold now; never clear it early.
+                if (postSeekHoldGenState.longValue == gen) {
+                    postSeekHoldDriveState.value = null
+                    anchorPosRef[1] = 0f
+                    wakeVSyncChannel.trySend(Unit)
+                }
             }
         }
     }

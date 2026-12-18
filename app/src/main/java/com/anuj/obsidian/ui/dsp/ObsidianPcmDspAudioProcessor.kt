@@ -37,6 +37,8 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
     companion object {
         private const val INV_PCM16 = 1.0f / 32768.0f
         private const val DELAY_BUFFER_MASK = 63
+        // Pre-sized on the (non-real-time) configure path so queueInput never allocates on the audio thread.
+        private const val INITIAL_RT_BLOCK_FRAMES = 8192
     }
 
     private fun fastTanh(x: Float): Float {
@@ -328,6 +330,7 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
         scheduleImpulseLoadIfNeeded(stateSnapshot, sampleRate)
         applySnapshotOnAudioThread(compiled)
         resetFilterState(compiled.preampScale)
+        ensureBlockCapacity(INITIAL_RT_BLOCK_FRAMES)
 
         return inputAudioFormat
     }

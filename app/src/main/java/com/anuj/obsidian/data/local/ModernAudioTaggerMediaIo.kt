@@ -22,8 +22,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 
 /**
@@ -100,24 +98,18 @@ internal object ModernAudioTaggerMediaIo {
                 val safeUrl = if (filePathOrUri.startsWith("http://", ignoreCase = true)) {
                     "https://" + filePathOrUri.substring(7)
                 } else filePathOrUri
-                val url = URL(safeUrl)
-                var conn: HttpURLConnection? = null
-                try {
-                    conn = (url.openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 8000
-                        readTimeout = 8000
-                        setRequestProperty("User-Agent", MusicApiService.BROWSER_USER_AGENT)
-                        connect()
-                    }
-                    if (conn.responseCode == 200) {
-                        conn.inputStream.buffered(BUFFER_SIZE).use { inStream ->
+                val request = Request.Builder()
+                    .url(safeUrl)
+                    .header("User-Agent", MusicApiService.BROWSER_USER_AGENT)
+                    .build()
+                MusicApiService.apiClient.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        response.body?.byteStream()?.buffered(BUFFER_SIZE)?.use { inStream ->
                             sandboxFile.outputStream().buffered(BUFFER_SIZE).use { outStream ->
                                 inStream.copyTo(outStream, bufferSize = BUFFER_SIZE)
                             }
                         }
                     }
-                } finally {
-                    conn?.disconnect()
                 }
             } else if (filePathOrUri.startsWith("content://")) {
                 context.contentResolver.openInputStream(Uri.parse(filePathOrUri))?.buffered(BUFFER_SIZE)?.use { inStream ->
@@ -286,20 +278,16 @@ internal object ModernAudioTaggerMediaIo {
                     }
                 }
                 val fallbackUrl = candidateUrls.firstOrNull() ?: return null
-                var conn: HttpURLConnection? = null
                 try {
-                    val url = URL(fallbackUrl)
-                    conn = (url.openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 8000
-                        readTimeout = 8000
-                        instanceFollowRedirects = true
-                        setRequestProperty("User-Agent", MusicApiService.BROWSER_USER_AGENT)
+                    val request = Request.Builder()
+                        .url(fallbackUrl)
+                        .header("User-Agent", MusicApiService.BROWSER_USER_AGENT)
+                        .build()
+                    MusicApiService.apiClient.newCall(request).execute().use { response ->
+                        if (response.isSuccessful) response.body?.bytes() else null
                     }
-                    conn.inputStream.use { it.readBytes() }
                 } catch (_: Exception) {
                     null
-                } finally {
-                    conn?.disconnect()
                 }
             }
             urlOrPath.startsWith("content://") -> {

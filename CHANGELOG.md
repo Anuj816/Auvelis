@@ -1,5 +1,34 @@
 # Changelog
 
+## [2.10.0] - 2026-12-18
+
+### Added
+- In-app online playlist browser: browse curated public YouTube Music chart playlists and search public Deezer playlists, then play them directly inside Auvelis. Search results are cached in a small LRU cache.
+
+### Changed
+- Track switching no longer pauses playback while a remote stream URL is being resolved; the new media item replaces the current one atomically.
+- Crossfades now cap their fade-out and fade-in ramps (single-deck mode) so quick skips do not stall on a slow fade.
+- The collapsing bottom navigation dock and MiniPlayer now use a springy return motion on scroll up while keeping the quick hide and reduced-motion snap.
+- Home autocomplete suggestions and filter chips now enter with a staggered animation.
+- Widget titles and subtitles now wrap to two lines instead of being clipped.
+- Release signing keystore is now materialized from GitHub Actions secrets instead of being tracked in the repository.
+
+### Fixed
+- Reordering or replacing playlist tracks is now atomic in Room, so an interrupted write can no longer leave a playlist empty or half-updated.
+- Corrupt database recovery now preserves every corrupt copy (timestamped) instead of overwriting an earlier backup.
+- Expired scrobbles are dropped instead of being recorded as played.
+- Backup export now refuses files over 5 MB, and duplicate playlist names inside one backup are renamed on restore instead of overwriting each other's tracks.
+- DSP audio processor now pre-sizes its block buffers, avoiding a reallocation on the first audio callback.
+- Impulse-response WAV import now rejects unsupported bit depths (accepts 16/24/32-bit only).
+- Visualizer attach/replace/release now clean up failed or duplicate Visualizer instances without leaking native resources.
+- Download filenames are sanitized after the final extension is applied.
+- Drive Mode post-seek hold now uses a generation guard so stale timers cannot clear a newer hold.
+- Milkdrop failed-preset tracking now updates its StateFlow atomically.
+- Network reachability observer now registers its callback only after the ConnectivityManager lookup succeeds.
+- DJ loop now guards against out-of-range beats.
+- Audio fingerprint buffer sizing now accounts for FRAME_SIZE + HOP_SIZE.
+- Tag editor artwork fetching now shares the app's OkHttp client instead of opening raw HttpURLConnection instances.
+
 ## [2.9.9] - 2026-12-17
 
 ### Changed

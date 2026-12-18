@@ -122,13 +122,13 @@ object NetworkReachabilityObserver {
         val initialState = refreshCurrentState(cleanContext)
         _debouncedReachabilityState.value = initialState
 
-        if (!isRegistered.compareAndSet(false, true)) {
-            return
-        }
-
         val cm = cleanContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         if (cm == null) {
             Log.w(TAG, "ConnectivityManager unavailable on this device")
+            return
+        }
+
+        if (!isRegistered.compareAndSet(false, true)) {
             return
         }
 

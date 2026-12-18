@@ -474,6 +474,28 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Renames the corrupt database and its sidecar files to `.corrupt` when quarantining failed,
+         * so corruption recovery never deletes the only copy of the user's data. Returns true when
+         * every existing file was preserved.
+         */
+        private fun preserveCorruptDatabaseFiles(context: Context, dbName: String): Boolean {
+            val dbPath = context.getDatabasePath(dbName).path
+            var preserved = true
+            for (suffix in arrayOf("", "-wal", "-shm", "-journal")) {
+                val source = java.io.File(dbPath + suffix)
+                if (!source.exists()) continue
+                val target = java.io.File(source.path + ".corrupt")
+                if (target.exists()) {
+                    // Never overwrite a copy preserved by an earlier recovery.
+                    if (!source.renameTo(java.io.File(source.path + ".${System.currentTimeMillis()}.corrupt"))) preserved = false
+                } else if (!source.renameTo(target)) {
+                    preserved = false
+                }
+            }
+            return preserved
+        }
+
         fun getDatabase(context: Context, scope: CoroutineScope): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE?.let { return@synchronized it }
@@ -496,11 +518,16 @@ abstract class AppDatabase : RoomDatabase() {
                     runCatching { db.close() }
                     val quarantineDir = quarantineCorruptDatabaseAndPrefs(context, dbName)
                     android.util.Log.e("AppDatabase", "Corrupt DB quarantined at: ${quarantineDir?.absolutePath ?: "unavailable"}")
-                    try {
-                        context.deleteDatabase(dbName)
-                    } catch (delEx: Exception) {
-                        com.anuj.obsidian.ObsidianCrashLogger.logException(delEx, "AppDatabase.getDatabase - delete corrupt database")
-                        android.util.Log.e("AppDatabase", "Failed to delete corrupted database file", delEx)
+                    if (quarantineDir != null) {
+                        try {
+                            context.deleteDatabase(dbName)
+                        } catch (delEx: Exception) {
+                            com.anuj.obsidian.ObsidianCrashLogger.logException(delEx, "AppDatabase.getDatabase - delete corrupt database")
+                            android.util.Log.e("AppDatabase", "Failed to delete corrupted database file", delEx)
+                        }
+                    } else if (!preserveCorruptDatabaseFiles(context, dbName)) {
+                        // No copy of the user's data could be preserved: never wipe the only one.
+                        throw e
                     }
                     val freshDb = buildDatabase(context, scope, dbName)
                     freshDb.openHelper.writableDatabase

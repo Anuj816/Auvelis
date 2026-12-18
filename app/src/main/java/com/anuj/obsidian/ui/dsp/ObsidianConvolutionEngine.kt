@@ -301,7 +301,7 @@ class ObsidianConvolutionEngine {
                     if (audioFormat != 1 && audioFormat != 3 && audioFormat != 65534) return false
                     if (numChannels !in 1..8) return false
                     if (sampleRate !in 8000..384000) return false
-                    if (bitsPerSample !in listOf(8, 16, 20, 24, 32)) return false
+                    if (bitsPerSample !in listOf(16, 24, 32)) return false
                 } else if (subchunkId == "data") {
                     foundData = true
                     dataSize = subchunkSize

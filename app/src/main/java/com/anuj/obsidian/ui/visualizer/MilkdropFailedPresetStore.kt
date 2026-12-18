@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
 
 /**
@@ -50,7 +51,7 @@ object MilkdropFailedPresetStore {
         val key = keyForFile(file) ?: return
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(key, errorMessage).apply()
-        _failedKeysFlow.value = _failedKeysFlow.value + (key to errorMessage)
+        _failedKeysFlow.update { it + (key to errorMessage) }
     }
 
     fun clearFailure(context: Context, path: String?) {
@@ -66,7 +67,7 @@ object MilkdropFailedPresetStore {
         val editor = prefs.edit()
         keysToRemove.forEach { editor.remove(it) }
         editor.apply()
-        _failedKeysFlow.value = current - keysToRemove.toSet()
+        _failedKeysFlow.update { it - keysToRemove.toSet() }
     }
 
     fun isFailed(context: Context, file: File?): Boolean {

@@ -24,3 +24,6 @@ public/assets/**/*.mp4
 public/assets/**/*.zip
 *.apk
 *.aab
+
+*.keystore
+/signing/

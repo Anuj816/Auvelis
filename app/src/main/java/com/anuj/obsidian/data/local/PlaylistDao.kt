@@ -72,4 +72,17 @@ interface PlaylistDao {
 
     @Query("SELECT DISTINCT trackId FROM playlist_tracks")
     fun getAllPlaylistTrackIds(): Flow<List<Long>>
+
+    /** Replaces both track tables of one playlist atomically, so a killed process can never empty it. */
+    @Transaction
+    suspend fun replacePlaylistTracks(
+        playlistId: Long,
+        localTracks: List<PlaylistTrack>,
+        onlineTracks: List<PlaylistOnlineTrack>
+    ) {
+        clearPlaylistTracks(playlistId)
+        clearPlaylistOnlineTracks(playlistId)
+        if (localTracks.isNotEmpty()) insertPlaylistTracks(localTracks)
+        onlineTracks.forEach { insertPlaylistOnlineTrack(it) }
+    }
 }

@@ -267,10 +267,11 @@ object ScrobbleManager {
         val pending = pendingDao.getAllPending()
         if (pending.isEmpty()) return@withContext 0
 
-        val succeededIds = mutableListOf<Long>()
+        val sentIds = mutableListOf<Long>()
+        val expiredIds = mutableListOf<Long>()
         for (item in pending) {
             if (item.retryCount >= 20) {
-                succeededIds.add(item.id)
+                expiredIds.add(item.id)
                 continue
             }
             val success = when (item.targetService) {
@@ -306,16 +307,21 @@ object ScrobbleManager {
                 else -> true
             }
             if (success) {
-                succeededIds.add(item.id)
+                sentIds.add(item.id)
             } else {
                 pendingDao.incrementRetry(item.id)
             }
         }
 
-        if (succeededIds.isNotEmpty()) {
-            pendingDao.deleteByIds(succeededIds)
+        if (sentIds.isNotEmpty()) {
+            pendingDao.deleteByIds(sentIds)
         }
-        succeededIds.size
+        if (expiredIds.isNotEmpty()) {
+            // Keep them out of the retry loop, but never report them as sent.
+            android.util.Log.w("ScrobbleManager", "Dropping ${expiredIds.size} scrobble(s) after 20 failed attempts")
+            pendingDao.deleteByIds(expiredIds)
+        }
+        sentIds.size
     }
 
     private fun sendLastFmScrobble(

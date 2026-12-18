@@ -681,6 +681,9 @@ class DownloadRepository(
                     .replace("{album}", safeAlbum)
                     .replace("{trackNumber}", trackNumber.coerceAtLeast(1).toString().padStart(2, '0'))
                     .ifBlank { "$safeArtist - $safeTitle" }
+                    // The pattern itself is user/backup supplied: sanitize the final name too.
+                    .replace(UNSAFE_FILENAME_CHARS_REGEX, "_")
+                    .trim()
 
                 val targetExt = settings.downloadFormat.lowercase().ifBlank { "flac" }
                 val fullFilename = if (formattedBaseName.endsWith(".$targetExt", ignoreCase = true)) formattedBaseName else "$formattedBaseName.$targetExt"

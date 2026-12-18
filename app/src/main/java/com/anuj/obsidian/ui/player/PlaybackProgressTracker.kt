@@ -267,30 +267,32 @@ internal class PlaybackProgressTracker(
                                 }
                             }
                         } else {
-                            // Legacy Media3 Crossfade volume ramp down / up logic respecting basePlaybackVolume
+                            // Legacy single-player fade. One player cannot overlap two tracks, so honoring
+                            // a long window would fade to near-silence and then start the next track quiet:
+                            // a perceived stop. Keep the ramps short and never go fully silent.
                             val crossfadeDurationSec = crossfadeDurationSecProvider()
                             val basePlaybackVolume = basePlaybackVolumeProvider()
                             if (crossfadeDurationSec > 0f && duration > 15000L) {
-                                val crossfadeMs = (crossfadeDurationSec * 1000).toLong().coerceAtLeast(1L)
+                                val configuredMs = (crossfadeDurationSec * 1000L).toLong().coerceAtLeast(1L)
+                                val fadeOutMs = configuredMs.coerceAtMost(1200L)
+                                val fadeInMs = configuredMs.coerceAtMost(600L)
+                                val minFactor = 0.35f
                                 val remMs = duration - currentMs
-                                if (remMs in 0..crossfadeMs) {
-                                    inLegacyCrossfadeWindow = true
-                                    val ratio = (remMs.toFloat() / crossfadeMs.toFloat()).let { if (it.isFinite()) it else 1f }
-                                    val targetVol = (basePlaybackVolume * ratio.coerceIn(0.05f, 1f)).coerceIn(0f, 1f)
-                                    if (abs(this.volume - targetVol) > 0.002f) {
-                                        this.volume = targetVol
+                                val targetVol = when {
+                                    remMs in 0..fadeOutMs -> {
+                                        inLegacyCrossfadeWindow = true
+                                        val ratio = (remMs.toFloat() / fadeOutMs.toFloat()).let { if (it.isFinite()) it else 1f }
+                                        basePlaybackVolume * (minFactor + (1f - minFactor) * ratio.coerceIn(0f, 1f))
                                     }
-                                } else if (currentMs in 0..crossfadeMs) {
-                                    inLegacyCrossfadeWindow = true
-                                    val ratio = (currentMs.toFloat() / crossfadeMs.toFloat()).let { if (it.isFinite()) it else 1f }
-                                    val targetVol = (basePlaybackVolume * ratio.coerceIn(0.05f, 1f)).coerceIn(0f, 1f)
-                                    if (abs(this.volume - targetVol) > 0.002f) {
-                                        this.volume = targetVol
+                                    currentMs in 0..fadeInMs -> {
+                                        inLegacyCrossfadeWindow = true
+                                        val ratio = (currentMs.toFloat() / fadeInMs.toFloat()).let { if (it.isFinite()) it else 1f }
+                                        basePlaybackVolume * (minFactor + (1f - minFactor) * ratio.coerceIn(0f, 1f))
                                     }
-                                } else {
-                                    if (abs(this.volume - basePlaybackVolume) > 0.002f) {
-                                        this.volume = basePlaybackVolume
-                                    }
+                                    else -> basePlaybackVolume
+                                }.coerceIn(0f, 1f)
+                                if (abs(this.volume - targetVol) > 0.002f) {
+                                    this.volume = targetVol
                                 }
                             } else {
                                 if (abs(this.volume - basePlaybackVolume) > 0.002f) {

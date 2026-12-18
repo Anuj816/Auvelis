@@ -220,7 +220,7 @@ object AudioFingerprintEngine {
             codec = null
             extractor.release()
 
-            if (pcmSampleCount < FRAME_SIZE) {
+            if (pcmSampleCount < FRAME_SIZE + HOP_SIZE) {
                 return@withContext null
             }
 

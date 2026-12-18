@@ -227,8 +227,9 @@ internal class PlayerEntryTransitionCoordinator(
         getOnLoadingStateCallback()?.invoke(initialLoading)
         getOnProgressCallback()?.invoke(startPos.coerceAtLeast(0f), track.durationSeconds)
 
-        // For remote sources, pause previous audio immediately while resolving; for local files, let atomic setMediaItem replace cleanly without AudioTrack teardown
-        if (!isLikelyLocal) {
+        // Keep the outgoing track audible while a remote source resolves: setMediaItem replaces it
+        // atomically, so there is no dead air. A non-autoplay load still silences it first.
+        if (!isLikelyLocal && !autoPlay) {
             withPlayer {
                 pause()
             }

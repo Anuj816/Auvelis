@@ -40,12 +40,23 @@ jobs:
           yes | sdkmanager --licenses || true
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
+      - name: Materialize release keystore from secrets
+        env:
+          AUVELIS_KEYSTORE_BASE64: ${{ secrets.AUVELIS_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$AUVELIS_KEYSTORE_BASE64" ]; then
+            echo "AUVELIS_KEYSTORE_BASE64 secret is not set" >&2
+            exit 1
+          fi
+          mkdir -p signing
+          printf '%s' "$AUVELIS_KEYSTORE_BASE64" | base64 -d > signing/auvelis-release.keystore
+
       - name: Build arm64 release APK (signed with release keystore)
         env:
           OBSIDIAN_RELEASE_STORE_FILE: ${{ github.workspace }}/signing/auvelis-release.keystore
-          OBSIDIAN_RELEASE_STORE_PASSWORD: auvelis123
-          OBSIDIAN_RELEASE_KEY_ALIAS: auvelis
-          OBSIDIAN_RELEASE_KEY_PASSWORD: auvelis123
+          OBSIDIAN_RELEASE_STORE_PASSWORD: ${{ secrets.AUVELIS_STORE_PASSWORD }}
+          OBSIDIAN_RELEASE_KEY_ALIAS: ${{ secrets.AUVELIS_KEY_ALIAS }}
+          OBSIDIAN_RELEASE_KEY_PASSWORD: ${{ secrets.AUVELIS_KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
           ./gradlew :app:assembleRelease -PabiTarget=arm64
@@ -55,9 +66,9 @@ jobs:
       - name: Build universal release APK (signed with release keystore)
         env:
           OBSIDIAN_RELEASE_STORE_FILE: ${{ github.workspace }}/signing/auvelis-release.keystore
-          OBSIDIAN_RELEASE_STORE_PASSWORD: auvelis123
-          OBSIDIAN_RELEASE_KEY_ALIAS: auvelis
-          OBSIDIAN_RELEASE_KEY_PASSWORD: auvelis123
+          OBSIDIAN_RELEASE_STORE_PASSWORD: ${{ secrets.AUVELIS_STORE_PASSWORD }}
+          OBSIDIAN_RELEASE_KEY_ALIAS: ${{ secrets.AUVELIS_KEY_ALIAS }}
+          OBSIDIAN_RELEASE_KEY_PASSWORD: ${{ secrets.AUVELIS_KEY_PASSWORD }}
         run: |
           ./gradlew :app:assembleRelease -PabiTarget=universal
           cp app/build/outputs/apk/release/*.apk "dist/Auvelis-${GITHUB_REF_NAME}-universal-release.apk"

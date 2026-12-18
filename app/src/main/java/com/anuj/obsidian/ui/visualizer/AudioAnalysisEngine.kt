@@ -614,9 +614,15 @@ object AudioAnalysisEngine {
                     captureSize = desiredCaptureSize
                     scalingMode = Visualizer.SCALING_MODE_NORMALIZED
                     measurementMode = Visualizer.MEASUREMENT_MODE_PEAK_RMS
-                    enabled = true
+                }
+                try {
+                    vis.enabled = true
+                } catch (e: Exception) {
+                    try { vis.release() } catch (_: Exception) {}
+                    throw e
                 }
                 val actualCapSize = runCatching { vis.captureSize }.getOrDefault(desiredCaptureSize).coerceIn(128, 8192)
+                var replacedVis: Visualizer? = null
                 val superseded = synchronized(visualizerLock) {
                     if (currentSessionId != sessionId) {
                         true
@@ -627,10 +633,16 @@ object AudioAnalysisEngine {
                         if (rawWaveformBuffer.size != actualCapSize) {
                             rawWaveformBuffer = ByteArray(actualCapSize)
                         }
+                        val previous = androidVisualizer
                         androidVisualizer = vis
                         isHardwareCaptureSupported = true
+                        if (previous != null && previous !== vis) replacedVis = previous
                         false
                     }
+                }
+                replacedVis?.let { previous ->
+                    try { previous.enabled = false } catch (e: Exception) { Log.w(TAG, "Failed disabling replaced Visualizer: ${e.message}") }
+                    try { previous.release() } catch (e: Exception) { Log.w(TAG, "Failed releasing replaced Visualizer: ${e.message}") }
                 }
                 if (superseded) {
                     try { vis.enabled = false } catch (e: Exception) { Log.w(TAG, "Failed disabling superseded Visualizer: ${e.message}") }

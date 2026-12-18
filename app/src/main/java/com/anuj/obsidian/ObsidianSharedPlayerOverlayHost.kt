@@ -102,7 +102,12 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
         val bottomNavOffsetPx = with(density) { bottomNavOffsetDp.toPx() }
         val dockCollapseProgress by animateFloatAsState(
             targetValue = miniPlayerDockCollapseTarget(isDockCollapsed, isExpandedLayout),
-            animationSpec = if (isReducedDockMotion) snap() else ObsidianMotion.Navigation.LensReducedSpring,
+            animationSpec = when {
+                isReducedDockMotion -> snap()
+                // Follow the dock: quick hide, springy return on scroll up.
+                isDockCollapsed -> ObsidianMotion.Navigation.LensReducedSpring
+                else -> ObsidianMotion.Navigation.LensSpring
+            },
             label = "mini_player_dock_collapse"
         )
 

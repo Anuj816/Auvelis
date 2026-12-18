@@ -150,6 +150,12 @@ object ObsidianBackupManager {
             context = context
         )
         val payloadBytes = payload.toByteArray(Charsets.UTF_8)
+        if (payloadBytes.size > MAX_BACKUP_BYTES) {
+            // Restore refuses anything above this cap, so never write a backup that cannot be restored.
+            throw IllegalStateException(
+                "Backup is ${payloadBytes.size / (1024 * 1024)} MB, above the ${MAX_BACKUP_BYTES / (1024 * 1024)} MB restore limit"
+            )
+        }
         if (uri.scheme.equals("file", ignoreCase = true)) {
             val filePath = uri.path ?: throw IllegalArgumentException("Backup file URI has no path")
             writeBackupFileAtomically(File(filePath), payload)
@@ -575,10 +581,23 @@ object ObsidianBackupManager {
             // 2. Restore Playlists & Track Links
             val expectedPlaylistNames = mutableListOf<String>()
             if (playlistsArray != null) {
+                val restoredNames = HashSet<String>()
                 for (i in 0 until playlistsArray.length()) {
                     val plObj = playlistsArray.optJSONObject(i) ?: continue
-                    val name = plObj.optString("name", "").trim()
+                    var name = plObj.optString("name", "").trim()
                     if (name.isBlank()) continue
+                    if (!restoredNames.add(name)) {
+                        // Duplicate names in one backup would otherwise clear each other's tracks.
+                        var suffix = 2
+                        while (true) {
+                            val candidate = "$name ($suffix)"
+                            if (playlistDao.getPlaylistByName(candidate) == null && restoredNames.add(candidate)) {
+                                name = candidate
+                                break
+                            }
+                            suffix++
+                        }
+                    }
                     val description = plObj.optString("description", "")
                     val createdAt = plObj.optLong("createdAt", System.currentTimeMillis())
 

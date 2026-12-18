@@ -816,7 +816,7 @@ object ObsidianDjDeckEngine {
             updateDeckState(deckId) {
                 it.copy(
                     isLoopActive = true,
-                    loopBeats = beats,
+                    loopBeats = safeBeats,
                     loopStartMs = quantizedStart,
                     loopEndMs = end
                 )
