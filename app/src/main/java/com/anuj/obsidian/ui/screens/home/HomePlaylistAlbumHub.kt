@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -45,9 +46,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.anuj.obsidian.data.model.AlbumInfo
-import com.anuj.obsidian.data.model.Playlist
-import com.anuj.obsidian.data.remote.OnlinePlaylist
 import com.anuj.obsidian.data.remote.OnlinePlaylistCatalog
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.pressSpring
@@ -57,19 +55,12 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 
 private val HubShelfTabs = listOf("Top", "Mine", "Albums")
 
-private data class HubEntry(
-    val id: String,
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector,
-    val iconTint: Color,
-    val artworkModel: Any? = null,
-    val onClick: () -> Unit
-)
-
 /**
  * Home shelf with its own in-tab selector so Top chart playlists, the user's playlists and
  * library albums can be browsed and played without leaving Home.
+ *
+ * Rows are keyed on the source models and each card is built only when it is composed, so a
+ * 600-album library costs nothing until the Albums tab is scrolled.
  */
 @Composable
 internal fun HomePlaylistAlbumHub(
@@ -131,93 +122,97 @@ internal fun HomePlaylistAlbumHub(
         Spacer(modifier = Modifier.height(10.dp))
 
         when (shelfTab) {
-            0 -> {
-                val entries = remember(appColors) {
-                    OnlinePlaylistCatalog.featured.map { playlist: OnlinePlaylist ->
-                        HubEntry(
-                            id = playlist.id,
-                            title = playlist.title,
-                            subtitle = listOf(playlist.provider, playlist.owner)
-                                .filter { it.isNotBlank() }
-                                .joinToString(" • "),
-                            icon = Icons.Default.Public,
-                            iconTint = appColors.primary,
-                            onClick = { viewModel.importAndPlayPlaylistUrl(playlist.playUrl, shuffle = false) }
-                        )
-                    }
+            0 -> HubShelfRow {
+                items(OnlinePlaylistCatalog.featured, key = { "top_${it.id}" }) { playlist ->
+                    HubEntryCard(
+                        title = playlist.title,
+                        subtitle = listOf(playlist.provider, playlist.owner)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" • "),
+                        icon = Icons.Default.Public,
+                        iconTint = appColors.primary,
+                        appColors = appColors,
+                        onClick = { viewModel.importAndPlayPlaylistUrl(playlist.playUrl, shuffle = false) }
+                    )
                 }
-                HubEntryRow(entries = entries, appColors = appColors, emptyText = "No chart playlists available")
             }
             1 -> {
                 val playlists by viewModel.playlists.collectAsStateWithLifecycle()
-                val entries = remember(playlists, appColors) {
-                    playlists.map { playlist: Playlist ->
-                        HubEntry(
-                            id = "pl_${playlist.id}",
-                            title = playlist.name,
-                            subtitle = playlist.description.ifBlank { "Your playlist" },
-                            icon = Icons.AutoMirrored.Filled.QueueMusic,
-                            iconTint = appColors.primary,
-                            onClick = { viewModel.playPlaylist(playlist.id) }
-                        )
+                if (playlists.isEmpty()) {
+                    HubEmptyText("No playlists yet", appColors)
+                } else {
+                    HubShelfRow {
+                        items(playlists, key = { "pl_${it.id}" }) { playlist ->
+                            HubEntryCard(
+                                title = playlist.name,
+                                subtitle = playlist.description.ifBlank { "Your playlist" },
+                                icon = Icons.AutoMirrored.Filled.QueueMusic,
+                                iconTint = appColors.primary,
+                                appColors = appColors,
+                                onClick = { viewModel.playPlaylist(playlist.id) }
+                            )
+                        }
                     }
                 }
-                HubEntryRow(entries = entries, appColors = appColors, emptyText = "No playlists yet")
             }
             else -> {
                 val albums by viewModel.libraryAlbums.collectAsStateWithLifecycle()
-                val entries = remember(albums, appColors) {
-                    albums.map { album: AlbumInfo ->
-                        HubEntry(
-                            id = album.stableKey,
-                            title = album.title,
-                            subtitle = album.artist,
-                            icon = Icons.Default.Album,
-                            iconTint = appColors.secondary,
-                            artworkModel = album.primaryArtTrack ?: album.coverArtUrl.takeIf { it.isNotBlank() },
-                            onClick = {
-                                album.tracks.firstOrNull()?.let { first ->
-                                    viewModel.playTrackFromList(first, album.tracks)
+                if (albums.isEmpty()) {
+                    HubEmptyText("No albums yet", appColors)
+                } else {
+                    HubShelfRow {
+                        items(albums, key = { "album_${it.stableKey}" }) { album ->
+                            HubEntryCard(
+                                title = album.title,
+                                subtitle = album.artist,
+                                icon = Icons.Default.Album,
+                                iconTint = appColors.secondary,
+                                artworkModel = album.primaryArtTrack ?: album.coverArtUrl.takeIf { it.isNotBlank() },
+                                artworkKey = album.stableKey,
+                                appColors = appColors,
+                                onClick = {
+                                    album.tracks.firstOrNull()?.let { first ->
+                                        viewModel.playTrackFromList(first, album.tracks)
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
                 }
-                HubEntryRow(entries = entries, appColors = appColors, emptyText = "No albums yet")
             }
         }
     }
 }
 
 @Composable
-private fun HubEntryRow(
-    entries: List<HubEntry>,
-    appColors: AppThemePalette,
-    emptyText: String
-) {
-    if (entries.isEmpty()) {
-        Text(
-            text = emptyText,
-            color = appColors.textMuted,
-            fontSize = 12.5.sp,
-            modifier = Modifier.padding(vertical = 10.dp)
-        )
-        return
-    }
+private fun HubShelfRow(content: LazyListScope.() -> Unit) {
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(end = 24.dp)
-    ) {
-        items(items = entries, key = { it.id }) { entry ->
-            HubEntryCard(entry = entry, appColors = appColors)
-        }
-    }
+        contentPadding = PaddingValues(end = 24.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun HubEmptyText(label: String, appColors: AppThemePalette) {
+    Text(
+        text = label,
+        color = appColors.textMuted,
+        fontSize = 12.5.sp,
+        modifier = Modifier.padding(vertical = 10.dp)
+    )
 }
 
 @Composable
 private fun HubEntryCard(
-    entry: HubEntry,
-    appColors: AppThemePalette
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    iconTint: Color,
+    appColors: AppThemePalette,
+    artworkModel: Any? = null,
+    artworkKey: String = title,
+    onClick: () -> Unit
 ) {
     val context = LocalContext.current
     Surface(
@@ -227,7 +222,7 @@ private fun HubEntryCard(
         modifier = Modifier
             .width(176.dp)
             .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp16)
-            .clickable(onClick = entry.onClick)
+            .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier.padding(9.dp),
@@ -241,17 +236,16 @@ private fun HubEntryCard(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = entry.icon,
+                    imageVector = icon,
                     contentDescription = null,
-                    tint = entry.iconTint.copy(alpha = 0.75f),
+                    tint = iconTint.copy(alpha = 0.75f),
                     modifier = Modifier.size(19.dp)
                 )
-                val artwork = entry.artworkModel
-                if (artwork != null) {
-                    val request = remember(entry.id, artwork) {
+                if (artworkModel != null) {
+                    val request = remember(artworkKey, artworkModel) {
                         ImageRequest.Builder(context)
-                            .data(artwork)
-                            .memoryCacheKey("home_hub_${entry.id}")
+                            .data(artworkModel)
+                            .memoryCacheKey("home_hub_$artworkKey")
                             .size(160)
                             .precision(coil.size.Precision.INEXACT)
                             .crossfade(false)
@@ -259,7 +253,7 @@ private fun HubEntryCard(
                     }
                     AsyncImage(
                         model = request,
-                        contentDescription = entry.title,
+                        contentDescription = title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -268,7 +262,7 @@ private fun HubEntryCard(
             Spacer(modifier = Modifier.width(9.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = entry.title,
+                    text = title,
                     color = appColors.textPrimary,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
@@ -276,7 +270,7 @@ private fun HubEntryCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = entry.subtitle,
+                    text = subtitle,
                     color = appColors.textSecondary,
                     fontSize = 10.5.sp,
                     maxLines = 1,

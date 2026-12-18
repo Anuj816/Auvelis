@@ -91,7 +91,14 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
             }
         }
     )
-    private val onlineCoverNegativeExpiryMs = ConcurrentHashMap<String, Long>()
+    // Bounded like the cover cache above: failed lookups for many unique tracks must not grow forever.
+    private val onlineCoverNegativeExpiryMs: MutableMap<String, Long> = Collections.synchronizedMap(
+        object : LinkedHashMap<String, Long>(128, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?): Boolean {
+                return size > 256
+            }
+        }
+    )
 
     @Volatile
     private var fallbackNotificationBitmap: Bitmap? = null
