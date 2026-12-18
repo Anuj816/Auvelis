@@ -142,6 +142,7 @@ class WidgetRegressionTest {
             val view = shadowMgr.getViewFor(expandedId)
             view?.findViewById<ProgressBar>(R.id.widget_expanded_progress)?.progress == 10
         }
+        settleWidgetAsyncWork()
 
         // Sub-throttle tick (e.g. +1s elapsed) should NOT push a redundant Binder update
         ObsidianWidgetProvider.updateProgressTickIfNeeded(
