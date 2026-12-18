@@ -132,7 +132,7 @@ internal fun HomePlaylistAlbumHub(
 
         when (shelfTab) {
             0 -> {
-                val entries = remember {
+                val entries = remember(appColors) {
                     OnlinePlaylistCatalog.featured.map { playlist: OnlinePlaylist ->
                         HubEntry(
                             id = playlist.id,
@@ -150,7 +150,7 @@ internal fun HomePlaylistAlbumHub(
             }
             1 -> {
                 val playlists by viewModel.playlists.collectAsStateWithLifecycle()
-                val entries = remember(playlists) {
+                val entries = remember(playlists, appColors) {
                     playlists.map { playlist: Playlist ->
                         HubEntry(
                             id = "pl_${playlist.id}",
@@ -166,7 +166,7 @@ internal fun HomePlaylistAlbumHub(
             }
             else -> {
                 val albums by viewModel.libraryAlbums.collectAsStateWithLifecycle()
-                val entries = remember(albums) {
+                val entries = remember(albums, appColors) {
                     albums.map { album: AlbumInfo ->
                         HubEntry(
                             id = album.stableKey,
