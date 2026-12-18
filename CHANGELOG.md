@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- The track options sheet (three-dot menu) now opens in its own window above the library content instead of rendering behind the track list.
+- Dual-Deck AutoMix now starts fading the current song only once the incoming deck is actually playing, so the current song can no longer fade out into silence while the next deck buffers.
+
 ## [2.10.0] - 2026-12-18
 
 ### Added

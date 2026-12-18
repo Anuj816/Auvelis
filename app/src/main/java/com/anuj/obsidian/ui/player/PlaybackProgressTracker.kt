@@ -223,36 +223,50 @@ internal class PlaybackProgressTracker(
                                 val secondary = dualDeckEngine.secondaryDeckPlayer
                                 if (cued != null && cued.isReady && secondary != null && remMs <= alignedWindowMs) {
                                     if (!dualDeckEngine.isAutoMixInProgress) {
-                                        val effectiveWindowMs = minOf(alignedWindowMs, remMs.coerceAtLeast(1000L))
-                                        dualDeckEngine.beginAutoMixTransition(currentMs, effectiveWindowMs)
-                                        secondary.playWhenReady = true
-                                        secondary.play()
+                                        if (!secondary.playWhenReady) {
+                                            secondary.playWhenReady = true
+                                            secondary.play()
+                                        }
+                                        // Only fade the outgoing deck once the incoming one actually
+                                        // outputs audio; otherwise the track fades to silence while the
+                                        // secondary buffers and the next song appears to start late.
+                                        if (secondary.isPlaying) {
+                                            val effectiveWindowMs = minOf(alignedWindowMs, remMs.coerceAtLeast(1000L))
+                                            dualDeckEngine.beginAutoMixTransition(currentMs, effectiveWindowMs)
+                                        }
                                     }
-                                    val elapsedMixMs = (currentMs - dualDeckEngine.autoMixStartedAtPosMs).coerceAtLeast(0L)
-                                    val safeMixWindowMs = dualDeckEngine.autoMixWindowDurationMs.coerceAtLeast(1L)
-                                    val rawProgress = (elapsedMixMs.toFloat() / safeMixWindowMs.toFloat())
-                                        .let { if (it.isFinite()) it.coerceIn(0f, 1f) else 1f }
-                                    val (outCurve, inCurve) = ObsidianDualDeckEngine
-                                        .computeEqualPowerGains(rawProgress, 1.0f)
+                                    if (dualDeckEngine.isAutoMixInProgress) {
+                                        val elapsedMixMs = (currentMs - dualDeckEngine.autoMixStartedAtPosMs).coerceAtLeast(0L)
+                                        val safeMixWindowMs = dualDeckEngine.autoMixWindowDurationMs.coerceAtLeast(1L)
+                                        val rawProgress = (elapsedMixMs.toFloat() / safeMixWindowMs.toFloat())
+                                            .let { if (it.isFinite()) it.coerceIn(0f, 1f) else 1f }
+                                        val (outCurve, inCurve) = ObsidianDualDeckEngine
+                                            .computeEqualPowerGains(rawProgress, 1.0f)
 
-                                    val fadeMult = sleepFadeMultiplierProvider()
-                                    val outTargetVol = (outCurve * dualDeckEngine.currentReplayGainMultiplier * fadeMult)
-                                        .let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f }
-                                    val inTargetVol = (inCurve * cued.replayGainMultiplier * fadeMult)
-                                        .let { if (it.isFinite()) it.coerceIn(0f, 1f) else 1f }
-                                    if (abs(this.volume - outTargetVol) > 0.002f) {
-                                        this.volume = outTargetVol
-                                    }
-                                    if (abs(secondary.volume - inTargetVol) > 0.002f) {
-                                        secondary.volume = inTargetVol
-                                    }
-                                    val safeTempo = currentPlaybackSpeedProvider()
-                                        .let { if (it.isFinite()) it.coerceIn(0.25f, 3.0f) else 1.0f }
-                                    val remainingMixSec = ((safeMixWindowMs - elapsedMixMs).coerceAtLeast(0L)) / 1000f
-                                    dualDeckEngine.updateAutoMixProgress(rawProgress, remainingMixSec, safeTempo)
+                                        val fadeMult = sleepFadeMultiplierProvider()
+                                        val outTargetVol = (outCurve * dualDeckEngine.currentReplayGainMultiplier * fadeMult)
+                                            .let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f }
+                                        val inTargetVol = (inCurve * cued.replayGainMultiplier * fadeMult)
+                                            .let { if (it.isFinite()) it.coerceIn(0f, 1f) else 1f }
+                                        if (abs(this.volume - outTargetVol) > 0.002f) {
+                                            this.volume = outTargetVol
+                                        }
+                                        if (abs(secondary.volume - inTargetVol) > 0.002f) {
+                                            secondary.volume = inTargetVol
+                                        }
+                                        val safeTempo = currentPlaybackSpeedProvider()
+                                            .let { if (it.isFinite()) it.coerceIn(0.25f, 3.0f) else 1.0f }
+                                        val remainingMixSec = ((safeMixWindowMs - elapsedMixMs).coerceAtLeast(0L)) / 1000f
+                                        dualDeckEngine.updateAutoMixProgress(rawProgress, remainingMixSec, safeTempo)
 
-                                    if (rawProgress >= 0.985f || remMs <= 160L) {
-                                        promotedThisTick = true
+                                        if ((rawProgress >= 0.985f && secondary.isPlaying) || remMs <= 160L) {
+                                            promotedThisTick = true
+                                        }
+                                    } else {
+                                        val steadyVol = computeTargetDeckVolume()
+                                        if (abs(this.volume - steadyVol) > 0.005f) {
+                                            this.volume = steadyVol
+                                        }
                                     }
                                 } else {
                                     val steadyVol = computeTargetDeckVolume()
