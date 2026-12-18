@@ -660,7 +660,7 @@ private fun WaveformSliderRegion(
                 if (bucket != scrubState.lastHapticBucket) {
                     scrubState.lastHapticBucket = bucket
                 }
-                latestOnSeek(targetSec, false)
+                latestOnSeek(targetSec, true)
             }
         }
     }
@@ -671,7 +671,7 @@ private fun WaveformSliderRegion(
                 val finalPos = scrubState.dragPositionSec.coerceIn(0f, latestDuration)
                 scrubState.onUserSeekCommit(finalPos)
                 ObsidianHapticService.onSeekCommit(view = view)
-                latestOnSeek(finalPos, true)
+                latestOnSeek(finalPos, false)
             } else {
                 scrubState.isDragging = false
             }

@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -36,6 +38,7 @@ import com.anuj.obsidian.ui.components.computeFullPlayerLayoutMetrics
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.util.AudioOutputQualityEvaluator
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -483,6 +486,46 @@ class FullPlayerOptimizationTest {
             composeTestRule.waitForIdle()
             assertEquals(frac * 200f, lastSeekPos, 0.5f)
         }
+    }
+
+    @Test
+    fun waveformSeekbar_dragReportsScrubbingAndReleaseCommitsFinalSeek() {
+        val positionFlow = MutableStateFlow(0f)
+        val seekEvents = mutableListOf<Pair<Float, Boolean>>()
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalReducedMotion provides true) {
+                ObsidianTheme {
+                    WaveformSeekbar(
+                        currentPositionFlow = positionFlow,
+                        durationSeconds = 200,
+                        onSeek = { pos, scrubbing -> seekEvents += pos to scrubbing },
+                        trackId = "seek_flag_test",
+                        isPlaying = false
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNode(
+            androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)
+        ).performTouchInput {
+            down(Offset(width * 0.2f, centerY))
+            moveTo(Offset(width * 0.5f, centerY))
+            moveTo(Offset(width * 0.8f, centerY))
+            up()
+        }
+        composeTestRule.waitForIdle()
+
+        assertTrue("Dragging must emit seek updates", seekEvents.size >= 2)
+        val (finalPos, finalScrubbing) = seekEvents.last()
+        assertFalse("Releasing the thumb must commit with isScrubbing=false", finalScrubbing)
+        assertTrue("Final commit should land near the release fraction (got $finalPos)", abs(finalPos - 160f) <= 15f)
+        assertTrue(
+            "Every drag tick before release must seek with isScrubbing=true",
+            seekEvents.dropLast(1).all { it.second }
+        )
     }
 
     @Test
