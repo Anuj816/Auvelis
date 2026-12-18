@@ -4,6 +4,10 @@
 
 ### Added
 - Playlist detail now shows album artwork on each track row and uses the first track's cover in the playlist header instead of a generic icon.
+- Auvelis Rewind / Wrapped now counts up its metric tiles and grows the 24-hour activity chart when it opens (both skipped under reduced motion).
+
+### Changed
+- Player tools pills now spring on press like the transport controls, without adding a per-pill animation effect.
 
 ### Fixed
 - The track options sheet (three-dot menu) now opens in its own window above the library content instead of rendering behind the track list.

@@ -1,5 +1,8 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,6 +63,7 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.repository.ListeningAnalyticsAndFolderManager
 import com.anuj.obsidian.data.repository.MusicDirectoryFolder
 import com.anuj.obsidian.data.repository.RewindAnalyticsReport
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
@@ -251,11 +255,22 @@ fun ObsidianRewindSheet(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 RewindMetricTile(
-                                    "TOTAL TIME",
-                                    ListeningAnalyticsAndFolderManager.formatListeningDuration(report.totalListeningMinutes)
+                                    label = "TOTAL TIME",
+                                    value = ListeningAnalyticsAndFolderManager.formatListeningDuration(report.totalListeningMinutes),
+                                    countUpTarget = report.totalListeningMinutes,
+                                    formatter = { ListeningAnalyticsAndFolderManager.formatListeningDuration(it) }
                                 )
-                                RewindMetricTile("HEARD COUNT", "${report.totalPlaysRecorded}")
-                                RewindMetricTile("HI-RES PURITY", "${report.losslessPurityPercent}%")
+                                RewindMetricTile(
+                                    label = "HEARD COUNT",
+                                    value = "${report.totalPlaysRecorded}",
+                                    countUpTarget = report.totalPlaysRecorded.toLong()
+                                )
+                                RewindMetricTile(
+                                    label = "HI-RES PURITY",
+                                    value = "${report.losslessPurityPercent}%",
+                                    countUpTarget = report.losslessPurityPercent.toLong(),
+                                    formatter = { "$it%" }
+                                )
                                 RewindMetricTile("PEAK WINDOW", report.peakHourLabel.substringBefore(' '))
                             }
                         }
@@ -345,6 +360,16 @@ fun ObsidianRewindSheet(
                                 Spacer(modifier = Modifier.height(10.dp))
                                 val barColor = colors.primary
                                 val trackColor = colors.background
+                                val chartReduced = isObsidianReducedMotion()
+                                val chartGrow = remember { Animatable(if (chartReduced) 1f else 0f) }
+                                LaunchedEffect(Unit) {
+                                    if (!chartReduced) {
+                                        chartGrow.animateTo(
+                                            1f,
+                                            animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing)
+                                        )
+                                    }
+                                }
                                 Canvas(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -354,11 +379,12 @@ fun ObsidianRewindSheet(
                                     val count = 24
                                     val slotW = size.width / count
                                     val barW = (slotW * 0.66f).coerceAtLeast(3f)
+                                    val grow = chartGrow.value
 
                                     for (hr in 0 until count) {
                                         val v = report.hourlyDistribution.getOrElse(hr) { 0 }
                                         val frac = (v.toFloat() / maxVal.toFloat()).coerceIn(0.08f, 1f)
-                                        val barH = size.height * frac
+                                        val barH = size.height * frac * grow
                                         val x = hr * slotW + (slotW - barW) * 0.5f
 
                                         drawRoundRect(
@@ -496,8 +522,25 @@ fun ObsidianRewindSheet(
 }
 
 @Composable
-private fun RewindMetricTile(label: String, value: String) {
+private fun RewindMetricTile(
+    label: String,
+    value: String,
+    countUpTarget: Long? = null,
+    formatter: (Long) -> String = { it.toString() }
+) {
     val colors = ObsidianTheme.colors
+    val target = countUpTarget
+    val reducedMotion = isObsidianReducedMotion()
+    val countUp = remember { Animatable(0f) }
+    LaunchedEffect(target) {
+        if (target == null || reducedMotion) {
+            countUp.snapTo(1f)
+        } else {
+            countUp.snapTo(0f)
+            countUp.animateTo(1f, animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing))
+        }
+    }
+    val displayValue = if (target == null) value else formatter((target * countUp.value).toLong())
     Column {
         Text(
             text = label,
@@ -507,7 +550,7 @@ private fun RewindMetricTile(label: String, value: String) {
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
-            text = value,
+            text = displayValue,
             fontSize = 12.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,

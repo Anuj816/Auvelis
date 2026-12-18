@@ -89,6 +89,7 @@ import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.bounceClickable
 import com.anuj.obsidian.ui.animation.bounceCombinedClickable
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
+import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
 import com.anuj.obsidian.ui.theme.ObsidianTheme
@@ -289,7 +290,8 @@ internal fun FullPlayerToolPill(
         }
     }
 
-    // Lightweight clip + clickable/combinedClickable eliminates 18 per-pill LaunchedEffect + graphicsLayer nodes on Tools open.
+    // pressSpring adds the same spring scale as the transport buttons without a per-pill
+    // LaunchedEffect, keeping Tools open cheap.
     @OptIn(ExperimentalFoundationApi::class)
     val clickMod = if (handleLongClick != null) {
         Modifier.combinedClickable(
@@ -303,6 +305,7 @@ internal fun FullPlayerToolPill(
     Row(
         modifier = Modifier
             .defaultMinSize(minHeight = 48.dp)
+            .pressSpring(scaleDown = 0.96f)
             .clip(FullPlayerToolPillShape)
             .drawWithCache {
                 val outline = FullPlayerToolPillShape.createOutline(size, layoutDirection, this)
