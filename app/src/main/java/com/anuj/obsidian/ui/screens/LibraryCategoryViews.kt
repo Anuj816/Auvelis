@@ -928,6 +928,7 @@ fun PlaylistDetailView(
                         modifier = Modifier.padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        val headerArtTrack = playlistTracks.firstOrNull()
                         Box(
                             modifier = Modifier
                                 .size(80.dp)
@@ -935,12 +936,30 @@ fun PlaylistDetailView(
                                 .background(appColors.primary.copy(alpha = 0.15f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                                contentDescription = null,
-                                tint = appColors.primary,
-                                modifier = Modifier.size(40.dp)
-                            )
+                            if (headerArtTrack != null && hasRealArtwork(headerArtTrack)) {
+                                val imageRequest = remember(playlist.id, headerArtTrack.id, headerArtTrack.albumArtUrl, headerArtTrack.localFilePath) {
+                                    ImageRequest.Builder(context)
+                                        .data(headerArtTrack)
+                                        .memoryCacheKey("playlist_detail_${playlist.id}_${headerArtTrack.id}")
+                                        .size(240)
+                                        .precision(coil.size.Precision.INEXACT)
+                                        .crossfade(160)
+                                        .build()
+                                }
+                                AsyncImage(
+                                    model = imageRequest,
+                                    contentDescription = playlist.name,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                                    contentDescription = null,
+                                    tint = appColors.primary,
+                                    modifier = Modifier.size(40.dp)
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -1089,13 +1108,12 @@ fun PlaylistDetailView(
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                            Text(
-                                text = "${index + 1}",
-                                color = if (isCurrentlyPlaying) appColors.primary else appColors.textMuted,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.width(26.dp)
+                            com.anuj.obsidian.ui.components.QueueRowArtworkThumbnail(
+                                track = track,
+                                isPlaying = isCurrentlyPlaying,
+                                isScrollingProvider = { playlistDetailListState.isScrollInProgress }
                             )
+                            Spacer(modifier = Modifier.width(10.dp))
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(

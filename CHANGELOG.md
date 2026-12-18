@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Playlist detail now shows album artwork on each track row and uses the first track's cover in the playlist header instead of a generic icon.
+
 ### Fixed
 - The track options sheet (three-dot menu) now opens in its own window above the library content instead of rendering behind the track list.
 - Dual-Deck AutoMix now starts fading the current song only once the incoming deck is actually playing, so the current song can no longer fade out into silence while the next deck buffers.
