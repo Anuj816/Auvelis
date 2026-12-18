@@ -405,6 +405,7 @@ internal const val MAX_DISCORD_ART_URL_LENGTH = 512
 
 private const val DISCORD_ART_LOOKUP_ATTEMPTS = 3
 private const val DISCORD_ART_LOOKUP_RETRY_DELAY_MS = 300L
+internal const val DISCORD_ART_NEGATIVE_CACHE_TTL_MS = 60_000L
 private const val MAX_DISCORD_ART_CACHE_ENTRIES = 64
 private const val SEEK_RESEND_THRESHOLD_MS = 2_000L
 
@@ -467,17 +468,24 @@ internal suspend fun lookupDiscordOnlineArt(
 /**
  * Resolves and caches external art per track. A missing/local/placeholder URL starts one online
  * lookup on [scope] (callers run it on the main dispatcher; the default lookup uses Dispatchers.IO),
- * stale lookups are cancelled on track change, and busy retries do not poison the negative cache.
+ * stale lookups are cancelled on track change, busy retries do not poison the cache, and empty
+ * results expire after [negativeCacheTtlMs] so a later network or metadata recovery can retry.
  */
 internal class DiscordArtResolver(
     private val scope: CoroutineScope,
     private val lookup: suspend (String, String) -> String,
     private val onArtResolved: (String) -> Unit,
     private val maxAttempts: Int = DISCORD_ART_LOOKUP_ATTEMPTS,
-    private val retryDelayMs: Long = DISCORD_ART_LOOKUP_RETRY_DELAY_MS
+    private val retryDelayMs: Long = DISCORD_ART_LOOKUP_RETRY_DELAY_MS,
+    private val negativeCacheTtlMs: Long = DISCORD_ART_NEGATIVE_CACHE_TTL_MS,
+    private val clockMs: () -> Long = { System.currentTimeMillis() }
 ) {
     private val cache = object : LinkedHashMap<String, String>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
+            size > MAX_DISCORD_ART_CACHE_ENTRIES
+    }
+    private val negativeCache = object : LinkedHashMap<String, Long>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?): Boolean =
             size > MAX_DISCORD_ART_CACHE_ENTRIES
     }
     private var pendingKey: String? = null
@@ -489,13 +497,21 @@ internal class DiscordArtResolver(
         normalizeDiscordArtUrl(track.albumArtUrl)?.let { url ->
             cancelPending()
             cache[key] = url
+            negativeCache.remove(key)
             return url
         }
         // Discord only renders public HTTPS images, never embedded or local artwork. Offline tracks
         // therefore fall through to the same verified title/artist lookup as online ones.
+        negativeCache[key]?.let { expiresAtMs ->
+            if (clockMs() < expiresAtMs) {
+                cancelPending()
+                return null
+            }
+            negativeCache.remove(key)
+        }
         cache[key]?.let { cached ->
             cancelPending()
-            return cached.ifBlank { null }
+            return cached
         }
         if (pendingKey != key) {
             cancelPending()
@@ -514,8 +530,13 @@ internal class DiscordArtResolver(
                 pendingJob = null
                 if (result == FastAlbumArtHelper.ONLINE_LOOKUP_BUSY_SENTINEL) return@launch
                 val normalized = normalizeDiscordArtUrl(result)
-                cache[key] = normalized ?: ""
-                if (normalized != null) onArtResolved(normalized)
+                if (normalized != null) {
+                    cache[key] = normalized
+                    negativeCache.remove(key)
+                    onArtResolved(normalized)
+                } else {
+                    negativeCache[key] = clockMs() + negativeCacheTtlMs
+                }
             }
         }
         return null
@@ -531,5 +552,6 @@ internal class DiscordArtResolver(
     fun clear() {
         cancelPending()
         cache.clear()
+        negativeCache.clear()
     }
 }

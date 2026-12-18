@@ -443,7 +443,7 @@ class DiscordPresenceUnitTest {
     }
 
     @Test
-    fun `art resolver does not cache busy results and caches empty results`() {
+    fun `art resolver does not cache busy results and expires empty results`() {
         val scope = CoroutineScope(Dispatchers.Unconfined)
         var busyCalls = 0
         val busyResolver = DiscordArtResolver(
@@ -462,19 +462,30 @@ class DiscordPresenceUnitTest {
         assertNull(busyResolver.resolve(local))
         assertEquals(4, busyCalls)
 
+        var nowMs = 1_000L
         var emptyCalls = 0
+        val resolved = mutableListOf<String>()
         val emptyResolver = DiscordArtResolver(
             scope = scope,
             lookup = { _, _ ->
                 emptyCalls++
-                "  "
+                if (emptyCalls == 1) "  " else "https://img.example/late.jpg"
             },
-            onArtResolved = {},
-            retryDelayMs = 0L
+            onArtResolved = { resolved += it },
+            retryDelayMs = 0L,
+            negativeCacheTtlMs = 60_000L,
+            clockMs = { nowMs }
         )
         assertNull(emptyResolver.resolve(local))
         assertNull(emptyResolver.resolve(local))
         assertEquals(1, emptyCalls)
+
+        nowMs += 61_000L
+        assertNull(emptyResolver.resolve(local))
+        assertEquals(2, emptyCalls)
+        assertEquals(listOf("https://img.example/late.jpg"), resolved)
+        assertEquals("https://img.example/late.jpg", emptyResolver.resolve(local))
+        assertEquals(2, emptyCalls)
     }
 
     @Test

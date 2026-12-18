@@ -517,6 +517,10 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
                 listOf(
                     state.currentTrack?.id,
                     state.currentTrack?.localFilePath,
+                    state.currentTrack?.title,
+                    state.currentTrack?.artist,
+                    state.currentTrack?.album,
+                    state.currentTrack?.albumArtUrl,
                     state.isPlaying,
                     state.durationSeconds,
                     (pos.coerceAtLeast(0f) / 5f).toInt(),

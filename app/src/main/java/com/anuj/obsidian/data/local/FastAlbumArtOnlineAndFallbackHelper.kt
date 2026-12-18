@@ -62,6 +62,7 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
     private const val TAG = "FastAlbumArtHelper"
     const val ONLINE_LOOKUP_BUSY_SENTINEL = "__BUSY__"
     private const val NEGATIVE_SENTINEL = "__NO_ART__"
+    internal const val ONLINE_COVER_NEGATIVE_TTL_MS = 60_000L
     private val COVER_TITLE_STRIP_REGEX = Regex("\\s*\\([^)]*\\)|\\s*\\[[^]]*]")
     private val APPLE_RES_REGEX = Regex("""/\d{2,4}x\d{2,4}(bb|cc|sr|bf|mv)?\.(jpg|jpeg|png|webp)""", RegexOption.IGNORE_CASE)
     private val SAAVN_RES_REGEX = Regex("""(50x50|150x150)(\.(jpg|jpeg|png|webp))?""", RegexOption.IGNORE_CASE)
@@ -90,12 +91,14 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
             }
         }
     )
+    private val onlineCoverNegativeExpiryMs = ConcurrentHashMap<String, Long>()
 
     @Volatile
     private var fallbackNotificationBitmap: Bitmap? = null
 
     fun clearOnlineCoverCache() {
         onlineCoverQueryCache.clear()
+        onlineCoverNegativeExpiryMs.clear()
         fallbackNotificationBitmap = null
     }
 
@@ -330,7 +333,14 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
         if (query.length < 2) return ""
         val cacheKey = if (artist.isNotBlank()) "${title.trim()} ${artist.trim()}".lowercase() else title.trim().lowercase()
         onlineCoverQueryCache[cacheKey]?.let { cached ->
-            return if (cached == NEGATIVE_SENTINEL) "" else cached
+            if (cached == NEGATIVE_SENTINEL) {
+                val expiresAtMs = onlineCoverNegativeExpiryMs[cacheKey]
+                if (expiresAtMs != null && System.currentTimeMillis() < expiresAtMs) return ""
+                onlineCoverQueryCache.remove(cacheKey, NEGATIVE_SENTINEL)
+                onlineCoverNegativeExpiryMs.remove(cacheKey)
+            } else {
+                return cached
+            }
         }
         return onlineCoverSingleFlight.joinOrLead(cacheKey, waitIfBusy) {
             fetchOnlineCoverArtUrlUncached(title, artist, query, cacheKey, waitIfBusy)
@@ -390,6 +400,7 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
             // Only cache a miss when at least one provider returned a real response, never on network/HTTP failure.
             if (anyValidResponse) {
                 onlineCoverQueryCache[cacheKey] = NEGATIVE_SENTINEL
+                onlineCoverNegativeExpiryMs[cacheKey] = System.currentTimeMillis() + ONLINE_COVER_NEGATIVE_TTL_MS
             }
             ""
         } catch (_: Exception) {
