@@ -327,13 +327,13 @@ fun ObsidianSlidingBottomNavBar(
         }
     }
 
-    val activePillBg = remember(colorScheme.surfaceContainerHigh, appColors.primary) {
-        lerp(colorScheme.surfaceContainerHigh, appColors.primary, 0.24f)
-    }
-    val activePillBorderColor = remember(appColors.primary) {
-        appColors.primary.copy(alpha = 0.34f)
-    }
     val mornyeTokens = LocalMornyeTokens.current
+    val activePillBg = remember(mornyeTokens) {
+        mornyeTokens.accent.copy(alpha = 0.14f)
+    }
+    val activePillBorderColor = remember(mornyeTokens) {
+        mornyeTokens.accent.copy(alpha = 0.30f)
+    }
     val dockBorder = remember(mornyeTokens.glassHairlineTop) {
         BorderStroke(0.5.dp, mornyeTokens.glassHairlineTop)
     }
