@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [2.11.0] - 2026-12-19
 
 ### Added
 - Playlist detail now shows album artwork on each track row and uses the first track's cover in the playlist header instead of a generic icon.
