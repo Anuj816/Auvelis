@@ -83,9 +83,8 @@ fun mornyeQualityLabel(track: DownloadedTrack, routeLabel: String? = null): Stri
 }
 
 /**
- * Frosted glass surface: translucent fill + 0.5dp top-lit hairline border.
- * (Real background blur is skipped; the translucent fill over the ambient
- * backdrop reads as frosted glass at a fraction of the GPU cost.)
+ * Frosted glass surface: Mornye liquid-glass material (blurred backdrop when
+ * one is provided, tinted body, top-lit hairline rim and specular sheen).
  */
 @Composable
 fun MornyeGlassSurface(
@@ -97,20 +96,12 @@ fun MornyeGlassSurface(
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val tokens = LocalMornyeTokens.current
-    val hairline = remember(tokens.glassHairlineTop, tokens.glassHairlineBottom, borderColor) {
-        if (borderColor != null) {
-            Brush.linearGradient(listOf(borderColor, borderColor))
-        } else {
-            Brush.verticalGradient(listOf(tokens.glassHairlineTop, tokens.glassHairlineBottom))
-        }
-    }
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(color)
-            .border(0.5.dp, hairline, shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    MornyeGlass(
+        modifier = modifier,
+        shape = shape,
+        tint = color,
+        outlineColor = borderColor,
+        onClick = onClick,
         contentAlignment = contentAlignment,
         content = content
     )

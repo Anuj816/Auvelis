@@ -123,6 +123,7 @@ import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.theme.getActiveThemePalette
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
+import com.anuj.obsidian.ui.components.mornye.MornyeGlass
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -329,10 +330,8 @@ fun SettingsScreen(
             }
     ) {
         // Unified Obsidian Material 3 Studio Header
-        Surface(
-            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
-            tonalElevation = 2.dp,
-            border = obsidianOutlineBorder(),
+        MornyeGlass(
+            level = com.anuj.obsidian.ui.components.mornye.MornyeGlassLevel.Chrome,
             shape = SettingsHeaderShape,
             modifier = Modifier
                 .fillMaxWidth()

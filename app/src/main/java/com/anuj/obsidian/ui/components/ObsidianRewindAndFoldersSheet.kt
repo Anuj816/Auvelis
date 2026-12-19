@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
@@ -45,6 +47,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.anuj.obsidian.ui.components.mornye.MornyeListeningStats
+import com.anuj.obsidian.ui.components.mornye.MornyeRewind
+import com.anuj.obsidian.ui.components.mornye.MornyeRewindStory
+import com.anuj.obsidian.ui.components.mornye.MornyeStatsEntry
+import com.anuj.obsidian.ui.components.mornye.RewindAlbumTotal
+import com.anuj.obsidian.ui.components.mornye.RewindArtistTotal
+import com.anuj.obsidian.ui.components.mornye.RewindTrack
+import com.anuj.obsidian.ui.components.mornye.RewindTrackTotal
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -112,6 +124,80 @@ fun ObsidianRewindSheet(
     }
     val report = syncReport ?: asyncReport
 
+    var showStory by remember { mutableStateOf(false) }
+    var showStats by remember { mutableStateOf(false) }
+    val storyRewind = remember(report) { report.toMornyeRewind() }
+    if (showStory) {
+        Dialog(
+            onDismissRequest = { showStory = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            MornyeRewindStory(
+                rewind = storyRewind,
+                onClose = { showStory = false },
+                onShare = {
+                    val text = ListeningAnalyticsAndFolderManager.buildShareableWrappedText(
+                        periodLabel = "All Time",
+                        totalMinutes = report.totalListeningMinutes,
+                        totalPlays = report.totalPlaysRecorded,
+                        topArtist = report.topArtists.firstOrNull()?.first,
+                        topTracks = report.topTracks.take(5).map { "${it.title} — ${it.artist}" to it.playCount }
+                    )
+                    val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "My Auvelis Wrapped")
+                        putExtra(android.content.Intent.EXTRA_TEXT, text)
+                    }
+                    runCatching {
+                        context.startActivity(android.content.Intent.createChooser(sendIntent, "Share Auvelis Wrapped"))
+                    }
+                }
+            )
+        }
+    }
+    if (showStats) {
+        Dialog(
+            onDismissRequest = { showStats = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
+            ) {
+                MornyeListeningStats(
+                    minutes = report.totalListeningMinutes.toInt(),
+                    plays = report.totalPlaysRecorded,
+                    modifier = Modifier.statusBarsPadding(),
+                    onClose = { showStats = false },
+                    uniqueTracks = report.uniqueTracksCount,
+                    uniqueArtists = report.uniqueArtistsCount,
+                    losslessPercent = report.losslessPurityPercent,
+                    hourly = report.hourlyDistribution,
+                    peakHourLabel = report.peakHourLabel,
+                    topArtists = report.topArtists.map { (name, plays) ->
+                        MornyeStatsEntry(name, value = "$plays plays")
+                    },
+                    topTracks = report.topTracks.map { track ->
+                        MornyeStatsEntry(track.title, track.artist, value = "${track.playCount} plays")
+                    },
+                    topAlbums = report.topAlbums.map { (album, plays) ->
+                        MornyeStatsEntry(album, value = "$plays plays")
+                    },
+                    topGenres = report.topGenres.map { (genre, plays) ->
+                        MornyeStatsEntry(genre, value = "$plays plays")
+                    }
+                )
+            }
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -163,6 +249,26 @@ fun ObsidianRewindSheet(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (report.hasListeningData) {
+                        IconButton(
+                            onClick = { showStats = true },
+                            modifier = Modifier.testTag("rewind_stats_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.BarChart,
+                                contentDescription = "Auvelis listening statistics",
+                                tint = colors.primary
+                            )
+                        }
+                        IconButton(
+                            onClick = { showStory = true },
+                            modifier = Modifier.testTag("rewind_story_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = "Play Auvelis Rewind story",
+                                tint = colors.primary
+                            )
+                        }
                         IconButton(
                             onClick = {
                                 val text = ListeningAnalyticsAndFolderManager.buildShareableWrappedText(
@@ -894,3 +1000,24 @@ fun DirectoryFolderBrowserSheet(
         }
     }
 }
+
+/** Auvelis's analytics as the data a Mornye-style Rewind story needs. */
+private fun RewindAnalyticsReport.toMornyeRewind(): MornyeRewind = MornyeRewind(
+    year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR),
+    minutes = totalListeningMinutes.toInt(),
+    plays = totalPlaysRecorded,
+    tracks = topTracks.map { stat ->
+        RewindTrackTotal(
+            track = RewindTrack(stat.title, stat.artist),
+            plays = stat.playCount,
+            milliseconds = stat.totalListeningMinutes * 60_000L
+        )
+    },
+    artists = topArtists.map { (name, plays) ->
+        RewindArtistTotal(name = name, milliseconds = 0L, plays = plays)
+    },
+    albums = topAlbums.map { (album, plays) ->
+        RewindAlbumTotal(album = album, artist = "", artwork = null, milliseconds = 0L, plays = plays)
+    },
+    peakHourLabel = peakHourLabel
+)

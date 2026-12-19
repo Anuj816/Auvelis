@@ -48,6 +48,9 @@ import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.pressScale
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.components.ObsidianSwitch
+import com.anuj.obsidian.ui.components.mornye.MornyeGlass
+import com.anuj.obsidian.ui.components.mornye.MornyeGlassLevel
+import com.anuj.obsidian.ui.components.mornye.MornyeSquircleShape
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
@@ -136,11 +139,7 @@ fun SettingsQuickTile(
         label = "quick_tile_dot_$title"
     )
 
-    Surface(
-        shape = StudioQuickTileShape,
-        color = containerColor,
-        tonalElevation = if (active) 2.dp else 0.dp,
-        border = BorderStroke(1.dp, borderColor),
+    MornyeGlass(
         modifier = modifier
             .defaultMinSize(minHeight = 82.dp)
             .pressSpring(scaleDown = 0.96f, shape = StudioQuickTileShape)
@@ -149,7 +148,11 @@ fun SettingsQuickTile(
                 stateDescription = if (active) "On, $statusText" else "Off, $statusText"
             }
             .clickable(role = Role.Switch, onClick = onClick)
-            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        level = MornyeGlassLevel.Navigation,
+        shape = MornyeSquircleShape(18.dp),
+        tint = containerColor,
+        outlineColor = borderColor
     ) {
         Column(
             modifier = Modifier
@@ -227,12 +230,12 @@ fun SettingsStudioSectionHeader(
         lerp(colorScheme.surfaceContainerHigh, accentColor, 0.08f)
     }
 
-    Surface(
-        shape = StudioSectionBannerShape,
-        color = bannerSurface,
-        tonalElevation = 2.dp,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
-        modifier = modifier.fillMaxWidth()
+    MornyeGlass(
+        modifier = modifier.fillMaxWidth(),
+        level = MornyeGlassLevel.Chrome,
+        shape = MornyeSquircleShape(22.dp),
+        tint = bannerSurface,
+        outlineColor = accentColor.copy(alpha = 0.28f)
     ) {
         Row(
             modifier = Modifier
@@ -342,14 +345,10 @@ fun SettingsStudioCard(
     val colors = ObsidianTheme.colors
     val colorScheme = MaterialTheme.colorScheme
 
-    Card(
+    MornyeGlass(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = colorScheme.surfaceContainer
-        ),
-        border = obsidianOutlineBorder(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        shape = StudioCardShape
+        level = MornyeGlassLevel.Panel,
+        shape = MornyeSquircleShape(20.dp)
     ) {
         Column(
             modifier = Modifier
