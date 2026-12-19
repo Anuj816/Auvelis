@@ -540,7 +540,6 @@ private fun RewindMetricTile(
             countUp.animateTo(1f, animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing))
         }
     }
-    val displayValue = if (target == null) value else formatter((target * countUp.value).toLong())
     Column {
         Text(
             text = label,
@@ -549,14 +548,33 @@ private fun RewindMetricTile(
             color = colors.textMuted
         )
         Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = displayValue,
-            fontSize = 12.sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
+        // The animated read lives in the leaf so per-frame count-up updates never
+        // recompose the label or the surrounding card.
+        RewindMetricValue(
+            countUp = if (target == null) null else countUp,
+            target = target ?: 0L,
+            value = value,
+            formatter = formatter,
             color = colors.textPrimary
         )
     }
+}
+
+@Composable
+private fun RewindMetricValue(
+    countUp: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>?,
+    target: Long,
+    value: String,
+    formatter: (Long) -> String,
+    color: Color
+) {
+    Text(
+        text = if (countUp == null) value else formatter((target * countUp.value).toLong()),
+        fontSize = 12.sp,
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
+        color = color
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

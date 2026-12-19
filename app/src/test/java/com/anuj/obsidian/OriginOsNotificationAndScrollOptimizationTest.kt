@@ -270,7 +270,15 @@ class OriginOsNotificationAndScrollOptimizationTest {
             eraseColor(android.graphics.Color.GREEN)
         }
         try {
-            ObsidianApplication.playerManager.playPlaylist(listOf(track), startIndex = 0, isShuffle = false)
+            val playerManager = ObsidianApplication.playerManager
+            playerManager.playPlaylist(listOf(track), startIndex = 0, isShuffle = false)
+            // playPlaylist commits the active track asynchronously, and artwork for a track that
+            // is not active yet is intentionally dropped - wait for the commit before pinning.
+            val waitUntilMs = System.currentTimeMillis() + 5_000L
+            while (playerManager.getCurrentTrack()?.id != track.id && System.currentTimeMillis() < waitUntilMs) {
+                ShadowLooper.idleMainLooper()
+                Thread.sleep(10L)
+            }
             service.onTrackArtworkLoaded(track, fallbackBmp, isFallback = true)
             ShadowLooper.idleMainLooper()
             assertTrue("Track must initially be marked as fallback", service.isTrackPinnedFallback(track))

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.data.remote.OnlinePlaylist
 import com.anuj.obsidian.data.remote.OnlinePlaylistCatalog
 import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import kotlinx.coroutines.delay
@@ -132,7 +133,11 @@ internal fun OnlinePlaylistBrowserDialog(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(results, key = { it.id }) { playlist ->
-                            OnlinePlaylistRow(playlist = playlist, appColors = appColors) { play(playlist) }
+                            OnlinePlaylistRow(
+                                playlist = playlist,
+                                appColors = appColors,
+                                modifier = Modifier.animateItem()
+                            ) { play(playlist) }
                         }
                     }
                 }
@@ -152,6 +157,7 @@ internal fun OnlinePlaylistBrowserDialog(
 private fun OnlinePlaylistRow(
     playlist: OnlinePlaylist,
     appColors: AppThemePalette,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val subtitle = listOfNotNull(
@@ -162,8 +168,9 @@ private fun OnlinePlaylistRow(
     Surface(
         color = appColors.surfaceCard,
         shape = ObsidianShapes.Dp14,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .pressSpring(scaleDown = 0.97f)
             .clickable(onClick = onClick)
     ) {
         Row(

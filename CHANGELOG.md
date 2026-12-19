@@ -11,6 +11,8 @@
 - Player tools pills now spring on press like the transport controls, without adding a per-pill animation effect.
 - Home's Playlists & Albums shelf now composes cards only for visible items, so a large album library no longer allocates an entry per album on every library change.
 - The online cover-art negative cache is now bounded, so many failed artwork lookups can no longer creep memory upward.
+- Track options sheets now spring up from the bottom edge instead of popping in, and the Home Playlists & Albums shelf slides between its Top / Mine / Albums tabs.
+- Online playlist search results animate in and out, and their rows give spring press feedback.
 
 ### Fixed
 - The track options sheet (three-dot menu) now opens in its own window above the library content instead of rendering behind the track list.

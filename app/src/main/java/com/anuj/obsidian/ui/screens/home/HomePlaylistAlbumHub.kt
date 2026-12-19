@@ -1,5 +1,11 @@
 package com.anuj.obsidian.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,6 +54,9 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.anuj.obsidian.data.remote.OnlinePlaylistCatalog
 import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.ObsidianMotion
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
@@ -121,7 +130,25 @@ internal fun HomePlaylistAlbumHub(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        when (shelfTab) {
+        val isReducedMotion = isObsidianReducedMotion()
+        AnimatedContent(
+            targetState = shelfTab,
+            transitionSpec = {
+                if (isReducedMotion) {
+                    ObsidianMotion.Sheets.ReducedFadeIn togetherWith ObsidianMotion.Sheets.ReducedFadeOut
+                } else {
+                    val direction = if (targetState >= initialState) 1 else -1
+                    (fadeIn(ObsidianMotion.PlayerFadeEnterSpring) +
+                        slideInHorizontally(MotionSpec.SpringSmoothIntOffset) { direction * it / 6 })
+                        .togetherWith(
+                            fadeOut(ObsidianMotion.PlayerFadeExitSpring) +
+                                slideOutHorizontally(MotionSpec.SpringSmoothIntOffset) { -direction * it / 8 }
+                        )
+                }
+            },
+            label = "home_hub_shelf_switch"
+        ) { tab ->
+        when (tab) {
             0 -> HubShelfRow {
                 items(OnlinePlaylistCatalog.featured, key = { "top_${it.id}" }) { playlist ->
                     HubEntryCard(
@@ -180,6 +207,7 @@ internal fun HomePlaylistAlbumHub(
                     }
                 }
             }
+        }
         }
     }
 }
