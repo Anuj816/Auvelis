@@ -391,9 +391,10 @@ fun MornyeContextMenu(
             androidx.compose.material3.LocalContentColor provides tokens.textPrimary
         ) {
             androidx.compose.material3.ProvideTextStyle(
-                value = MornyeTypography.rowTitle.copy(fontSize = 15.sp),
-                content = content
-            )
+                value = MornyeTypography.rowTitle.copy(fontSize = 15.sp)
+            ) {
+                content()
+            }
         }
     }
 }

@@ -71,6 +71,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import com.anuj.obsidian.ui.components.mornye.MornyeGlass
+import com.anuj.obsidian.ui.components.mornye.MornyeGlassLevel
 
 @Composable
 internal fun FullPlayerTopHeaderSlot(
@@ -415,40 +417,38 @@ internal fun FullPlayerLandscapeDeck(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
+                    MornyeGlass(
                         shape = CircleShape,
-                        color = if (track.isFavorite) dynamicPrimaryColor.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f),
+                        level = MornyeGlassLevel.Chrome,
+                        tint = if (track.isFavorite) dynamicPrimaryColor.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f),
                         modifier = Modifier
                             .size(48.dp)
                             .circularBounceClickable(onClick = toggleFavMemo)
                             .testTag("land_player_favorite")
                     ) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            AnimatedFavoriteIcon(
-                                isFavorite = track.isFavorite,
-                                activeTint = dynamicPrimaryColor,
-                                inactiveTint = Color.White.copy(alpha = 0.88f),
-                                size = 19.dp
-                            )
-                        }
+                        AnimatedFavoriteIcon(
+                            isFavorite = track.isFavorite,
+                            activeTint = dynamicPrimaryColor,
+                            inactiveTint = Color.White.copy(alpha = 0.88f),
+                            size = 19.dp
+                        )
                     }
 
-                    Surface(
+                    MornyeGlass(
                         shape = CircleShape,
-                        color = Color.White.copy(alpha = 0.08f),
+                        level = MornyeGlassLevel.Chrome,
+                        tint = Color.White.copy(alpha = 0.08f),
                         modifier = Modifier
                             .size(48.dp)
                             .circularBounceClickable(onClick = onOpenQueue)
                             .testTag("land_player_open_queue")
                     ) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                                contentDescription = "Open Queue",
-                                tint = Color.White.copy(alpha = 0.88f),
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                            contentDescription = "Open Queue",
+                            tint = Color.White.copy(alpha = 0.88f),
+                            modifier = Modifier.size(19.dp)
+                        )
                     }
                 }
             }
