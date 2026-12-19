@@ -1448,7 +1448,7 @@ fun ObsidianInlineQueueView(
                         onClick = {
                             if (latestIsQueueLocked) {
                                 Toast.makeText(context, "Unlock queue first to remove tracks", Toast.LENGTH_SHORT).show()
-                                return@Button
+                                return@MornyeButton
                             }
                             haptic.safePerform(HapticFeedbackType.LongPress)
                             val toRemove = selectedEntryIds

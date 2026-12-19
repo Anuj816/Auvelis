@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -462,7 +463,7 @@ fun MornyeCard(
     MornyeGlass(
         modifier = modifier,
         shape = shape ?: MornyeSquircleShape(tokens.radiusCard),
-        outlineColor = border?.color,
+        outlineBrush = border?.brush,
         onClick = onClick
     ) {
         Column(content = content)
@@ -600,7 +601,7 @@ fun MornyeSlider(
             disabledActiveTrackColor = tokens.textTertiary,
             disabledInactiveTrackColor = tokens.glassSurfaceMedium
         ),
-        interactionSource = interactionSource
+        interactionSource = interactionSource ?: remember { MutableInteractionSource() }
     )
 }
 
@@ -789,7 +790,7 @@ fun MornyeIconButton(
     content: @Composable () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by androidx.compose.foundation.interaction.collectIsPressedAsState(interaction)
+    val pressed by interaction.collectIsPressedAsState()
     val reduced = isObsidianReducedMotion()
     val scale by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (pressed && enabled && !reduced) MornyeMotion.pressScale else 1f,
@@ -838,14 +839,14 @@ fun MornyeButton(
     MornyeGlass(
         modifier = modifier.minimumInteractiveComponentSize(),
         shape = shape ?: MornyeSquircleShape(tokens.radiusControl),
-        tint = colors.containerColor(enabled),
-        outlineColor = border?.color,
+        tint = if (enabled) tokens.accent.copy(alpha = 0.16f) else tokens.glassSurfaceMedium,
+        outlineBrush = border?.brush,
         onClick = onClick,
         enabled = enabled,
         role = androidx.compose.ui.semantics.Role.Button
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.material3.LocalContentColor provides colors.contentColor(enabled)
+            androidx.compose.material3.LocalContentColor provides tokens.textPrimary
         ) {
             Row(
                 modifier = Modifier.padding(contentPadding),
@@ -865,7 +866,7 @@ fun MornyeButton(
 @Composable
 fun MornyeSurface(
     modifier: Modifier = Modifier,
-    shape: androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RectangleShape,
+    shape: androidx.compose.ui.graphics.Shape = androidx.compose.ui.graphics.RectangleShape,
     color: Color = LocalMornyeTokens.current.panelTint,
     contentColor: Color = androidx.compose.material3.LocalContentColor.current,
     tonalElevation: androidx.compose.ui.unit.Dp = 0.dp,
@@ -879,7 +880,7 @@ fun MornyeSurface(
         modifier = modifier,
         shape = shape,
         tint = color,
-        outlineColor = border?.color,
+        outlineBrush = border?.brush,
         onClick = onClick,
         enabled = enabled,
         role = if (onClick != null) androidx.compose.ui.semantics.Role.Button else null,
@@ -934,20 +935,20 @@ fun MornyeElevatedButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     shape: androidx.compose.ui.graphics.Shape? = null,
-    colors: androidx.compose.material3.ButtonColors = androidx.compose.material3.ElevatedButtonDefaults.elevatedButtonColors(),
+    colors: androidx.compose.material3.ButtonColors = androidx.compose.material3.ButtonDefaults.elevatedButtonColors(),
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
 ) {
     val tokens = LocalMornyeTokens.current
     MornyeGlass(
         modifier = modifier.minimumInteractiveComponentSize(),
         shape = shape ?: MornyeSquircleShape(tokens.radiusControl),
-        tint = colors.containerColor(enabled),
+        tint = if (enabled) tokens.accent.copy(alpha = 0.16f) else tokens.glassSurfaceMedium,
         onClick = onClick,
         enabled = enabled,
         role = androidx.compose.ui.semantics.Role.Button
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.material3.LocalContentColor provides colors.contentColor(enabled)
+            androidx.compose.material3.LocalContentColor provides tokens.textPrimary
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
@@ -993,7 +994,7 @@ fun MornyeTabRow(
     modifier: Modifier = Modifier,
     containerColor: Color = LocalMornyeTokens.current.panelTint,
     contentColor: Color = LocalMornyeTokens.current.accent,
-    indicator: @Composable (tabPositions: List<androidx.compose.ui.unit.Dp>) -> Unit = {},
+    indicator: @Composable (tabPositions: List<androidx.compose.material3.TabPosition>) -> Unit = {},
     tabs: @Composable () -> Unit
 ) {
     androidx.compose.material3.TabRow(

@@ -255,7 +255,7 @@ fun NetworkNasContent() {
                                 onClick = {
                                     if (serverUrl.isBlank()) {
                                         testResult = "Please enter server URL"
-                                        return@Button
+                                        return@MornyeButton
                                     }
                                     isTesting = true
                                     testResult = "Testing connection..."
@@ -299,7 +299,7 @@ fun NetworkNasContent() {
                                 onClick = {
                                     if (serverUrl.isBlank()) {
                                         Toast.makeText(context, "Server URL cannot be empty", Toast.LENGTH_SHORT).show()
-                                        return@Button
+                                        return@MornyeButton
                                     }
                                     val name = serverName.ifBlank { "${selectedType.name} Server" }
                                     val config = NasServerConfig(

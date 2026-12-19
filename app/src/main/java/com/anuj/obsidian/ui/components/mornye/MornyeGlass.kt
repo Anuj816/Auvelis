@@ -193,6 +193,7 @@ fun MornyeGlass(
     strongTint: Boolean = false,
     blurEnabled: Boolean = true,
     outlineColor: Color? = null,
+    outlineBrush: androidx.compose.ui.graphics.Brush? = null,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     role: androidx.compose.ui.semantics.Role? = null,
@@ -239,12 +240,10 @@ fun MornyeGlass(
         MornyeGlassLevel.Panel, MornyeGlassLevel.Sheet -> material.tintAlpha
     }
     val fill = body.copy(alpha = tintAlpha)
-    val hairline = remember(tokens.glassHairlineTop, tokens.glassHairlineBottom, outlineColor) {
-        if (outlineColor != null) {
-            Brush.verticalGradient(listOf(outlineColor, outlineColor))
-        } else {
-            Brush.verticalGradient(listOf(tokens.glassHairlineTop, tokens.glassHairlineBottom))
-        }
+    val rim = remember(tokens.glassHairlineTop, tokens.glassHairlineBottom, outlineColor, outlineBrush) {
+        outlineBrush
+            ?: outlineColor?.let { Brush.verticalGradient(listOf(it, it)) }
+            ?: Brush.verticalGradient(listOf(tokens.glassHairlineTop, tokens.glassHairlineBottom))
     }
     val blurRadius = with(density) { (material.blurSigma.coerceAtMost(blurSigmaCap(level)) * 1.5f).dp }
 
@@ -294,7 +293,7 @@ fun MornyeGlass(
                         )
                     )
                 }
-                .then(if (material.outlined && tokens.glassOutlines) Modifier.border(0.5.dp, hairline, shape) else Modifier)
+                .then(if (material.outlined && tokens.glassOutlines) Modifier.border(0.5.dp, rim, shape) else Modifier)
         )
         CompositionLocalProvider(LocalMornyeGlassDepth provides glassDepth + 1) {
             content()

@@ -392,7 +392,7 @@ fun CustomMilkdropBrowserSheet(
                         if (savedSyncTreeUri != null) {
                             MornyeButton(
                                 onClick = {
-                                    val treeUri = savedSyncTreeUri ?: return@Button
+                                    val treeUri = savedSyncTreeUri ?: return@MornyeButton
                                     runImportTask("Syncing saved folder...") { onProgress ->
                                         MilkdropImporter.syncDocumentTree(context, treeUri, onProgress)
                                     }

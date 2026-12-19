@@ -692,7 +692,7 @@ private fun ObsidianNavSearchOrb(
         shape = CircleShape,
         level = MornyeGlassLevel.Chrome,
         tint = searchBg,
-        outlineColor = (if (isSearchActive) activeBorder else inactiveBorder).color,
+        outlineBrush = (if (isSearchActive) activeBorder else inactiveBorder).brush,
         modifier = Modifier
             .size(56.dp)
             .testTag("nav_search_orb")
