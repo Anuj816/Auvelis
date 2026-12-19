@@ -92,6 +92,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
 import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.theme.MornyeTypography
 
 internal val HomeGlassShape14 = ObsidianShapes.Dp14
 internal val HomeGlassShape16 = ObsidianShapes.Dp16
@@ -1071,10 +1072,7 @@ fun CategoryArtworkCarousel(
                 Text(
                     text = title,
                     color = appColors.textPrimary,
-                    fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.4).sp,
+                    style = MornyeTypography.sectionHeader,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis

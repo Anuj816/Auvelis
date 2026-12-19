@@ -100,6 +100,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
+import com.anuj.obsidian.ui.theme.MornyeTypography
 
 enum class HomeSearchScope(val label: String) {
     ALL("All"),
@@ -1012,10 +1013,7 @@ fun HomeScreen(
                                     Text(
                                         text = "Trending Charts",
                                         color = Color.White,
-                                        fontFamily = ObsidianTheme.displayFont,
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = (-0.45).sp,
+                                        style = MornyeTypography.sectionHeader,
                                         maxLines = 1
                                     )
                                 }

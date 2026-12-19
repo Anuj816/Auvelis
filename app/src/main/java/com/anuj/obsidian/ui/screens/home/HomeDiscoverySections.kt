@@ -77,6 +77,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.theme.MornyeTypography
 
 private val TopPickFavGradient = Brush.verticalGradient(
     colors = listOf(Color(0xFF7C65E6), Color(0xFF5A45C2), Color(0xFF2E1E73))
@@ -317,10 +318,7 @@ internal fun HomeTopPicksSection(
         Text(
             text = "Top Picks for You",
             color = appColors.textPrimary,
-            fontFamily = ObsidianTheme.displayFont,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.5).sp,
+            style = MornyeTypography.sectionHeader,
             modifier = Modifier.padding(top = 6.dp)
         )
 
@@ -874,10 +872,7 @@ internal fun HomeMadeForYouSection(
                 Text(
                     text = "Made For You",
                     color = appColors.textPrimary,
-                    fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.55).sp
+                    style = MornyeTypography.sectionHeader
                 )
             }
             HomeSongRadioHeaderPill(viewModel = viewModel, appColors = appColors)

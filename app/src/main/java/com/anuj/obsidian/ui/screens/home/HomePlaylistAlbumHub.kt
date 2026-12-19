@@ -61,6 +61,7 @@ import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.theme.MornyeTypography
 
 private val HubShelfTabs = listOf("Top", "Mine", "Albums")
 
@@ -94,10 +95,7 @@ internal fun HomePlaylistAlbumHub(
             Text(
                 text = "Playlists & Albums",
                 color = appColors.textPrimary,
-                fontFamily = ObsidianTheme.displayFont,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.55).sp
+                style = MornyeTypography.sectionHeader
             )
         }
 

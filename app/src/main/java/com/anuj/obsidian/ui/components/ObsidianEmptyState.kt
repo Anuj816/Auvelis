@@ -45,6 +45,8 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.theme.LocalMornyeTokens
+import com.anuj.obsidian.ui.theme.MornyeTypography
 
 /**
  * Tasteful empty state with refined surface depth and gentle entrance motion.
@@ -124,9 +126,7 @@ fun ObsidianEmptyState(
         BorderStroke(1.dp, appColors.primary.copy(alpha = 0.34f))
     }
 
-    Surface(
-        shape = ObsidianShapes.Dp24,
-        color = Color.Transparent,
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
@@ -191,21 +191,17 @@ fun ObsidianEmptyState(
 
             Text(
                 text = title,
-                color = appColors.textPrimary,
-                fontFamily = ObsidianTheme.displayFont,
-                fontSize = 17.5.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                letterSpacing = (-0.25).sp
+                color = LocalMornyeTokens.current.textPrimary,
+                style = MornyeTypography.sectionHeader,
+                textAlign = TextAlign.Center
             )
 
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
                 text = subtitle,
-                color = appColors.textSecondary,
-                fontSize = 13.5.sp,
-                lineHeight = 19.sp,
+                color = LocalMornyeTokens.current.textSecondary,
+                style = MornyeTypography.rowSubtitle,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 8.dp)
             )

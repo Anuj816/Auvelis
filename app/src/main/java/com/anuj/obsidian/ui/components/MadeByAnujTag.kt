@@ -47,6 +47,7 @@ fun MadeByAnujPill(
     modifier: Modifier = Modifier
 ) {
     val appColors = ObsidianTheme.colors
+    val mornye = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current
     val colorScheme = MaterialTheme.colorScheme
     val pillContainer = remember(colorScheme.surfaceContainerHigh, accentColor) {
         lerp(colorScheme.surfaceContainerHigh, accentColor, 0.14f)
@@ -85,11 +86,11 @@ fun MadeByAnujPill(
             }
             Text(
                 text = stringResource(R.string.made_by_anuj),
-                color = if (compact) appColors.textPrimary.copy(alpha = 0.88f) else appColors.textPrimary,
-                fontFamily = ObsidianTheme.bodyFont,
-                fontSize = if (compact) 9.5.sp else 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = if (compact) 0.25.sp else 0.35.sp,
+                color = if (compact) mornye.textPrimary.copy(alpha = 0.88f) else mornye.textPrimary,
+                style = MornyeTypography.tabularBadge.copy(
+                    fontSize = if (compact) 9.5.sp else 11.sp,
+                    letterSpacing = if (compact) 0.25.sp else 0.35.sp
+                ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
