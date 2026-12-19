@@ -128,6 +128,7 @@ import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.util.Locale
+import com.anuj.obsidian.ui.components.mornye.MornyeContextMenu
 
 private val QUEUE_MIX_DATE_FORMAT = object : ThreadLocal<java.text.SimpleDateFormat>() {
     override fun initialValue(): java.text.SimpleDateFormat =
@@ -529,10 +530,10 @@ fun QueueScreen(
                         }
 
                         if (showOptionsMenu) {
-                            DropdownMenu(
+                            MornyeContextMenu(
                                 expanded = true,
                                 onDismissRequest = { showOptionsMenu = false },
-                                modifier = Modifier.background(appColors.surfaceCard)
+                                modifier = Modifier
                             ) {
                             if (currentTrack != null) {
                                 DropdownMenuItem(

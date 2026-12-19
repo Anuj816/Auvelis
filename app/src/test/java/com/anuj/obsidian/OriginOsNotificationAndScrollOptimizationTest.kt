@@ -272,12 +272,15 @@ class OriginOsNotificationAndScrollOptimizationTest {
         try {
             val playerManager = ObsidianApplication.playerManager
             playerManager.playPlaylist(listOf(track), startIndex = 0, isShuffle = false)
-            // playPlaylist commits the active track asynchronously, and artwork for a track that
-            // is not active yet is intentionally dropped - wait for the commit before pinning.
-            val waitUntilMs = System.currentTimeMillis() + 5_000L
-            while (playerManager.getCurrentTrack()?.id != track.id && System.currentTimeMillis() < waitUntilMs) {
-                ShadowLooper.idleMainLooper()
-                Thread.sleep(10L)
+            // playPlaylist commits the active track asynchronously on the paused Robolectric
+            // main looper, and artwork for a track that is not active yet is intentionally
+            // dropped. Advance the looper clock (delayed continuations never run from
+            // Thread.sleep) until the track is committed.
+            val mainLooper = android.os.Looper.getMainLooper()
+            var waitedMs = 0L
+            while (playerManager.getCurrentTrack()?.id != track.id && waitedMs < 5_000L) {
+                org.robolectric.Shadows.shadowOf(mainLooper).idleFor(java.time.Duration.ofMillis(25))
+                waitedMs += 25L
             }
             service.onTrackArtworkLoaded(track, fallbackBmp, isFallback = true)
             ShadowLooper.idleMainLooper()

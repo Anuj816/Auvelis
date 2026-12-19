@@ -95,6 +95,7 @@ import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlin.math.roundToInt
+import com.anuj.obsidian.ui.components.mornye.MornyeContextMenu
 
 private val ObsidianHeaderArtShape = ObsidianShapes.Dp12
 private val ObsidianPillShape = ObsidianShapes.Dp23
@@ -278,10 +279,10 @@ internal fun InlineQueueCompactNowPlayingHeader(
             }
 
             if (showHeaderMenu) {
-                DropdownMenu(
+                MornyeContextMenu(
                     expanded = true,
                     onDismissRequest = { onShowHeaderMenuChange(false) },
-                    modifier = Modifier.background(appColors.surfaceElevated)
+                    modifier = Modifier
                 ) {
                     DropdownMenuItem(
                         text = { Text("AudioMix Crossfade Settings", color = appColors.textPrimary) },

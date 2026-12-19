@@ -106,6 +106,7 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlin.math.roundToInt
+import com.anuj.obsidian.ui.components.mornye.MornyeContextMenu
 
 internal val HomeGlassShape14 = ObsidianShapes.Dp14
 internal val HomeGlassShape16 = ObsidianShapes.Dp16
@@ -395,7 +396,7 @@ fun SearchResultCard(
                         circleColor = actionChipBg,
                         borderColor = actionChipBorder
                     )
-                    DropdownMenu(
+                    MornyeContextMenu(
                         expanded = showMoreActions,
                         onDismissRequest = { showMoreActions = false }
                     ) {
@@ -989,7 +990,7 @@ fun ForYouSubsectionRow(
                                             )
                                         }
                                     }
-                                    DropdownMenu(
+                                    MornyeContextMenu(
                                         expanded = menuExpanded,
                                         onDismissRequest = { menuExpanded = false }
                                     ) {

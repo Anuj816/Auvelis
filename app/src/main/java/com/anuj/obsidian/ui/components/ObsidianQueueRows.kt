@@ -79,6 +79,7 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import com.anuj.obsidian.ui.components.mornye.MornyeContextMenu
 
 private val QueuePlayingScrimColor = Color.Black.copy(alpha = 0.42f)
 
@@ -505,12 +506,11 @@ internal fun ObsidianQueueSongRow(
                         if (showRowMenu) {
                             // Block background interaction while menu is open
                             // by using a full-coverage modifier that consumes touches
-                            DropdownMenu(
+                            MornyeContextMenu(
                                 expanded = true,
                                 // No-op dismiss keeps the menu open until an action is selected.
                                 onDismissRequest = {},
                                 modifier = Modifier
-                                    .background(appColors.surfaceElevated)
                                     .then(Modifier.clickable {})  // consume clicks to block background
                             ) {
                             if (onMoveToPlayNext != null) {

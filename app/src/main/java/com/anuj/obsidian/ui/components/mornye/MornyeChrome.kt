@@ -356,3 +356,44 @@ fun MornyeSettingsRow(
         }
     }
 }
+
+/**
+ * Mornye floating context menu: the anchored popup behind three-dot buttons,
+ * drawn as a rounded glass panel with a lit hairline rim and a soft shadow
+ * instead of Material's flat surface.
+ * Ported from Mornye's mornye_context_menu.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun MornyeContextMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    offset: androidx.compose.ui.unit.DpOffset = androidx.compose.ui.unit.DpOffset(0.dp, 6.dp),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val tokens = LocalMornyeTokens.current
+    androidx.compose.material3.DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        offset = offset,
+        shape = MornyeSquircleShape(16.dp),
+        containerColor = tokens.panelTint.copy(alpha = 0.97f),
+        tonalElevation = 0.dp,
+        shadowElevation = 12.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            0.5.dp,
+            tokens.glassHairlineTop
+        )
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides tokens.textPrimary
+        ) {
+            androidx.compose.material3.ProvideTextStyle(
+                value = MornyeTypography.rowTitle.copy(fontSize = 15.sp),
+                content = content
+            )
+        }
+    }
+}

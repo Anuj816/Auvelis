@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -267,7 +268,7 @@ fun MornyeGlass(
         if (activeBackdrop != null) {
             Box(
                 Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .blur(blurRadius, edgeTreatment = BlurredEdgeTreatment.Unbounded)
             ) {
                 activeBackdrop()
@@ -278,7 +279,7 @@ fun MornyeGlass(
         val sheen = if (dark) 0.10f else 0.16f
         Box(
             Modifier
-                .fillMaxSize()
+                .matchParentSize()
                 .background(fill)
                 .drawBehind {
                     drawRect(

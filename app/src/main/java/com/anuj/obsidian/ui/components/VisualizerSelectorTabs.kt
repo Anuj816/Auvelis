@@ -79,6 +79,7 @@ import com.anuj.obsidian.ui.visualizer.VisualizerCategory
 import com.anuj.obsidian.ui.visualizer.VisualizerLibrary
 import com.anuj.obsidian.ui.visualizer.VisualizerPreset
 import kotlinx.coroutines.launch
+import com.anuj.obsidian.ui.components.mornye.MornyeContextMenu
 
 private val TabSearchFieldShape = ObsidianShapes.Dp10
 private val TabPresetBadgeShape = ObsidianShapes.Dp8
@@ -690,7 +691,7 @@ internal fun VisualizerMilkdropTab(
                             IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
                                 Icon(Icons.Default.MoreVert, contentDescription = "Preset Options", tint = appColors.textSecondary)
                             }
-                            DropdownMenu(
+                            MornyeContextMenu(
                                 expanded = showMenu,
                                 onDismissRequest = { showMenu = false }
                             ) {

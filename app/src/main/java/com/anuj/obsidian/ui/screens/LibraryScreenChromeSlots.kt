@@ -61,6 +61,7 @@ import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import com.anuj.obsidian.ui.components.mornye.MornyeContextMenu
 
 private val LibraryCategoryChipShape = ObsidianShapes.Dp22
 
@@ -437,10 +438,10 @@ internal fun LibraryStatusAndSortBarSlot(
                                 }
                             }
 
-                            DropdownMenu(
+                            MornyeContextMenu(
                                 expanded = showSortMenu,
                                 onDismissRequest = { onShowSortMenuChanged(false) },
-                                modifier = Modifier.background(appColors.surfaceElevated)
+                                modifier = Modifier
                             ) {
                                 val directionMenuLabel = when (currentSortMode) {
                                     SortMode.DATE_ADDED -> if (isDescending) {

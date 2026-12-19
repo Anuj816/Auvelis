@@ -59,6 +59,7 @@ import com.anuj.obsidian.ui.player.PrefetchStatus
 import com.anuj.obsidian.ui.player.PrefetchTrackState
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
+import com.anuj.obsidian.ui.components.mornye.MornyeContextMenu
 
 private val NowPlayingCardShape = ObsidianShapes.Dp18
 private val NowPlayingArtShape = ObsidianShapes.Dp10
@@ -354,10 +355,10 @@ fun ClassicQueueTrackRow(
             }
 
             if (showTrackMenu) {
-                DropdownMenu(
+                MornyeContextMenu(
                     expanded = true,
                     onDismissRequest = { showTrackMenu = false },
-                    modifier = Modifier.background(appColors.surfaceCard)
+                    modifier = Modifier
                 ) {
                     DropdownMenuItem(
                         text = { Text("Play Now", color = appColors.textPrimary) },
@@ -555,10 +556,10 @@ fun UpcomingTrackRow(
             }
 
             if (showTrackMenu) {
-                DropdownMenu(
+                MornyeContextMenu(
                     expanded = true,
                     onDismissRequest = { showTrackMenu = false },
-                    modifier = Modifier.background(appColors.surfaceCard)
+                    modifier = Modifier
                 ) {
                     DropdownMenuItem(
                         text = { Text("Play Now", color = appColors.textPrimary) },
