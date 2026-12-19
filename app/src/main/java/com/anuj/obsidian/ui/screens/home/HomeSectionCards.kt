@@ -93,6 +93,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 import com.anuj.obsidian.ui.theme.MornyeTypography
+import com.anuj.obsidian.ui.components.rememberArtworkRetry
 
 internal val HomeGlassShape14 = ObsidianShapes.Dp14
 internal val HomeGlassShape16 = ObsidianShapes.Dp16
@@ -234,16 +235,16 @@ fun SearchResultCard(
             val initiallyCached = remember(memKey) {
                 coil.Coil.imageLoader(context).memoryCache?.get(coil.memory.MemoryCache.Key(memKey)) != null
             }
-            var artFailed by remember(memKey) { mutableStateOf(false) }
+            val artRetry = rememberArtworkRetry(listOf(memKey))
             var artLoaded by remember(memKey) { mutableStateOf(initiallyCached) }
-            if (!hasCandidateArt || artFailed || !artLoaded) {
+            if (!hasCandidateArt || artRetry.failed || !artLoaded) {
                 TrackArtworkPlaceholder(
                     modifier = Modifier.fillMaxSize(),
                     cornerRadius = 12.dp,
                     iconSize = 22.dp
                 )
             }
-            if (hasCandidateArt && !artFailed) {
+            if (hasCandidateArt && !artRetry.failed) {
                 AsyncImage(
                     model = remember(item.id, item.coverUrl, item.title, item.artist, memKey) {
                         ImageRequest.Builder(context)
@@ -257,10 +258,10 @@ fun SearchResultCard(
                     },
                     onSuccess = {
                         artLoaded = true
-                        artFailed = false
+                        artRetry.markLoaded()
                     },
                     onError = {
-                        artFailed = true
+                        artRetry.markFailed()
                         artLoaded = false
                     },
                     contentDescription = "Cover",
@@ -1195,16 +1196,16 @@ fun CategoryArtworkCard(
             val initiallyCached = remember(memKey) {
                 coil.Coil.imageLoader(context).memoryCache?.get(coil.memory.MemoryCache.Key(memKey)) != null
             }
-            var artFailed by remember(memKey) { mutableStateOf(false) }
+            val artRetry = rememberArtworkRetry(listOf(memKey))
             var artLoaded by remember(memKey) { mutableStateOf(initiallyCached) }
-            if (!hasCandidateArt || artFailed || !artLoaded) {
+            if (!hasCandidateArt || artRetry.failed || !artLoaded) {
                 TrackArtworkPlaceholder(
                     modifier = Modifier.fillMaxSize(),
                     cornerRadius = 14.dp,
                     iconSize = 36.dp
                 )
             }
-            if (hasCandidateArt && !artFailed) {
+            if (hasCandidateArt && !artRetry.failed) {
                 AsyncImage(
                     model = remember(item.id, item.coverUrl, item.title, item.artist, memKey) {
                         ImageRequest.Builder(context)
@@ -1218,10 +1219,10 @@ fun CategoryArtworkCard(
                     },
                     onSuccess = {
                         artLoaded = true
-                        artFailed = false
+                        artRetry.markLoaded()
                     },
                     onError = {
-                        artFailed = true
+                        artRetry.markFailed()
                         artLoaded = false
                     },
                     contentDescription = item.title,

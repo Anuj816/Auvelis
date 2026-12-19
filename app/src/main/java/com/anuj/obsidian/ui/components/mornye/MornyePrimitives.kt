@@ -60,6 +60,7 @@ import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.MornyeMotion
 import com.anuj.obsidian.ui.theme.MornyeTypography
 import kotlin.math.abs
+import androidx.compose.runtime.LaunchedEffect
 
 /** Formats seconds as tabular `m:ss` for scrubber timestamps. */
 internal fun mornyeFormatTime(seconds: Float): String {
@@ -283,6 +284,14 @@ fun MornyeSquircleArtwork(
     val shape = remember(radius) { RoundedCornerShape(radius) }
     val context = LocalContext.current
     var failed by remember(model) { mutableStateOf(false) }
+    var attempt by remember(model) { mutableStateOf(0) }
+    LaunchedEffect(failed, attempt) {
+        if (failed && attempt < 2) {
+            kotlinx.coroutines.delay(250)
+            attempt += 1
+            failed = false
+        }
+    }
     Box(
         modifier = modifier
             .clip(shape)

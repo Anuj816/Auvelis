@@ -81,6 +81,8 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import androidx.compose.runtime.LaunchedEffect
+import com.anuj.obsidian.ui.components.rememberArtworkRetry
 
 private val SongCardShape = ObsidianShapes.Dp16
 private val SongCardArtShape = ObsidianShapes.Dp10
@@ -570,9 +572,7 @@ private fun SongCardArtworkThumbnail(
     var artLoaded by remember(memKey) {
         mutableStateOf(initiallyCached)
     }
-    var artFailed by remember(memKey) {
-        mutableStateOf(false)
-    }
+    val artRetry = rememberArtworkRetry(memKey)
     val loadNow by remember(memKey, isScrollingProvider) {
         androidx.compose.runtime.derivedStateOf {
             shouldLoadArtwork || !isScrollingProvider()
@@ -594,14 +594,14 @@ private fun SongCardArtworkThumbnail(
             .border(0.75.dp, rimBorderColor, SongCardArtShape),
         contentAlignment = Alignment.Center
     ) {
-        if (!loadNow || artFailed || !artLoaded) {
+        if (!loadNow || artRetry.failed || !artLoaded) {
             TrackArtworkPlaceholder(
                 modifier = Modifier.fillMaxSize(),
                 cornerRadius = 10.dp,
                 iconSize = 22.dp
             )
         }
-        if (loadNow && !artFailed) {
+        if (loadNow && !artRetry.failed) {
             val imageModel = remember(track.id, track.albumArtUrl, track.localFilePath, memKey, allowRgb565) {
                 ImageRequest.Builder(context)
                     .data(track)
@@ -618,10 +618,10 @@ private fun SongCardArtworkThumbnail(
                 model = imageModel,
                 onSuccess = {
                     artLoaded = true
-                    artFailed = false
+                    artRetry.markLoaded()
                 },
                 onError = {
-                    artFailed = true
+                    artRetry.markFailed()
                     artLoaded = false
                 },
                 contentDescription = track.title,

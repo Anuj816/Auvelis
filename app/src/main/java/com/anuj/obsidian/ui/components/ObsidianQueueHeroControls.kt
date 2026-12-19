@@ -95,6 +95,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.rememberArtworkRetry
 
 private val ObsidianHeaderArtShape = ObsidianShapes.Dp12
 private val ObsidianPillShape = ObsidianShapes.Dp23
@@ -151,10 +152,8 @@ internal fun InlineQueueCompactNowPlayingHeader(
             val hasHeaderArt = remember(currentTrack.id, currentTrack.albumArtUrl, currentTrack.localFilePath, playbackArtRevision) {
                 hasRealArtwork(currentTrack)
             }
-            var headerArtFailed by remember(currentTrack.id, currentTrack.albumArtUrl, currentTrack.localFilePath, playbackArtRevision) {
-                mutableStateOf(false)
-            }
-            if (hasHeaderArt && !headerArtFailed) {
+            val headerArtRetry = rememberArtworkRetry(listOf(currentTrack.id, currentTrack.albumArtUrl, currentTrack.localFilePath, playbackArtRevision))
+            if (hasHeaderArt && !headerArtRetry.failed) {
                 AsyncImage(
                     model = remember(currentTrack.id, currentTrack.albumArtUrl, currentTrack.localFilePath, perfBudget.allowRgb565, playbackArtRevision) {
                         ImageRequest.Builder(context)
@@ -166,8 +165,8 @@ internal fun InlineQueueCompactNowPlayingHeader(
                             .crossfade(false)
                             .build()
                     },
-                    onSuccess = { headerArtFailed = false },
-                    onError = { headerArtFailed = true },
+                    onSuccess = { headerArtRetry.markLoaded() },
+                    onError = { headerArtRetry.markFailed() },
                     contentDescription = "Return to Artwork View",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()

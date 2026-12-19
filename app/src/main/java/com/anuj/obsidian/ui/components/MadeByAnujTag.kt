@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.R
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.theme.MornyeTypography
 
 /**
  * Material 3 tonal creator signature pill ("Made by Anuj").

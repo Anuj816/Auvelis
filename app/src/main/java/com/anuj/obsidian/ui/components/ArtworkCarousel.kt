@@ -95,6 +95,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.rememberArtworkRetry
 
 private val PeekArtShape = ObsidianShapes.Dp20
 private val CenterArtShape = ObsidianShapes.Dp26
@@ -791,10 +792,8 @@ private fun CarouselPeekArtworkLeaf(
     val hasArt = remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
         hasRealArtwork(track)
     }
-    var artFailed by remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
-        mutableStateOf(false)
-    }
-    if (hasArt && !artFailed) {
+    val artRetry = rememberArtworkRetry(listOf(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision))
+    if (hasArt && !artRetry.failed) {
         AsyncImage(
             model = remember(track.id, track.albumArtUrl, track.localFilePath, allowRgb565, cacheKey, decodeSizePx, playbackArtRevision) {
                 ImageRequest.Builder(context)
@@ -806,8 +805,8 @@ private fun CarouselPeekArtworkLeaf(
                     .crossfade(false)
                     .build()
             },
-            onSuccess = { artFailed = false },
-            onError = { artFailed = true },
+            onSuccess = { artRetry.markLoaded() },
+            onError = { artRetry.markFailed() },
             contentDescription = contentDescription,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
@@ -956,10 +955,8 @@ private fun CarouselUpNextThumbLeaf(
     val hasUpNextArt = remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
         hasRealArtwork(track)
     }
-    var upNextFailed by remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
-        mutableStateOf(false)
-    }
-    if (hasUpNextArt && !upNextFailed) {
+    val upNextRetry = rememberArtworkRetry(listOf(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision))
+    if (hasUpNextArt && !upNextRetry.failed) {
         AsyncImage(
             model = remember(track.id, track.albumArtUrl, track.localFilePath, allowRgb565, cacheKey, decodeSizePx, playbackArtRevision) {
                 ImageRequest.Builder(context)
@@ -971,8 +968,8 @@ private fun CarouselUpNextThumbLeaf(
                     .crossfade(false)
                     .build()
             },
-            onSuccess = { upNextFailed = false },
-            onError = { upNextFailed = true },
+            onSuccess = { upNextRetry.markLoaded() },
+            onError = { upNextRetry.markFailed() },
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()

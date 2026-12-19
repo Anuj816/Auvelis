@@ -90,6 +90,7 @@ import com.anuj.obsidian.ui.theme.MornyeTypography
 import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.rememberArtworkRetry
 
 private val MiniPreviewShape = ObsidianShapes.Dp20
 private val MiniBarCardShape = ObsidianShapes.Dp16
@@ -202,10 +203,8 @@ fun MiniPlayerBar(
                         val hasPrevMiniArt = remember(previousTrack.id, previousTrack.albumArtUrl, previousTrack.localFilePath, playbackArtRevision) {
                             hasRealArtwork(previousTrack)
                         }
-                        var prevMiniFailed by remember(previousTrack.id, previousTrack.albumArtUrl, previousTrack.localFilePath, playbackArtRevision) {
-                            mutableStateOf(false)
-                        }
-                        if (hasPrevMiniArt && !prevMiniFailed) {
+                        val prevMiniRetry = rememberArtworkRetry(listOf(previousTrack.id, previousTrack.albumArtUrl, previousTrack.localFilePath, playbackArtRevision))
+                        if (hasPrevMiniArt && !prevMiniRetry.failed) {
                             AsyncImage(
                                 model = remember(previousTrack.id, previousTrack.albumArtUrl, previousTrack.localFilePath, allowRgb565, playbackArtRevision) {
                                     ImageRequest.Builder(context)
@@ -217,8 +216,8 @@ fun MiniPlayerBar(
                                         .crossfade(false)
                                         .build()
                                 },
-                                onSuccess = { prevMiniFailed = false },
-                                onError = { prevMiniFailed = true },
+                                onSuccess = { prevMiniRetry.markLoaded() },
+                                onError = { prevMiniRetry.markFailed() },
                                 contentDescription = previousTrack.title,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
@@ -323,10 +322,8 @@ fun MiniPlayerBar(
                         val hasNextMiniArt = remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, playbackArtRevision) {
                             hasRealArtwork(nextTrack)
                         }
-                        var nextMiniFailed by remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, playbackArtRevision) {
-                            mutableStateOf(false)
-                        }
-                        if (hasNextMiniArt && !nextMiniFailed) {
+                        val nextMiniRetry = rememberArtworkRetry(listOf(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, playbackArtRevision))
+                        if (hasNextMiniArt && !nextMiniRetry.failed) {
                             AsyncImage(
                                 model = remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, allowRgb565, playbackArtRevision) {
                                     ImageRequest.Builder(context)
@@ -338,8 +335,8 @@ fun MiniPlayerBar(
                                         .crossfade(false)
                                         .build()
                                 },
-                                onSuccess = { nextMiniFailed = false },
-                                onError = { nextMiniFailed = true },
+                                onSuccess = { nextMiniRetry.markLoaded() },
+                                onError = { nextMiniRetry.markFailed() },
                                 contentDescription = "Next: ${nextTrack.title}",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
