@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,20 +27,12 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -85,12 +76,11 @@ import com.anuj.obsidian.ui.components.formatSecToTime
 import com.anuj.obsidian.ui.components.hasRealArtwork
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 
 private val SongCardShape = ObsidianShapes.Dp16
 private val SongCardArtShape = ObsidianShapes.Dp10
@@ -517,7 +507,7 @@ fun ObsidianSongCard(
                 val onFavoriteClick = remember(track.id) { { latestOnToggleFavorite(latestTrack) } }
                 val onMoreOptionsClick = remember(track.id) { { latestOnOptionsClicked(latestTrack) } }
 
-                IconButton(
+                MornyeIconButton(
                     onClick = onFavoriteClick,
                     modifier = Modifier.size(48.dp)
                 ) {
@@ -529,7 +519,7 @@ fun ObsidianSongCard(
                     )
                 }
 
-                IconButton(
+                MornyeIconButton(
                     onClick = onMoreOptionsClick,
                     modifier = Modifier.size(48.dp)
                 ) {

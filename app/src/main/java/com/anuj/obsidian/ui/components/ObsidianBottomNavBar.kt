@@ -31,7 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -688,13 +687,12 @@ private fun ObsidianNavSearchOrb(
         }
     }
 
-    Surface(
+    MornyeGlass(
         onClick = handleClick,
         shape = CircleShape,
-        color = searchBg,
-        tonalElevation = 4.dp,
-        shadowElevation = 2.dp,
-        border = if (isSearchActive) activeBorder else inactiveBorder,
+        level = MornyeGlassLevel.Chrome,
+        tint = searchBg,
+        outlineColor = (if (isSearchActive) activeBorder else inactiveBorder).color,
         modifier = Modifier
             .size(56.dp)
             .testTag("nav_search_orb")

@@ -8,12 +8,7 @@ import android.media.AudioManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import kotlin.math.roundToInt
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,28 +20,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeMute
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,10 +61,13 @@ import androidx.compose.ui.window.Dialog
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
-import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
+import com.anuj.obsidian.ui.components.mornye.MornyeCard
+import com.anuj.obsidian.ui.components.mornye.MornyeSlider
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 /**
  * Audiophile Rotary Volume Controller with real-time Android System AudioManager binding.
@@ -239,7 +230,7 @@ fun AndroidSystemVolumeController(
         }
 
         // Linear Slider
-        Slider(
+        MornyeSlider(
             value = currentVolumeLevel.coerceIn(minSystemVolume, maxSystemVolume),
             onValueChange = { vol ->
                 applySystemVolume(vol)
@@ -450,7 +441,7 @@ private fun QuickVolumeButton(
     val isLightPrimary = appColors.primary.red * 0.299f + appColors.primary.green * 0.587f + appColors.primary.blue * 0.114f > 0.5f
     val onPrimaryColor = if (isLightPrimary) Color.Black else Color.White
 
-    Surface(
+    MornyeSurface(
         onClick = onClick,
         shape = ObsidianShapes.Dp12,
         color = if (isSelected) appColors.primary else appColors.surfaceElevated,
@@ -478,7 +469,7 @@ fun AndroidVolumeDialog(
     val appColors = ObsidianTheme.colors
 
     Dialog(onDismissRequest = onDismiss) {
-        Card(
+        MornyeCard(
             shape = ObsidianShapes.Dp24,
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -507,7 +498,7 @@ fun AndroidVolumeDialog(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp
                     )
-                    IconButton(
+                    MornyeIconButton(
                         onClick = onDismiss,
                         modifier = Modifier.size(48.dp)
                     ) {

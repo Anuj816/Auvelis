@@ -6,12 +6,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,22 +26,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -65,12 +54,18 @@ import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
-import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.anuj.obsidian.ui.components.mornye.MornyeCard
+import com.anuj.obsidian.ui.components.mornye.MornyeSlider
+import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
+import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
+import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
 
 private fun formatParametricSignedGain(gainDb: Float): String {
     val tenths = (gainDb * 10f).roundToInt()
@@ -130,7 +125,7 @@ fun ParametricEqSection(
         }
     }
 
-    Card(
+    MornyeCard(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = ObsidianShapes.Dp14,
@@ -203,7 +198,7 @@ fun ParametricEqSection(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
+                MornyeButton(
                     onClick = { autoEqLauncher.launch(arrayOf("text/plain", "*/*")) },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = appColors.primary,
@@ -221,7 +216,7 @@ fun ParametricEqSection(
                     Text("Import AutoEQ .txt", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
 
-                OutlinedButton(
+                MornyeOutlinedButton(
                     onClick = {
                         ObsidianDspEngine.updateState { st ->
                             if (st.parametricBands.size >= 24) st
@@ -300,7 +295,7 @@ fun ParametricEqSection(
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    IconButton(
+                                    MornyeIconButton(
                                         onClick = {
                                             ObsidianDspEngine.updateState { st ->
                                                 val mutable = st.parametricBands.toMutableList()
@@ -324,7 +319,7 @@ fun ParametricEqSection(
                                     modifier = Modifier.padding(vertical = 4.dp)
                                 ) {
                                     ParametricFilterType.entries.forEach { ft ->
-                                        FilterChip(
+                                        MornyeGlassFilterChip(
                                             selected = band.type == ft,
                                             onClick = {
                                                 ObsidianDspEngine.updateState { st ->
@@ -347,7 +342,7 @@ fun ParametricEqSection(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text("Freq", color = appColors.textSecondary, fontSize = 10.5.sp, modifier = Modifier.width(36.dp))
-                                    Slider(
+                                    MornyeSlider(
                                         value = band.freqHz.coerceIn(20f, 18000f),
                                         onValueChange = { newFreq ->
                                             ObsidianDspEngine.updateState { st ->
@@ -367,7 +362,7 @@ fun ParametricEqSection(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text("Gain", color = appColors.textSecondary, fontSize = 10.5.sp, modifier = Modifier.width(36.dp))
-                                    Slider(
+                                    MornyeSlider(
                                         value = band.gainDb.coerceIn(-15f, 15f),
                                         onValueChange = { newGain ->
                                             ObsidianDspEngine.updateState { st ->
@@ -387,7 +382,7 @@ fun ParametricEqSection(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text("Q", color = appColors.textSecondary, fontSize = 10.5.sp, modifier = Modifier.width(36.dp))
-                                    Slider(
+                                    MornyeSlider(
                                         value = band.q.coerceIn(0.3f, 8.0f),
                                         onValueChange = { newQ ->
                                             ObsidianDspEngine.updateState { st ->
@@ -409,7 +404,7 @@ fun ParametricEqSection(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
-                        TextButton(
+                        MornyeTextButton(
                             onClick = {
                                 ObsidianDspEngine.updateState {
                                     it.copy(

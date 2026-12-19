@@ -34,6 +34,13 @@ import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
+import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeTopAppBar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -152,7 +159,7 @@ fun FolderSelectionScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            MornyeTopAppBar(
                 title = {
                     Column {
                         Text("Select & Sync Folders", fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -164,12 +171,12 @@ fun FolderSelectionScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                    MornyeIconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = appColors.textPrimary)
                     }
                 },
                 actions = {
-                    IconButton(
+                    MornyeIconButton(
                         onClick = {
                             isLoading = true
                             refreshJob?.cancel()
@@ -213,7 +220,7 @@ fun FolderSelectionScreen(
 
                 if (hiddenLibraryFolders.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    Surface(
+                    MornyeSurface(
                         shape = ObsidianShapes.Dp10,
                         color = appColors.surfaceElevated,
                         border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.35f)),
@@ -232,7 +239,7 @@ fun FolderSelectionScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f)
                             )
-                            TextButton(
+                            MornyeTextButton(
                                 onClick = { viewModel.showAllHiddenFolders() },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                 modifier = Modifier.defaultMinSize(minHeight = 36.dp)
@@ -245,7 +252,7 @@ fun FolderSelectionScreen(
 
                 if (!lastSyncBanner.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    Surface(
+                    MornyeSurface(
                         shape = ObsidianShapes.Dp10,
                         color = appColors.primary.copy(alpha = 0.14f),
                         border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.4f)),
@@ -271,7 +278,7 @@ fun FolderSelectionScreen(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Custom Folder Picker Button (SAF)
-                Button(
+                MornyeButton(
                     onClick = { folderPickerLauncher.launch(null) },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -304,14 +311,14 @@ fun FolderSelectionScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedTextField(
+                    MornyeTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         placeholder = { Text("Filter folders...", fontSize = 12.sp, color = appColors.textMuted) },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(18.dp)) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
+                                MornyeIconButton(onClick = { searchQuery = "" }) {
                                     Icon(Icons.Default.Close, contentDescription = "Clear", tint = appColors.textMuted, modifier = Modifier.size(16.dp))
                                 }
                             }
@@ -333,7 +340,7 @@ fun FolderSelectionScreen(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    TextButton(
+                    MornyeTextButton(
                         onClick = {
                             val merged = (customOrExternalLinked + availableFolders.map {
                                 LibraryScannerRepository.normalizeFolderIdentifier(it.first) to
@@ -346,7 +353,7 @@ fun FolderSelectionScreen(
                         Text("Select All", color = appColors.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
 
-                    TextButton(
+                    MornyeTextButton(
                         onClick = { draftSelection = emptyList() },
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
@@ -357,7 +364,7 @@ fun FolderSelectionScreen(
 
             if (isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = appColors.primary)
+                    MornyeCircularProgress(color = appColors.primary)
                 }
             } else if (filteredFolders.isEmpty() && customOrExternalLinked.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -369,7 +376,7 @@ fun FolderSelectionScreen(
                             color = appColors.textSecondary
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                        Button(
+                        MornyeButton(
                             onClick = { folderPickerLauncher.launch(null) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = appColors.primary,
@@ -452,7 +459,7 @@ fun FolderSelectionScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                IconButton(
+                                MornyeIconButton(
                                     onClick = { viewModel.toggleFolderVisibility(folderUri) },
                                     modifier = Modifier.size(48.dp)
                                 ) {
@@ -462,7 +469,7 @@ fun FolderSelectionScreen(
                                         tint = if (isHiddenThis) appColors.textMuted else appColors.primary
                                     )
                                 }
-                                IconButton(
+                                MornyeIconButton(
                                     onClick = {
                                         viewModel.syncSpecificFolder(
                                             folderUriOrPath = folderUri,
@@ -480,7 +487,7 @@ fun FolderSelectionScreen(
                                     modifier = Modifier.size(48.dp)
                                 ) {
                                     if (isSyncingThis) {
-                                        CircularProgressIndicator(
+                                        MornyeCircularProgress(
                                             color = appColors.primary,
                                             strokeWidth = 2.dp,
                                             modifier = Modifier.size(18.dp)
@@ -493,7 +500,7 @@ fun FolderSelectionScreen(
                                         )
                                     }
                                 }
-                                IconButton(
+                                MornyeIconButton(
                                     onClick = {
                                         draftSelection = draftSelection.filterNot {
                                             LibraryScannerRepository.normalizeFolderIdentifier(it.first) == folderUri
@@ -584,7 +591,7 @@ fun FolderSelectionScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            IconButton(
+                            MornyeIconButton(
                                 onClick = { viewModel.toggleFolderVisibility(folderPath) },
                                 modifier = Modifier.size(48.dp)
                             ) {
@@ -594,7 +601,7 @@ fun FolderSelectionScreen(
                                     tint = if (isHiddenThis) appColors.textMuted else appColors.primary
                                 )
                             }
-                            IconButton(
+                            MornyeIconButton(
                                 onClick = {
                                     viewModel.syncSpecificFolder(
                                         folderUriOrPath = folderPath,
@@ -615,7 +622,7 @@ fun FolderSelectionScreen(
                                 modifier = Modifier.size(48.dp)
                             ) {
                                 if (isSyncingThis) {
-                                    CircularProgressIndicator(
+                                    MornyeCircularProgress(
                                         color = appColors.primary,
                                         strokeWidth = 2.dp,
                                         modifier = Modifier.size(18.dp)
@@ -642,7 +649,7 @@ fun FolderSelectionScreen(
 
                     item(key = "apply_sync_footer", contentType = "action_footer") {
                         Spacer(modifier = Modifier.height(16.dp))
-                        Button(
+                        MornyeButton(
                             onClick = {
                                 isApplyingSelection = true
                                 val targetSelection = draftSelection
@@ -676,7 +683,7 @@ fun FolderSelectionScreen(
                             shape = ObsidianShapes.Dp12
                         ) {
                             if (isApplyingSelection) {
-                                CircularProgressIndicator(
+                                MornyeCircularProgress(
                                     color = appColors.onPrimary,
                                     strokeWidth = 2.dp,
                                     modifier = Modifier.size(18.dp)

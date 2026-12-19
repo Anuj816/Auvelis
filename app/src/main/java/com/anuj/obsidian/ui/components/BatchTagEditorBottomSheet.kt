@@ -1,7 +1,5 @@
 package com.anuj.obsidian.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +23,10 @@ import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlinx.coroutines.launch
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,7 +56,7 @@ fun BatchTagEditorBottomSheet(
                 onDismiss()
             }
         },
-        containerColor = appColors.surfaceElevated,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         shape = ObsidianShapes.SheetTop24,
         dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.textMuted.copy(alpha = 0.5f)) }
     ) {
@@ -84,7 +86,7 @@ fun BatchTagEditorBottomSheet(
                         fontSize = 13.sp
                     )
                 }
-                IconButton(
+                MornyeIconButton(
                     onClick = {
                         if (!progress.isRunning) {
                             batchTagController.resetProgress()
@@ -124,7 +126,7 @@ fun BatchTagEditorBottomSheet(
                             progress.completedCount.toFloat() / progress.totalCount.toFloat()
                         } else 0f
 
-                        LinearProgressIndicator(
+                        MornyeLinearProgress(
                             progress = { progressFraction.coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth().height(6.dp).clip(ObsidianShapes.Dp3),
                             color = appColors.primary,
@@ -158,7 +160,7 @@ fun BatchTagEditorBottomSheet(
                         }
 
                         if (progress.isDone) {
-                            Button(
+                            MornyeButton(
                                 onClick = {
                                     batchTagController.resetProgress()
                                     onDismiss()
@@ -183,7 +185,7 @@ fun BatchTagEditorBottomSheet(
                         onCheckedChange = { updateArtist = it },
                         colors = CheckboxDefaults.colors(checkedColor = appColors.primary)
                     )
-                    OutlinedTextField(
+                    MornyeTextField(
                         value = artistText,
                         onValueChange = {
                             artistText = it
@@ -210,7 +212,7 @@ fun BatchTagEditorBottomSheet(
                         onCheckedChange = { updateAlbum = it },
                         colors = CheckboxDefaults.colors(checkedColor = appColors.primary)
                     )
-                    OutlinedTextField(
+                    MornyeTextField(
                         value = albumText,
                         onValueChange = {
                             albumText = it
@@ -236,7 +238,7 @@ fun BatchTagEditorBottomSheet(
                         onCheckedChange = { updateGenre = it },
                         colors = CheckboxDefaults.colors(checkedColor = appColors.primary)
                     )
-                    OutlinedTextField(
+                    MornyeTextField(
                         value = genreText,
                         onValueChange = {
                             genreText = it
@@ -262,7 +264,7 @@ fun BatchTagEditorBottomSheet(
                         onCheckedChange = { updateYear = it },
                         colors = CheckboxDefaults.colors(checkedColor = appColors.primary)
                     )
-                    OutlinedTextField(
+                    MornyeTextField(
                         value = yearText,
                         onValueChange = {
                             yearText = it
@@ -281,7 +283,7 @@ fun BatchTagEditorBottomSheet(
                     )
                 }
 
-                Button(
+                MornyeButton(
                     onClick = {
                         val edits = BatchEditFields(
                             artist = if (updateArtist) artistText else null,

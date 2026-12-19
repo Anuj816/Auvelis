@@ -15,10 +15,8 @@ import androidx.compose.material.icons.filled.SurroundSound
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +35,9 @@ import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import com.anuj.obsidian.util.formatFixed
+import com.anuj.obsidian.ui.components.mornye.MornyeCard
+import com.anuj.obsidian.ui.components.mornye.MornyeSlider
+import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
 
 private val BASS_MODE_OPTIONS = listOf("Natural Bass", "Pure Bass", "Sub-Woofer")
 
@@ -54,7 +55,7 @@ internal fun BassAndSpatialTab(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Dynamic Bass Exciter Card
-        Card(
+        MornyeCard(
             colors = CardDefaults.cardColors(
                 containerColor = if (dspState.isBassEnabled) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
             ),
@@ -115,7 +116,7 @@ internal fun BassAndSpatialTab(
                             Text("BASS GAIN", color = appColors.textSecondary, fontSize = 12.sp)
                             Text("${if (dspState.bassGainDb >= 0f) "+" else ""}${formatFixed(dspState.bassGainDb, 1)} dB", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
-                        Slider(
+                        MornyeSlider(
                             value = dspState.bassGainDb.let { if (it.isFinite()) it.coerceIn(0f, 18f) else 0f },
                             onValueChange = { gain ->
                                 ObsidianDspEngine.updateState { it.copy(bassGainDb = gain) }
@@ -137,7 +138,7 @@ internal fun BassAndSpatialTab(
                         ) {
                             BASS_MODE_OPTIONS.forEach { mode ->
                                 val isSelected = dspState.bassMode == mode
-                                FilterChip(
+                                MornyeGlassFilterChip(
                                     selected = isSelected,
                                     onClick = {
                                         ObsidianDspEngine.updateState { it.copy(bassMode = mode) }
@@ -158,7 +159,7 @@ internal fun BassAndSpatialTab(
         }
 
         // Virtualizer & Haas Stereo Expander Card
-        Card(
+        MornyeCard(
             colors = CardDefaults.cardColors(
                 containerColor = if (dspState.isFieldSurroundEnabled) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
             ),
@@ -219,7 +220,7 @@ internal fun BassAndSpatialTab(
                             Text("SURROUND SOUNDSTAGE WIDTH", color = appColors.textSecondary, fontSize = 12.sp)
                             Text("${formatFixed(dspState.surroundWidthPercent, 0)} %", color = appColors.secondary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
-                        Slider(
+                        MornyeSlider(
                             value = dspState.surroundWidthPercent.let { if (it.isFinite()) it.coerceIn(50f, 200f) else 100f },
                             onValueChange = { width ->
                                 ObsidianDspEngine.updateState { it.copy(surroundWidthPercent = width) }
@@ -240,7 +241,7 @@ internal fun BassAndSpatialTab(
                             Text("HAAS DIFFERENTIAL DELAY", color = appColors.textSecondary, fontSize = 12.sp)
                             Text("${formatFixed(dspState.haasDelayMs, 1)} ms", color = appColors.secondary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
-                        Slider(
+                        MornyeSlider(
                             value = dspState.haasDelayMs.let { if (it.isFinite()) it.coerceIn(5f, 35f) else 12f },
                             onValueChange = { delay ->
                                 ObsidianDspEngine.updateState { it.copy(haasDelayMs = delay) }
@@ -258,7 +259,7 @@ internal fun BassAndSpatialTab(
         }
 
         // Clarity Transient Enhancer Card
-        Card(
+        MornyeCard(
             colors = CardDefaults.cardColors(
                 containerColor = if (dspState.isClarityEnabled) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
             ),
@@ -307,7 +308,7 @@ internal fun BassAndSpatialTab(
                             Text("CLARITY BOOST", color = appColors.textSecondary, fontSize = 12.sp)
                             Text("${if (dspState.clarityGainDb >= 0f) "+" else ""}${formatFixed(dspState.clarityGainDb, 1)} dB", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
-                        Slider(
+                        MornyeSlider(
                             value = dspState.clarityGainDb.let { if (it.isFinite()) it.coerceIn(0f, 14f) else 0f },
                             onValueChange = { gain ->
                                 ObsidianDspEngine.updateState { it.copy(clarityGainDb = gain) }

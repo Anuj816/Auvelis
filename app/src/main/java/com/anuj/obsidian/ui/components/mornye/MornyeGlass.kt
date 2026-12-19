@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -195,6 +194,9 @@ fun MornyeGlass(
     blurEnabled: Boolean = true,
     outlineColor: Color? = null,
     onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    role: androidx.compose.ui.semantics.Role? = null,
+    propagateMinConstraints: Boolean = false,
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -258,11 +260,14 @@ fun MornyeGlass(
                     Modifier.clickable(
                         interactionSource = interaction,
                         indication = null,
+                        enabled = enabled,
+                        role = role,
                         onClick = onClick
                     )
                 } else Modifier
             ),
-        contentAlignment = contentAlignment
+        contentAlignment = contentAlignment,
+        propagateMinConstraints = propagateMinConstraints
     ) {
         if (activeBackdrop != null) {
             Box(

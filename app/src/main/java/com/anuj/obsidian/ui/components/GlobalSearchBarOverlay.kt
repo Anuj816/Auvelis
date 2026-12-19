@@ -2,18 +2,14 @@ package com.anuj.obsidian.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +34,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Clear
@@ -47,31 +42,22 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -88,12 +74,10 @@ import coil.request.ImageRequest
 import com.anuj.obsidian.data.model.AlbumInfo
 import com.anuj.obsidian.data.model.ArtistInfo
 import com.anuj.obsidian.data.model.DownloadedTrack
-import com.anuj.obsidian.data.model.GenreInfo
 import com.anuj.obsidian.data.model.GlobalSearchFilter
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
-import com.anuj.obsidian.ui.animation.bounceClickable
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.ObsidianShapes
@@ -101,6 +85,11 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.flow.distinctUntilChanged
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
+import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val SearchInputShape = ObsidianShapes.Dp28
 private val SearchCardShape = ObsidianShapes.Dp14
@@ -147,7 +136,7 @@ fun GlobalSearchBarOverlay(
         }
     }
 
-    Surface(
+    MornyeSurface(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
@@ -168,7 +157,7 @@ fun GlobalSearchBarOverlay(
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(
+                MornyeIconButton(
                     onClick = onDismiss,
                     modifier = Modifier.testTag("global_search_back_btn")
                 ) {
@@ -179,7 +168,7 @@ fun GlobalSearchBarOverlay(
                     )
                 }
 
-                OutlinedTextField(
+                MornyeTextField(
                     value = query,
                     onValueChange = { viewModel.setGlobalSearchQuery(it) },
                     placeholder = {
@@ -202,7 +191,7 @@ fun GlobalSearchBarOverlay(
                     trailingIcon = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (query.isNotBlank()) {
-                                IconButton(
+                                MornyeIconButton(
                                     onClick = { viewModel.setGlobalSearchQuery("") },
                                     modifier = Modifier.size(48.dp).testTag("global_search_clear_btn")
                                 ) {
@@ -214,7 +203,7 @@ fun GlobalSearchBarOverlay(
                                     )
                                 }
                             }
-                            IconButton(
+                            MornyeIconButton(
                                 onClick = {
                                     onDismiss()
                                     viewModel.showSongRecognition(true)
@@ -272,7 +261,7 @@ fun GlobalSearchBarOverlay(
                         GlobalSearchFilter.GENRES -> searchState.matchingGenres.size
                     }
 
-                    FilterChip(
+                    MornyeGlassFilterChip(
                         selected = isSelected,
                         onClick = { viewModel.setGlobalSearchFilter(filter) },
                         label = {
@@ -339,7 +328,7 @@ fun GlobalSearchBarOverlay(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = appColors.primary, modifier = Modifier.size(36.dp))
+                    MornyeCircularProgress(color = appColors.primary, modifier = Modifier.size(36.dp))
                 }
                 2 -> Box(
                     modifier = Modifier
@@ -495,7 +484,7 @@ private fun ArtistSearchCard(
 ) {
     val appColors = ObsidianTheme.colors
 
-    Surface(
+    MornyeSurface(
         onClick = onClick,
         shape = SearchCardShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -553,7 +542,7 @@ private fun AlbumSearchCard(
 ) {
     val appColors = ObsidianTheme.colors
 
-    Surface(
+    MornyeSurface(
         onClick = onClick,
         shape = SearchCardShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -632,7 +621,7 @@ private fun TrackSearchRow(
 ) {
     val appColors = ObsidianTheme.colors
 
-    Surface(
+    MornyeSurface(
         onClick = onPlay,
         shape = SearchTrackRowShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -713,7 +702,7 @@ private fun TrackSearchRow(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            IconButton(
+            MornyeIconButton(
                 onClick = onPlay,
                 modifier = Modifier.size(48.dp)
             ) {
@@ -757,7 +746,7 @@ private fun GlobalSearchEmptyState(
                 key = { it },
                 contentType = { "search_suggestion" }
             ) { tag ->
-                Surface(
+                MornyeSurface(
                     onClick = { onSuggestionClick(tag) },
                     shape = SearchFilterChipShape,
                     color = appColors.surfaceCard,
@@ -778,7 +767,7 @@ private fun GlobalSearchEmptyState(
         Spacer(modifier = Modifier.height(24.dp))
 
         // Auto-Enrich Callout
-        Surface(
+        MornyeSurface(
             onClick = onEnrichClick,
             shape = SearchCardShape,
             color = appColors.primary.copy(alpha = 0.12f),

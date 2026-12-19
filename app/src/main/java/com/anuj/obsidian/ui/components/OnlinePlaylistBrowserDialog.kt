@@ -17,14 +17,9 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +39,11 @@ import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import kotlinx.coroutines.delay
+import com.anuj.obsidian.ui.components.mornye.MornyeAlertDialog
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
+import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 /**
  * In-app playlist browser: featured YouTube Music charts plus a public Deezer playlist search.
@@ -78,7 +78,7 @@ internal fun OnlinePlaylistBrowserDialog(
         onDismiss()
     }
 
-    AlertDialog(
+    MornyeAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -94,7 +94,7 @@ internal fun OnlinePlaylistBrowserDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+                MornyeTextField(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = { Text("Search playlists", fontSize = 12.sp, color = appColors.textMuted) },
@@ -124,7 +124,7 @@ internal fun OnlinePlaylistBrowserDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = appColors.primary, strokeWidth = 2.dp)
+                        MornyeCircularProgress(modifier = Modifier.size(16.dp), color = appColors.primary, strokeWidth = 2.dp)
                         Text("Searching…", color = appColors.textSecondary, fontSize = 12.sp)
                     }
                     results.isEmpty() -> Text("No playlists found", color = appColors.textSecondary, fontSize = 12.sp)
@@ -144,7 +144,7 @@ internal fun OnlinePlaylistBrowserDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            MornyeTextButton(onClick = onDismiss) {
                 Text("Close", color = appColors.textSecondary)
             }
         },
@@ -165,7 +165,7 @@ private fun OnlinePlaylistRow(
         playlist.trackCount.takeIf { it > 0 }?.let { "$it tracks" },
         playlist.owner.takeIf { it.isNotBlank() }
     ).joinToString(" • ")
-    Surface(
+    MornyeSurface(
         color = appColors.surfaceCard,
         shape = ObsidianShapes.Dp14,
         modifier = modifier

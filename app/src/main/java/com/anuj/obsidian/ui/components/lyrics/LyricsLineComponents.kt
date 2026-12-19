@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -65,6 +64,7 @@ import kotlinx.coroutines.flow.map
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val LYRIC_GLIDE_EASING = com.anuj.obsidian.ui.animation.ObsidianMotion.Lyrics.GlideEasing
 private val LYRIC_ROW_SPRING = com.anuj.obsidian.ui.animation.ObsidianMotion.Lyrics.RowSpring
@@ -280,7 +280,7 @@ fun SyncSpinButton(
             null
         }
 
-        Surface(
+        MornyeSurface(
             onClick = {},
             enabled = false,
             shape = ObsidianShapes.Dp18,
@@ -313,7 +313,7 @@ fun SyncSpinButton(
             }
         }
     } else {
-        Surface(
+        MornyeSurface(
             onClick = onClick,
             shape = ObsidianShapes.Dp18,
             color = appColors.secondary.copy(alpha = 0.12f),

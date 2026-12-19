@@ -8,7 +8,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,13 +30,10 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.WifiTethering
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -61,6 +57,10 @@ import com.anuj.obsidian.data.remote.partylink.PartyLinkRole
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlin.math.abs
+import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,10 +84,11 @@ fun ObsidianPartyLinkSheet(
         }
     }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.surface,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         dragHandle = null
     ) {
         Column(
@@ -130,7 +131,7 @@ fun ObsidianPartyLinkSheet(
                         )
                     }
                 }
-                IconButton(
+                MornyeIconButton(
                     onClick = onDismiss,
                     modifier = Modifier.testTag("party_link_close_btn")
                 ) {
@@ -198,7 +199,7 @@ fun ObsidianPartyLinkSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             // Deterministic Visual Matrix Code for LAN Host URL
-                            Surface(
+                            MornyeSurface(
                                 shape = ObsidianShapes.Dp10,
                                 color = colors.surfaceElevated,
                                 border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.4f)),
@@ -247,7 +248,7 @@ fun ObsidianPartyLinkSheet(
                                     fontSize = 10.5.sp
                                 )
                                 Spacer(Modifier.height(4.dp))
-                                OutlinedButton(
+                                MornyeOutlinedButton(
                                     onClick = {
                                         val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                         cb?.setPrimaryClip(ClipData.newPlainText("Auvelis Party Link", tokenizedEndpoint))
@@ -271,7 +272,7 @@ fun ObsidianPartyLinkSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Button(
+                MornyeButton(
                     onClick = {
                         ObsidianPartyLinkManager.startHosting(context)
                         Toast.makeText(context, "Started Hosting Auvelis Party Link", Toast.LENGTH_SHORT).show()
@@ -296,7 +297,7 @@ fun ObsidianPartyLinkSheet(
                 }
 
                 if (role != PartyLinkRole.OFF) {
-                    OutlinedButton(
+                    MornyeOutlinedButton(
                         onClick = {
                             ObsidianPartyLinkManager.stopPartyLink()
                             Toast.makeText(context, "Stopped Party Link", Toast.LENGTH_SHORT).show()
@@ -391,7 +392,7 @@ fun ObsidianPartyLinkSheet(
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
-                                Button(
+                                MornyeButton(
                                     onClick = { ObsidianPartyLinkManager.joinRoom(context, room) },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = if (isJoined) colors.secondary else colors.primary,

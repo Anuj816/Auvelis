@@ -1,7 +1,6 @@
 package com.anuj.obsidian.ui.visualizer
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -36,8 +35,6 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -60,8 +57,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
-import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.delay
+import com.anuj.obsidian.ui.components.mornye.MornyeSlider
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val HudToastShape = ObsidianShapes.Dp20
 private val HudPanelShape = ObsidianShapes.Dp16
@@ -123,7 +122,7 @@ fun Milkdrop3HudOverlay(
                 .padding(top = 16.dp)
         ) {
             val hudShadow = if (DevicePerformanceManager.currentBudget.enableShadowElevation) 8.dp else 0.dp
-            Surface(
+            MornyeSurface(
                 color = Color(0xEE111520),
                 shape = HudToastShape,
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF00E5FF).copy(alpha = 0.6f)),
@@ -220,7 +219,7 @@ fun Milkdrop3HudOverlay(
                             )
                         }
 
-                        IconButton(
+                        MornyeIconButton(
                             onClick = { Milkdrop3Controller.toggleHud() },
                             modifier = Modifier.size(48.dp)
                         ) {
@@ -267,7 +266,7 @@ fun Milkdrop3HudOverlay(
                         }
 
                         // Swap Button
-                        IconButton(
+                        MornyeIconButton(
                             onClick = { Milkdrop3Controller.flipPresetOrder() },
                             modifier = Modifier
                                 .size(36.dp)
@@ -318,7 +317,7 @@ fun Milkdrop3HudOverlay(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Surface(
+                        MornyeSurface(
                             onClick = { Milkdrop3Controller.cycleBlendPattern() },
                             shape = ObsidianShapes.Dp8,
                             color = Color(0xFF161F30),
@@ -353,7 +352,7 @@ fun Milkdrop3HudOverlay(
                         )
                     }
 
-                    Slider(
+                    MornyeSlider(
                         value = liveRatio.let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f },
                         onValueChange = { Milkdrop3Controller.setLiveBlendRatio(it) },
                         colors = SliderDefaults.colors(

@@ -35,10 +35,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.VerticalAlignTop
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.platform.testTag
@@ -80,6 +77,8 @@ import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import com.anuj.obsidian.ui.components.mornye.MornyeContextMenu
+import com.anuj.obsidian.ui.components.mornye.MornyeContextMenuItem
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 
 private val QueuePlayingScrimColor = Color.Black.copy(alpha = 0.42f)
 
@@ -487,7 +486,7 @@ internal fun ObsidianQueueSongRow(
                 if (hasCustomizeActions) {
                     var showRowMenu by remember(track.id) { mutableStateOf(false) }
                     Box {
-                        IconButton(
+                        MornyeIconButton(
                             onClick = {
                                 haptic.safePerform(HapticFeedbackType.TextHandleMove)
                                 showRowMenu = true
@@ -514,7 +513,7 @@ internal fun ObsidianQueueSongRow(
                                     .then(Modifier.clickable {})  // consume clicks to block background
                             ) {
                             if (onMoveToPlayNext != null) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Move to Play Next", color = appColors.textPrimary) },
                                     leadingIcon = {
                                         Icon(
@@ -531,7 +530,7 @@ internal fun ObsidianQueueSongRow(
                                 )
                             }
                             if (onMoveToTop != null) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Move to Top", color = appColors.textPrimary) },
                                     leadingIcon = {
                                         Icon(
@@ -548,7 +547,7 @@ internal fun ObsidianQueueSongRow(
                                 )
                             }
                             if (onMoveUp != null) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Move Up", color = appColors.textPrimary) },
                                     leadingIcon = {
                                         Icon(
@@ -565,7 +564,7 @@ internal fun ObsidianQueueSongRow(
                                 )
                             }
                             if (onMoveDown != null) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Move Down", color = appColors.textPrimary) },
                                     leadingIcon = {
                                         Icon(
@@ -582,7 +581,7 @@ internal fun ObsidianQueueSongRow(
                                 )
                             }
                             if (onEditTags != null) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Edit Tags & Artwork", color = appColors.textPrimary) },
                                     leadingIcon = {
                                         Icon(
@@ -599,7 +598,7 @@ internal fun ObsidianQueueSongRow(
                                 )
                             }
                             if (onToggleFavorite != null) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = {
                                         Text(
                                             text = if (track.isFavorite) "Remove from Favorites" else "Add to Favorites",
@@ -621,7 +620,7 @@ internal fun ObsidianQueueSongRow(
                                 )
                             }
                             if (onShare != null) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Share Song", color = appColors.textPrimary) },
                                     leadingIcon = {
                                         Icon(
@@ -638,7 +637,7 @@ internal fun ObsidianQueueSongRow(
                                 )
                             }
                             if (onRemove != null) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Remove from Queue", color = colorScheme.error) },
                                     leadingIcon = {
                                         Icon(
@@ -660,7 +659,7 @@ internal fun ObsidianQueueSongRow(
                 }
 
                 if (onRemove != null) {
-                    IconButton(
+                    MornyeIconButton(
                         onClick = onRemove,
                         modifier = Modifier
                             .size(48.dp)

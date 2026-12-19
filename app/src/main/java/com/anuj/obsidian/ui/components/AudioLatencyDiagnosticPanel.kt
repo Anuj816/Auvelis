@@ -33,14 +33,10 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -79,6 +75,11 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.WarningAmber
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.util.formatFixed
+import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
+import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val LatencyCardShape = ObsidianShapes.Dp14
 private val LatencyPanelShape = ObsidianShapes.Dp12
@@ -105,10 +106,11 @@ fun AudioLatencyDiagnosticSheet(
     val clipboardManager = LocalClipboardManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.surface,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -160,7 +162,7 @@ fun AudioLatencyDiagnosticSheet(
                         )
                     }
                 }
-                IconButton(
+                MornyeIconButton(
                     onClick = onDismiss,
                     modifier = Modifier
                         .size(48.dp)
@@ -224,7 +226,7 @@ fun AudioLatencyDiagnosticPanel(
                 BUFFER_FILTER_OPTIONS.forEach { (frames, label) ->
                     val isSelected = diagnosticState.selectedFocusFrames == frames
                     val tagSuffix = frames?.toString() ?: "all"
-                    Surface(
+                    MornyeSurface(
                         shape = LatencyTileShape,
                         color = if (isSelected) colors.primary else colors.surfaceElevated,
                         border = BorderStroke(1.dp, if (isSelected) colors.primary else colors.surfaceBorder),
@@ -260,7 +262,7 @@ fun AudioLatencyDiagnosticPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (diagnosticState.isRunning) {
-                Button(
+                MornyeButton(
                     onClick = { AudioLatencyDiagnosticEngine.cancelDiagnostic() },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ErrorRed.copy(alpha = 0.2f),
@@ -277,7 +279,7 @@ fun AudioLatencyDiagnosticPanel(
                     Text("Stop Probe", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                 }
             } else {
-                Button(
+                MornyeButton(
                     onClick = {
                         AudioLatencyDiagnosticEngine.startDiagnostic(
                             context = context,
@@ -301,7 +303,7 @@ fun AudioLatencyDiagnosticPanel(
                 }
             }
 
-            OutlinedButton(
+            MornyeOutlinedButton(
                 onClick = { AudioLatencyDiagnosticEngine.refreshSnapshot(context, lowLatencyPipelineEnabled) },
                 enabled = !diagnosticState.isRunning,
                 shape = LatencyPanelShape,
@@ -318,7 +320,7 @@ fun AudioLatencyDiagnosticPanel(
                 )
             }
 
-            OutlinedButton(
+            MornyeOutlinedButton(
                 onClick = {
                     val report = AudioLatencyDiagnosticEngine.formatDiagnosticReport(diagnosticState)
                     clipboardManager.setText(AnnotatedString(report))
@@ -341,7 +343,7 @@ fun AudioLatencyDiagnosticPanel(
 
         // 4. Live Probe Progress Bar
         AnimatedVisibility(visible = diagnosticState.isRunning) {
-            Surface(
+            MornyeSurface(
                 shape = LatencyPanelShape,
                 color = colors.surfaceElevated,
                 border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.35f)),
@@ -372,7 +374,7 @@ fun AudioLatencyDiagnosticPanel(
                             fontFamily = FontFamily.Monospace
                         )
                     }
-                    LinearProgressIndicator(
+                    MornyeLinearProgress(
                         progress = { diagnosticState.progressFraction.coerceIn(0f, 1f) },
                         color = colors.primary,
                         trackColor = colors.surfaceCard,
@@ -439,7 +441,7 @@ fun AudioLatencyDiagnosticPanel(
 @Composable
 private fun LatencyTelemetrySummaryCard(snapshot: AudioLatencySnapshot) {
     val colors = ObsidianTheme.colors
-    Surface(
+    MornyeSurface(
         shape = LatencyCardShape,
         color = colors.surfaceElevated,
         border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -525,7 +527,7 @@ private fun LatencyMetricTile(
     modifier: Modifier = Modifier
 ) {
     val colors = ObsidianTheme.colors
-    Surface(
+    MornyeSurface(
         shape = LatencyTileShape,
         color = colors.surfaceCard,
         border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
@@ -573,7 +575,7 @@ private fun BufferBenchmarkResultRow(
         BufferProbeStatus.UNSUPPORTED -> WarningAmber
     }
 
-    Surface(
+    MornyeSurface(
         shape = LatencyPanelShape,
         color = colors.surfaceElevated,
         border = BorderStroke(1.dp, statusColor.copy(alpha = 0.35f)),
@@ -697,7 +699,7 @@ private fun BottleneckFindingCard(finding: AudioBottleneckFinding) {
         BottleneckSeverity.CRITICAL -> Icons.Default.ErrorOutline
     }
 
-    Surface(
+    MornyeSurface(
         shape = LatencyPanelShape,
         color = accent.copy(alpha = 0.08f),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),

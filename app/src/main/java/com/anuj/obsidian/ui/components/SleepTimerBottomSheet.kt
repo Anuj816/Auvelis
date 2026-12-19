@@ -1,7 +1,6 @@
 package com.anuj.obsidian.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,15 +14,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -37,7 +33,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,6 +54,10 @@ import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlin.math.roundToInt
+import com.anuj.obsidian.ui.components.mornye.MornyeSlider
+import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val SleepExtendMinutes = listOf(5, 10, 15)
 private val SleepPresetRows = listOf(listOf(15, 30, 45), listOf(60, 90, 120))
@@ -86,9 +85,10 @@ fun SleepTimerBottomSheet(
         )
     }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            
         onDismissRequest = onDismiss,
-        containerColor = appColors.surfaceElevated,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         dragHandle = {
             androidx.compose.material3.BottomSheetDefaults.DragHandle(
                 color = appColors.surfaceBorder
@@ -131,7 +131,7 @@ fun SleepTimerBottomSheet(
                     exit = fadeOut(ObsidianMotion.PlayerFadeExitSpring) +
                         scaleOut(targetScale = 0.80f, animationSpec = MotionSpec.SpringMicro)
                 ) {
-                    Surface(
+                    MornyeSurface(
                         shape = ObsidianShapes.Dp8,
                         color = appColors.primary.copy(alpha = 0.15f),
                         border = BorderStroke(1.dp, appColors.primary)
@@ -202,7 +202,7 @@ fun SleepTimerBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     SleepExtendMinutes.forEach { addMins ->
-                        OutlinedButton(
+                        MornyeOutlinedButton(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 val nextVal = (currentTimerMinutes + addMins).coerceAtMost(180)
@@ -309,7 +309,7 @@ fun SleepTimerBottomSheet(
                         )
                     }
                     Spacer(modifier = Modifier.height(6.dp))
-                    Slider(
+                    MornyeSlider(
                         value = customTimerMinutes.toFloat(),
                         onValueChange = { customTimerMinutes = it.roundToInt().coerceIn(1, 180) },
                         valueRange = 1f..180f,
@@ -340,7 +340,7 @@ fun SleepTimerBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (isTimerActive) {
-                    Button(
+                    MornyeButton(
                         onClick = {
                             onCancelTimer()
                             onDismiss()
@@ -361,7 +361,7 @@ fun SleepTimerBottomSheet(
                     }
                 }
 
-                Button(
+                MornyeButton(
                     onClick = {
                         onSetTimer(customTimerMinutes)
                         onDismiss()

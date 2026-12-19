@@ -30,16 +30,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,6 +67,12 @@ import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
+import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 @Composable
 fun TagInspectorDialog(
@@ -214,7 +215,7 @@ fun TagInspectorDialog(
                         )
                     }
 
-                    IconButton(
+                    MornyeIconButton(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("tag_inspector_close")
                     ) {
@@ -273,7 +274,7 @@ fun TagInspectorDialog(
                                 }
                             }
 
-                            Button(
+                            MornyeButton(
                                 onClick = {
                                     isFingerprinting = true
                                     fingerprintSuccessMsg = ""
@@ -345,7 +346,7 @@ fun TagInspectorDialog(
                                 modifier = Modifier.height(30.dp).testTag("fingerprint_identify_btn")
                             ) {
                                 if (isFingerprinting) {
-                                    CircularProgressIndicator(
+                                    MornyeCircularProgress(
                                         color = appColors.onPrimary,
                                         modifier = Modifier.size(14.dp),
                                         strokeWidth = 2.dp
@@ -392,7 +393,7 @@ fun TagInspectorDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
-                            CircularProgressIndicator(
+                            MornyeCircularProgress(
                                 modifier = Modifier.size(20.dp),
                                 color = appColors.primary,
                                 strokeWidth = 2.dp
@@ -404,7 +405,7 @@ fun TagInspectorDialog(
                         val details = codecDetails ?: DetailedCodecInfo()
                         Column(modifier = Modifier.padding(12.dp)) {
                             if (artSuccessMessage.isNotBlank()) {
-                                Surface(
+                                MornyeSurface(
                                     color = appColors.primary.copy(alpha = 0.15f),
                                     shape = ObsidianShapes.Dp8,
                                     border = androidx.compose.foundation.BorderStroke(1.dp, appColors.primary.copy(alpha = 0.5f)),
@@ -460,7 +461,7 @@ fun TagInspectorDialog(
                                     }
 
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    TextButton(
+                                    MornyeTextButton(
                                         onClick = {
                                             photoPickerLauncher.launch(
                                                 androidx.activity.result.PickVisualMediaRequest(
@@ -540,7 +541,7 @@ fun TagInspectorDialog(
                             // Extra Codec Signatures (MD5, Encoder)
                             if (details.flacMd5Signature.isNotBlank() || details.composer.isNotBlank() || details.encoder.isNotBlank()) {
                                 Spacer(modifier = Modifier.height(8.dp))
-                                Surface(
+                                MornyeSurface(
                                     color = appColors.surfaceElevated,
                                     shape = ObsidianShapes.Dp6,
                                     modifier = Modifier.fillMaxWidth()
@@ -634,7 +635,7 @@ fun TagInspectorDialog(
                     }
                 ) {
                     saveFeedbackMessage?.let { msg ->
-                        Surface(
+                        MornyeSurface(
                             shape = ObsidianShapes.Dp8,
                             color = if (saveIsError) Color(0xFF3E1E1E) else Color(0xFF1E3E26),
                             border = androidx.compose.foundation.BorderStroke(1.dp, if (saveIsError) Color(0xFFFF5252) else Color(0xFF4CAF50)),
@@ -672,7 +673,7 @@ fun TagInspectorDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(
+                    MornyeTextButton(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("tag_inspector_cancel")
                     ) {
@@ -682,7 +683,7 @@ fun TagInspectorDialog(
                     Spacer(modifier = Modifier.width(8.dp))
 
                     if (showCopyButton) {
-                        Button(
+                        MornyeButton(
                             onClick = {
                                 val trackNum = trackNumberStr.toIntOrNull() ?: 1
                                 isSavingTags = true
@@ -727,7 +728,7 @@ fun TagInspectorDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                     }
 
-                    Button(
+                    MornyeButton(
                         onClick = {
                             val trackNum = trackNumberStr.toIntOrNull() ?: 1
                             isSavingTags = true
@@ -773,7 +774,7 @@ fun TagInspectorDialog(
                         modifier = Modifier.testTag("tag_inspector_save")
                     ) {
                         if (isSavingTags) {
-                            CircularProgressIndicator(
+                            MornyeCircularProgress(
                                 modifier = Modifier.size(14.dp),
                                 color = appColors.onPrimary,
                                 strokeWidth = 2.dp
@@ -803,7 +804,7 @@ private fun TagTextField(
     testTag: String = ""
 ) {
     val appColors = ObsidianTheme.colors
-    OutlinedTextField(
+    MornyeTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label, fontSize = 11.5.sp) },

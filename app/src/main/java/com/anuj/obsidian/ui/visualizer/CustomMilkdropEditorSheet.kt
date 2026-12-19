@@ -1,6 +1,5 @@
 package com.anuj.obsidian.ui.visualizer
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,25 +23,16 @@ import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ColorLens
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -70,6 +60,12 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.util.formatFixed
 import kotlinx.coroutines.isActive
 import kotlin.random.Random
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeSlider
+import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
+import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
 
 private val EditorColorThemes = listOf(
     Triple("#00E5FF", "#FF2A85", "#FFD700") to "Cyberpunk Glow",
@@ -208,10 +204,11 @@ fun CustomMilkdropEditorSheet(
         accentColorHex = theme.third
     }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = appColors.surfaceCard,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         dragHandle = null
     ) {
         Column(
@@ -255,7 +252,7 @@ fun CustomMilkdropEditorSheet(
                         )
                     }
                 }
-                IconButton(onClick = onDismiss) {
+                MornyeIconButton(onClick = onDismiss) {
                     Icon(Icons.Default.Close, contentDescription = "Close", tint = appColors.textSecondary)
                 }
             }
@@ -319,7 +316,7 @@ fun CustomMilkdropEditorSheet(
                     }
 
                     // Randomize Button on Preview
-                    OutlinedButton(
+                    MornyeOutlinedButton(
                         onClick = { randomize() },
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -339,7 +336,7 @@ fun CustomMilkdropEditorSheet(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Name & Description
-                OutlinedTextField(
+                MornyeTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Preset Name") },
@@ -424,7 +421,7 @@ fun CustomMilkdropEditorSheet(
                         key = { it.first },
                         contentType = { "editor_wave_mode" }
                     ) { (mode, label) ->
-                        FilterChip(
+                        MornyeGlassFilterChip(
                             selected = waveMode == mode,
                             onClick = { waveMode = mode },
                             label = { Text(label, fontSize = 12.sp) },
@@ -450,7 +447,7 @@ fun CustomMilkdropEditorSheet(
                         Text("Spatial Mesh Warp", color = appColors.textSecondary, fontSize = 12.5.sp)
                         Text(formatFixed(warpAmount, 2), color = appColors.primary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     }
-                    Slider(
+                    MornyeSlider(
                         value = warpAmount.let { if (it.isFinite()) it.coerceIn(0.0f, 1.8f) else 0.4f },
                         onValueChange = { warpAmount = it },
                         valueRange = 0.0f..1.8f,
@@ -464,7 +461,7 @@ fun CustomMilkdropEditorSheet(
                         Text("Bass Warp Pulse", color = appColors.textSecondary, fontSize = 12.5.sp)
                         Text(formatFixed(warpBass, 2), color = appColors.primary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     }
-                    Slider(
+                    MornyeSlider(
                         value = warpBass.let { if (it.isFinite()) it.coerceIn(0.0f, 1.2f) else 0.2f },
                         onValueChange = { warpBass = it },
                         valueRange = 0.0f..1.2f,
@@ -478,7 +475,7 @@ fun CustomMilkdropEditorSheet(
                         Text("Camera Zoom Velocity", color = appColors.textSecondary, fontSize = 12.5.sp)
                         Text(formatFixed(zoomBase, 3), color = appColors.primary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     }
-                    Slider(
+                    MornyeSlider(
                         value = zoomBase.let { if (it.isFinite()) it.coerceIn(0.92f, 1.12f) else 1.0f },
                         onValueChange = { zoomBase = it },
                         valueRange = 0.92f..1.12f,
@@ -492,7 +489,7 @@ fun CustomMilkdropEditorSheet(
                         Text("Vortex Spin Speed", color = appColors.textSecondary, fontSize = 12.5.sp)
                         Text(formatFixed(rotSpeed, 3), color = appColors.primary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     }
-                    Slider(
+                    MornyeSlider(
                         value = rotSpeed.let { if (it.isFinite()) it.coerceIn(-0.08f, 0.08f) else 0.0f },
                         onValueChange = { rotSpeed = it },
                         valueRange = -0.08f..0.08f,
@@ -506,7 +503,7 @@ fun CustomMilkdropEditorSheet(
                         Text("Motion Trail Persistence (Decay)", color = appColors.textSecondary, fontSize = 12.5.sp)
                         Text(formatFixed(decay, 2), color = appColors.primary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     }
-                    Slider(
+                    MornyeSlider(
                         value = decay.let { if (it.isFinite()) it.coerceIn(0.88f, 0.99f) else 0.96f },
                         onValueChange = { decay = it },
                         valueRange = 0.88f..0.99f,
@@ -520,7 +517,7 @@ fun CustomMilkdropEditorSheet(
                         Text("Central Geometric Halo Sides", color = appColors.textSecondary, fontSize = 12.5.sp)
                         Text("$shapeSides Sides", color = appColors.primary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     }
-                    Slider(
+                    MornyeSlider(
                         value = shapeSides.toFloat().coerceIn(3f, 32f),
                         onValueChange = { shapeSides = it.toInt() },
                         valueRange = 3f..32f,
@@ -532,7 +529,7 @@ fun CustomMilkdropEditorSheet(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // Save Action Button
-                Button(
+                MornyeButton(
                     onClick = {
                         onSave(livePreset)
                         onDismiss()

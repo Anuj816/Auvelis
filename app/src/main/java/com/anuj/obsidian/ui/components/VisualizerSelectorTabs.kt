@@ -37,19 +37,11 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Waves
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -80,6 +71,14 @@ import com.anuj.obsidian.ui.visualizer.VisualizerLibrary
 import com.anuj.obsidian.ui.visualizer.VisualizerPreset
 import kotlinx.coroutines.launch
 import com.anuj.obsidian.ui.components.mornye.MornyeContextMenu
+import com.anuj.obsidian.ui.components.mornye.MornyeContextMenuItem
+import com.anuj.obsidian.ui.components.mornye.MornyeCard
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
+import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val TabSearchFieldShape = ObsidianShapes.Dp10
 private val TabPresetBadgeShape = ObsidianShapes.Dp8
@@ -107,7 +106,7 @@ internal fun VisualizerShadersTab(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item(key = "shaders_search_bar", contentType = "search_bar") {
-            OutlinedTextField(
+            MornyeTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
                 placeholder = { Text("Search GPU shaders...", fontSize = 12.sp, color = appColors.textMuted) },
@@ -121,7 +120,7 @@ internal fun VisualizerShadersTab(
                 },
                 trailingIcon = {
                     if (searchQuery.isNotBlank()) {
-                        IconButton(onClick = { onSearchQueryChange("") }, modifier = Modifier.size(48.dp)) {
+                        MornyeIconButton(onClick = { onSearchQueryChange("") }, modifier = Modifier.size(48.dp)) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Clear",
@@ -153,7 +152,7 @@ internal fun VisualizerShadersTab(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item(key = "category_all", contentType = "visualizer_category") {
-                    FilterChip(
+                    MornyeGlassFilterChip(
                         selected = selectedCategory == null,
                         onClick = {
                             onSelectCategory(null)
@@ -175,7 +174,7 @@ internal fun VisualizerShadersTab(
                     contentType = { "visualizer_category" }
                 ) { cat ->
                     val count = categoryCounts[cat] ?: 0
-                    FilterChip(
+                    MornyeGlassFilterChip(
                         selected = selectedCategory == cat,
                         onClick = {
                             onSelectCategory(cat)
@@ -211,7 +210,7 @@ internal fun VisualizerShadersTab(
                 Brush.linearGradient(listOf(preset.primaryColor, preset.secondaryColor))
             }
 
-            Card(
+            MornyeCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onSelectPreset(preset) },
@@ -262,7 +261,7 @@ internal fun VisualizerShadersTab(
                         )
                     }
 
-                    Surface(
+                    MornyeSurface(
                         shape = TabPresetCategoryPillShape,
                         color = appColors.surfaceElevated
                     ) {
@@ -301,7 +300,7 @@ internal fun VisualizerFreeTab(
                 Brush.linearGradient(listOf(preset.primaryColor, preset.secondaryColor))
             }
 
-            Card(
+            MornyeCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onSelectPreset(preset) },
@@ -391,7 +390,7 @@ internal fun VisualizerMilkdropTab(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item(key = "milkdrop_header_card", contentType = "milkdrop_header") {
-            Surface(
+            MornyeSurface(
                 color = appColors.surfaceCard,
                 shape = TabMilkdropHeaderShape,
                 tonalElevation = 2.dp,
@@ -419,7 +418,7 @@ internal fun VisualizerMilkdropTab(
                         }
                     }
 
-                    Surface(
+                    MornyeSurface(
                         color = appColors.surfaceElevated,
                         shape = TabSearchFieldShape,
                         modifier = Modifier.fillMaxWidth()
@@ -436,7 +435,7 @@ internal fun VisualizerMilkdropTab(
                                 Text("PRESETS FOLDER", color = appColors.primary, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
                                 Text(milkFolder.absolutePath, color = appColors.textSecondary, fontSize = 11.sp, maxLines = 1)
                             }
-                            IconButton(
+                            MornyeIconButton(
                                 onClick = {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                     if (clipboard != null) {
@@ -456,7 +455,7 @@ internal fun VisualizerMilkdropTab(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
+                        MornyeButton(
                             onClick = onOpenImportPicker,
                             shape = TabSearchFieldShape,
                             colors = ButtonDefaults.buttonColors(containerColor = appColors.primary, contentColor = appColors.onPrimary),
@@ -468,7 +467,7 @@ internal fun VisualizerMilkdropTab(
                             Text("Import .milk", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
 
-                        OutlinedButton(
+                        MornyeOutlinedButton(
                             onClick = {
                                 coroutineScope.launch {
                                     val count = CustomMilkdropManager.scanAndSyncFolder(context)
@@ -484,7 +483,7 @@ internal fun VisualizerMilkdropTab(
                             Text("Sync Folder", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
 
-                        OutlinedButton(
+                        MornyeOutlinedButton(
                             onClick = onOpenProceduralStudio,
                             shape = TabSearchFieldShape,
                             modifier = Modifier.weight(1f).height(38.dp),
@@ -500,7 +499,7 @@ internal fun VisualizerMilkdropTab(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
+                        MornyeButton(
                             onClick = {
                                 val randomPreset = VisualizerLibrary.generateRandomMilkdropPreset(excludeId = selectedPresetId)
                                 onSelectPreset(randomPreset)
@@ -521,7 +520,7 @@ internal fun VisualizerMilkdropTab(
                         }
 
                         val isWildActive = visualizerCycleMode == "random_wild"
-                        Button(
+                        MornyeButton(
                             onClick = {
                                 val nextMode = if (isWildActive) "off" else "random_wild"
                                 onCycleModeChanged(nextMode)
@@ -554,7 +553,7 @@ internal fun VisualizerMilkdropTab(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FilterChip(
+                MornyeGlassFilterChip(
                     selected = milkdropFilterIndex == 0,
                     onClick = { onMilkdropFilterChange(0) },
                     label = { Text("All (${builtinMilkdropPresets.size + customPresetsList.size})", fontSize = 12.sp) },
@@ -563,7 +562,7 @@ internal fun VisualizerMilkdropTab(
                         selectedLabelColor = appColors.onPrimary
                     )
                 )
-                FilterChip(
+                MornyeGlassFilterChip(
                     selected = milkdropFilterIndex == 1,
                     onClick = { onMilkdropFilterChange(1) },
                     label = { Text("Built-in (${builtinMilkdropPresets.size})", fontSize = 12.sp) },
@@ -572,7 +571,7 @@ internal fun VisualizerMilkdropTab(
                         selectedLabelColor = appColors.onPrimary
                     )
                 )
-                FilterChip(
+                MornyeGlassFilterChip(
                     selected = milkdropFilterIndex == 2,
                     onClick = { onMilkdropFilterChange(2) },
                     label = { Text("Bundled & Imported (${customPresetsList.size})", fontSize = 12.sp) },
@@ -597,7 +596,7 @@ internal fun VisualizerMilkdropTab(
                     Brush.linearGradient(listOf(p.primaryColor, p.secondaryColor))
                 }
 
-                Card(
+                MornyeCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
@@ -646,7 +645,7 @@ internal fun VisualizerMilkdropTab(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 val badgeColor = if (customItem.isUserCreated) appColors.secondary else appColors.primary
                                 val badgeLabel = if (customItem.isUserCreated) "CUSTOM" else "BUNDLED"
-                                Surface(
+                                MornyeSurface(
                                     color = badgeColor.copy(alpha = 0.18f),
                                     shape = TabPresetTagShape,
                                     border = BorderStroke(0.5.dp, badgeColor.copy(alpha = 0.45f))
@@ -688,14 +687,14 @@ internal fun VisualizerMilkdropTab(
                             }
                         }
                         Box {
-                            IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
+                            MornyeIconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
                                 Icon(Icons.Default.MoreVert, contentDescription = "Preset Options", tint = appColors.textSecondary)
                             }
                             MornyeContextMenu(
                                 expanded = showMenu,
                                 onDismissRequest = { showMenu = false }
                             ) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Edit in Studio") },
                                     leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
                                     onClick = {
@@ -703,7 +702,7 @@ internal fun VisualizerMilkdropTab(
                                         onEditCustomPreset(customItem)
                                     }
                                 )
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Share .milk") },
                                     leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
                                     onClick = {
@@ -727,7 +726,7 @@ internal fun VisualizerMilkdropTab(
                                         }
                                     }
                                 )
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Duplicate") },
                                     leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
                                     onClick = {
@@ -739,7 +738,7 @@ internal fun VisualizerMilkdropTab(
                                     }
                                 )
                                 val errorColor = MaterialTheme.colorScheme.error
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Delete", color = errorColor) },
                                     leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = errorColor) },
                                     onClick = {
@@ -767,7 +766,7 @@ internal fun VisualizerMilkdropTab(
                 val badgeBrush = remember(preset.primaryColor, preset.secondaryColor) {
                     Brush.linearGradient(listOf(preset.primaryColor, preset.secondaryColor))
                 }
-                Card(
+                MornyeCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onSelectPreset(preset) },
@@ -811,7 +810,7 @@ internal fun VisualizerMilkdropTab(
                                 )
                             }
                         }
-                        IconButton(
+                        MornyeIconButton(
                             onClick = {
                                 coroutineScope.launch {
                                     val copy = CustomMilkdropManager.duplicatePreset(context, preset.id)

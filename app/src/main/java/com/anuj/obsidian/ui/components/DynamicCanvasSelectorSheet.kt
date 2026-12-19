@@ -1,7 +1,6 @@
 package com.anuj.obsidian.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,18 +22,15 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,6 +38,9 @@ import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import kotlin.math.roundToInt
+import com.anuj.obsidian.ui.components.mornye.MornyeSlider
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,9 +55,10 @@ fun DynamicCanvasSelectorSheet(
 ) {
     val appColors = ObsidianTheme.colors
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            
         onDismissRequest = onDismiss,
-        containerColor = appColors.surface,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         dragHandle = null
     ) {
         Column(
@@ -103,7 +103,7 @@ fun DynamicCanvasSelectorSheet(
                     }
                 }
 
-                IconButton(onClick = onDismiss) {
+                MornyeIconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Close",
@@ -115,7 +115,7 @@ fun DynamicCanvasSelectorSheet(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Master Enable Switch
-            Surface(
+            MornyeSurface(
                 shape = ObsidianShapes.Dp16,
                 color = if (isEnabled) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
                 border = if (isEnabled) BorderStroke(1.dp, appColors.primary.copy(alpha = 0.4f)) else obsidianOutlineBorder(),
@@ -161,7 +161,7 @@ fun DynamicCanvasSelectorSheet(
                 letterSpacing = 1.sp
             )
             Spacer(modifier = Modifier.height(4.dp))
-            Slider(
+            MornyeSlider(
                 value = safeCanvasAlpha,
                 onValueChange = {
                     if (!isEnabled) onToggleEnabled(true)
@@ -197,7 +197,7 @@ fun DynamicCanvasSelectorSheet(
                     contentType = { "canvas_preset" }
                 ) { preset ->
                     val isSelected = selectedPresetId == preset.id
-                    Surface(
+                    MornyeSurface(
                         shape = ObsidianShapes.Dp14,
                         color = if (isSelected) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
                         border = if (isSelected) BorderStroke(1.dp, appColors.primary.copy(alpha = 0.5f)) else obsidianOutlineBorder(),

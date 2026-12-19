@@ -21,7 +21,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +68,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.abs
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 enum class TimelineDisplayMode {
     ELAPSED_TOTAL,
@@ -1062,7 +1062,7 @@ private fun WaveformDragBadgeLeaf(
         BorderStroke(1.dp, resolvedActiveColor.copy(alpha = 0.45f))
     }
 
-    Surface(
+    MornyeSurface(
         shape = ObsidianShapes.Dp10,
         color = colorScheme.primaryContainer,
         border = dragBadgeBorder

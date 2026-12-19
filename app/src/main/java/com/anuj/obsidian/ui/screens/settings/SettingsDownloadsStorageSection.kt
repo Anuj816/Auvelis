@@ -33,15 +33,9 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -64,6 +58,12 @@ import com.anuj.obsidian.ui.theme.ErrorRed
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.theme.getActiveThemePalette
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
+import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val WarningAmber = androidx.compose.ui.graphics.Color(0xFFFFB74D)
 
@@ -129,7 +129,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                     color = colors.textSecondary,
                     fontSize = 12.sp
                 )
-                Button(
+                MornyeButton(
                     onClick = onOpenLibraryHealth,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.primary,
@@ -166,7 +166,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                     ) {
                         FORMAT_OPTIONS.forEach { fmt ->
                             val isSel = settings.downloadFormat.equals(fmt, ignoreCase = true)
-                            Surface(
+                            MornyeSurface(
                                 modifier = Modifier
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 56.dp)
@@ -214,7 +214,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                         fontWeight = FontWeight.SemiBold
                     )
 
-                    OutlinedTextField(
+                    MornyeTextField(
                         value = settings.filenameFormat,
                         onValueChange = { viewModel.updateFilenamePattern(it) },
                         placeholder = { Text("{artist} - {title}", color = colors.textMuted) },
@@ -237,7 +237,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                             key = { it },
                             contentType = { "filename_preset" }
                         ) { preset ->
-                            Surface(
+                            MornyeSurface(
                                 shape = ObsidianShapes.Dp8,
                                 color = colors.surfaceElevated,
                                 border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -352,7 +352,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                     ) {
                         (1..5).forEach { count ->
                             val isSelected = settings.downloadConcurrentThreads.coerceIn(1, 5) == count
-                            Surface(
+                            MornyeSurface(
                                 modifier = Modifier
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 48.dp)
@@ -408,7 +408,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                     ) {
                         DOWNLOAD_DEST_MODES.forEach { (modeKey, modeLabel) ->
                             val isSelected = settings.downloadDestinationMode == modeKey
-                            Surface(
+                            MornyeSurface(
                                 modifier = Modifier
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 48.dp)
@@ -450,7 +450,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                 icon = Icons.Default.FolderOpen,
                 accentColor = colors.goldAccent
             ) {
-                Surface(
+                MornyeSurface(
                     shape = ObsidianShapes.Dp12,
                     color = colors.surfaceElevated,
                     border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -487,7 +487,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                             }.getOrDefault(true)
                         }
                         if (customSafAccessLost) {
-                            Surface(
+                            MornyeSurface(
                                 shape = ObsidianShapes.Dp8,
                                 color = WarningAmber.copy(alpha = 0.14f),
                                 border = BorderStroke(1.dp, WarningAmber.copy(alpha = 0.45f)),
@@ -507,7 +507,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Button(
+                            MornyeButton(
                                 onClick = { downloadFolderPickerLauncher.launch(null) },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (customSafAccessLost) WarningAmber else colors.goldAccent,
@@ -536,7 +536,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                             }
 
                             if (settings.customDownloadFolderUri.isNotBlank()) {
-                                Button(
+                                MornyeButton(
                                     onClick = {
                                         viewModel.clearCustomDownloadFolder()
                                         Toast.makeText(context, "Reset to default Music directory", Toast.LENGTH_SHORT).show()
@@ -554,7 +554,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                         }
 
                         if (settings.customDownloadFolderUri.isBlank()) {
-                            OutlinedTextField(
+                            MornyeTextField(
                                 value = settings.storagePath,
                                 onValueChange = { viewModel.updateStorageDirectory(it) },
                                 label = { Text("Public Download Directory Path", fontSize = 11.sp) },
@@ -574,7 +574,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                 }
 
                 // SAF & Music Source Folders
-                Surface(
+                MornyeSurface(
                     shape = ObsidianShapes.Dp12,
                     color = colors.surfaceElevated,
                     border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -640,7 +640,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                                 )
                                             }
                                         }
-                                        IconButton(
+                                        MornyeIconButton(
                                             onClick = {
                                                 viewModel.syncSpecificFolder(
                                                     folderUriOrPath = folder.first,
@@ -660,7 +660,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                             modifier = Modifier.size(48.dp)
                                         ) {
                                             if (isSyncingThis) {
-                                                CircularProgressIndicator(
+                                                MornyeCircularProgress(
                                                     color = colors.primary,
                                                     strokeWidth = 2.dp,
                                                     modifier = Modifier.size(16.dp)
@@ -674,7 +674,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                                 )
                                             }
                                         }
-                                        IconButton(
+                                        MornyeIconButton(
                                             onClick = {
                                                 viewModel.removeLinkedMusicFolder(folder.first, context)
                                                 Toast.makeText(context, "Folder removed", Toast.LENGTH_SHORT).show()
@@ -701,7 +701,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Button(
+                            MornyeButton(
                                 onClick = { onManageFolders() },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (anyLinkedLost) WarningAmber else colors.primary,
@@ -721,7 +721,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                 )
                             }
 
-                            OutlinedButton(
+                            MornyeOutlinedButton(
                                 onClick = {
                                     viewModel.syncSelectedFolders(
                                         folders = settings.linkedMusicFolders,
@@ -751,7 +751,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                 }
 
                 // Completed Downloads Queue
-                Surface(
+                MornyeSurface(
                     shape = ObsidianShapes.Dp12,
                     color = colors.surfaceElevated,
                     border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -768,7 +768,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                             Text("Completed Downloads Queue", color = colors.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Text("Clear completed history items from manager", color = colors.textSecondary, fontSize = 11.sp)
                         }
-                        OutlinedButton(
+                        MornyeOutlinedButton(
                             onClick = {
                                 viewModel.clearCompletedDownloads()
                                 Toast.makeText(context, "Completed download items cleared", Toast.LENGTH_SHORT).show()
@@ -809,7 +809,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
+                    MornyeButton(
                         onClick = {
                             val defaultFileName = "auvelis_backup_${System.currentTimeMillis() / 1000}.json"
                             exportBackupLauncher.launch(defaultFileName)
@@ -828,7 +828,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                         Text("Export Backup", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
 
-                    Button(
+                    MornyeButton(
                         onClick = {
                             importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                         },
@@ -867,7 +867,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                     switchTestTag = "switch_scheduled_auto_backup"
                 )
 
-                OutlinedButton(
+                MornyeOutlinedButton(
                     onClick = {
                         viewModel.triggerImmediateAutoBackup()
                     },

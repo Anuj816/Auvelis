@@ -34,16 +34,11 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -65,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.data.model.DownloadedTrack
-import com.anuj.obsidian.data.model.SearchResultItem
 import com.anuj.obsidian.ui.AppTab
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.pressSpring
@@ -77,6 +71,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import com.anuj.obsidian.ui.components.mornye.MornyeAlertDialog
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val TopPickFavGradient = Brush.verticalGradient(
     colors = listOf(Color(0xFF7C65E6), Color(0xFF5A45C2), Color(0xFF2E1E73))
@@ -164,7 +164,7 @@ internal fun HomePlayPlaylistUrlDialog(
     val context = LocalContext.current
     var playlistInputUrl by remember { mutableStateOf("") }
 
-    AlertDialog(
+    MornyeAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -190,13 +190,13 @@ internal fun HomePlayPlaylistUrlDialog(
                     color = appColors.textSecondary,
                     fontSize = 13.sp
                 )
-                OutlinedTextField(
+                MornyeTextField(
                     value = playlistInputUrl,
                     onValueChange = { playlistInputUrl = it },
                     placeholder = { Text("https://...", fontSize = 12.sp, color = appColors.textMuted) },
                     singleLine = true,
                     trailingIcon = {
-                        IconButton(
+                        MornyeIconButton(
                             onClick = {
                                 val clip = runCatching {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -224,7 +224,7 @@ internal fun HomePlayPlaylistUrlDialog(
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
+                MornyeButton(
                     onClick = {
                         if (playlistInputUrl.isNotBlank()) {
                             viewModel.importAndPlayPlaylistUrl(playlistInputUrl.trim(), shuffle = true)
@@ -242,7 +242,7 @@ internal fun HomePlayPlaylistUrlDialog(
                     Text("Shuffle", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
 
-                Button(
+                MornyeButton(
                     onClick = {
                         if (playlistInputUrl.isNotBlank()) {
                             viewModel.importAndPlayPlaylistUrl(playlistInputUrl.trim(), shuffle = false)
@@ -262,7 +262,7 @@ internal fun HomePlayPlaylistUrlDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            MornyeTextButton(onClick = onDismiss) {
                 Text("Cancel", color = appColors.textSecondary)
             }
         },
@@ -734,7 +734,7 @@ internal fun HomeQuickBentoGrid(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
-                    Surface(
+                    MornyeSurface(
                         shape = ObsidianShapes.Dp13,
                         color = appColors.surfaceElevated,
                         modifier = Modifier.size(40.dp)
@@ -791,7 +791,7 @@ internal fun HomeQuickBentoGrid(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
-                    Surface(
+                    MornyeSurface(
                         shape = ObsidianShapes.Dp13,
                         color = appColors.surfaceElevated,
                         modifier = Modifier.size(40.dp)
@@ -959,7 +959,7 @@ private fun HomeSongRadioHeaderPill(
     val pillBg = remember(appColors.primary) { appColors.primary.copy(alpha = 0.14f) }
     val pillBorder = remember(appColors.primary) { BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.32f)) }
     val onStartSeedRadio = remember(viewModel, seed) { { viewModel.playTrackRadio(seed) } }
-    Surface(
+    MornyeSurface(
         onClick = onStartSeedRadio,
         shape = ObsidianShapes.Dp12,
         color = pillBg,
@@ -1095,7 +1095,7 @@ private fun HomeDailyMixSlot(
                     }
                     val accentBadgeBg = remember(accent) { accent.copy(alpha = 0.20f) }
                     val onMixClick = remember(viewModel, mix) { { viewModel.playDailyMix(mix) } }
-                    Surface(
+                    MornyeSurface(
                         onClick = onMixClick,
                         shape = ObsidianShapes.Dp16,
                         color = appColors.surfaceCard,

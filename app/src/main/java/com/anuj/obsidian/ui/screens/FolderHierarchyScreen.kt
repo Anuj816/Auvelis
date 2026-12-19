@@ -6,9 +6,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,7 +14,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -60,6 +56,13 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeFilledTonalButton
+import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
+import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeTopAppBar
 
 private val FolderParentRowShape = ObsidianShapes.Dp10
 private val FolderItemRowShape = ObsidianShapes.Dp12
@@ -311,7 +314,7 @@ fun FolderHierarchyScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            MornyeTopAppBar(
                 title = {
                     Column {
                         Text("Folder Tree Explorer", fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -325,15 +328,15 @@ fun FolderHierarchyScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = navigateUp) {
+                    MornyeIconButton(onClick = navigateUp) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = appColors.textPrimary)
                     }
                 },
                 actions = {
-                    IconButton(onClick = launchPlayFilesPicker) {
+                    MornyeIconButton(onClick = launchPlayFilesPicker) {
                         Icon(Icons.Default.LibraryMusic, contentDescription = "Play audio files", tint = appColors.primary)
                     }
-                    IconButton(onClick = {
+                    MornyeIconButton(onClick = {
                         reloadDirectory()
                         Toast.makeText(context, "Refreshed folder tree", Toast.LENGTH_SHORT).show()
                     }) {
@@ -479,7 +482,7 @@ fun FolderHierarchyScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FilterChip(
+                        MornyeGlassFilterChip(
                             selected = !isCurrentFolderHidden,
                             onClick = {
                                 viewModel.toggleFolderVisibility(currentPathNormalized)
@@ -513,7 +516,7 @@ fun FolderHierarchyScreen(
                             )
                         )
 
-                        FilterChip(
+                        MornyeGlassFilterChip(
                             selected = isCurrentFolderSyncing,
                             onClick = {
                                 if (!isCurrentFolderSyncing) {
@@ -542,7 +545,7 @@ fun FolderHierarchyScreen(
                             },
                             leadingIcon = {
                                 if (isCurrentFolderSyncing) {
-                                    CircularProgressIndicator(
+                                    MornyeCircularProgress(
                                         color = appColors.primary,
                                         strokeWidth = 2.dp,
                                         modifier = Modifier.size(14.dp)
@@ -565,7 +568,7 @@ fun FolderHierarchyScreen(
                         )
 
                         // Auto-sync folder toggle
-                        FilterChip(
+                        MornyeGlassFilterChip(
                             selected = isFolderLinked,
                             onClick = {
                                 if (isFolderLinked) {
@@ -603,7 +606,7 @@ fun FolderHierarchyScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
+                        MornyeButton(
                             onClick = {
                                 viewModel.playFolder(currentPath, shuffle = false)
                                 Toast.makeText(context, "Playing folder recursively: $currentFolderName", Toast.LENGTH_SHORT).show()
@@ -621,7 +624,7 @@ fun FolderHierarchyScreen(
                             Text("Play Folder", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                         }
 
-                        FilledTonalButton(
+                        MornyeFilledTonalButton(
                             onClick = {
                                 viewModel.playFolder(currentPath, shuffle = true)
                                 Toast.makeText(context, "Shuffling folder recursively: $currentFolderName", Toast.LENGTH_SHORT).show()
@@ -643,14 +646,14 @@ fun FolderHierarchyScreen(
             }
 
             // Search filter field
-            OutlinedTextField(
+            MornyeTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 placeholder = { Text("Filter items in this folder...", color = appColors.textMuted, fontSize = 12.sp) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
+                        MornyeIconButton(onClick = { searchQuery = "" }) {
                             Icon(Icons.Default.Close, contentDescription = "Clear", tint = appColors.textMuted, modifier = Modifier.size(16.dp))
                         }
                     }
@@ -673,7 +676,7 @@ fun FolderHierarchyScreen(
 
             if (isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = appColors.primary)
+                    MornyeCircularProgress(color = appColors.primary)
                 }
             } else {
                 val hasParent = navigationBackStack.isNotEmpty() || canReadFsParent
@@ -866,7 +869,7 @@ fun FolderHierarchyScreen(
                                 val isSubSyncing = syncingFolders.contains(normSubPath)
 
                                 // Sync specific subfolder button
-                                IconButton(
+                                MornyeIconButton(
                                     onClick = {
                                         viewModel.syncSpecificFolder(
                                             folderUriOrPath = folder.path,
@@ -887,7 +890,7 @@ fun FolderHierarchyScreen(
                                     modifier = Modifier.size(48.dp)
                                 ) {
                                     if (isSubSyncing) {
-                                        CircularProgressIndicator(
+                                        MornyeCircularProgress(
                                             color = appColors.primary,
                                             strokeWidth = 2.dp,
                                             modifier = Modifier.size(18.dp)
@@ -903,7 +906,7 @@ fun FolderHierarchyScreen(
                                 }
 
                                 // Quick Play folder button
-                                IconButton(
+                                MornyeIconButton(
                                     onClick = {
                                         viewModel.playFolder(folder.path, shuffle = false)
                                         Toast.makeText(context, "Playing folder: ${folder.name}", Toast.LENGTH_SHORT).show()
@@ -1005,7 +1008,7 @@ fun FolderHierarchyScreen(
                                     color = if (track.format.equals("FLAC", true)) Color(0xFFF5A623) else appColors.primary
                                 )
 
-                                IconButton(
+                                MornyeIconButton(
                                     onClick = { com.anuj.obsidian.util.TrackShareHelper.shareTrack(context, track) },
                                     modifier = Modifier.size(48.dp)
                                 ) {
@@ -1037,7 +1040,7 @@ fun FolderHierarchyScreen(
                                     Text("No subfolders or audio files in this directory", color = appColors.textSecondary, fontSize = 13.sp)
                                     Spacer(modifier = Modifier.height(12.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Button(
+                                        MornyeButton(
                                             onClick = launchPlayFilesPicker,
                                             shape = ObsidianShapes.Dp10,
                                             colors = ButtonDefaults.buttonColors(
@@ -1049,7 +1052,7 @@ fun FolderHierarchyScreen(
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text("Play files", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                                         }
-                                        FilledTonalButton(
+                                        MornyeFilledTonalButton(
                                             onClick = reloadDirectory,
                                             shape = ObsidianShapes.Dp10,
                                             colors = ButtonDefaults.filledTonalButtonColors(

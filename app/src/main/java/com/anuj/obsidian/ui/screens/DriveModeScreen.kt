@@ -4,15 +4,12 @@ import com.anuj.obsidian.ui.animation.safePerform
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -20,13 +17,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -54,7 +46,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.AnimatedFavoriteIcon
 import com.anuj.obsidian.ui.animation.AnimatedPlayPauseIcon
-import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.components.formatSecToTime
@@ -66,6 +57,10 @@ import com.anuj.obsidian.ui.util.ExtractedTrackColors
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 @Immutable
 private data class DriveModePlayerSlice(
@@ -244,7 +239,7 @@ fun DriveModeScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
+            MornyeIconButton(
                 onClick = onExit,
                 modifier = Modifier
                     .size(56.dp)
@@ -259,7 +254,7 @@ fun DriveModeScreen(
                 )
             }
 
-            Surface(
+            MornyeSurface(
                 shape = ObsidianShapes.Dp24,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 border = obsidianOutlineBorder(),
@@ -287,7 +282,7 @@ fun DriveModeScreen(
             }
 
             if (track != null) {
-                IconButton(
+                MornyeIconButton(
                     onClick = { viewModel.toggleFavorite(track) },
                     modifier = Modifier
                         .size(56.dp)
@@ -413,7 +408,7 @@ fun DriveModeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    IconButton(
+                    MornyeIconButton(
                         onClick = { viewModel.playPrevious() },
                         modifier = Modifier
                             .size(88.dp)
@@ -428,7 +423,7 @@ fun DriveModeScreen(
                         )
                     }
 
-                    IconButton(
+                    MornyeIconButton(
                         onClick = { viewModel.togglePlayPause() },
                         modifier = Modifier
                             .size(120.dp)
@@ -443,7 +438,7 @@ fun DriveModeScreen(
                         )
                     }
 
-                    IconButton(
+                    MornyeIconButton(
                         onClick = { viewModel.playNext(forceLoop = false) },
                         modifier = Modifier
                             .size(88.dp)
@@ -482,7 +477,7 @@ fun DriveModeScreen(
                         )
                     }
 
-                    Surface(
+                    MornyeSurface(
                         onClick = { viewModel.startArtistRadio(track.artist, track.title) },
                         shape = ObsidianShapes.Dp16,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -523,7 +518,7 @@ fun DriveModeScreen(
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                Button(
+                MornyeButton(
                     onClick = onExit,
                     colors = ButtonDefaults.buttonColors(containerColor = animatedPrimary),
                     modifier = Modifier.pressSpring(scaleDown = 0.94f)
@@ -787,7 +782,7 @@ private fun DriveModeProgressIndicatorLeaf(
     trackColor: Color
 ) {
     val invDuration = 1f / duration.coerceAtLeast(1).toFloat()
-    LinearProgressIndicator(
+    MornyeLinearProgress(
         progress = { (effectivePosProvider() * invDuration).coerceIn(0f, 1f) },
         modifier = Modifier
             .fillMaxWidth()

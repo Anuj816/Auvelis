@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,11 +36,9 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -89,6 +86,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
 
 private fun distinctQueueEntriesFast(entries: List<QueueEntry>): List<QueueEntry> {
     val size = entries.size
@@ -1356,7 +1356,7 @@ fun ObsidianInlineQueueView(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    IconButton(
+                    MornyeIconButton(
                         onClick = {
                             selectedEntryIds = emptySet()
                             isSelectionMode = false
@@ -1384,7 +1384,7 @@ fun ObsidianInlineQueueView(
                         modifier = Modifier.weight(1f)
                     )
 
-                    TextButton(
+                    MornyeTextButton(
                         onClick = {
                             haptic.safePerform(HapticFeedbackType.TextHandleMove)
                             selectedEntryIds = if (allSelected) emptySet() else allVisibleEntryIds
@@ -1409,7 +1409,7 @@ fun ObsidianInlineQueueView(
                         )
                     }
 
-                    IconButton(
+                    MornyeIconButton(
                         enabled = selectedCount > 0,
                         onClick = {
                             haptic.safePerform(HapticFeedbackType.TextHandleMove)
@@ -1443,7 +1443,7 @@ fun ObsidianInlineQueueView(
                         )
                     }
 
-                    Button(
+                    MornyeButton(
                         enabled = selectedCount > 0,
                         onClick = {
                             if (latestIsQueueLocked) {

@@ -1,34 +1,19 @@
 package com.anuj.obsidian.ui.components
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.util.Log
 import android.widget.Toast
-import com.anuj.obsidian.ui.visualizer.ProjectMNative
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,54 +22,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.Waves
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
@@ -93,9 +42,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -104,17 +50,16 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.CustomMilkdropEditorSheet
 import com.anuj.obsidian.ui.visualizer.CustomMilkdropManager
-import com.anuj.obsidian.ui.visualizer.FreeVisualizerType
 import com.anuj.obsidian.ui.visualizer.MilkdropCustomPresetData
-import com.anuj.obsidian.ui.visualizer.MilkdropPresetLibrary
-import com.anuj.obsidian.ui.visualizer.ParsedMilkdropPreset
 import com.anuj.obsidian.ui.visualizer.VisualizerCategory
 import com.anuj.obsidian.ui.visualizer.VisualizerLibrary
 import com.anuj.obsidian.ui.visualizer.VisualizerPreset
 import kotlinx.coroutines.launch
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeTabRow
+import com.anuj.obsidian.ui.components.mornye.MornyeTab
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -221,10 +166,11 @@ fun VisualizerSelectorSheet(
     }
     val filteredPresets = syncFilteredPresets ?: asyncFilteredPresets
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = appColors.background,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         dragHandle = null,
         modifier = Modifier.fillMaxSize()
     ) {
@@ -274,7 +220,7 @@ fun VisualizerSelectorSheet(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (onOpenFullscreenVisualizer != null) {
-                        IconButton(
+                        MornyeIconButton(
                             onClick = {
                                 onDismiss()
                                 onOpenFullscreenVisualizer()
@@ -289,7 +235,7 @@ fun VisualizerSelectorSheet(
                         }
                     }
 
-                    IconButton(
+                    MornyeIconButton(
                         onClick = { showProceduralStudio = true },
                         modifier = Modifier
                     ) {
@@ -300,7 +246,7 @@ fun VisualizerSelectorSheet(
                         )
                     }
 
-                    IconButton(
+                    MornyeIconButton(
                         onClick = {
                             try {
                                 val randomPreset = if (
@@ -335,7 +281,7 @@ fun VisualizerSelectorSheet(
                         )
                     }
 
-                    IconButton(onClick = onDismiss) {
+                    MornyeIconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Close",
@@ -348,7 +294,7 @@ fun VisualizerSelectorSheet(
             Spacer(modifier = Modifier.height(6.dp))
 
             // Navigation Tab Bar
-            TabRow(
+            MornyeTabRow(
                 selectedTabIndex = selectedTabIndex,
                 containerColor = appColors.background,
                 contentColor = appColors.primary,
@@ -363,7 +309,7 @@ fun VisualizerSelectorSheet(
                 }
             ) {
                 tabs.forEachIndexed { index, title ->
-                    Tab(
+                    MornyeTab(
                         selected = selectedTabIndex == index,
                         onClick = { selectedTabIndex = index },
                         text = {

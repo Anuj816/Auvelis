@@ -27,10 +27,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -49,6 +47,8 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.visualizer.VisualizerLibrary
 import com.anuj.obsidian.ui.visualizer.ObsidianGpuVisualizer
 import kotlinx.coroutines.delay
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
 
 @Composable
 fun ImmersiveVisualizerScreen(
@@ -179,7 +179,7 @@ fun ImmersiveVisualizerScreen(
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         val hudOn by com.anuj.obsidian.ui.visualizer.Milkdrop3Controller.hudVisible.collectAsStateWithLifecycle()
-                        IconButton(
+                        MornyeIconButton(
                             onClick = {
                                 com.anuj.obsidian.ui.visualizer.Milkdrop3Controller.toggleHud()
                             },
@@ -196,7 +196,7 @@ fun ImmersiveVisualizerScreen(
                             )
                         }
 
-                        IconButton(
+                        MornyeIconButton(
                             onClick = { showProceduralStudio = true },
                             modifier = Modifier
                                 .size(48.dp)
@@ -211,7 +211,7 @@ fun ImmersiveVisualizerScreen(
                             )
                         }
 
-                        IconButton(
+                        MornyeIconButton(
                             onClick = onOpenSelector,
                             modifier = Modifier
                                 .size(48.dp)
@@ -226,7 +226,7 @@ fun ImmersiveVisualizerScreen(
                             )
                         }
 
-                        Button(
+                        MornyeButton(
                             onClick = triggerExit,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = appColors.primary,
@@ -292,10 +292,10 @@ fun ImmersiveVisualizerScreen(
                                     maxLines = 1
                                 )
                             }
-                            IconButton(onClick = onSkipPrevious, modifier = Modifier.size(48.dp)) {
+                            MornyeIconButton(onClick = onSkipPrevious, modifier = Modifier.size(48.dp)) {
                                 Icon(Icons.Default.SkipPrevious, contentDescription = "Previous", tint = Color.White)
                             }
-                            IconButton(
+                            MornyeIconButton(
                                 onClick = onTogglePlayPause,
                                 modifier = Modifier
                                     .size(48.dp)
@@ -308,7 +308,7 @@ fun ImmersiveVisualizerScreen(
                                     tint = Color.Black
                                 )
                             }
-                            IconButton(onClick = onSkipNext, modifier = Modifier.size(48.dp)) {
+                            MornyeIconButton(onClick = onSkipNext, modifier = Modifier.size(48.dp)) {
                                 Icon(Icons.Default.SkipNext, contentDescription = "Next", tint = Color.White)
                             }
                         }

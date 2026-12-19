@@ -32,11 +32,9 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -82,6 +80,9 @@ import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
 
 private val RewindBarCornerRadius = CornerRadius(4f, 4f)
 
@@ -198,10 +199,12 @@ fun ObsidianRewindSheet(
         }
     }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            dragHandle = { MornyeDragHandle() },
+            
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.surfaceElevated,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -249,7 +252,7 @@ fun ObsidianRewindSheet(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (report.hasListeningData) {
-                        IconButton(
+                        MornyeIconButton(
                             onClick = { showStats = true },
                             modifier = Modifier.testTag("rewind_stats_button")
                         ) {
@@ -259,7 +262,7 @@ fun ObsidianRewindSheet(
                                 tint = colors.primary
                             )
                         }
-                        IconButton(
+                        MornyeIconButton(
                             onClick = { showStory = true },
                             modifier = Modifier.testTag("rewind_story_button")
                         ) {
@@ -269,7 +272,7 @@ fun ObsidianRewindSheet(
                                 tint = colors.primary
                             )
                         }
-                        IconButton(
+                        MornyeIconButton(
                             onClick = {
                                 val text = ListeningAnalyticsAndFolderManager.buildShareableWrappedText(
                                     periodLabel = "All Time",
@@ -296,7 +299,7 @@ fun ObsidianRewindSheet(
                             )
                         }
                     }
-                    IconButton(
+                    MornyeIconButton(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("close_rewind_sheet_button")
                     ) {
@@ -709,10 +712,12 @@ fun DirectoryFolderBrowserSheet(
 
     var selectedFolder by remember { mutableStateOf<MusicDirectoryFolder?>(null) }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            dragHandle = { MornyeDragHandle() },
+            
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.surfaceElevated,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -728,7 +733,7 @@ fun DirectoryFolderBrowserSheet(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (selectedFolder != null) {
-                        IconButton(
+                        MornyeIconButton(
                             onClick = { selectedFolder = null },
                             modifier = Modifier.testTag("folder_back_button")
                         ) {
@@ -775,7 +780,7 @@ fun DirectoryFolderBrowserSheet(
                         )
                     }
                 }
-                IconButton(
+                MornyeIconButton(
                     onClick = onDismiss,
                     modifier = Modifier.testTag("close_folder_browser_button")
                 ) {
@@ -866,7 +871,7 @@ fun DirectoryFolderBrowserSheet(
                                         )
                                     }
                                 }
-                                IconButton(
+                                MornyeIconButton(
                                     onClick = {
                                         onPlayFolderQueue(folder.tracks, 0)
                                         onDismiss()
@@ -893,7 +898,7 @@ fun DirectoryFolderBrowserSheet(
                     )
                 }
             } else {
-                Button(
+                MornyeButton(
                     onClick = {
                         onPlayFolderQueue(activeFolder.tracks, 0)
                         onDismiss()

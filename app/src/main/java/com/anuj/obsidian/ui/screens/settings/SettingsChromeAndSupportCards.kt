@@ -20,7 +20,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -46,6 +45,8 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.util.CreatorDonationHelper
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeHorizontalDivider
 
 internal data class SettingsSearchEntry(
     val title: String,
@@ -86,7 +87,7 @@ internal fun SettingsTelemetryChip(
     accent: Color,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    MornyeSurface(
         shape = ObsidianShapes.Dp10,
         color = accent.copy(alpha = 0.14f),
         border = BorderStroke(0.75.dp, accent.copy(alpha = 0.30f)),
@@ -120,7 +121,7 @@ internal fun SettingsCategoryGroupCard(
     val appColors = ObsidianTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingsGroupLabel(text = groupTitle, accentColor = groupAccent)
-        Surface(
+        MornyeSurface(
             shape = SettingsGroupCardShape,
             color = MaterialTheme.colorScheme.surfaceContainer,
             tonalElevation = 1.dp,
@@ -148,7 +149,7 @@ internal fun SettingsCategoryGroupCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
-                        Surface(
+                        MornyeSurface(
                             shape = ObsidianShapes.Dp13,
                             color = rowAccent.copy(alpha = 0.15f),
                             border = BorderStroke(1.dp, rowAccent.copy(alpha = 0.32f)),
@@ -186,7 +187,7 @@ internal fun SettingsCategoryGroupCard(
                             )
                         }
 
-                        Surface(
+                        MornyeSurface(
                             shape = ObsidianShapes.Dp9,
                             color = appColors.surfaceElevated.copy(alpha = 0.85f),
                             border = BorderStroke(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.55f))
@@ -211,7 +212,7 @@ internal fun SettingsCategoryGroupCard(
                     }
 
                     if (index < tabs.lastIndex) {
-                        HorizontalDivider(
+                        MornyeHorizontalDivider(
                             thickness = 0.7.dp,
                             color = appColors.surfaceBorder.copy(alpha = 0.48f),
                             modifier = Modifier.padding(start = 70.dp, end = 15.dp)
@@ -239,7 +240,7 @@ internal fun DonateToCreatorSectionCard(
             .testTag("settings_donate_creator_section"),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Surface(
+        MornyeSurface(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 2.dp,
             border = BorderStroke(1.dp, appColors.goldAccent.copy(alpha = 0.30f)),
@@ -256,7 +257,7 @@ internal fun DonateToCreatorSectionCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Surface(
+                    MornyeSurface(
                         shape = ObsidianShapes.Dp14,
                         color = appColors.goldAccent.copy(alpha = 0.16f),
                         border = BorderStroke(1.dp, appColors.goldAccent.copy(alpha = 0.35f)),
@@ -288,7 +289,7 @@ internal fun DonateToCreatorSectionCard(
                     }
                 }
 
-                Surface(
+                MornyeSurface(
                     shape = ObsidianShapes.Dp14,
                     color = appColors.surfaceElevated,
                     border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.34f)),
@@ -367,7 +368,7 @@ internal fun DonateToCreatorSectionCard(
                     ) {
                         presetAmounts.forEach { amt ->
                             val isSelected = selectedAmount == amt
-                            Surface(
+                            MornyeSurface(
                                 shape = ObsidianShapes.Dp12,
                                 color = if (isSelected) appColors.primary.copy(alpha = 0.22f) else appColors.surfaceElevated,
                                 border = BorderStroke(

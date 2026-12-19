@@ -49,6 +49,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import com.anuj.obsidian.ui.components.mornye.MornyeFilledTonalButton
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
 
 private val ArtistCardShape = ObsidianShapes.Dp16
 private val GenreCardShape = ObsidianShapes.Dp16
@@ -380,7 +383,7 @@ fun ArtistDetailView(
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.pressSpring()) {
+            MornyeIconButton(onClick = onBack, modifier = Modifier.pressSpring()) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back to Artists",
@@ -499,7 +502,7 @@ fun ArtistDetailView(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
+                        MornyeButton(
                             onClick = {
                                 artist.tracks.firstOrNull()?.let { firstT ->
                                     viewModel.playTrackFromList(
@@ -526,7 +529,7 @@ fun ArtistDetailView(
                             Text("Play Artist", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                         }
 
-                        FilledTonalButton(
+                        MornyeFilledTonalButton(
                             onClick = {
                                 if (artist.tracks.isNotEmpty()) {
                                     viewModel.playTrackFromList(
@@ -554,7 +557,7 @@ fun ArtistDetailView(
                             Text("Shuffle", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                         }
 
-                        IconButton(
+                        MornyeIconButton(
                             onClick = {
                                 if (artist.tracks.isNotEmpty()) {
                                     viewModel.addTracksToQueue(artist.tracks)
@@ -648,7 +651,7 @@ fun ArtistDetailView(
                             )
                         }
 
-                        IconButton(onClick = onToggleFav) {
+                        MornyeIconButton(onClick = onToggleFav) {
                             Icon(
                                 imageVector = if (track.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 contentDescription = "Favorite",
@@ -657,7 +660,7 @@ fun ArtistDetailView(
                             )
                         }
 
-                        IconButton(onClick = onAddToQueue) {
+                        MornyeIconButton(onClick = onAddToQueue) {
                             Icon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = "Add to Queue",
@@ -918,7 +921,7 @@ fun GenreDetailView(
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.pressSpring()) {
+            MornyeIconButton(onClick = onBack, modifier = Modifier.pressSpring()) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back to Genres",
@@ -966,7 +969,7 @@ fun GenreDetailView(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
+                        MornyeButton(
                             onClick = {
                                 genre.tracks.firstOrNull()?.let { firstT ->
                                     viewModel.playTrackFromList(
@@ -992,7 +995,7 @@ fun GenreDetailView(
                             Text("Play All", fontWeight = FontWeight.Bold)
                         }
 
-                        FilledTonalButton(
+                        MornyeFilledTonalButton(
                             onClick = {
                                 if (genre.tracks.isNotEmpty()) {
                                     viewModel.playTrackFromList(
@@ -1087,7 +1090,7 @@ fun GenreDetailView(
                             )
                         }
 
-                        IconButton(onClick = { viewModel.toggleFavorite(track) }) {
+                        MornyeIconButton(onClick = { viewModel.toggleFavorite(track) }) {
                             Icon(
                                 imageVector = if (track.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 contentDescription = "Favorite",
@@ -1096,7 +1099,7 @@ fun GenreDetailView(
                             )
                         }
 
-                        IconButton(onClick = {
+                        MornyeIconButton(onClick = {
                             viewModel.addToQueue(track)
                             Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
                         }) {

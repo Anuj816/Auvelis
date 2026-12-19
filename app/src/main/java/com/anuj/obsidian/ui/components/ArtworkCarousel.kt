@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,9 +38,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Replay10
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,10 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -87,8 +82,6 @@ import com.anuj.obsidian.ui.animation.LocalSharedTransitionScope
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.SharedArtworkCacheRegistry
-import com.anuj.obsidian.ui.animation.inlineQueueFadeScale
-import com.anuj.obsidian.ui.animation.inlineQueueSharedArt
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.nonArtContentTransition
 import com.anuj.obsidian.ui.animation.pressSpring
@@ -100,6 +93,8 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
+import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val PeekArtShape = ObsidianShapes.Dp20
 private val CenterArtShape = ObsidianShapes.Dp26
@@ -548,7 +543,7 @@ fun ArtworkCarousel(
                     )
                     .padding(horizontal = 20.dp)
             ) {
-                Surface(
+                MornyeSurface(
                     shape = FeedbackPillShape,
                     color = Black72,
                     border = feedbackBorder
@@ -594,7 +589,7 @@ fun ArtworkCarousel(
                         .background(Black35),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(
+                    MornyeCircularProgress(
                         color = dynamicPrimaryColor,
                         strokeWidth = 3.dp,
                         modifier = Modifier.size(42.dp)
@@ -613,7 +608,7 @@ fun ArtworkCarousel(
                     "upnext_thumb_${nextTrack.id}_${nextTrack.albumArtUrl.hashCode()}_$upNextDecodePx"
                 }
             }
-            Surface(
+            MornyeSurface(
                 onClick = handleNextSkipClick,
                 shape = NextPillShape,
                 color = Black72,

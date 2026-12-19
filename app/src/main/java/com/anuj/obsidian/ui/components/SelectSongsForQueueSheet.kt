@@ -1,7 +1,6 @@
 package com.anuj.obsidian.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,13 +19,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.Button
@@ -35,9 +31,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,6 +65,9 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
 
 private val SelectableTrackRowShape = ObsidianShapes.Dp10
 private val SelectableArtShape = ObsidianShapes.Dp8
@@ -182,7 +179,7 @@ fun SelectSongsForQueueSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = appColors.surfaceCard,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         contentColor = appColors.textPrimary,
         dragHandle = {
             Box(
@@ -226,7 +223,7 @@ fun SelectSongsForQueueSheet(
                     )
                 }
 
-                IconButton(onClick = onDismiss) {
+                MornyeIconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Close",
@@ -241,7 +238,7 @@ fun SelectSongsForQueueSheet(
             val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
             // Search Bar
-            OutlinedTextField(
+            MornyeTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 placeholder = {
@@ -252,7 +249,7 @@ fun SelectSongsForQueueSheet(
                 },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
+                        MornyeIconButton(onClick = { searchQuery = "" }) {
                             Icon(imageVector = Icons.Default.Close, contentDescription = "Clear", tint = appColors.textMuted, modifier = Modifier.size(16.dp))
                         }
                     }
@@ -476,7 +473,7 @@ fun SelectSongsForQueueSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // Play Next Button (Highest priority)
-                Button(
+                MornyeButton(
                     onClick = {
                         if (selectedTrackKeys.isNotEmpty()) {
                             val resolved = allTracks.filter { selectionKeyFor(it) in selectedTrackKeys }
@@ -513,7 +510,7 @@ fun SelectSongsForQueueSheet(
                 }
 
                 // Add to End of Queue Button
-                Button(
+                MornyeButton(
                     onClick = {
                         if (selectedTrackKeys.isNotEmpty()) {
                             val resolved = allTracks.filter { selectionKeyFor(it) in selectedTrackKeys }

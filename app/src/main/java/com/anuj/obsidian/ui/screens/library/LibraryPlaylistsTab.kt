@@ -50,18 +50,13 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -105,6 +100,13 @@ import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
+import com.anuj.obsidian.ui.components.mornye.MornyeAlertDialog
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val SAFE_M3U_FILENAME_REGEX = Regex("[^a-zA-Z0-9._-]")
 
@@ -175,11 +177,11 @@ internal fun LibraryModalsHost(
 
     if (showCreatePlaylistDialog) {
         var newPlaylistName by remember { mutableStateOf("") }
-        AlertDialog(
+        MornyeAlertDialog(
             onDismissRequest = onDismissCreatePlaylist,
             title = { Text("New Playlist", color = appColors.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
-                OutlinedTextField(
+                MornyeTextField(
                     value = newPlaylistName,
                     onValueChange = { newPlaylistName = it },
                     label = { Text("Playlist Name") },
@@ -188,7 +190,7 @@ internal fun LibraryModalsHost(
                 )
             },
             confirmButton = {
-                TextButton(
+                MornyeTextButton(
                     onClick = {
                         if (newPlaylistName.isNotBlank()) {
                             viewModel.createPlaylist(newPlaylistName.trim())
@@ -200,7 +202,7 @@ internal fun LibraryModalsHost(
                 }
             },
             dismissButton = {
-                TextButton(onClick = onDismissCreatePlaylist) {
+                MornyeTextButton(onClick = onDismissCreatePlaylist) {
                     Text("Cancel", color = appColors.textSecondary)
                 }
             },
@@ -210,7 +212,7 @@ internal fun LibraryModalsHost(
 
     if (showImportPlaylistDialog) {
         var playlistUrlInput by remember { mutableStateOf("") }
-        AlertDialog(
+        MornyeAlertDialog(
             onDismissRequest = onDismissImportPlaylist,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -226,13 +228,13 @@ internal fun LibraryModalsHost(
                         color = appColors.textSecondary,
                         fontSize = 13.sp
                     )
-                    OutlinedTextField(
+                    MornyeTextField(
                         value = playlistUrlInput,
                         onValueChange = { playlistUrlInput = it },
                         placeholder = { Text("https://...", fontSize = 12.sp, color = appColors.textMuted) },
                         singleLine = true,
                         trailingIcon = {
-                            IconButton(
+                            MornyeIconButton(
                                 onClick = {
                                     val clip = runCatching {
                                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -263,7 +265,7 @@ internal fun LibraryModalsHost(
             },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
+                    MornyeButton(
                         onClick = {
                             if (playlistUrlInput.isNotBlank()) {
                                 viewModel.importAndPlayPlaylistUrl(playlistUrlInput.trim(), shuffle = true)
@@ -281,7 +283,7 @@ internal fun LibraryModalsHost(
                         Text("Shuffle", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
 
-                    Button(
+                    MornyeButton(
                         onClick = {
                             if (playlistUrlInput.isNotBlank()) {
                                 viewModel.importAndPlayPlaylistUrl(playlistUrlInput.trim(), shuffle = false)
@@ -301,7 +303,7 @@ internal fun LibraryModalsHost(
                 }
             },
             dismissButton = {
-                TextButton(onClick = onDismissImportPlaylist) {
+                MornyeTextButton(onClick = onDismissImportPlaylist) {
                     Text("Cancel", color = appColors.textSecondary)
                 }
             },
@@ -438,10 +440,12 @@ internal fun LibraryModalsHost(
         val targetTracks = playlistPickerTracks
         val firstTrack = targetTracks.first()
         var inlineNewPlaylistName by remember(targetTracks) { mutableStateOf("") }
-        ModalBottomSheet(
+        ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            dragHandle = { MornyeDragHandle() },
+            
             onDismissRequest = onDismissPlaylistPicker,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = appColors.surfaceElevated
+            containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint
         ) {
             Column(
                 modifier = Modifier
@@ -473,7 +477,7 @@ internal fun LibraryModalsHost(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
+                    MornyeTextField(
                         value = inlineNewPlaylistName,
                         onValueChange = { inlineNewPlaylistName = it },
                         placeholder = { Text("New playlist name...", color = appColors.textMuted, fontSize = 13.sp) },
@@ -481,7 +485,7 @@ internal fun LibraryModalsHost(
                         shape = ObsidianShapes.Dp12,
                         modifier = Modifier.weight(1f)
                     )
-                    Button(
+                    MornyeButton(
                         onClick = {
                             val clean = inlineNewPlaylistName.trim()
                             if (clean.isNotBlank()) {
@@ -683,7 +687,7 @@ internal fun LibraryPlaylistsTab(
                 )
             )
         }
-        AlertDialog(
+        MornyeAlertDialog(
             onDismissRequest = { showCreateSmartPlaylistDialog = false },
             containerColor = appColors.surfaceElevated,
             title = {
@@ -691,14 +695,14 @@ internal fun LibraryPlaylistsTab(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
+                    MornyeTextField(
                         value = spName,
                         onValueChange = { spName = it },
                         label = { Text("Smart Playlist Name") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    MornyeTextField(
                         value = spQuery,
                         onValueChange = { spQuery = it },
                         label = { Text("Describe rules (optional)") },
@@ -717,7 +721,7 @@ internal fun LibraryPlaylistsTab(
                     Text("Or pick a rule template:", color = appColors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     presets.forEachIndexed { idx, presetPair ->
                         val label = presetPair.first
-                        Surface(
+                        MornyeSurface(
                             color = if (selectedPresetIdx == idx) appColors.primary.copy(alpha = 0.2f) else appColors.surfaceCard,
                             shape = ObsidianShapes.Dp10,
                             modifier = Modifier
@@ -739,7 +743,7 @@ internal fun LibraryPlaylistsTab(
                 }
             },
             confirmButton = {
-                Button(
+                MornyeButton(
                     onClick = {
                         val chosen = presets.getOrElse(selectedPresetIdx) { presets[0] }
                         val useParsed = parsedRules.isNotEmpty()
@@ -758,7 +762,7 @@ internal fun LibraryPlaylistsTab(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateSmartPlaylistDialog = false }) {
+                MornyeTextButton(onClick = { showCreateSmartPlaylistDialog = false }) {
                     Text("Cancel", color = appColors.textSecondary)
                 }
             }
@@ -805,7 +809,7 @@ internal fun LibraryPlaylistsTab(
                         .padding(top = 8.dp, bottom = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
+                    MornyeButton(
                         onClick = onOpenCreatePlaylistDialog,
                         modifier = Modifier.weight(1f),
                         shape = ObsidianShapes.Dp16,
@@ -819,7 +823,7 @@ internal fun LibraryPlaylistsTab(
                         Text("New Playlist", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
 
-                    Button(
+                    MornyeButton(
                         onClick = handleOpenSmartDialog,
                         modifier = Modifier.weight(1f),
                         shape = ObsidianShapes.Dp16,
@@ -841,7 +845,7 @@ internal fun LibraryPlaylistsTab(
                         .padding(bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
+                    MornyeButton(
                         onClick = handleLaunchM3uImport,
                         modifier = Modifier.weight(1f),
                         shape = ObsidianShapes.Dp14,
@@ -853,7 +857,7 @@ internal fun LibraryPlaylistsTab(
                         Text("Import .M3U / .PLS", fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
                     }
 
-                    Button(
+                    MornyeButton(
                         onClick = onOpenImportPlaylistDialog,
                         modifier = Modifier.weight(1f),
                         shape = ObsidianShapes.Dp14,
@@ -869,7 +873,7 @@ internal fun LibraryPlaylistsTab(
                 }
 
                 var showOnlinePlaylistBrowser by remember { mutableStateOf(false) }
-                TextButton(
+                MornyeTextButton(
                     onClick = { showOnlinePlaylistBrowser = true },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1014,14 +1018,14 @@ internal fun LibraryPlaylistsTab(
                                         )
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(onClick = onShuffleSmart) {
+                                        MornyeIconButton(onClick = onShuffleSmart) {
                                             Icon(
                                                 imageVector = Icons.Default.Shuffle,
                                                 contentDescription = "Shuffle Smart Playlist",
                                                 tint = appColors.primary
                                             )
                                         }
-                                        IconButton(onClick = onDeleteSmart) {
+                                        MornyeIconButton(onClick = onDeleteSmart) {
                                             Icon(
                                                 imageVector = Icons.Default.Delete,
                                                 contentDescription = "Delete Smart Playlist",
@@ -1095,7 +1099,7 @@ internal fun LibraryPlaylistsTab(
                                     }
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(
+                                    MornyeTextButton(
                                         onClick = {
                                             playlistToExport = playlist
                                             val safeName = playlist.name.replace(SAFE_M3U_FILENAME_REGEX, "_")
@@ -1104,7 +1108,7 @@ internal fun LibraryPlaylistsTab(
                                     ) {
                                         Text("M3U8", color = appColors.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
-                                    IconButton(onClick = { viewModel.deletePlaylist(playlist) }) {
+                                    MornyeIconButton(onClick = { viewModel.deletePlaylist(playlist) }) {
                                         Icon(
                                             imageVector = Icons.Default.Delete,
                                             contentDescription = "Delete Playlist",

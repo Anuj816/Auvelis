@@ -3,7 +3,6 @@ package com.anuj.obsidian.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -40,19 +39,12 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -96,6 +88,13 @@ import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlin.math.roundToInt
 import com.anuj.obsidian.ui.components.mornye.MornyeContextMenu
+import com.anuj.obsidian.ui.components.mornye.MornyeContextMenuItem
+import com.anuj.obsidian.ui.components.mornye.MornyeAlertDialog
+import com.anuj.obsidian.ui.components.mornye.MornyeSlider
+import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val ObsidianHeaderArtShape = ObsidianShapes.Dp12
 private val ObsidianPillShape = ObsidianShapes.Dp23
@@ -217,7 +216,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
         val favBorderColor = remember(currentTrack.isFavorite, accentColor, colorScheme.outlineVariant) {
             if (currentTrack.isFavorite) accentColor.copy(alpha = 0.65f) else colorScheme.outlineVariant.copy(alpha = 0.55f)
         }
-        Surface(
+        MornyeSurface(
             shape = CircleShape,
             color = if (currentTrack.isFavorite) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
             border = obsidianOutlineBorder(color = favBorderColor, width = 1.dp),
@@ -252,7 +251,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
             val moreBorderColor = remember(colorScheme.outlineVariant) {
                 colorScheme.outlineVariant.copy(alpha = 0.55f)
             }
-            Surface(
+            MornyeSurface(
                 shape = CircleShape,
                 color = colorScheme.surfaceContainerHigh,
                 border = obsidianOutlineBorder(color = moreBorderColor, width = 1.dp),
@@ -284,7 +283,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                     onDismissRequest = { onShowHeaderMenuChange(false) },
                     modifier = Modifier
                 ) {
-                    DropdownMenuItem(
+                    MornyeContextMenuItem(
                         text = { Text("AudioMix Crossfade Settings", color = appColors.textPrimary) },
                         leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null, tint = accentColor) },
                         onClick = {
@@ -292,7 +291,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                             onOpenAudioMixDialog()
                         }
                     )
-                    DropdownMenuItem(
+                    MornyeContextMenuItem(
                         text = { Text("Share Song", color = appColors.textPrimary) },
                         leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, tint = accentColor) },
                         onClick = {
@@ -304,7 +303,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                             }
                         }
                     )
-                    DropdownMenuItem(
+                    MornyeContextMenuItem(
                         text = { Text("Track Info & Tags", color = appColors.textPrimary) },
                         leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, tint = appColors.textSecondary) },
                         onClick = {
@@ -313,7 +312,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                         }
                     )
                     if (onAddSongsClick != null) {
-                        DropdownMenuItem(
+                        MornyeContextMenuItem(
                             text = { Text("Add Songs to Queue", color = appColors.textPrimary) },
                             leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, tint = accentColor) },
                             onClick = {
@@ -328,7 +327,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
 
         if (onCloseInlineQueue != null) {
             Spacer(modifier = Modifier.width(6.dp))
-            Surface(
+            MornyeSurface(
                 shape = CircleShape,
                 color = colorScheme.primaryContainer,
                 border = obsidianOutlineBorder(color = accentColor.copy(alpha = 0.60f), width = 1.dp),
@@ -557,7 +556,7 @@ internal fun InlineQueueContinueHeader(
                     else -> null
                 }
                 if (modeChipText != null) {
-                    Surface(
+                    MornyeSurface(
                         shape = ObsidianShapes.Dp8,
                         color = colorScheme.primaryContainer,
                         border = obsidianOutlineBorder(color = accentColor.copy(alpha = 0.45f), width = 0.75.dp)
@@ -589,7 +588,7 @@ internal fun InlineQueueContinueHeader(
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             if (isShuffle && onReshuffleClick != null && totalRemainingCount > 1) {
-                TextButton(
+                MornyeTextButton(
                     onClick = {
                         haptic.safePerform(HapticFeedbackType.TextHandleMove)
                         onReshuffleClick()
@@ -616,7 +615,7 @@ internal fun InlineQueueContinueHeader(
             }
 
             if (onAddSongsClick != null) {
-                TextButton(
+                MornyeTextButton(
                     onClick = {
                         haptic.safePerform(HapticFeedbackType.TextHandleMove)
                         onAddSongsClick()
@@ -643,7 +642,7 @@ internal fun InlineQueueContinueHeader(
             }
 
             if (totalRemainingCount > 0 && onToggleSelectionMode != null) {
-                IconButton(
+                MornyeIconButton(
                     onClick = {
                         haptic.safePerform(HapticFeedbackType.TextHandleMove)
                         onToggleSelectionMode()
@@ -662,7 +661,7 @@ internal fun InlineQueueContinueHeader(
             }
 
             if (totalRemainingCount > 0) {
-                TextButton(
+                MornyeTextButton(
                     onClick = {
                         haptic.safePerform(HapticFeedbackType.LongPress)
                         onClearAll()
@@ -763,7 +762,7 @@ internal fun InlineQueueUndoBanner(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(
+                MornyeTextButton(
                     onClick = {
                         haptic.safePerform(HapticFeedbackType.TextHandleMove)
                         onUndoQueueAction?.invoke()
@@ -778,7 +777,7 @@ internal fun InlineQueueUndoBanner(
                     )
                 }
                 if (onDismissQueueUndo != null) {
-                    IconButton(
+                    MornyeIconButton(
                         onClick = onDismissQueueUndo,
                         modifier = Modifier.size(48.dp)
                     ) {
@@ -928,7 +927,7 @@ fun ObsidianAudioMixDialog(
     val appColors = ObsidianTheme.colors
     val colorScheme = MaterialTheme.colorScheme
 
-    AlertDialog(
+    MornyeAlertDialog(
         onDismissRequest = onDismiss,
         containerColor = appColors.surfaceCard,
         shape = ObsidianShapes.Dp22,
@@ -1000,7 +999,7 @@ fun ObsidianAudioMixDialog(
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    Slider(
+                    MornyeSlider(
                         value = safeDuration,
                         onValueChange = {
                             localDuration = it
@@ -1018,7 +1017,7 @@ fun ObsidianAudioMixDialog(
             }
         },
         confirmButton = {
-            Button(
+            MornyeButton(
                 onClick = onDismiss,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = accentColor,

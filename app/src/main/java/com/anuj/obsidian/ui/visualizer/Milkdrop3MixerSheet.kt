@@ -2,7 +2,6 @@ package com.anuj.obsidian.ui.visualizer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,35 +21,26 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ColorLens
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -61,7 +50,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +59,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeSlider
+import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeHorizontalDivider
 
 /**
  * Full MilkDrop 3 Double Preset Studio & Mixer Modal Bottom Sheet.
@@ -108,10 +103,11 @@ fun Milkdrop3MixerSheet(
         Milkdrop3Controller.getCuratedDoublePresets()
     }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = Color(0xFF0D121D),
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         dragHandle = null
     ) {
         Column(
@@ -161,7 +157,7 @@ fun Milkdrop3MixerSheet(
                     }
                 }
 
-                IconButton(
+                MornyeIconButton(
                     onClick = onDismissRequest,
                     modifier = Modifier.size(48.dp)
                 ) {
@@ -173,7 +169,7 @@ fun Milkdrop3MixerSheet(
                 }
             }
 
-            HorizontalDivider(color = Color(0xFF1B2436), thickness = 1.dp)
+            MornyeHorizontalDivider(color = Color(0xFF1B2436), thickness = 1.dp)
 
             LazyColumn(
                 modifier = Modifier
@@ -202,7 +198,7 @@ fun Milkdrop3MixerSheet(
                             contentType = { _, _ -> "curated_double_preset" }
                         ) { _, combo ->
                             val isSelected = activeDoublePreset?.id == combo.id
-                            Surface(
+                            MornyeSurface(
                                 onClick = {
                                     Milkdrop3Controller.setActiveDoublePreset(combo)
                                     selectedPresetAId = combo.presetA.id
@@ -315,7 +311,7 @@ fun Milkdrop3MixerSheet(
                         }
 
                         // Swap Button
-                        IconButton(
+                        MornyeIconButton(
                             onClick = {
                                 val temp = selectedPresetAId
                                 selectedPresetAId = selectedPresetBId
@@ -381,7 +377,7 @@ fun Milkdrop3MixerSheet(
                             key = { index, p -> "layer_a_${p.id}_$index" },
                             contentType = { _, _ -> "layer_a_preset" }
                         ) { _, p ->
-                            FilterChip(
+                            MornyeGlassFilterChip(
                                 selected = p.id == selectedPresetAId,
                                 onClick = {
                                     selectedPresetAId = p.id
@@ -406,7 +402,7 @@ fun Milkdrop3MixerSheet(
                             key = { index, p -> "layer_b_${p.id}_$index" },
                             contentType = { _, _ -> "layer_b_preset" }
                         ) { _, p ->
-                            FilterChip(
+                            MornyeGlassFilterChip(
                                 selected = p.id == selectedPresetBId,
                                 onClick = {
                                     selectedPresetBId = p.id
@@ -440,7 +436,7 @@ fun Milkdrop3MixerSheet(
                     ) {
                         Milkdrop3BlendPattern.values().forEach { pattern ->
                             val isSelected = currentPattern == pattern
-                            Surface(
+                            MornyeSurface(
                                 onClick = { Milkdrop3Controller.setBlendPattern(pattern) },
                                 shape = ObsidianShapes.Dp8,
                                 color = if (isSelected) Color(0xFF1E2E44) else Color(0xFF131A29),
@@ -485,7 +481,7 @@ fun Milkdrop3MixerSheet(
                         Text(text = "Blend Ratio (A ↔ B)", color = Color.White, fontSize = 12.sp)
                         Text(text = "${(liveRatio * 100).toInt()}%", color = Color(0xFF00E5FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
-                    Slider(
+                    MornyeSlider(
                         value = liveRatio,
                         onValueChange = { Milkdrop3Controller.setLiveBlendRatio(it) },
                         colors = SliderDefaults.colors(
@@ -503,7 +499,7 @@ fun Milkdrop3MixerSheet(
                         Text(text = "Morph Cycle Duration", color = Color.White, fontSize = 12.sp)
                         Text(text = "${blendDuration.toInt()}s", color = Color(0xFF00E5FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
-                    Slider(
+                    MornyeSlider(
                         value = blendDuration,
                         onValueChange = { Milkdrop3Controller.setBlendDuration(it) },
                         valueRange = 1f..30f,
@@ -525,7 +521,7 @@ fun Milkdrop3MixerSheet(
                             Text(text = "Seed: ${com.anuj.obsidian.util.formatFixed(plasmaSeed, 2)}", color = Color(0xFF88A0C0), fontSize = 10.sp)
                         }
 
-                        Button(
+                        MornyeButton(
                             onClick = { Milkdrop3Controller.randomizePlasmaSeed() },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E283C)),
                             shape = ObsidianShapes.Dp8
@@ -593,7 +589,7 @@ fun Milkdrop3MixerSheet(
                             contentType = { "milkdrop3_color_mod" }
                         ) { mode ->
                             val isSelected = colorMod == mode
-                            Surface(
+                            MornyeSurface(
                                 onClick = { Milkdrop3Controller.setColorModulation(mode) },
                                 shape = ObsidianShapes.Dp8,
                                 color = if (isSelected) Color(0xFF1E2E44) else Color(0xFF131A29),
@@ -624,7 +620,7 @@ fun Milkdrop3MixerSheet(
                 // Export to .milk2 Section
                 item(key = "mixer_export_milk2", contentType = "mixer_export_milk2") {
                     Spacer(modifier = Modifier.height(24.dp))
-                    Surface(
+                    MornyeSurface(
                         shape = ObsidianShapes.Dp12,
                         color = Color(0xFF131A29),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2A3A55)),
@@ -645,7 +641,7 @@ fun Milkdrop3MixerSheet(
                             )
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            OutlinedTextField(
+                            MornyeTextField(
                                 value = exportName,
                                 onValueChange = { exportName = it },
                                 label = { Text("Preset Title") },
@@ -663,7 +659,7 @@ fun Milkdrop3MixerSheet(
 
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            Button(
+                            MornyeButton(
                                 onClick = {
                                     val savedFile = Milkdrop3Controller.exportCurrentAsMilk2(
                                         context = context,

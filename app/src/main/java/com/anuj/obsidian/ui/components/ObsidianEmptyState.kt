@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -44,6 +43,8 @@ import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 /**
  * Tasteful empty state with refined surface depth and gentle entrance motion.
@@ -169,7 +170,7 @@ fun ObsidianEmptyState(
                     )
                 }
 
-                Surface(
+                MornyeSurface(
                     shape = CircleShape,
                     color = appColors.primary.copy(alpha = 0.14f),
                     border = iconPlateBorder,
@@ -211,7 +212,7 @@ fun ObsidianEmptyState(
 
             if (actionLabel != null && onActionClick != null) {
                 Spacer(modifier = Modifier.height(20.dp))
-                Button(
+                MornyeButton(
                     onClick = onActionClick,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = appColors.primary,

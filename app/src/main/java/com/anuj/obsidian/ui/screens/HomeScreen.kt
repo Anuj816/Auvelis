@@ -2,14 +2,7 @@ package com.anuj.obsidian.ui.screens
 
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,7 +28,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.shape.CircleShape
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,54 +36,33 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.NavigateNext
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import com.anuj.obsidian.ui.animation.bounceClickable
-import com.anuj.obsidian.ui.animation.circularBounceClickable
-import com.anuj.obsidian.ui.animation.staggeredListItemEnter
 import com.anuj.obsidian.ui.components.HomeChartSkeleton
-import com.anuj.obsidian.ui.components.TrackArtworkPlaceholder
 import com.anuj.obsidian.ui.components.TrackListSkeleton
 import com.anuj.obsidian.ui.components.ObsidianEmptyState
 import com.anuj.obsidian.ui.components.ObsidianLoadingSpinner
 import com.anuj.obsidian.ui.components.ObsidianPullToRefreshIndicator
-import com.anuj.obsidian.ui.components.hasRealArtwork
 import com.anuj.obsidian.data.model.DownloadedTrack
 import androidx.compose.ui.graphics.Brush
-import com.anuj.obsidian.ui.theme.AppThemePalette
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -108,7 +79,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -116,25 +86,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
-import com.anuj.obsidian.data.model.DownloadStatus
-import com.anuj.obsidian.data.model.DownloadTask
 import com.anuj.obsidian.data.model.SearchResultItem
 import com.anuj.obsidian.data.model.Playlist
 import com.anuj.obsidian.data.model.PlaylistOnlineTrack
-import com.anuj.obsidian.data.model.TrendingChart
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.pressSpring
-import com.anuj.obsidian.ui.components.FormatChip
-import com.anuj.obsidian.ui.components.QualityBadge
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import java.util.Locale
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
 
 enum class HomeSearchScope(val label: String) {
     ALL("All"),
@@ -318,13 +283,15 @@ fun HomeScreen(
         val track = onlineTrackToAddToPlaylist!!
         val playlists by viewModel.playlists.collectAsStateWithLifecycle()
         var newPlaylistName by remember { mutableStateOf("") }
-        ModalBottomSheet(
+        ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            dragHandle = { MornyeDragHandle() },
+            
             onDismissRequest = {
                 showOnlineTrackPlaylistPicker = false
                 onlineTrackToAddToPlaylist = null
             },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = appColors.surfaceElevated
+            containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint
         ) {
             Column(
                 modifier = Modifier
@@ -352,7 +319,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
+                    MornyeTextField(
                         value = newPlaylistName,
                         onValueChange = { newPlaylistName = it },
                         placeholder = { Text("New playlist name...", color = appColors.textMuted, fontSize = 13.sp) },
@@ -360,7 +327,7 @@ fun HomeScreen(
                         shape = ObsidianShapes.Dp12,
                         modifier = Modifier.weight(1f)
                     )
-                    Button(
+                    MornyeButton(
                         onClick = {
                             val clean = newPlaylistName.trim()
                             if (clean.isNotBlank()) {
@@ -543,7 +510,7 @@ fun HomeScreen(
                         .border(1.dp, appColors.surfaceBorder.copy(alpha = 0.5f))
                         .pressSpring(scaleDown = 0.98f, shape = ObsidianShapes.Dp28)
                 ) {
-                    OutlinedTextField(
+                    MornyeTextField(
                         value = query,
                         onValueChange = handleQueryChange,
                         placeholder = {
@@ -572,7 +539,7 @@ fun HomeScreen(
                                 modifier = Modifier.padding(end = 4.dp)
                             ) {
                                 if (query.isNotBlank()) {
-                                    IconButton(
+                                    MornyeIconButton(
                                         onClick = onClearSearch,
                                         modifier = Modifier.size(width = 36.dp, height = 48.dp)
                                     ) {
@@ -584,7 +551,7 @@ fun HomeScreen(
                                         )
                                     }
                                 }
-                                IconButton(
+                                MornyeIconButton(
                                     onClick = handleOpenRecognition,
                                     modifier = Modifier
                                         .size(width = 36.dp, height = 48.dp)
@@ -597,7 +564,7 @@ fun HomeScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
-                                IconButton(
+                                MornyeIconButton(
                                     onClick = handlePasteClipboard,
                                     modifier = Modifier
                                         .size(width = 36.dp, height = 48.dp)
@@ -666,7 +633,7 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(
+                        MornyeButton(
                             onClick = {
                                 viewModel.playWholePlaylist(scopedSearchResults, shuffle = false)
                             },
@@ -686,7 +653,7 @@ fun HomeScreen(
                             Text("Play All", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
 
-                        Button(
+                        MornyeButton(
                             onClick = {
                                 viewModel.playWholePlaylist(scopedSearchResults, shuffle = true)
                             },
@@ -704,7 +671,7 @@ fun HomeScreen(
                             Text("Shuffle", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
 
-                        Button(
+                        MornyeButton(
                             onClick = {
                                 viewModel.queueAlbum(scopedSearchResults)
                                 android.widget.Toast.makeText(context, "Added ${scopedSearchResults.size} track(s) to Queue", android.widget.Toast.LENGTH_SHORT).show()
@@ -723,7 +690,7 @@ fun HomeScreen(
                             Text("Queue", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
 
-                        Button(
+                        MornyeButton(
                             onClick = {
                                 scopedSearchResults.forEach { viewModel.downloadSingle(it) }
                                 android.widget.Toast.makeText(context, "Started ${scopedSearchResults.size} download(s)", android.widget.Toast.LENGTH_SHORT).show()
@@ -742,7 +709,7 @@ fun HomeScreen(
                             Text("Save", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
 
-                        Button(
+                        MornyeButton(
                             onClick = {
                                 keyboardController?.hide()
                                 focusManager.clearFocus(force = true)
@@ -779,7 +746,7 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(
+                        MornyeButton(
                             onClick = {
                                 keyboardController?.hide()
                                 focusManager.clearFocus(force = true)
@@ -813,7 +780,7 @@ fun HomeScreen(
                             }
                         }
 
-                        Button(
+                        MornyeButton(
                             onClick = { showPlayPlaylistUrlDialog = true },
                             colors = secondaryActionColors,
                             border = secondaryActionBorder,
@@ -1059,7 +1026,7 @@ fun HomeScreen(
                                         maxLines = 1
                                     )
                                 }
-                                Surface(
+                                MornyeSurface(
                                     shape = HomeRefreshChipShape,
                                     color = appColors.surfaceCard,
                                     tonalElevation = 1.dp,
@@ -1118,7 +1085,7 @@ fun HomeScreen(
                             contentType = { _, _ -> "trending_chart" }
                         ) { _, chart ->
                             val isSelected = chart.id == selectedChartId
-                            Surface(
+                            MornyeSurface(
                                 shape = HomeGlassShape20,
                                 color = if (isSelected) {
                                     androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer
@@ -1154,7 +1121,7 @@ fun HomeScreen(
 
                     // Selected Chart Header & Action Row
                     if (currentChart != null) {
-                        Surface(
+                        MornyeSurface(
                             shape = HomeGlassShape14,
                             color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
                             tonalElevation = 1.dp,
@@ -1189,7 +1156,7 @@ fun HomeScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (currentChart.tracks.isNotEmpty()) {
-                                        Button(
+                                        MornyeButton(
                                             onClick = {
                                                 currentChart.tracks.firstOrNull()?.let { first ->
                                                     viewModel.playSearchResult(first, openFullPlayer = true)
@@ -1216,7 +1183,7 @@ fun HomeScreen(
                                         }
                                     }
 
-                                    Button(
+                                    MornyeButton(
                                         onClick = { viewModel.downloadTrendingChart(currentChart) },
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = Color(currentChart.badgeColorHex).copy(alpha = 0.25f),

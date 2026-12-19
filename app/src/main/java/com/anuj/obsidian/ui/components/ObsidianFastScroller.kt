@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -44,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -70,6 +68,7 @@ import java.text.Normalizer
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val FastScrollTouchWidth = 48.dp
 private val FastScrollThumbHeight = 46.dp
@@ -503,7 +502,7 @@ private fun ObsidianFastScrollerCore(
                 }
         ) {
             val isSingleChar = activeBubbleLabel.length <= 2
-            Surface(
+            MornyeSurface(
                 shape = if (isSingleChar) CircleShape else ObsidianShapes.Dp18,
                 color = colorScheme.primaryContainer,
                 contentColor = colorScheme.onPrimaryContainer,

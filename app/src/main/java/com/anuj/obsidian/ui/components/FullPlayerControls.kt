@@ -1,8 +1,6 @@
 package com.anuj.obsidian.ui.components
 
 import android.content.Context
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
@@ -34,7 +32,6 @@ import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
@@ -77,7 +74,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.audio.lyrics.KaraokeEnhancerAndCardExporter
 import com.anuj.obsidian.audio.lyrics.SyncedLyricLine
 import com.anuj.obsidian.audio.lyrics.SyncedLyricsParser
@@ -94,6 +90,7 @@ import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.flow.StateFlow
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val FullPlayerToolPillShape = ObsidianShapes.Dp16
 private val CapsulePillShape = ObsidianShapes.Dp21
@@ -525,7 +522,7 @@ internal fun InlineSyncedLyricTicker(
     }
 
     val pillShape = InlineLyricPillShape
-    Surface(
+    MornyeSurface(
         shape = pillShape,
         color = containerBg,
         border = containerBorder,

@@ -6,12 +6,8 @@ import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -45,21 +41,13 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -107,6 +95,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
+import com.anuj.obsidian.ui.components.mornye.MornyeCard
+import com.anuj.obsidian.ui.components.mornye.MornyeFilledTonalButton
+import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
+import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeElevatedButton
+import com.anuj.obsidian.ui.theme.MornyeTypography
 
 private enum class TrimHandle {
     START,
@@ -350,7 +345,8 @@ fun AudioTrimmerSheet(
         endPosNorm = (newEndMs / durationMs).coerceIn((startPosNorm + minGapNorm).coerceAtMost(1f), 1f)
     }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            
         onDismissRequest = {
             if (isPreviewPlaying && !isPlayerReleased.get()) {
                 runCatching {
@@ -364,7 +360,7 @@ fun AudioTrimmerSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = appColors.surfaceElevated,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         scrimColor = Color.Black.copy(alpha = 0.72f),
         dragHandle = null,
         modifier = Modifier.testTag("audio_trimmer_sheet")
@@ -408,13 +404,13 @@ fun AudioTrimmerSheet(
                     Column {
                         Text(
                             text = "Audio Cutter & Ringtone Maker",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MornyeTypography.rowTitle,
                             fontWeight = FontWeight.Bold,
                             color = appColors.textPrimary
                         )
                         Text(
                             text = track?.title ?: "Select Range to Cut",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MornyeTypography.rowSubtitle,
                             color = appColors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -422,7 +418,7 @@ fun AudioTrimmerSheet(
                     }
                 }
 
-                IconButton(
+                MornyeIconButton(
                     onClick = onDismiss,
                     modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
@@ -437,7 +433,7 @@ fun AudioTrimmerSheet(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Waveform Canvas with locked active drag handle & live playhead
-            Card(
+            MornyeCard(
                 shape = TrimmerWaveformShape,
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -599,7 +595,7 @@ fun AudioTrimmerSheet(
                         fontSize = 12.sp
                     )
                     Row(modifier = Modifier.padding(top = 4.dp)) {
-                        FilledTonalButton(
+                        MornyeFilledTonalButton(
                             onClick = { stepStartTime(-1000L) },
                             modifier = Modifier
                                 .size(48.dp)
@@ -610,7 +606,7 @@ fun AudioTrimmerSheet(
                             Text("-1s", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         Spacer(modifier = Modifier.width(6.dp))
-                        FilledTonalButton(
+                        MornyeFilledTonalButton(
                             onClick = { stepStartTime(1000L) },
                             modifier = Modifier
                                 .size(48.dp)
@@ -623,7 +619,7 @@ fun AudioTrimmerSheet(
                     }
                 }
 
-                ElevatedButton(
+                MornyeElevatedButton(
                     onClick = { togglePreviewPlay() },
                     shape = TrimmerPresetShape,
                     colors = ButtonDefaults.elevatedButtonColors(
@@ -656,7 +652,7 @@ fun AudioTrimmerSheet(
                         fontSize = 12.sp
                     )
                     Row(modifier = Modifier.padding(top = 4.dp)) {
-                        FilledTonalButton(
+                        MornyeFilledTonalButton(
                             onClick = { stepEndTime(-1000L) },
                             modifier = Modifier
                                 .size(48.dp)
@@ -667,7 +663,7 @@ fun AudioTrimmerSheet(
                             Text("-1s", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         Spacer(modifier = Modifier.width(6.dp))
-                        FilledTonalButton(
+                        MornyeFilledTonalButton(
                             onClick = { stepEndTime(1000L) },
                             modifier = Modifier
                                 .size(48.dp)
@@ -686,7 +682,7 @@ fun AudioTrimmerSheet(
             // Preset Selection
             Text(
                 text = "Apply Output As",
-                style = MaterialTheme.typography.bodyMedium,
+                style = MornyeTypography.rowTitle,
                 fontWeight = FontWeight.Bold,
                 color = appColors.textPrimary
             )
@@ -730,7 +726,7 @@ fun AudioTrimmerSheet(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = label,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MornyeTypography.rowSubtitle,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                 color = if (isSelected) appColors.primary else appColors.textSecondary,
                                 fontSize = 10.sp
@@ -786,12 +782,12 @@ fun AudioTrimmerSheet(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Grant system settings access to auto-apply ${selectedPreset}.",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MornyeTypography.rowSubtitle,
                                 color = appColors.textPrimary,
                                 fontSize = 11.sp
                             )
                         }
-                        TextButton(
+                        MornyeTextButton(
                             onClick = {
                                 val intent = Intent(
                                     Settings.ACTION_MANAGE_WRITE_SETTINGS,
@@ -822,7 +818,7 @@ fun AudioTrimmerSheet(
             ) {
                 Text(
                     text = "Smooth Fade In/Out (1.5s)",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MornyeTypography.rowTitle,
                     fontWeight = FontWeight.SemiBold,
                     color = appColors.textPrimary
                 )
@@ -840,7 +836,7 @@ fun AudioTrimmerSheet(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Action Save Button
-            ElevatedButton(
+            MornyeElevatedButton(
                 onClick = {
                     if (track == null || isProcessing) return@ElevatedButton
                     haptic.safePerform(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
@@ -882,7 +878,7 @@ fun AudioTrimmerSheet(
                 )
             ) {
                 if (isProcessing) {
-                    CircularProgressIndicator(
+                    MornyeCircularProgress(
                         modifier = Modifier.size(22.dp),
                         color = Color.White,
                         strokeWidth = 2.5.dp

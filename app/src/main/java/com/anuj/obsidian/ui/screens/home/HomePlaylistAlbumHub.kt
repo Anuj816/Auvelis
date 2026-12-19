@@ -30,7 +30,6 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -61,6 +60,7 @@ import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val HubShelfTabs = listOf("Top", "Mine", "Albums")
 
@@ -106,7 +106,7 @@ internal fun HomePlaylistAlbumHub(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HubShelfTabs.forEachIndexed { index, label ->
                 val selected = shelfTab == index
-                Surface(
+                MornyeSurface(
                     shape = CircleShape,
                     color = if (selected) appColors.primary.copy(alpha = 0.20f) else appColors.surfaceCard,
                     border = BorderStroke(
@@ -243,7 +243,7 @@ private fun HubEntryCard(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
-    Surface(
+    MornyeSurface(
         shape = ObsidianShapes.Dp16,
         color = appColors.surfaceCard,
         border = BorderStroke(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.55f)),

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,6 +51,8 @@ import com.anuj.obsidian.data.model.AppSettings
 import com.anuj.obsidian.util.formatFixed
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val TroubleshootCardShape16 = ObsidianShapes.Dp16
 private val TroubleshootBoxShape12 = ObsidianShapes.Dp12
@@ -225,7 +226,7 @@ fun AudioTroubleshootingContent(
                         )
                     }
                 }
-                Surface(
+                MornyeSurface(
                     shape = TroubleshootBadgeShape8,
                     color = statusAccent.copy(alpha = 0.16f),
                     border = BorderStroke(1.dp, statusAccent.copy(alpha = 0.4f))
@@ -242,7 +243,7 @@ fun AudioTroubleshootingContent(
             }
 
             // Route & Sample Rate Telemetry Rows
-            Surface(
+            MornyeSurface(
                 shape = TroubleshootBoxShape12,
                 color = colors.surfaceElevated,
                 border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -309,7 +310,7 @@ fun AudioTroubleshootingContent(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         snapshot.activeEffects.forEach { effect ->
-                            Surface(
+                            MornyeSurface(
                                 shape = TroubleshootChipShape10,
                                 color = colors.surfaceElevated,
                                 border = BorderStroke(1.dp, colors.surfaceBorder)
@@ -328,7 +329,7 @@ fun AudioTroubleshootingContent(
             }
 
             // Quick Switch Back to Standard Playback Button
-            Button(
+            MornyeButton(
                 onClick = onResetToStandardPlayback,
                 enabled = !snapshot.isStandardPlayback,
                 colors = ButtonDefaults.buttonColors(

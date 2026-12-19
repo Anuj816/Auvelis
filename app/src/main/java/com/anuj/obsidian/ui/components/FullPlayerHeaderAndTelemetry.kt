@@ -39,13 +39,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -67,15 +65,14 @@ import com.anuj.obsidian.ui.animation.bounceClickable
 import com.anuj.obsidian.ui.animation.circularBounceClickable
 import com.anuj.obsidian.ui.animation.circularBounceCombinedClickable
 import com.anuj.obsidian.ui.animation.inlineQueueFadeScale
-import com.anuj.obsidian.ui.animation.inlineQueueSharedArtist
 import com.anuj.obsidian.ui.animation.inlineQueueSharedFavorite
-import com.anuj.obsidian.ui.animation.inlineQueueSharedTitle
 import com.anuj.obsidian.ui.animation.sharedTrackArtist
 import com.anuj.obsidian.ui.animation.sharedTrackTitle
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.util.AudioOutputQualityEvaluator
 import com.anuj.obsidian.util.BluetoothAudioInfo
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val GoldAccent = Color(0xFFFFD700)
 private val GoldAccent50 = Color(0xFFFFD700).copy(alpha = 0.50f)
@@ -156,7 +153,7 @@ internal fun FullPlayerTopHeaderBar(
                         .circularBounceClickable(onClick = onDismiss)
                         .testTag("full_player_dismiss")
                 ) {
-                    Surface(
+                    MornyeSurface(
                         shape = CircleShape,
                         color = colorScheme.surfaceContainerHigh,
                         border = tonalBorder,
@@ -184,7 +181,7 @@ internal fun FullPlayerTopHeaderBar(
                         .circularBounceClickable(onClick = handleQueueClick)
                         .testTag("full_player_queue_btn")
                 ) {
-                    Surface(
+                    MornyeSurface(
                         shape = CircleShape,
                         color = if (showInlineQueue) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
                         border = if (showInlineQueue) activeQueueBorder else tonalBorder,
@@ -232,7 +229,7 @@ internal fun FullPlayerTopHeaderBar(
                     if (isUsbBitPerfect) GoldAccent50 else colorScheme.outlineVariant.copy(alpha = 0.55f)
                 )
             }
-            Surface(
+            MornyeSurface(
                 shape = CircleShape,
                 color = if (isUsbBitPerfect) GoldContainer else colorScheme.surfaceContainerHigh,
                 border = badgeBorder
@@ -283,7 +280,7 @@ internal fun FullPlayerTopHeaderBar(
                 .circularBounceClickable(onClick = handleTagInspectorClick)
                 .testTag("full_player_tag_inspector")
         ) {
-            Surface(
+            MornyeSurface(
                 shape = CircleShape,
                 color = colorScheme.surfaceContainerHigh,
                 border = tonalBorder,
@@ -440,7 +437,7 @@ internal fun FullPlayerTrackActionCluster(
                 .circularBounceClickable(onClick = handleToggleFavorite)
                 .testTag("full_player_favorite_button")
         ) {
-            Surface(
+            MornyeSurface(
                 shape = CircleShape,
                 color = favBgColor,
                 border = favBorder,
@@ -458,7 +455,7 @@ internal fun FullPlayerTrackActionCluster(
         }
 
         // Unified Volume + Queue M3 Capsule (each interactive segment >= 48dp height & width)
-        Surface(
+        MornyeSurface(
             shape = ObsidianShapes.Dp24,
             color = colorScheme.surfaceContainerHigh,
             border = tonalBorder,
@@ -600,7 +597,7 @@ internal fun FullPlayerAudioSpecPill(
     val onSurface45 = remember(colorScheme.onSurface) { colorScheme.onSurface.copy(alpha = 0.45f) }
     val onSurface90 = remember(colorScheme.onSurface) { colorScheme.onSurface.copy(alpha = 0.90f) }
 
-    Surface(
+    MornyeSurface(
         shape = CircleShape,
         color = colorScheme.surfaceContainerHigh,
         border = tonalBorder,

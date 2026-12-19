@@ -15,16 +15,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +38,11 @@ import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatSignedFixed
+import com.anuj.obsidian.ui.components.mornye.MornyeCard
+import com.anuj.obsidian.ui.components.mornye.MornyeSlider
+import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
+import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val FREQ_LABELS = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
 private val FREQ_LABELS_15 = listOf("25", "40", "63", "100", "160", "250", "400", "630", "1k", "1.6k", "2.5k", "4k", "6.3k", "10k", "16k")
@@ -81,7 +82,7 @@ internal fun EqualizerAndPresetsTab(
                 letterSpacing = 0.8.sp
             )
 
-            TextButton(
+            MornyeTextButton(
                 onClick = {
                     ObsidianDspEngine.updateState {
                         it.copy(
@@ -111,7 +112,7 @@ internal fun EqualizerAndPresetsTab(
         ) {
             OBSIDIAN_DSP_PRESETS.forEach { preset ->
                 val isSelected = dspState.eqGains == preset.eqGains
-                FilterChip(
+                MornyeGlassFilterChip(
                     selected = isSelected,
                     onClick = {
                         ObsidianDspEngine.updateState { current ->
@@ -150,7 +151,7 @@ internal fun EqualizerAndPresetsTab(
         Spacer(modifier = Modifier.height(14.dp))
 
         // Preamp Gain Slider
-        Card(
+        MornyeCard(
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = ObsidianShapes.Dp14,
@@ -176,7 +177,7 @@ internal fun EqualizerAndPresetsTab(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                Slider(
+                MornyeSlider(
                     value = dspState.preampGainDb.let { if (it.isFinite()) it.coerceIn(-12f, 12f) else 0f },
                     onValueChange = { gain ->
                         ObsidianDspEngine.updateState { it.copy(preampGainDb = gain) }
@@ -194,7 +195,7 @@ internal fun EqualizerAndPresetsTab(
         Spacer(modifier = Modifier.height(14.dp))
 
         // Multi-Band Graphic Equalizer Sliders
-        Card(
+        MornyeCard(
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = ObsidianShapes.Dp14,
@@ -225,7 +226,7 @@ internal fun EqualizerAndPresetsTab(
                     ) {
                         EQ_BAND_MODE_OPTIONS.forEach { count ->
                             val isSelected = dspState.eqBandMode == count
-                            Surface(
+                            MornyeSurface(
                                 onClick = {
                                     ObsidianDspEngine.updateState { state ->
                                         val newGains = MutableList(count) { idx ->
@@ -293,7 +294,7 @@ internal fun EqualizerAndPresetsTab(
                             modifier = Modifier.width(62.dp)
                         )
 
-                        Slider(
+                        MornyeSlider(
                             value = gain.let { if (it.isFinite()) it.coerceIn(-15f, 15f) else 0f },
                             onValueChange = { newVal ->
                                 val updated = MutableList(maxOf(numBands, gains.size)) { idx ->

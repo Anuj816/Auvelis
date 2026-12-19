@@ -3,33 +3,23 @@ package com.anuj.obsidian.ui.screens
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,55 +29,32 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -98,9 +65,7 @@ import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -109,15 +74,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.QueueEntry
 import com.anuj.obsidian.ui.ObsidianViewModel
-import com.anuj.obsidian.ui.components.QualityBadge
 import com.anuj.obsidian.ui.components.SelectSongsForQueueSheet
-import com.anuj.obsidian.ui.player.PrefetchStatus
-import com.anuj.obsidian.ui.player.PrefetchTrackState
 import com.anuj.obsidian.ui.components.mornye.MornyeAudioQualityPill
 import com.anuj.obsidian.ui.theme.MornyeTypography
 import com.anuj.obsidian.ui.theme.ObsidianShapes
@@ -125,10 +85,14 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.util.Locale
 import com.anuj.obsidian.ui.components.mornye.MornyeContextMenu
+import com.anuj.obsidian.ui.components.mornye.MornyeContextMenuItem
+import com.anuj.obsidian.ui.components.mornye.MornyeAlertDialog
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val QUEUE_MIX_DATE_FORMAT = object : ThreadLocal<java.text.SimpleDateFormat>() {
     override fun initialValue(): java.text.SimpleDateFormat =
@@ -381,7 +345,7 @@ fun QueueScreen(
             ) {
                     // Instant Queue Search Button (filter 100s of queued/shuffled songs live)
                     if (queueTracks.isNotEmpty() || upcomingTracks.isNotEmpty()) {
-                        Surface(
+                        MornyeSurface(
                             shape = CircleShape,
                             color = if (showQueueSearch) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
                             border = obsidianOutlineBorder(
@@ -390,7 +354,7 @@ fun QueueScreen(
                             ),
                             modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
                         ) {
-                            IconButton(
+                            MornyeIconButton(
                                 onClick = {
                                     haptic.safePerform(HapticFeedbackType.TextHandleMove)
                                     showQueueSearch = !showQueueSearch
@@ -411,7 +375,7 @@ fun QueueScreen(
                     }
 
                     // Queue Lock Toggle Button (prevents accidental reorder/remove/clear)
-                    Surface(
+                    MornyeSurface(
                         shape = CircleShape,
                         color = if (isQueueLocked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
                         border = obsidianOutlineBorder(
@@ -420,7 +384,7 @@ fun QueueScreen(
                         ),
                         modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
                     ) {
-                        IconButton(
+                        MornyeIconButton(
                             onClick = {
                                 haptic.safePerform(HapticFeedbackType.TextHandleMove)
                                 isQueueLocked = !isQueueLocked
@@ -441,13 +405,13 @@ fun QueueScreen(
                     }
 
                     // Add Songs Button
-                    Surface(
+                    MornyeSurface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         border = obsidianOutlineBorder(),
                         modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
                     ) {
-                        IconButton(
+                        MornyeIconButton(
                             onClick = {
                                 if (isQueueLocked) {
                                     Toast.makeText(context, "Unlock queue first to add or edit tracks", Toast.LENGTH_SHORT).show()
@@ -470,7 +434,7 @@ fun QueueScreen(
                     val canShuffle = queueTracks.size > 1 || upcomingTracks.size > 1 || hasMultipleLibraryTracks
                     if (canShuffle) {
                         val isShuffleOn = playerState.isShuffle
-                        Surface(
+                        MornyeSurface(
                             shape = CircleShape,
                             color = if (isShuffleOn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
                             border = obsidianOutlineBorder(
@@ -479,7 +443,7 @@ fun QueueScreen(
                             ),
                             modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
                         ) {
-                            IconButton(
+                            MornyeIconButton(
                                 onClick = {
                                     if (queueTracks.size > 1) {
                                         viewModel.shuffleExplicitQueue()
@@ -510,13 +474,13 @@ fun QueueScreen(
 
                     // More Menu Button
                     Box {
-                        Surface(
+                        MornyeSurface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             border = obsidianOutlineBorder(),
                             modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
                         ) {
-                            IconButton(
+                            MornyeIconButton(
                                 onClick = { showOptionsMenu = true },
                                 modifier = Modifier.size(48.dp)
                             ) {
@@ -536,7 +500,7 @@ fun QueueScreen(
                                 modifier = Modifier
                             ) {
                             if (currentTrack != null) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Jump to Current Track", color = appColors.textPrimary) },
                                     leadingIcon = { Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = appColors.primary) },
                                     onClick = {
@@ -548,7 +512,7 @@ fun QueueScreen(
                                 )
                             }
                             if (upcomingTracks.isNotEmpty()) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Reshuffle Upcoming", color = appColors.textPrimary) },
                                     leadingIcon = { Icon(Icons.Default.Shuffle, contentDescription = null, tint = appColors.primary) },
                                     onClick = {
@@ -562,7 +526,7 @@ fun QueueScreen(
                                 )
                             }
                             if (currentTrack != null || queueTracks.isNotEmpty() || upcomingTracks.isNotEmpty()) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Save Queue as Playlist", color = appColors.textPrimary, fontWeight = FontWeight.SemiBold) },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.primary) },
                                     onClick = {
@@ -572,7 +536,7 @@ fun QueueScreen(
                                 )
                             }
                             if (queueTracks.size + upcomingTracks.size > 1) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Reverse Queue Order", color = appColors.textPrimary) },
                                     leadingIcon = { Icon(Icons.Default.SwapVert, contentDescription = null, tint = appColors.primary) },
                                     onClick = {
@@ -582,7 +546,7 @@ fun QueueScreen(
                                         }
                                     }
                                 )
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Remove Duplicates", color = appColors.textPrimary) },
                                     leadingIcon = { Icon(Icons.Default.ClearAll, contentDescription = null, tint = appColors.primary) },
                                     onClick = {
@@ -594,7 +558,7 @@ fun QueueScreen(
                                 )
                             }
                             if (queueTracks.size > 1 || upcomingTracks.size > 1) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Harmonic DJ Automix (Camelot)", color = appColors.primary, fontWeight = FontWeight.Bold) },
                                     leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = "Harmonic DJ Automix", tint = appColors.primary) },
                                     onClick = {
@@ -644,7 +608,7 @@ fun QueueScreen(
                                         }
                                     }
                                 )
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("DJ Setlist Energy Arc (Warm-Up → Peak)", color = appColors.primary, fontWeight = FontWeight.Bold) },
                                     leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = "DJ Setlist Energy Arc", tint = appColors.primary) },
                                     onClick = {
@@ -700,7 +664,7 @@ fun QueueScreen(
                                 )
                             }
                             if (queueTracks.isNotEmpty()) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Clear Queue", color = appColors.textPrimary) },
                                     leadingIcon = { Icon(Icons.Default.Close, contentDescription = null, tint = appColors.textSecondary) },
                                     onClick = {
@@ -711,7 +675,7 @@ fun QueueScreen(
                                 )
                             }
                             if (upcomingTracks.isNotEmpty()) {
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Clear Upcoming", color = appColors.textPrimary) },
                                     leadingIcon = { Icon(Icons.Default.Close, contentDescription = null, tint = appColors.textSecondary) },
                                     onClick = {
@@ -723,7 +687,7 @@ fun QueueScreen(
                             }
                             if (queueTracks.isNotEmpty() || upcomingTracks.isNotEmpty()) {
                                 val errorTint = MaterialTheme.colorScheme.error
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Clear All Queue & Upcoming", color = errorTint) },
                                     leadingIcon = { Icon(Icons.Default.ClearAll, contentDescription = null, tint = errorTint) },
                                     onClick = {
@@ -733,7 +697,7 @@ fun QueueScreen(
                                     }
                                 )
                                 // Destructive "Remove Queue Completely" – clears everything including playback context/resume state
-                                DropdownMenuItem(
+                                MornyeContextMenuItem(
                                     text = { Text("Remove Queue Completely", color = errorTint) },
                                     leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = errorTint) },
                                     onClick = {
@@ -742,7 +706,7 @@ fun QueueScreen(
                                     }
                                 )
                             }
-                            DropdownMenuItem(
+                            MornyeContextMenuItem(
                                 text = { Text("Play Web Playlist", color = appColors.primary, fontWeight = FontWeight.Bold) },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.primary) },
                                 onClick = {
@@ -771,7 +735,7 @@ fun QueueScreen(
                             com.anuj.obsidian.ui.components.QueueFilterHelper.countMatches(upcomingTracks, queueSearchQuery)
                     }
                 }
-                OutlinedTextField(
+                MornyeTextField(
                     value = queueSearchQuery,
                     onValueChange = { queueSearchQuery = it },
                     placeholder = {
@@ -803,7 +767,7 @@ fun QueueScreen(
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(end = 2.dp)
                                 )
-                                IconButton(
+                                MornyeIconButton(
                                     onClick = { queueSearchQuery = "" },
                                     modifier = Modifier.size(40.dp)
                                 ) {
@@ -856,7 +820,7 @@ fun QueueScreen(
     }
 
     if (showRemoveQueueCompletelyDialog) {
-        AlertDialog(
+        MornyeAlertDialog(
             onDismissRequest = { showRemoveQueueCompletelyDialog = false },
             containerColor = appColors.surfaceCard,
             shape = ObsidianShapes.Dp22,
@@ -875,7 +839,7 @@ fun QueueScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                MornyeTextButton(
                     onClick = {
                         showRemoveQueueCompletelyDialog = false
                         viewModel.clearPlaybackQueueCompletely()
@@ -886,7 +850,7 @@ fun QueueScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRemoveQueueCompletelyDialog = false }) {
+                MornyeTextButton(onClick = { showRemoveQueueCompletelyDialog = false }) {
                     Text("Cancel", color = appColors.textSecondary)
                 }
             }

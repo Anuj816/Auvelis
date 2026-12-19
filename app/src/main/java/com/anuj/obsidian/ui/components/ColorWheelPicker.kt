@@ -1,9 +1,6 @@
 package com.anuj.obsidian.ui.components
 
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -11,8 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
@@ -50,15 +45,12 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -66,7 +58,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,7 +66,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -101,6 +91,12 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
+import com.anuj.obsidian.ui.components.mornye.MornyeCard
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeSlider
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 enum class ColorTarget {
     PRIMARY,
@@ -432,7 +428,7 @@ fun ColorWheelPickerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = appColors.surfaceCard,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         contentColor = appColors.textPrimary,
         shape = ObsidianShapes.SheetTop24,
         dragHandle = {
@@ -498,7 +494,7 @@ fun ColorWheelPickerSheet(
                     }
                 }
 
-                IconButton(
+                MornyeIconButton(
                     onClick = onDismiss,
                     modifier = Modifier
                         .size(48.dp)
@@ -527,7 +523,7 @@ fun ColorWheelPickerSheet(
 
                 targets.forEach { (target, label, col) ->
                     val isSelected = activeTarget == target
-                    Surface(
+                    MornyeSurface(
                         onClick = { switchActiveTarget(target) },
                         shape = ObsidianShapes.Dp10,
                         color = if (isSelected) appColors.surfaceElevated else Color.Transparent,
@@ -619,7 +615,7 @@ fun ColorWheelPickerSheet(
                         .border(1.dp, appColors.surfaceBorder, ObsidianShapes.Dp7)
                 )
 
-                Slider(
+                MornyeSlider(
                     value = currentVal,
                     onValueChange = { updateActiveHsv(currentHue, currentSat, it) },
                     valueRange = 0f..1f,
@@ -674,7 +670,7 @@ fun ColorWheelPickerSheet(
                         .border(1.dp, appColors.surfaceBorder, ObsidianShapes.Dp7)
                 )
 
-                Slider(
+                MornyeSlider(
                     value = currentSat,
                     onValueChange = { updateActiveHsv(currentHue, it, currentVal) },
                     valueRange = 0f..1f,
@@ -688,7 +684,7 @@ fun ColorWheelPickerSheet(
             }
 
             // 4. Hex Input, RGB Badges, and Clipboard Controls
-            Surface(
+            MornyeSurface(
                 shape = ObsidianShapes.Dp14,
                 color = appColors.surface,
                 border = BorderStroke(1.dp, appColors.surfaceBorder),
@@ -713,7 +709,7 @@ fun ColorWheelPickerSheet(
                                 .border(1.5.dp, Color.White.copy(alpha = 0.5f), ObsidianShapes.Dp8)
                         )
 
-                        OutlinedTextField(
+                        MornyeTextField(
                             value = hexInputText,
                             onValueChange = { input ->
                                 hexInputText = input.uppercase()
@@ -744,7 +740,7 @@ fun ColorWheelPickerSheet(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        IconButton(
+                        MornyeIconButton(
                             onClick = {
                                 clipboardManager.setText(AnnotatedString(colorToHex(activeColor)))
                                 Toast.makeText(context, "Copied ${colorToHex(activeColor)} to clipboard", Toast.LENGTH_SHORT).show()
@@ -754,7 +750,7 @@ fun ColorWheelPickerSheet(
                             Icon(Icons.Default.ContentCopy, contentDescription = "Copy Hex", tint = appColors.textSecondary, modifier = Modifier.size(18.dp))
                         }
 
-                        IconButton(
+                        MornyeIconButton(
                             onClick = {
                                 val clip = clipboardManager.getText()?.text
                                 if (!clip.isNullOrBlank()) {
@@ -801,7 +797,7 @@ fun ColorWheelPickerSheet(
                 }
 
                 if (currentTrack != null) {
-                    Button(
+                    MornyeButton(
                         onClick = {
                             scope.launch {
                                 val palette = AudioPaletteHelper.extractPaletteFromTrack(context, currentTrack)
@@ -833,7 +829,7 @@ fun ColorWheelPickerSheet(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     // Complementary Harmonizer
-                    Button(
+                    MornyeButton(
                         onClick = {
                             val compHue = (currentHue + 180f) % 360f
                             val compCol = hsvToColor(compHue, currentSat.coerceAtLeast(0.7f), 0.95f)
@@ -859,7 +855,7 @@ fun ColorWheelPickerSheet(
                     }
 
                     // Analogous Harmonizer
-                    Button(
+                    MornyeButton(
                         onClick = {
                             val anaHue = (currentHue + 35f) % 360f
                             val anaCol = hsvToColor(anaHue, currentSat.coerceAtLeast(0.8f), 0.95f)
@@ -885,7 +881,7 @@ fun ColorWheelPickerSheet(
                     }
 
                     // Deep Canvas Darkifier
-                    Button(
+                    MornyeButton(
                         onClick = {
                             val bgCol = hsvToColor(currentHue, 0.45f, 0.06f)
                             backgroundColor = bgCol
@@ -933,7 +929,7 @@ fun ColorWheelPickerSheet(
                         val sCol = Color(preset.secondaryHex)
                         val bgCol = Color(preset.backgroundHex)
 
-                        Surface(
+                        MornyeSurface(
                             shape = ObsidianShapes.Dp12,
                             color = appColors.surfaceElevated,
                             border = BorderStroke(
@@ -975,7 +971,7 @@ fun ColorWheelPickerSheet(
             }
 
             // 7. Live Theme Mini Preview Card
-            Card(
+            MornyeCard(
                 colors = CardDefaults.cardColors(containerColor = backgroundColor),
                 shape = ObsidianShapes.Dp16,
                 border = BorderStroke(1.5.dp, primaryColor.copy(alpha = 0.8f)),
@@ -998,7 +994,7 @@ fun ColorWheelPickerSheet(
                             letterSpacing = 1.sp
                         )
 
-                        Surface(
+                        MornyeSurface(
                             shape = ObsidianShapes.Dp6,
                             color = secondaryColor.copy(alpha = 0.2f),
                             border = BorderStroke(1.dp, secondaryColor)
@@ -1089,7 +1085,7 @@ fun ColorWheelPickerSheet(
                     .padding(top = 6.dp, bottom = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Button(
+                MornyeButton(
                     onClick = {
                         val defaultPrim = 0xFF1DB954L
                         val defaultSec = 0xFFF5A623L
@@ -1116,7 +1112,7 @@ fun ColorWheelPickerSheet(
                     Text("Reset", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
 
-                Button(
+                MornyeButton(
                     onClick = {
                         val pLong = colorToLong(primaryColor)
                         val sLong = colorToLong(secondaryColor)

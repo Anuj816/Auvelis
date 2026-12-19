@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -16,7 +15,6 @@ import com.anuj.obsidian.ui.animation.LocalReducedMotion
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.SharedArtworkCacheRegistry
-import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
 import androidx.compose.foundation.background
@@ -29,16 +27,10 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -95,6 +87,9 @@ import kotlinx.coroutines.launch
 import com.anuj.obsidian.ui.components.mornye.MornyeGlass
 import com.anuj.obsidian.ui.components.mornye.MornyeGlassLevel
 import com.anuj.obsidian.ui.theme.MornyeTypography
+import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val MiniPreviewShape = ObsidianShapes.Dp20
 private val MiniBarCardShape = ObsidianShapes.Dp16
@@ -173,7 +168,7 @@ fun MiniPlayerBar(
         }
         // Left Edge Peeking Previous Song Preview (mounted strictly during active horizontal drag)
         if (isDraggingHorizontally && previousTrack != null) {
-            Surface(
+            MornyeSurface(
                 shape = MiniPreviewShape,
                 color = colorScheme.surfaceContainer,
                 border = m3Border,
@@ -263,7 +258,7 @@ fun MiniPlayerBar(
 
         // Right Edge Peeking Next Song Preview (mounted strictly during active horizontal drag)
         if (isDraggingHorizontally && nextTrack != null) {
-            Surface(
+            MornyeSurface(
                 onClick = {
                     ObsidianHapticService.onTrackTransition(isManual = true, view = view)
                     onPlayNext()
@@ -663,7 +658,7 @@ fun MiniPlayerBar(
                             isPlaying -> "Pause ${currentTrack.title}"
                             else -> "Play ${currentTrack.title}"
                         }
-                        IconButton(
+                        MornyeIconButton(
                             onClick = {
                                 ObsidianHapticService.onPlayPause(isPlayingAfterToggle = !isPlaying, view = view)
                                 onTogglePlayPause()
@@ -683,7 +678,7 @@ fun MiniPlayerBar(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     if (loadingType != PlaybackLoadingType.NONE) {
-                                        CircularProgressIndicator(
+                                        MornyeCircularProgress(
                                             modifier = Modifier.size(17.dp),
                                             color = colors.onPrimary,
                                             strokeWidth = 2.dp
@@ -699,7 +694,7 @@ fun MiniPlayerBar(
                             }
                         }
 
-                        IconButton(
+                        MornyeIconButton(
                             onClick = {
                                 ObsidianHapticService.onTrackTransition(isManual = true, view = view)
                                 onPlayNext()

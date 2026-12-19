@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -63,7 +62,7 @@ import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
-import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 
 internal fun dspPanelEnter(isReducedMotion: Boolean): EnterTransition =
     if (isReducedMotion) {
@@ -103,12 +102,14 @@ fun ObsidianDspBottomSheet(
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Equalizer & Presets, 1: Bass & Spatial, 2: Tube & Convolver
     val isReducedMotion = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()
 
-    ModalBottomSheet(
+    val mornyeTokens = LocalMornyeTokens.current
+    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = appColors.surfaceElevated,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         dragHandle = {
-            BottomSheetDefaults.DragHandle(color = appColors.surfaceBorder)
+            BottomSheetDefaults.DragHandle(color = mornyeTokens.glassHairlineTop)
         },
         modifier = Modifier
             .fillMaxWidth()
@@ -183,7 +184,7 @@ fun ObsidianDspBottomSheet(
                         modifier = Modifier.testTag("dsp_master_switch")
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    IconButton(
+                    MornyeIconButton(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("dsp_sheet_close")
                     ) {

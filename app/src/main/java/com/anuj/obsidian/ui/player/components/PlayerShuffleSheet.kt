@@ -1,6 +1,5 @@
 package com.anuj.obsidian.ui.player.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +31,8 @@ import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private data class SmartShuffleUiMeta(
     val mode: ShuffleMode,
@@ -64,9 +65,11 @@ fun PlayerShuffleSheet(
     val appColors = ObsidianTheme.colors
     val onAccent = computeContrastOnColor(dynamicPrimaryColor)
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            dragHandle = { MornyeDragHandle() },
+            
         onDismissRequest = onDismiss,
-        containerColor = appColors.surfaceElevated,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         contentColor = appColors.textPrimary
     ) {
         Column(
@@ -119,7 +122,7 @@ fun PlayerShuffleSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Surface(
+                        MornyeSurface(
                             shape = ObsidianShapes.Dp10,
                             color = if (isSelected) dynamicPrimaryColor else appColors.surfaceElevated,
                             modifier = Modifier.size(36.dp)

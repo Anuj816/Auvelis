@@ -27,17 +27,10 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,6 +54,13 @@ import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.ObsidianStorageCleanupManager
 import com.anuj.obsidian.util.formatFixed
+import com.anuj.obsidian.ui.components.mornye.MornyeCard
+import com.anuj.obsidian.ui.components.mornye.MornyeAlertDialog
+import com.anuj.obsidian.ui.components.mornye.MornyeFilledTonalButton
+import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
+import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
 
 private val CleanupCardShape20 = ObsidianShapes.Dp20
 private val CleanupCardShape14 = ObsidianShapes.Dp14
@@ -89,7 +89,7 @@ fun StorageCleanupToolSection(
         viewModel.refreshStorageStats(context)
     }
 
-    Card(
+    MornyeCard(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = CleanupCardShape20,
@@ -146,7 +146,7 @@ fun StorageCleanupToolSection(
                     }
                 }
 
-                IconButton(
+                MornyeIconButton(
                     onClick = {
                         viewModel.refreshStorageStats(context)
                         Toast.makeText(context, "Storage metrics updated", Toast.LENGTH_SHORT).show()
@@ -165,7 +165,7 @@ fun StorageCleanupToolSection(
             }
 
             if (!notificationMsg.isNullOrBlank()) {
-                Card(
+                MornyeCard(
                     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                     shape = CleanupButtonShape10,
                     modifier = Modifier
@@ -203,7 +203,7 @@ fun StorageCleanupToolSection(
                                 lineHeight = 16.sp
                             )
                         }
-                        IconButton(
+                        MornyeIconButton(
                             onClick = { ObsidianStorageCleanupManager.dismissNotification() },
                             modifier = Modifier.size(48.dp)
                         ) {
@@ -269,7 +269,7 @@ fun StorageCleanupToolSection(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    FilledTonalButton(
+                    MornyeFilledTonalButton(
                         onClick = { showClearDownloadsDialog = true },
                         modifier = Modifier
                             .defaultMinSize(minHeight = 48.dp)
@@ -336,7 +336,7 @@ fun StorageCleanupToolSection(
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LinearProgressIndicator(
+                    MornyeLinearProgress(
                         progress = { progressRatio },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -390,7 +390,7 @@ fun StorageCleanupToolSection(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilledTonalButton(
+                    MornyeFilledTonalButton(
                         onClick = { showClearArtDialog = true },
                         modifier = Modifier
                             .weight(1f)
@@ -408,7 +408,7 @@ fun StorageCleanupToolSection(
                         Text("Clear Art Cache", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
 
-                    FilledTonalButton(
+                    MornyeFilledTonalButton(
                         onClick = {
                             viewModel.forceCheckOnlineArtworkLimit(context) { _, message ->
                                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -483,7 +483,7 @@ fun StorageCleanupToolSection(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilledTonalButton(
+                    MornyeFilledTonalButton(
                         onClick = { showClearTempDialog = true },
                         modifier = Modifier
                             .weight(1f)
@@ -501,7 +501,7 @@ fun StorageCleanupToolSection(
                         Text("Clear Temp", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
 
-                    FilledTonalButton(
+                    MornyeFilledTonalButton(
                         onClick = { showClearCacheDialog = true },
                         modifier = Modifier
                             .weight(1f)
@@ -522,7 +522,7 @@ fun StorageCleanupToolSection(
             }
 
             // Summary card with Quick Clean
-            Card(
+            MornyeCard(
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 shape = CleanupCardShape14,
                 modifier = Modifier
@@ -554,7 +554,7 @@ fun StorageCleanupToolSection(
                         )
                     }
 
-                    Button(
+                    MornyeButton(
                         onClick = { showQuickCleanDialog = true },
                         modifier = Modifier
                             .defaultMinSize(minHeight = 48.dp)
@@ -576,7 +576,7 @@ fun StorageCleanupToolSection(
     }
 
     if (showClearDownloadsDialog) {
-        AlertDialog(
+        MornyeAlertDialog(
             onDismissRequest = { showClearDownloadsDialog = false },
             title = { Text("Clear Downloaded Tracks?", color = ErrorRed, fontWeight = FontWeight.Bold) },
             text = {
@@ -587,7 +587,7 @@ fun StorageCleanupToolSection(
                 )
             },
             confirmButton = {
-                Button(
+                MornyeButton(
                     onClick = {
                         showClearDownloadsDialog = false
                         viewModel.clearAllDownloadedMusic(context) { msg ->
@@ -600,14 +600,14 @@ fun StorageCleanupToolSection(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearDownloadsDialog = false }) { Text("Cancel", color = activePalette.textSecondary) }
+                MornyeTextButton(onClick = { showClearDownloadsDialog = false }) { Text("Cancel", color = activePalette.textSecondary) }
             },
             containerColor = activePalette.surfaceCard
         )
     }
 
     if (showClearCacheDialog) {
-        AlertDialog(
+        MornyeAlertDialog(
             onDismissRequest = { showClearCacheDialog = false },
             title = { Text("Clear General App Cache?", color = activePalette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
@@ -618,7 +618,7 @@ fun StorageCleanupToolSection(
                 )
             },
             confirmButton = {
-                Button(
+                MornyeButton(
                     onClick = {
                         showClearCacheDialog = false
                         viewModel.clearAppCache(context) { msg ->
@@ -631,14 +631,14 @@ fun StorageCleanupToolSection(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearCacheDialog = false }) { Text("Cancel", color = activePalette.textSecondary) }
+                MornyeTextButton(onClick = { showClearCacheDialog = false }) { Text("Cancel", color = activePalette.textSecondary) }
             },
             containerColor = activePalette.surfaceCard
         )
     }
 
     if (showClearArtDialog) {
-        AlertDialog(
+        MornyeAlertDialog(
             onDismissRequest = { showClearArtDialog = false },
             title = { Text("Clear Artwork Cache?", color = activePalette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
@@ -649,7 +649,7 @@ fun StorageCleanupToolSection(
                 )
             },
             confirmButton = {
-                Button(
+                MornyeButton(
                     onClick = {
                         showClearArtDialog = false
                         viewModel.clearCachedAlbumArt(context) { msg ->
@@ -662,14 +662,14 @@ fun StorageCleanupToolSection(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearArtDialog = false }) { Text("Cancel", color = activePalette.textSecondary) }
+                MornyeTextButton(onClick = { showClearArtDialog = false }) { Text("Cancel", color = activePalette.textSecondary) }
             },
             containerColor = activePalette.surfaceCard
         )
     }
 
     if (showClearTempDialog) {
-        AlertDialog(
+        MornyeAlertDialog(
             onDismissRequest = { showClearTempDialog = false },
             title = { Text("Clear Download Temp Files?", color = activePalette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
@@ -680,7 +680,7 @@ fun StorageCleanupToolSection(
                 )
             },
             confirmButton = {
-                Button(
+                MornyeButton(
                     onClick = {
                         showClearTempDialog = false
                         viewModel.clearDownloadTempFiles(context) { msg ->
@@ -693,14 +693,14 @@ fun StorageCleanupToolSection(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearTempDialog = false }) { Text("Cancel", color = activePalette.textSecondary) }
+                MornyeTextButton(onClick = { showClearTempDialog = false }) { Text("Cancel", color = activePalette.textSecondary) }
             },
             containerColor = activePalette.surfaceCard
         )
     }
 
     if (showQuickCleanDialog) {
-        AlertDialog(
+        MornyeAlertDialog(
             onDismissRequest = { showQuickCleanDialog = false },
             title = { Text("Quick Clean Temporary Files?", color = activePalette.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
@@ -711,7 +711,7 @@ fun StorageCleanupToolSection(
                 )
             },
             confirmButton = {
-                Button(
+                MornyeButton(
                     onClick = {
                         showQuickCleanDialog = false
                         viewModel.quickCleanAllStorage(context) { msg ->
@@ -724,7 +724,7 @@ fun StorageCleanupToolSection(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showQuickCleanDialog = false }) { Text("Cancel", color = activePalette.textSecondary) }
+                MornyeTextButton(onClick = { showQuickCleanDialog = false }) { Text("Cancel", color = activePalette.textSecondary) }
             },
             containerColor = activePalette.surfaceCard
         )

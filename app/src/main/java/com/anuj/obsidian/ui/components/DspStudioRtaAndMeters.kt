@@ -6,13 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +61,7 @@ import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val RTA_GRID_DB_STEPS = floatArrayOf(-12f, -6f, 0f, 6f, 12f)
 private val RTA_AXIS_LABELS = listOf("20Hz", "100Hz", "1kHz", "6kHz", "20kHz")
@@ -283,7 +282,7 @@ fun ParametricEqResponseAndRtaCanvas(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // 1. Live 64-Band RTA + Parametric EQ Frequency Response Graph
-        Surface(
+        MornyeSurface(
             shape = ObsidianShapes.Dp12,
             color = appColors.surfaceElevated,
             border = BorderStroke(1.dp, appColors.surfaceBorder),
@@ -420,7 +419,7 @@ fun ParametricEqResponseAndRtaCanvas(
         }
 
         // 2. Studio Loudness (LUFS / dBTP) & Stereo Lissajous Vectorscope Dock
-        Surface(
+        MornyeSurface(
             shape = ObsidianShapes.Dp12,
             color = appColors.surfaceElevated,
             border = BorderStroke(1.dp, appColors.surfaceBorder),
@@ -436,7 +435,7 @@ fun ParametricEqResponseAndRtaCanvas(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Lissajous Stereo Vectorscope (Goniometer)
-                Surface(
+                MornyeSurface(
                     shape = ObsidianShapes.Dp10,
                     color = appColors.surfaceCard,
                     border = BorderStroke(1.dp, appColors.surfaceBorder),

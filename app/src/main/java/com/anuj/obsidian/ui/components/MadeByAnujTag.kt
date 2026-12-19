@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -35,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.R
 import com.anuj.obsidian.ui.theme.ObsidianTheme
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 /**
  * Material 3 tonal creator signature pill ("Made by Anuj").
@@ -52,7 +52,7 @@ fun MadeByAnujPill(
         lerp(colorScheme.surfaceContainerHigh, accentColor, 0.14f)
     }
 
-    Surface(
+    MornyeSurface(
         shape = CircleShape,
         color = pillContainer,
         tonalElevation = 2.dp,

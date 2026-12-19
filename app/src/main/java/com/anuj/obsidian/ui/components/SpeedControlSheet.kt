@@ -22,10 +22,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -42,12 +40,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.ObsidianTheme
@@ -55,6 +50,9 @@ import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.anuj.obsidian.ui.components.mornye.MornyeSlider
+import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 
 private data class SpeedPitchVibePreset(
     val label: String,
@@ -111,10 +109,11 @@ fun SpeedControlSheet(
     val presets = SPEED_RATE_PRESETS
     val isModified = safeSpeed != 1.0f || safePitch != 1.0f
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = appColors.surfaceCard,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         contentColor = appColors.textPrimary,
         dragHandle = {
             Box(
@@ -170,7 +169,7 @@ fun SpeedControlSheet(
                     }
                 }
 
-                IconButton(
+                MornyeIconButton(
                     onClick = onDismiss,
                     modifier = Modifier.testTag("speed_sheet_close")
                 ) {
@@ -295,7 +294,7 @@ fun SpeedControlSheet(
 
             // Continuous Speed Slider with 0.05 step resolution
             Column(modifier = Modifier.fillMaxWidth()) {
-                Slider(
+                MornyeSlider(
                     value = safeSpeed,
                     onValueChange = { rawVal ->
                         val rounded = (rawVal * 20f).roundToInt() / 20f
@@ -361,7 +360,7 @@ fun SpeedControlSheet(
                         fontFamily = FontFamily.Monospace
                     )
                 }
-                Slider(
+                MornyeSlider(
                     value = safePitch,
                     onValueChange = { rawVal ->
                         val rounded = (rawVal * 20f).roundToInt() / 20f
@@ -481,7 +480,7 @@ fun SpeedControlSheet(
             ) {
                 presets.forEach { (speedVal, label) ->
                     val isSelected = (currentSpeed * 100).roundToInt() == (speedVal * 100).roundToInt()
-                    FilterChip(
+                    MornyeGlassFilterChip(
                         selected = isSelected,
                         onClick = {
                             haptic.safePerform(HapticFeedbackType.TextHandleMove)

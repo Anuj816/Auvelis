@@ -1,12 +1,5 @@
 package com.anuj.obsidian.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import com.anuj.obsidian.ui.theme.ObsidianShapes
@@ -33,21 +25,13 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,8 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -77,6 +59,11 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlinx.coroutines.launch
+import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
+import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,13 +85,14 @@ fun MetadataEnrichmentSheet(
         isLoadingList = false
     }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            
         onDismissRequest = {
             if (!progressState.isRunning) {
                 onDismiss()
             }
         },
-        containerColor = appColors.surface,
+        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -160,7 +148,7 @@ fun MetadataEnrichmentSheet(
                     }
                 }
 
-                IconButton(
+                MornyeIconButton(
                     onClick = {
                         if (progressState.isRunning) {
                             enricher.cancelEnrichment()
@@ -218,7 +206,7 @@ fun MetadataEnrichmentSheet(
                             progressState.processedCount.toFloat() / progressState.totalTracks
                         } else 0f
 
-                        LinearProgressIndicator(
+                        MornyeLinearProgress(
                             progress = { progressFraction },
                             modifier = Modifier.fillMaxWidth().height(6.dp).clip(ObsidianShapes.Dp3),
                             color = appColors.primary,
@@ -237,7 +225,7 @@ fun MetadataEnrichmentSheet(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        Button(
+                        MornyeButton(
                             onClick = { enricher.cancelEnrichment() },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE53935)),
                             shape = ObsidianShapes.Dp8,
@@ -326,7 +314,7 @@ fun MetadataEnrichmentSheet(
 
                         Spacer(modifier = Modifier.width(12.dp))
 
-                        Button(
+                        MornyeButton(
                             onClick = {
                                 enricher.startBatchEnrichment(tracksNeedingEnrichment, autoApply = true)
                             },
@@ -383,7 +371,7 @@ fun MetadataEnrichmentSheet(
                     modifier = Modifier.fillMaxWidth().height(180.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = appColors.primary, modifier = Modifier.size(32.dp))
+                    MornyeCircularProgress(color = appColors.primary, modifier = Modifier.size(32.dp))
                 }
             } else if (tracksNeedingEnrichment.isEmpty()) {
                 Box(
@@ -554,7 +542,7 @@ private fun EnrichmentResultRow(
                     fontSize = 11.sp
                 )
             } else {
-                Button(
+                MornyeButton(
                     onClick = onApply,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = appColors.primary,
@@ -625,7 +613,7 @@ private fun PendingTrackRow(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            OutlinedButton(
+            MornyeOutlinedButton(
                 onClick = onIdentifySingle,
                 shape = ObsidianShapes.Dp8,
                 border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.6f)),

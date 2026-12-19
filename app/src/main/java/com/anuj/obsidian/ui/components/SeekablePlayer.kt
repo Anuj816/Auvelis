@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import androidx.compose.ui.input.pointer.pointerInput
+import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
 
 @OptIn(ExperimentalTransitionApi::class)
 @Composable
@@ -110,7 +111,7 @@ fun SeekablePlayer(
                 )
             }
     ) {
-        LinearProgressIndicator(
+        MornyeLinearProgress(
             progress = { (effectivePosSec / safeDuration).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth()
         )

@@ -25,10 +25,7 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,6 +52,10 @@ import com.anuj.obsidian.ui.theme.ErrorRed
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.launch
 import java.util.UUID
+import com.anuj.obsidian.ui.components.mornye.MornyeTextField
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 fun LazyListScope.settingsNetworkNasSection(
     viewModel: com.anuj.obsidian.ui.ObsidianViewModel? = null
@@ -94,7 +95,7 @@ fun NetworkNasContent() {
             subtitle = "Direct bit-perfect streaming over LAN, Tailscale or HTTPS",
             icon = Icons.Default.Dns,
             trailingHeaderContent = {
-                Button(
+                MornyeButton(
                     onClick = {
                         showAddDialog = !showAddDialog
                         testResult = null
@@ -118,7 +119,7 @@ fun NetworkNasContent() {
             }
         ) {
             if (showAddDialog) {
-                Surface(
+                MornyeSurface(
                     shape = ObsidianShapes.Dp14,
                     color = colors.surfaceElevated,
                     border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -141,7 +142,7 @@ fun NetworkNasContent() {
                         ) {
                             ServerType.entries.forEach { st ->
                                 val isSel = selectedType == st
-                                Surface(
+                                MornyeSurface(
                                     modifier = Modifier
                                         .weight(1f)
                                         .defaultMinSize(minHeight = 48.dp)
@@ -171,7 +172,7 @@ fun NetworkNasContent() {
                             }
                         }
 
-                        OutlinedTextField(
+                        MornyeTextField(
                             value = serverName,
                             onValueChange = { serverName = it },
                             label = { Text("Display Name (e.g. Home Navidrome)", fontSize = 11.sp) },
@@ -185,7 +186,7 @@ fun NetworkNasContent() {
                             )
                         )
 
-                        OutlinedTextField(
+                        MornyeTextField(
                             value = serverUrl,
                             onValueChange = { serverUrl = it },
                             label = { Text("Server URL (https://music.example.com:4533)", fontSize = 11.sp) },
@@ -204,7 +205,7 @@ fun NetworkNasContent() {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                OutlinedTextField(
+                                MornyeTextField(
                                     value = username,
                                     onValueChange = { username = it },
                                     label = { Text("Username", fontSize = 11.sp) },
@@ -218,7 +219,7 @@ fun NetworkNasContent() {
                                     )
                                 )
 
-                                OutlinedTextField(
+                                MornyeTextField(
                                     value = password,
                                     onValueChange = { password = it },
                                     label = { Text("Password", fontSize = 11.sp) },
@@ -250,7 +251,7 @@ fun NetworkNasContent() {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Button(
+                            MornyeButton(
                                 onClick = {
                                     if (serverUrl.isBlank()) {
                                         testResult = "Please enter server URL"
@@ -294,7 +295,7 @@ fun NetworkNasContent() {
                                 Text(if (isTesting) "Testing..." else "Test Connection", fontSize = 12.sp)
                             }
 
-                            Button(
+                            MornyeButton(
                                 onClick = {
                                     if (serverUrl.isBlank()) {
                                         Toast.makeText(context, "Server URL cannot be empty", Toast.LENGTH_SHORT).show()
@@ -337,7 +338,7 @@ fun NetworkNasContent() {
             }
 
             if (servers.isEmpty()) {
-                Surface(
+                MornyeSurface(
                     shape = ObsidianShapes.Dp12,
                     color = colors.surfaceElevated,
                     border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -353,7 +354,7 @@ fun NetworkNasContent() {
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     servers.forEach { s ->
-                        Surface(
+                        MornyeSurface(
                             shape = ObsidianShapes.Dp12,
                             color = colors.surfaceElevated,
                             border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -396,7 +397,7 @@ fun NetworkNasContent() {
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Button(
+                                    MornyeButton(
                                         onClick = {
                                             scope.launch {
                                                 val res = NetworkMusicServerManager.syncServerCatalog(
@@ -421,7 +422,7 @@ fun NetworkNasContent() {
                                         Text("Sync", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
 
-                                    IconButton(
+                                    MornyeIconButton(
                                         onClick = { NetworkMusicServerManager.removeServer(context, s.id) },
                                         modifier = Modifier.size(48.dp)
                                     ) {
@@ -447,7 +448,7 @@ fun NetworkNasContent() {
                 )
             }
 
-            Surface(
+            MornyeSurface(
                 shape = ObsidianShapes.Dp12,
                 color = colors.surfaceElevated,
                 border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -473,7 +474,7 @@ fun NetworkNasContent() {
                             fontSize = 11.5.sp
                         )
                     }
-                    Button(
+                    MornyeButton(
                         onClick = { showDlnaSheet = true },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.primary,

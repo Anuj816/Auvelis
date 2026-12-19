@@ -31,12 +31,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,6 +71,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
+import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 internal enum class LibraryHealthTab(val label: String) {
     OVERVIEW("Overview"),
@@ -176,7 +177,7 @@ fun LibraryHealthScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            IconButton(
+            MornyeIconButton(
                 onClick = onBack,
                 modifier = Modifier
                     .size(48.dp)
@@ -210,7 +211,7 @@ fun LibraryHealthScreen(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            IconButton(
+            MornyeIconButton(
                 onClick = {
                     LibraryIntegrityDoctorEngine.invalidateCache()
                     viewModel.rescanLibrary(context) { scanned ->
@@ -250,7 +251,7 @@ fun LibraryHealthScreen(
 
         statusBanner?.let { msg ->
             Spacer(modifier = Modifier.height(10.dp))
-            Surface(
+            MornyeSurface(
                 color = colors.primary.copy(alpha = 0.14f),
                 shape = ObsidianShapes.Dp12,
                 border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.4f)),
@@ -292,7 +293,7 @@ fun LibraryHealthScreen(
                 } else {
                     tab.label
                 }
-                Surface(
+                MornyeSurface(
                     shape = ObsidianShapes.Dp14,
                     color = if (isSelected) colors.primary.copy(alpha = 0.2f) else colors.surfaceCard,
                     border = BorderStroke(
@@ -478,7 +479,7 @@ private fun LibraryHealthScanProgressCard(
                 if (extractionStatus.isExtracting && extractionStatus.totalCount > 0) {
                     val progress = (extractionStatus.processedCount.toFloat() / extractionStatus.totalCount.toFloat())
                         .coerceIn(0f, 1f)
-                    LinearProgressIndicator(
+                    MornyeLinearProgress(
                         progress = { progress },
                         color = colors.primary,
                         trackColor = colors.surfaceElevated,
@@ -488,7 +489,7 @@ private fun LibraryHealthScanProgressCard(
                             .clip(ObsidianShapes.Dp4)
                     )
                 } else {
-                    LinearProgressIndicator(
+                    MornyeLinearProgress(
                         color = colors.primary,
                         trackColor = colors.surfaceElevated,
                         modifier = Modifier
@@ -519,7 +520,7 @@ private fun LibraryHealthScanProgressCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(
+                MornyeButton(
                     onClick = onScanDevice,
                     enabled = !extractionStatus.isExtracting,
                     colors = ButtonDefaults.buttonColors(
@@ -540,7 +541,7 @@ private fun LibraryHealthScanProgressCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Scan Library", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                 }
-                OutlinedButton(
+                MornyeOutlinedButton(
                     onClick = onPickFolder,
                     enabled = !extractionStatus.isExtracting,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textPrimary),
