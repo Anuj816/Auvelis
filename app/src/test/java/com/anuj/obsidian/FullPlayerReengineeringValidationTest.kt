@@ -609,16 +609,33 @@ class FullPlayerReengineeringValidationTest {
             tempFile.writeBytes(data)
 
             val track = makeTrack(id = 99991L).copy(localFilePath = tempFile.absolutePath)
-            val job = async(Dispatchers.Default) {
-                AudioWaveformExtractor.extractWaveformAmplitudes(
-                    context = context,
-                    trackId = track.id,
-                    localFilePath = track.localFilePath,
-                    barCount = 54
-                )
+            // Park the extraction inside its test hook so the cancel lands while it is
+            // running; the next ensureActive() then cancels it deterministically instead
+            // of racing a sub-millisecond extraction.
+            val entered = java.util.concurrent.CountDownLatch(1)
+            val release = java.util.concurrent.CountDownLatch(1)
+            AudioWaveformExtractor.onExtractionEnteredForTest = {
+                entered.countDown()
+                release.await(5, java.util.concurrent.TimeUnit.SECONDS)
             }
-            // Cancel immediately to simulate rapid skip
-            job.cancelAndJoin()
+            val job = try {
+                val running = async(Dispatchers.Default) {
+                    AudioWaveformExtractor.extractWaveformAmplitudes(
+                        context = context,
+                        trackId = track.id,
+                        localFilePath = track.localFilePath,
+                        barCount = 54
+                    )
+                }
+                assertTrue("Extraction never started", entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                // Cancel to simulate rapid skip, then let the extractor observe it.
+                running.cancel()
+                running
+            } finally {
+                release.countDown()
+                AudioWaveformExtractor.onExtractionEnteredForTest = null
+            }
+            job.join()
             assertTrue(job.isCancelled)
 
             // Subsequent fresh extraction on another track completes cleanly
