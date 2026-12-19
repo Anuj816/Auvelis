@@ -535,7 +535,8 @@ fun AlbumDetailView(
                                 albumTracks = sortedAlbumTracks,
                                 libraryTracks = viewModel.tracks.value
                             )
-                        merged.firstOrNull()?.let { firstT ->
+                        val firstT = merged.firstOrNull()
+                        if (firstT != null) {
                             viewModel.playTrackFromList(
                                 firstT,
                                 merged,

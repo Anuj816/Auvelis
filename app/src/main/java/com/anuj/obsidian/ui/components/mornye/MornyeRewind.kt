@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.drawLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -71,6 +72,7 @@ import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.MornyeTypography
 import java.text.DateFormatSymbols
 import java.text.NumberFormat
+import kotlin.math.absoluteValue
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
