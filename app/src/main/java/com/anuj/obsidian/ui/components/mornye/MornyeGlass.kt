@@ -52,6 +52,9 @@ import com.anuj.obsidian.ui.theme.MornyeTypography
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.TransformOrigin
 
 /**
  * iOS continuous-corner ("squircle") shape: each corner is a superellipse
@@ -332,21 +335,11 @@ fun MornyeSegmentedControl(
         shape = CircleShape
     ) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(4.dp)) {
-            val segmentWidth = maxWidth / labels.size
-            val offset by animateDpAsState(
-                targetValue = segmentWidth * selectedIndex,
-                animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f),
-                label = "mornyeSegment"
-            )
-            Box(
-                Modifier
-                    // Draw-phase translation: animating layout offset would re-place the
-                    // pill and its siblings on every frame.
-                    .graphicsLayer { translationX = offset.toPx() }
-                    .width(segmentWidth)
-                    .fillMaxHeight()
-                    .clip(CircleShape)
-                    .background(tokens.controlFill)
+            MornyeSelectionPill(
+                slotWidth = maxWidth / labels.size,
+                selectedIndex = selectedIndex,
+                modifier = Modifier.fillMaxHeight(),
+                color = tokens.controlFill
             )
             Row(Modifier.fillMaxSize()) {
                 labels.forEachIndexed { index, label ->
@@ -374,4 +367,41 @@ fun MornyeSegmentedControl(
             }
         }
     }
+}
+
+/**
+ * Mornye's liquid selection pill: springs between slots and stretches along
+ * the motion direction from its own velocity, read only in the draw phase so
+ * scrolling never recomposes. Ported from MornyeSelectionPill.
+ */
+@Composable
+fun MornyeSelectionPill(
+    slotWidth: Dp,
+    selectedIndex: Int,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val offset = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(selectedIndex) {
+        offset.animateTo(
+            targetValue = selectedIndex.toFloat(),
+            animationSpec = spring(dampingRatio = 0.78f, stiffness = 380f)
+        )
+    }
+    Box(
+        modifier = modifier
+            .width(slotWidth)
+            .offset {
+                androidx.compose.ui.unit.IntOffset(
+                    (offset.value * slotWidth.toPx()).toInt(), 0
+                )
+            }
+            .graphicsLayer {
+                val stretch = (offset.velocity / 18f).coerceIn(-0.28f, 0.28f)
+                scaleX = 1f + kotlin.math.abs(stretch)
+                transformOrigin = TransformOrigin(if (stretch >= 0f) 0f else 1f, 0.5f)
+            }
+            .clip(CircleShape)
+            .background(color)
+    )
 }

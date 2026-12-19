@@ -124,21 +124,11 @@ fun MornyeTabBar(
                 .fillMaxWidth()
                 .padding(horizontal = 6.dp, vertical = 5.dp)
         ) {
-            val itemWidth = maxWidth / items.size
-            val offset by animateDpAsState(
-                targetValue = itemWidth * selectedIndex,
-                animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f),
-                label = "mornyeTabSelection"
-            )
-            Box(
-                Modifier
-                    // Draw-phase translation: animating layout offset would re-place the
-                    // selection pill and its siblings on every frame.
-                    .graphicsLayer { translationX = offset.toPx() }
-                    .width(itemWidth)
-                    .height(54.dp)
-                    .clip(CircleShape)
-                    .background(tokens.accent.copy(alpha = 0.14f))
+            MornyeSelectionPill(
+                slotWidth = maxWidth / items.size,
+                selectedIndex = selectedIndex,
+                modifier = Modifier.height(54.dp),
+                color = tokens.accent.copy(alpha = 0.14f)
             )
             Row(Modifier.fillMaxWidth()) {
                 items.forEachIndexed { index, item ->
