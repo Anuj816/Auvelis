@@ -665,6 +665,10 @@ internal fun LibraryPlaylistsTab(
 
     if (showCreateSmartPlaylistDialog) {
         var spName by remember { mutableStateOf("") }
+        var spQuery by remember { mutableStateOf("") }
+        val parsedRules = remember(spQuery) {
+            com.anuj.obsidian.data.repository.SmartPlaylistQueryParser.parse(spQuery)
+        }
         var selectedPresetIdx by remember { mutableStateOf(0) }
         val presets = remember {
             listOf(
@@ -694,7 +698,23 @@ internal fun LibraryPlaylistsTab(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("Select Rule Template:", color = appColors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(
+                        value = spQuery,
+                        onValueChange = { spQuery = it },
+                        label = { Text("Describe rules (optional)") },
+                        placeholder = { Text("flac under 100 bpm from 2024", fontSize = 12.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (parsedRules.isNotEmpty()) {
+                        Text(
+                            text = parsedRules.joinToString(" • ") { "${it.field.label} ${it.op.label} ${it.value}".trim() },
+                            color = appColors.primary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Text("Or pick a rule template:", color = appColors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     presets.forEachIndexed { idx, presetPair ->
                         val label = presetPair.first
                         Surface(
@@ -722,11 +742,12 @@ internal fun LibraryPlaylistsTab(
                 Button(
                     onClick = {
                         val chosen = presets.getOrElse(selectedPresetIdx) { presets[0] }
+                        val useParsed = parsedRules.isNotEmpty()
                         viewModel.createSmartPlaylist(
-                            name = spName.ifBlank { chosen.first },
-                            description = chosen.first,
+                            name = spName.ifBlank { if (useParsed) "Smart Mix" else chosen.first },
+                            description = if (useParsed) spQuery.trim() else chosen.first,
                             matchAll = true,
-                            rules = chosen.second,
+                            rules = if (useParsed) parsedRules else chosen.second,
                             sortBy = "RECENT"
                         )
                         showCreateSmartPlaylistDialog = false

@@ -6,6 +6,7 @@
 - Playlist detail now shows album artwork on each track row and uses the first track's cover in the playlist header instead of a generic icon.
 - Home has a new Playlists & Albums shelf with its own Top / Mine / Albums selector, so chart playlists, your saved playlists and library albums can be picked and played without leaving Home.
 - Album detail has a new "Play Album + Genre" action that queues the album followed by every library track sharing its genre(s).
+- Smart playlists can now be described in plain words (for example "flac under 100 bpm from 2024"); the parsed rules are previewed before creating.
 - Auvelis Rewind / Wrapped now counts up its metric tiles and grows the 24-hour activity chart when it opens (both skipped under reduced motion).
 
 ### Changed
