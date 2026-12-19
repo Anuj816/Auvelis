@@ -523,7 +523,9 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
                     state.currentTrack?.albumArtUrl,
                     state.isPlaying,
                     state.durationSeconds,
-                    (pos.coerceAtLeast(0f) / 5f).toInt(),
+                    // Per-second position bucket so lyric lines reach Discord as soon as the
+                    // rate limiter allows; Discord's 5/20s cap is the real throttle.
+                    pos.coerceAtLeast(0f).toInt(),
                     lyricSnapshot.currentLyric,
                     lyricSnapshot.nextLyric
                 )

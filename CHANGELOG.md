@@ -5,6 +5,7 @@
 ### Added
 - Playlist detail now shows album artwork on each track row and uses the first track's cover in the playlist header instead of a generic icon.
 - Home has a new Playlists & Albums shelf with its own Top / Mine / Albums selector, so chart playlists, your saved playlists and library albums can be picked and played without leaving Home.
+- Album detail has a new "Play Album + Genre" action that queues the album followed by every library track sharing its genre(s).
 - Auvelis Rewind / Wrapped now counts up its metric tiles and grows the 24-hour activity chart when it opens (both skipped under reduced motion).
 
 ### Changed
@@ -13,6 +14,7 @@
 - The online cover-art negative cache is now bounded, so many failed artwork lookups can no longer creep memory upward.
 - Track options sheets now spring up from the bottom edge instead of popping in, and the Home Playlists & Albums shelf slides between its Top / Mine / Albums tabs.
 - Online playlist search results animate in and out, and their rows give spring press feedback.
+- Discord Rich Presence now re-evaluates once per second instead of every five seconds, so lyric lines reach Discord as soon as its rate limit allows.
 
 ### Fixed
 - The track options sheet (three-dot menu) now opens in its own window above the library content instead of rendering behind the track list.

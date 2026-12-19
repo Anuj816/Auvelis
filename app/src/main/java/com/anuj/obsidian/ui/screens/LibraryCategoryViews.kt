@@ -528,6 +528,24 @@ fun AlbumDetailView(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
+                val onPlayAlbumWithGenre = remember(viewModel, album, sortedAlbumTracks) {
+                    {
+                        val merged = com.anuj.obsidian.ui.viewmodel.ViewModelLibraryFlows
+                            .buildAlbumGenreQueue(
+                                albumTracks = sortedAlbumTracks,
+                                libraryTracks = viewModel.tracks.value
+                            )
+                        merged.firstOrNull()?.let { firstT ->
+                            viewModel.playTrackFromList(
+                                firstT,
+                                merged,
+                                sourceType = com.anuj.obsidian.data.model.PlaybackSourceType.ALBUM,
+                                sourceId = album.title,
+                                sourceTitle = album.title
+                            )
+                        }
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -583,6 +601,17 @@ fun AlbumDetailView(
                             .background(appColors.surfaceCard)
                     ) {
                         Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queue All", tint = appColors.primary)
+                    }
+
+                    IconButton(
+                        onClick = onPlayAlbumWithGenre,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .pressSpring(scaleDown = 0.92f, shape = ObsidianShapes.Dp12)
+                            .clip(ObsidianShapes.Dp12)
+                            .background(appColors.surfaceCard)
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = "Play Album With Same Genre", tint = appColors.secondary)
                     }
                 }
 
