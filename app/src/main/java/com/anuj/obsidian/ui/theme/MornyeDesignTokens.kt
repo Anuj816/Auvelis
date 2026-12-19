@@ -36,14 +36,22 @@ data class MornyeDesignTokens(
     val navigationOpacity: Float = 0.36f,
     val controlFill: Color = Color.White.copy(alpha = 0.10f),
     val metadataDivider: Color = Color.White.copy(alpha = 0.14f),
-    // Mornye's radius scale: badge, thumbnail, cover, control, card, sheet, mini cover.
-    val radiusBadge: Dp = 5.dp,
-    val radiusThumb: Dp = 6.dp,
-    val radiusCover: Dp = 10.dp,
-    val radiusControl: Dp = 12.dp,
-    val radiusCard: Dp = 12.dp,
-    val radiusSheet: Dp = 32.dp,
-    val coverMini: Dp = 38.dp
+    // Mornye's radius scale (lib/theme/app_tokens.dart AppTokens.standard):
+    // badge, thumbnail, cover, control, card, sheet, mini cover.
+    val radiusBadge: Dp = 6.dp,
+    val radiusThumb: Dp = 8.dp,
+    val radiusCover: Dp = 12.dp,
+    val radiusControl: Dp = 16.dp,
+    val radiusCard: Dp = 20.dp,
+    val radiusSheet: Dp = 28.dp,
+    val coverMini: Dp = 44.dp,
+    // Mornye's spacing scale and the 48dp minimum touch target.
+    val gapXs: Dp = 4.dp,
+    val gapSm: Dp = 8.dp,
+    val gapMd: Dp = 12.dp,
+    val gapLg: Dp = 16.dp,
+    val gapXl: Dp = 24.dp,
+    val minTouchTarget: Dp = 48.dp
 )
 
 val LocalMornyeTokens = staticCompositionLocalOf { MornyeDesignTokens() }

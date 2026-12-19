@@ -86,7 +86,7 @@ fun MornyeActionSheet(
                     .clickable(onClick = onDismiss)
             )
             MornyeGlassSurface(
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                shape = RoundedCornerShape(topStart = tokens.radiusSheet, topEnd = tokens.radiusSheet),
                 color = tokens.glassSurfaceHigh,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
