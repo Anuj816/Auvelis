@@ -94,15 +94,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
+import com.anuj.obsidian.ui.components.mornye.MornyeSquircleShape
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 import com.anuj.obsidian.ui.components.rememberArtworkRetry
 
-private val PeekArtShape = ObsidianShapes.Dp20
-private val CenterArtShape = ObsidianShapes.Dp26
+private val PeekArtShape = MornyeSquircleShape(20.dp)
+private val CenterArtShape = MornyeSquircleShape(28.dp)
 private val NextPillShape = CircleShape
 private val NextPillThumbShape = CircleShape
-private val PagerArtShape = ObsidianShapes.Dp22
-private val FeedbackPillShape = ObsidianShapes.Dp24
+private val PagerArtShape = MornyeSquircleShape(24.dp)
+private val FeedbackPillShape = MornyeSquircleShape(24.dp)
 private val Black72 = Color.Black.copy(alpha = 0.72f)
 private val Black35 = Color.Black.copy(alpha = 0.35f)
 private val White94 = Color.White.copy(alpha = 0.94f)

@@ -81,10 +81,12 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSquircleShape
+import com.anuj.obsidian.ui.theme.LocalMornyeTokens
+import com.anuj.obsidian.ui.theme.MornyeTypography
 import androidx.compose.runtime.LaunchedEffect
 import com.anuj.obsidian.ui.components.rememberArtworkRetry
 
-private val SongCardShape = ObsidianShapes.Dp16
 private val SongCardArtShape = ObsidianShapes.Dp10
 private val SongCardSwipeBadgeShape = ObsidianShapes.Dp12
 private val BatchDockItemShape = ObsidianShapes.Dp14
@@ -113,16 +115,18 @@ fun ObsidianSongCard(
     modifier: Modifier = Modifier
 ) {
     val appColors = ObsidianTheme.colors
+    val tokens = LocalMornyeTokens.current
+    val cardShape = remember(tokens) { MornyeSquircleShape(tokens.radiusCard) }
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val swipeScope = rememberCoroutineScope()
     val isHighlighted = isPlaying || isSelected
-    val cardBase = remember(isHighlighted, appColors.primary, appColors.surfaceCard) {
-        if (isHighlighted) appColors.primary.copy(alpha = 0.22f) else appColors.surfaceCard
+    val cardBase = remember(isHighlighted, tokens) {
+        if (isHighlighted) tokens.glassSurfaceHigh else tokens.glassSurfaceLow
     }
-    val cardBorderColor = remember(isHighlighted, appColors.primary, appColors.surfaceBorder) {
-        if (isHighlighted) appColors.primary.copy(alpha = 0.45f) else appColors.surfaceBorder.copy(alpha = 0.55f)
+    val cardBorderColor = remember(isHighlighted, tokens) {
+        if (isHighlighted) tokens.accent.copy(alpha = 0.40f) else tokens.glassHairlineTop
     }
     val latestTrack by rememberUpdatedState(track)
     val latestOnSelectTrack by rememberUpdatedState(onSelectTrack)
@@ -169,7 +173,7 @@ fun ObsidianSongCard(
             .then(
                 if (isSwipeEngaged) {
                     Modifier.graphicsLayer {
-                        shape = SongCardShape
+                        shape = cardShape
                         clip = true
                     }
                 } else {
@@ -391,8 +395,8 @@ fun ObsidianSongCard(
                         Modifier
                     }
                 )
-                .background(cardBase, SongCardShape)
-                .border(0.85.dp, cardBorderColor, SongCardShape)
+                .background(cardBase, cardShape)
+                .border(0.85.dp, cardBorderColor, cardShape)
                 .then(clickModifier)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -403,8 +407,8 @@ fun ObsidianSongCard(
                         .padding(end = 8.dp)
                         .width(3.dp)
                         .height(34.dp)
-                        .clip(ObsidianShapes.Dp4)
-                        .background(appColors.primary)
+                        .clip(cardShape)
+                        .background(tokens.accent)
                 )
             }
 
@@ -448,11 +452,8 @@ fun ObsidianSongCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = track.title,
-                    color = if (isPlaying) appColors.primary else appColors.textPrimary,
-                    fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.2).sp,
+                    color = if (isPlaying) tokens.accent else tokens.textPrimary,
+                    style = MornyeTypography.rowTitle,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
@@ -460,8 +461,8 @@ fun ObsidianSongCard(
 
                 Text(
                     text = artistAlbumText,
-                    color = appColors.textSecondary,
-                    fontSize = 12.5.sp,
+                    color = tokens.textSecondary,
+                    style = MornyeTypography.rowSubtitle,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
@@ -473,15 +474,15 @@ fun ObsidianSongCard(
                     Icon(
                         imageVector = Icons.Default.MusicNote,
                         contentDescription = null,
-                        tint = appColors.primary,
+                        tint = tokens.accent,
                         modifier = Modifier.size(12.dp)
                     )
                     Spacer(modifier = Modifier.width(3.dp))
 
                     Text(
                         text = specText,
-                        color = appColors.textMuted,
-                        fontSize = 11.5.sp,
+                        color = tokens.textTertiary,
+                        style = MornyeTypography.tabularDuration,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
@@ -499,7 +500,7 @@ fun ObsidianSongCard(
                     Icon(
                         imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                         contentDescription = if (isSelected) "Selected" else "Select",
-                        tint = if (isSelected) appColors.primary else appColors.textMuted,
+                        tint = if (isSelected) tokens.accent else tokens.textTertiary,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -516,7 +517,7 @@ fun ObsidianSongCard(
                     Icon(
                         imageVector = if (track.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = "Favorite",
-                        tint = if (track.isFavorite) appColors.primary else appColors.textMuted,
+                        tint = if (track.isFavorite) tokens.accent else tokens.textTertiary,
                         modifier = Modifier.size(21.dp)
                     )
                 }
@@ -528,7 +529,7 @@ fun ObsidianSongCard(
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = "Options",
-                        tint = appColors.textSecondary,
+                        tint = tokens.textSecondary,
                         modifier = Modifier.size(22.dp)
                     )
                 }

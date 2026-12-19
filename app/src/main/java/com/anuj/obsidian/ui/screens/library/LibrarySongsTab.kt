@@ -83,6 +83,10 @@ import kotlinx.coroutines.withContext
 import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeSquircleShape
+import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.mornye.mornyeHideOnScroll
+import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 
 internal fun trackSelectionKey(track: DownloadedTrack): String =
     if (track.id > 0L) "id:${track.id}" else "path:${track.localFilePath}:${track.title}"
@@ -425,7 +429,8 @@ internal fun LibrarySongsTab(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 4.dp),
+                                    .padding(bottom = 4.dp)
+                                    .mornyeHideOnScroll(songListState),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 MornyeButton(
@@ -581,17 +586,13 @@ internal fun LibrarySongsTab(
                     val hasSelected by remember(selectedKeysProvider) {
                         derivedStateOf { selectedKeysProvider().isNotEmpty() }
                     }
-                    Surface(
-                        shape = ObsidianShapes.Dp22,
-                        color = Color.Transparent,
+                    val dockTokens = LocalMornyeTokens.current
+                    MornyeSurface(
+                        shape = MornyeSquircleShape(32.dp),
+                        color = dockTokens.panelTint,
+                        border = androidx.compose.foundation.BorderStroke(0.5.dp, dockTokens.glassHairlineTop),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .obsidianMaterialSurface(
-                                shape = ObsidianShapes.Dp22,
-                                containerColor = appColors.surfaceElevated,
-                                elevated = true,
-                                borderColor = appColors.primary.copy(alpha = 0.35f)
-                            )
                             .testTag("library_batch_action_dock")
                     ) {
                         Row(

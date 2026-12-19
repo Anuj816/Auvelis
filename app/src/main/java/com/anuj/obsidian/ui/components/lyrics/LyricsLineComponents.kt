@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.audio.lyrics.SyncedLyricLine
 import com.anuj.obsidian.audio.lyrics.SyncedLyricsParser
 import com.anuj.obsidian.audio.lyrics.SyncedWordToken
+import com.anuj.obsidian.ui.theme.MornyeTypography
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -585,6 +586,7 @@ private fun LyricLineItem(
                 Text(
                     text = line.text,
                     color = if (isActive) primaryColor else inactiveTextColor,
+                    style = MornyeTypography.playerTrackTitle,
                     fontSize = if (isActive) 26.sp else 22.sp,
                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
                     lineHeight = if (isActive) 34.sp else 30.sp
@@ -597,6 +599,7 @@ private fun LyricLineItem(
                 Text(
                     text = line.romanized,
                     color = if (isActive) romanizedActiveColor else unplayedWordColor,
+                    style = MornyeTypography.playerArtistTitle,
                     fontSize = 13.sp,
                     fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
                     lineHeight = 18.sp
@@ -609,6 +612,7 @@ private fun LyricLineItem(
                 Text(
                     text = line.translation,
                     color = if (isActive) secondaryColor else translationInactiveColor,
+                    style = MornyeTypography.playerArtistTitle,
                     fontSize = 14.sp,
                     fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
                     lineHeight = 19.sp

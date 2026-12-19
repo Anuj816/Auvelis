@@ -4,35 +4,38 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import com.anuj.obsidian.ui.components.mornye.MornyeSquircleShape
 
 /**
- * Shared immutable [RoundedCornerShape] and [Shape] singletons for Obsidian UI components.
- * Eliminates per-recomposition shape and CornerSize object allocations across hot lists,
- * home discovery carousels, sheets, and settings surfaces.
+ * Shared immutable [Shape] singletons for Obsidian UI components.
+ *
+ * Symmetric corners use Mornye's continuous-corner squircle so every screen,
+ * card, control and dialog inherits the Mornye silhouette from one place.
+ * Directional sheet corners stay circular arcs; pills stay circles.
  */
 object ObsidianShapes {
-    val Dp2 = RoundedCornerShape(2.dp)
-    val Dp3 = RoundedCornerShape(3.dp)
-    val Dp4 = RoundedCornerShape(4.dp)
-    val Dp6 = RoundedCornerShape(6.dp)
-    val Dp7 = RoundedCornerShape(7.dp)
-    val Dp8 = RoundedCornerShape(8.dp)
-    val Dp9 = RoundedCornerShape(9.dp)
-    val Dp10 = RoundedCornerShape(10.dp)
-    val Dp11 = RoundedCornerShape(11.dp)
-    val Dp12 = RoundedCornerShape(12.dp)
-    val Dp13 = RoundedCornerShape(13.dp)
-    val Dp14 = RoundedCornerShape(14.dp)
-    val Dp15 = RoundedCornerShape(15.dp)
-    val Dp16 = RoundedCornerShape(16.dp)
-    val Dp18 = RoundedCornerShape(18.dp)
-    val Dp20 = RoundedCornerShape(20.dp)
-    val Dp21 = RoundedCornerShape(21.dp)
-    val Dp22 = RoundedCornerShape(22.dp)
-    val Dp23 = RoundedCornerShape(23.dp)
-    val Dp24 = RoundedCornerShape(24.dp)
-    val Dp26 = RoundedCornerShape(26.dp)
-    val Dp28 = RoundedCornerShape(28.dp)
+    val Dp2: Shape = MornyeSquircleShape(2.dp)
+    val Dp3: Shape = MornyeSquircleShape(3.dp)
+    val Dp4: Shape = MornyeSquircleShape(4.dp)
+    val Dp6: Shape = MornyeSquircleShape(6.dp)
+    val Dp7: Shape = MornyeSquircleShape(7.dp)
+    val Dp8: Shape = MornyeSquircleShape(8.dp)
+    val Dp9: Shape = MornyeSquircleShape(9.dp)
+    val Dp10: Shape = MornyeSquircleShape(10.dp)
+    val Dp11: Shape = MornyeSquircleShape(11.dp)
+    val Dp12: Shape = MornyeSquircleShape(12.dp)
+    val Dp13: Shape = MornyeSquircleShape(13.dp)
+    val Dp14: Shape = MornyeSquircleShape(14.dp)
+    val Dp15: Shape = MornyeSquircleShape(15.dp)
+    val Dp16: Shape = MornyeSquircleShape(16.dp)
+    val Dp18: Shape = MornyeSquircleShape(18.dp)
+    val Dp20: Shape = MornyeSquircleShape(20.dp)
+    val Dp21: Shape = MornyeSquircleShape(21.dp)
+    val Dp22: Shape = MornyeSquircleShape(22.dp)
+    val Dp23: Shape = MornyeSquircleShape(23.dp)
+    val Dp24: Shape = MornyeSquircleShape(24.dp)
+    val Dp26: Shape = MornyeSquircleShape(26.dp)
+    val Dp28: Shape = MornyeSquircleShape(28.dp)
     val SheetTop24 = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     val SheetTop28 = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     val Bottom22 = RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp)
