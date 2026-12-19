@@ -8,19 +8,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
 import com.anuj.obsidian.data.model.AppSettings
 
 val LocalObsidianColors = staticCompositionLocalOf { AppThemePalette() }
 
+// Material 3's Shapes slots require CornerBasedShape, while ObsidianShapes are Mornye
+// squircles (plain Shape). Keep the same radii here with rounded corners; app components
+// that want the squircle silhouette use ObsidianShapes directly.
 val ObsidianMaterialShapes = Shapes(
-    extraSmall = ObsidianShapes.Dp8,
-    small = ObsidianShapes.Dp12,
-    medium = ObsidianShapes.Dp16,
-    large = ObsidianShapes.Dp24,
-    extraLarge = ObsidianShapes.Dp28
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 object ObsidianTheme {
