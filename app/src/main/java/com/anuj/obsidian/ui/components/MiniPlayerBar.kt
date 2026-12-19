@@ -358,7 +358,7 @@ fun MiniPlayerBar(
 
         // Main MiniPlayer Card with smooth horizontal drag offset (centered cleanly with zero overlap)
         MornyeGlass(
-            level = MornyeGlassLevel.Navigation,
+            level = MornyeGlassLevel.Chrome,
             shape = MiniBarCardShape,
             modifier = Modifier
                 .fillMaxWidth()

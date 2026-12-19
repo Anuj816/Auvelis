@@ -41,8 +41,10 @@ import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.MornyeTypography
 import java.text.NumberFormat
+import androidx.compose.runtime.Immutable
 
 /** One row of a listening-statistics section. */
+@Immutable
 data class MornyeStatsEntry(
     val title: String,
     val subtitle: String? = null,
@@ -292,7 +294,7 @@ private fun RankedRow(
 private fun HourlyChart(hourly: List<Int>, peakHourLabel: String?) {
     val tokens = LocalMornyeTokens.current
     val reduced = isObsidianReducedMotion()
-    val values = List(24) { hourly.getOrElse(it) { 0 } }
+    val values = remember(hourly) { List(24) { hourly.getOrElse(it) { 0 } } }
     val peak = values.maxOrNull() ?: 0
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
         Row(

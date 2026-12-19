@@ -50,8 +50,10 @@ import com.anuj.obsidian.ui.theme.MornyeTypography
 import androidx.compose.material3.minimumInteractiveComponentSize
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.theme.MornyeMotion
+import androidx.compose.runtime.Immutable
 
 /** One destination in [MornyeTabBar]. */
+@Immutable
 data class MornyeTabItem(val label: String, val icon: ImageVector)
 
 /**
@@ -849,9 +851,11 @@ fun MornyeButton(
             androidx.compose.material3.LocalContentColor provides tokens.textPrimary
         ) {
             Row(
-                modifier = Modifier.padding(contentPadding),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(contentPadding),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 content = content
             )
         }
@@ -951,9 +955,11 @@ fun MornyeElevatedButton(
             androidx.compose.material3.LocalContentColor provides tokens.textPrimary
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 content = content
             )
         }

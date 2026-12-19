@@ -502,14 +502,7 @@ fun HomeScreen(
             }
 
             Column {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(ObsidianShapes.Dp28)
-                        .background(appColors.surfaceElevated)
-                        .border(1.dp, appColors.surfaceBorder.copy(alpha = 0.5f))
-                        .pressSpring(scaleDown = 0.98f, shape = ObsidianShapes.Dp28)
-                ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
                     MornyeTextField(
                         value = query,
                         onValueChange = handleQueryChange,

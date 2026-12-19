@@ -39,8 +39,10 @@ import com.anuj.obsidian.ui.theme.MornyeTypography
 import java.text.NumberFormat
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.runtime.Immutable
 
 /** One listening trait on the profile card, with what bears it out. */
+@Immutable
 data class MornyeProfileTrait(
     val title: String,
     val body: String,
@@ -60,6 +62,7 @@ enum class MornyeProfileCardPart {
 }
 
 /** Everything a Mornye profile card shows. */
+@Immutable
 data class MornyeProfile(
     val name: String,
     val avatarModel: Any? = null,

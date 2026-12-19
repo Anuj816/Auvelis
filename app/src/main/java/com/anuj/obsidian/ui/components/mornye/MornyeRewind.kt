@@ -75,17 +75,22 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.Immutable
 
 // ---------------------------------------------------------------------------
 // Model
 // ---------------------------------------------------------------------------
 
+@Immutable
 data class RewindTrack(val title: String, val artist: String, val artwork: Any? = null)
 
+@Immutable
 data class RewindTrackTotal(val track: RewindTrack, val plays: Int, val milliseconds: Long)
 
+@Immutable
 data class RewindArtistTotal(val name: String, val milliseconds: Long, val plays: Int = 0)
 
+@Immutable
 data class RewindAlbumTotal(
     val album: String,
     val artist: String,
@@ -94,9 +99,11 @@ data class RewindAlbumTotal(
     val plays: Int = 0
 )
 
+@Immutable
 data class RewindPlay(val track: RewindTrack, val dayLabel: String)
 
 /** Everything a Mornye listening rewind shows, fed from Auvelis's analytics. */
+@Immutable
 data class MornyeRewind(
     val year: Int,
     val minutes: Int,
@@ -996,7 +1003,7 @@ fun MornyeRewindShareCard(
                 rewind.artists.take(5).forEachIndexed { i, artist ->
                     ShareCardRow(
                         rank = i + 1,
-                        artwork = { RewindArtwork(rewind.artistArtwork[artist.name], 32.dp, sharePalette(), artist = true) },
+                        artwork = { RewindArtwork(rewind.artistArtwork[artist.name], 32.dp, SharePalette, artist = true) },
                         title = artist.name,
                         subtitle = if (artist.milliseconds > 0) "${(artist.milliseconds / 60000.0).roundToInt()} min" else "${artist.plays} plays"
                     )
@@ -1008,7 +1015,7 @@ fun MornyeRewindShareCard(
                 rewind.tracks.take(5).forEachIndexed { i, total ->
                     ShareCardRow(
                         rank = i + 1,
-                        artwork = { RewindArtwork(total.track.artwork, 32.dp, sharePalette()) },
+                        artwork = { RewindArtwork(total.track.artwork, 32.dp, SharePalette) },
                         title = total.track.title,
                         subtitle = total.track.artist
                     )
@@ -1037,8 +1044,7 @@ fun MornyeRewindShareCard(
     }
 }
 
-@Composable
-private fun sharePalette() = RewindPalette(Color.Black, Color.White, Color.White)
+private val SharePalette = RewindPalette(Color.Black, Color.White, Color.White)
 
 @Composable
 private fun ShareCardHeading(text: String) {

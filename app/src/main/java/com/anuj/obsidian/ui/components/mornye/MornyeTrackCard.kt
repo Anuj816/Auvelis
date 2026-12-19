@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.MornyeTypography
+import androidx.compose.runtime.Immutable
 
 /**
  * Mornye library track row: 56dp artwork, two-line text, trailing slot and a
@@ -158,6 +159,7 @@ fun MornyeTrackCard(
 }
 
 /** One action in [MornyeSelectionBottomBar]. */
+@Immutable
 data class MornyeSelectionAction(
     val icon: ImageVector,
     val label: String,
