@@ -73,7 +73,7 @@ fun MornyeLyricsView(
     ) {
         itemsIndexed(lines, key = { index, _ -> index }) { index, line ->
             val isActive = index == active
-            val distance = if (active < 0) 1f else (index - active).let { if (it < 0) -it else it }
+            val distance = if (active < 0) 1 else kotlin.math.abs(index - active)
             val settled = if (isActive) 1f else (1f - (distance * 0.22f)).coerceIn(0.18f, 0.62f)
             val lit by animateFloatAsState(
                 targetValue = settled,
