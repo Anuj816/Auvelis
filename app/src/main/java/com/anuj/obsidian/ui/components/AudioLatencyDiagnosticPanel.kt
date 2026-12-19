@@ -80,6 +80,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val LatencyCardShape = ObsidianShapes.Dp14
 private val LatencyPanelShape = ObsidianShapes.Dp12
@@ -106,7 +107,7 @@ fun AudioLatencyDiagnosticSheet(
     val clipboardManager = LocalClipboardManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             
         onDismissRequest = onDismiss,
         sheetState = sheetState,

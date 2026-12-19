@@ -60,6 +60,7 @@ import kotlinx.coroutines.launch
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeTabRow
 import com.anuj.obsidian.ui.components.mornye.MornyeTab
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -166,7 +167,7 @@ fun VisualizerSelectorSheet(
     }
     val filteredPresets = syncFilteredPresets ?: asyncFilteredPresets
 
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             
         onDismissRequest = onDismiss,
         sheetState = sheetState,

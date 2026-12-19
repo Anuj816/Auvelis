@@ -102,6 +102,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeElevatedButton
 import com.anuj.obsidian.ui.theme.MornyeTypography
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private enum class TrimHandle {
     START,
@@ -345,7 +346,7 @@ fun AudioTrimmerSheet(
         endPosNorm = (newEndMs / durationMs).coerceIn((startPosNorm + minGapNorm).coerceAtMost(1f), 1f)
     }
 
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             
         onDismissRequest = {
             if (isPreviewPlaying && !isPlayerReleased.get()) {

@@ -66,6 +66,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
 import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val EditorColorThemes = listOf(
     Triple("#00E5FF", "#FF2A85", "#FFD700") to "Cyberpunk Glow",
@@ -204,7 +205,7 @@ fun CustomMilkdropEditorSheet(
         accentColorHex = theme.third
     }
 
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             
         onDismissRequest = onDismiss,
         sheetState = sheetState,

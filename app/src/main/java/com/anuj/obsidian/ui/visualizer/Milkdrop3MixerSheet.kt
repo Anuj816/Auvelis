@@ -66,6 +66,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 import com.anuj.obsidian.ui.components.mornye.MornyeHorizontalDivider
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 /**
  * Full MilkDrop 3 Double Preset Studio & Mixer Modal Bottom Sheet.
@@ -103,7 +104,7 @@ fun Milkdrop3MixerSheet(
         Milkdrop3Controller.getCuratedDoublePresets()
     }
 
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,

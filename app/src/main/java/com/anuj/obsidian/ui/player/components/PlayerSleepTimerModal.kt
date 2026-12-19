@@ -27,6 +27,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
 import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val PlayerSleepExtendMinutes = listOf(5, 10, 15)
 private val PlayerSleepTimerOptions = listOf(5, 10, 15, 30, 45, 60, 90, 120)
@@ -54,7 +55,7 @@ fun PlayerSleepTimerModal(
         )
     }
 
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             
         onDismissRequest = onDismiss,
         containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,

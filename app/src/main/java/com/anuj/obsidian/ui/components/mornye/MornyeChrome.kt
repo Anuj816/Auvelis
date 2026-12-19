@@ -498,6 +498,40 @@ fun MornyeAlertDialog(
 }
 
 /**
+ * Mornye bottom sheet: Material's sheet behavior on the Mornye glass container
+ * with a squircle top edge and the Mornye drag handle. Caller-supplied colors
+ * and shapes win, so existing per-sheet styling is preserved.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun MornyeModalBottomSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    sheetState: androidx.compose.material3.SheetState =
+        androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    shape: androidx.compose.ui.graphics.Shape =
+        androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    containerColor: Color = LocalMornyeTokens.current.panelTint,
+    contentColor: Color = LocalMornyeTokens.current.textPrimary,
+    dragHandle: (@Composable () -> Unit)? = { MornyeDragHandle() },
+    scrimColor: Color = Color.Black.copy(alpha = 0.45f),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        sheetState = sheetState,
+        shape = shape,
+        containerColor = containerColor,
+        contentColor = contentColor,
+        tonalElevation = 0.dp,
+        scrimColor = scrimColor,
+        dragHandle = dragHandle,
+        content = content
+    )
+}
+
+/**
  * Mornye text field: Material's OutlinedTextField behavior with the Mornye
  * glass container, accent focus border and Mornye text colors. Caller colors
  * are accepted but replaced; a caller shape is honored.

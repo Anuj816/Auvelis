@@ -107,6 +107,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
 import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val SAFE_M3U_FILENAME_REGEX = Regex("[^a-zA-Z0-9._-]")
 
@@ -440,7 +441,7 @@ internal fun LibraryModalsHost(
         val targetTracks = playlistPickerTracks
         val firstTrack = targetTracks.first()
         var inlineNewPlaylistName by remember(targetTracks) { mutableStateOf("") }
-        ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             dragHandle = { MornyeDragHandle() },
             
             onDismissRequest = onDismissPlaylistPicker,

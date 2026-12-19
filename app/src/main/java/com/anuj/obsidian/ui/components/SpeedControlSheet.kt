@@ -53,6 +53,7 @@ import kotlin.math.roundToInt
 import com.anuj.obsidian.ui.components.mornye.MornyeSlider
 import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private data class SpeedPitchVibePreset(
     val label: String,
@@ -109,7 +110,7 @@ fun SpeedControlSheet(
     val presets = SPEED_RATE_PRESETS
     val isModified = safeSpeed != 1.0f || safePitch != 1.0f
 
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             
         onDismissRequest = onDismiss,
         sheetState = sheetState,

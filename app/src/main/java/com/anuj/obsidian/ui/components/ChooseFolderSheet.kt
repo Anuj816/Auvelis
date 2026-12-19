@@ -39,6 +39,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 internal fun formatFolderSyncSummary(result: FolderSyncResult): String {
     if (!result.isComplete) {
@@ -162,7 +163,7 @@ fun ChooseFolderSheet(
         }
     }
 
-    ModalBottomSheet(
+    MornyeModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
         dragHandle = {

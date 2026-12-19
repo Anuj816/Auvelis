@@ -55,6 +55,7 @@ import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.components.mornye.MornyeAlertDialog
 import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
 import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val BatchActionIconShape = ObsidianShapes.Dp10
 private val BatchActionRowShape = ObsidianShapes.Dp14
@@ -93,7 +94,7 @@ internal fun LibraryBatchActionsSheet(
         action()
     }
 
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             dragHandle = { MornyeDragHandle() },
             
         onDismissRequest = onDismiss,

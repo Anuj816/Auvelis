@@ -58,6 +58,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeSlider
 import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val SleepExtendMinutes = listOf(5, 10, 15)
 private val SleepPresetRows = listOf(listOf(15, 30, 45), listOf(60, 90, 120))
@@ -85,7 +86,7 @@ fun SleepTimerBottomSheet(
         )
     }
 
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             
         onDismissRequest = onDismiss,
         containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,

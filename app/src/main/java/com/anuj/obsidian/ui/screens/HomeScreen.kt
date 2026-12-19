@@ -101,6 +101,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeButton
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
 import com.anuj.obsidian.ui.theme.MornyeTypography
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 enum class HomeSearchScope(val label: String) {
     ALL("All"),
@@ -284,7 +285,7 @@ fun HomeScreen(
         val track = onlineTrackToAddToPlaylist!!
         val playlists by viewModel.playlists.collectAsStateWithLifecycle()
         var newPlaylistName by remember { mutableStateOf("") }
-        ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             dragHandle = { MornyeDragHandle() },
             
             onDismissRequest = {

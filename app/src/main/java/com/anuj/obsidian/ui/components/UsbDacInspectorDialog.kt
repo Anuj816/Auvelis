@@ -37,6 +37,7 @@ import com.anuj.obsidian.util.formatFixed
 import java.util.Locale
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val UsbBannerShape = ObsidianShapes.Dp14
 private val UsbActionShape = ObsidianShapes.Dp12
@@ -60,7 +61,7 @@ fun UsbDacInspectorDialog(
     val clipboardManager = LocalClipboardManager.current
     var showLatencyProfiler by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             
         onDismissRequest = onDismiss,
         containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,

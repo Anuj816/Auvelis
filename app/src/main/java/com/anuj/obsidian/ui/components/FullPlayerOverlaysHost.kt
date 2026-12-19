@@ -46,6 +46,7 @@ import java.util.UUID
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val BookmarksSheetShape = ObsidianShapes.SheetTop24
 private val BookmarkActionShape = ObsidianShapes.Dp10
@@ -281,7 +282,7 @@ internal fun FullPlayerOverlaysHost(
     }
 
     if (showBookmarksDialog) {
-        ModalBottomSheet(dragHandle = { MornyeDragHandle() },
+        MornyeModalBottomSheet(dragHandle = { MornyeDragHandle() },
             
             onDismissRequest = onDismissBookmarksDialog,
             containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,

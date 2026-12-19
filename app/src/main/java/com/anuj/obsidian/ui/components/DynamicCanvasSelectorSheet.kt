@@ -41,6 +41,7 @@ import kotlin.math.roundToInt
 import com.anuj.obsidian.ui.components.mornye.MornyeSlider
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,7 +56,7 @@ fun DynamicCanvasSelectorSheet(
 ) {
     val appColors = ObsidianTheme.colors
 
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             
         onDismissRequest = onDismiss,
         containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,

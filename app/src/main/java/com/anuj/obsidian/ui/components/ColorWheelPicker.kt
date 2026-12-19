@@ -97,6 +97,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeSlider
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 enum class ColorTarget {
     PRIMARY,
@@ -425,7 +426,7 @@ fun ColorWheelPickerSheet(
         hexInputText = colorToHex(activeCol)
     }
 
-    ModalBottomSheet(
+    MornyeModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,

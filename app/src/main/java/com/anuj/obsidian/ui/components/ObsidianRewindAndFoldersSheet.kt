@@ -83,6 +83,7 @@ import kotlinx.coroutines.withContext
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
 import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val RewindBarCornerRadius = CornerRadius(4f, 4f)
 
@@ -199,7 +200,7 @@ fun ObsidianRewindSheet(
         }
     }
 
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             dragHandle = { MornyeDragHandle() },
             
         onDismissRequest = onDismiss,
@@ -712,7 +713,7 @@ fun DirectoryFolderBrowserSheet(
 
     var selectedFolder by remember { mutableStateOf<MusicDirectoryFolder?>(null) }
 
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             dragHandle = { MornyeDragHandle() },
             
         onDismissRequest = onDismiss,

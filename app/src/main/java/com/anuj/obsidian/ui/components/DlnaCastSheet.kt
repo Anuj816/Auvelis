@@ -59,6 +59,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
 import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,7 +83,7 @@ fun DlnaCastSheet(
         }
     }
 
-    ModalBottomSheet(dragHandle = { MornyeDragHandle() },
+    MornyeModalBottomSheet(dragHandle = { MornyeDragHandle() },
             
         onDismissRequest = onDismiss,
         sheetState = sheetState,

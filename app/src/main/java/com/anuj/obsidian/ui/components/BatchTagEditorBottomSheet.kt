@@ -27,6 +27,7 @@ import com.anuj.obsidian.ui.components.mornye.MornyeTextField
 import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,7 +50,7 @@ fun BatchTagEditorBottomSheet(
     var updateGenre by remember { mutableStateOf(false) }
     var updateYear by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
+    MornyeModalBottomSheet(
         onDismissRequest = {
             if (!progress.isRunning) {
                 batchTagController.resetProgress()

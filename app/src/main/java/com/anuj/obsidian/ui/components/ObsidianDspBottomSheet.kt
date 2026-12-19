@@ -63,6 +63,7 @@ import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 internal fun dspPanelEnter(isReducedMotion: Boolean): EnterTransition =
     if (isReducedMotion) {
@@ -103,7 +104,7 @@ fun ObsidianDspBottomSheet(
     val isReducedMotion = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()
 
     val mornyeTokens = LocalMornyeTokens.current
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             
         onDismissRequest = onDismiss,
         sheetState = sheetState,

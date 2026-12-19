@@ -68,6 +68,7 @@ import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.components.mornye.MornyeTextField
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val SelectableTrackRowShape = ObsidianShapes.Dp10
 private val SelectableArtShape = ObsidianShapes.Dp8
@@ -176,7 +177,7 @@ fun SelectSongsForQueueSheet(
         }
     }
 
-    ModalBottomSheet(
+    MornyeModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,

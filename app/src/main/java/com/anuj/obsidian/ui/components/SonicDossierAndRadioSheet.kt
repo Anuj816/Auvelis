@@ -61,6 +61,7 @@ import kotlinx.coroutines.withContext
 import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
 import com.anuj.obsidian.ui.components.mornye.MornyeButton
 import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val SonicStudioTabLabels = listOf("Offline Sonic Radio", "Artist & Album Dossier")
 private val SonicCardShape = ObsidianShapes.Dp14
@@ -118,7 +119,7 @@ fun SonicDossierAndRadioSheet(
         )
     }
 
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             dragHandle = { MornyeDragHandle() },
             
         onDismissRequest = onDismiss,

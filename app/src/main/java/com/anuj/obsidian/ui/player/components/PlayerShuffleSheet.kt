@@ -33,6 +33,7 @@ import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
 import com.anuj.obsidian.ui.components.mornye.MornyeSurface
+import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private data class SmartShuffleUiMeta(
     val mode: ShuffleMode,
@@ -65,7 +66,7 @@ fun PlayerShuffleSheet(
     val appColors = ObsidianTheme.colors
     val onAccent = computeContrastOnColor(dynamicPrimaryColor)
 
-    ModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
             dragHandle = { MornyeDragHandle() },
             
         onDismissRequest = onDismiss,
