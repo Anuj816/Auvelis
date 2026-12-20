@@ -83,6 +83,7 @@ import com.anuj.obsidian.ui.animation.AnimatedPlayPauseIcon
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.bounceClickable
+import com.anuj.obsidian.ui.animation.circularBounceClickable
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
