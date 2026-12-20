@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,7 +53,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -96,6 +96,7 @@ import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
+import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.staggeredListItemEnter
 import com.anuj.obsidian.ui.components.FormatChip
 import com.anuj.obsidian.ui.components.HomeChartSkeleton
@@ -111,7 +112,6 @@ internal val HomeGlassShape14 = ObsidianShapes.Dp14
 internal val HomeGlassShape16 = ObsidianShapes.Dp16
 internal val HomeGlassShape20 = ObsidianShapes.Dp20
 internal val HomeGlassShape26 = ObsidianShapes.Dp26
-private val SearchResultCardShape = ObsidianShapes.Dp18
 private val SearchResultThumbShape = ObsidianShapes.Dp12
 private val BadgeCornerShape = ObsidianShapes.Dp6
 private val SmallBadgeCornerShape = ObsidianShapes.Dp4
@@ -146,26 +146,8 @@ fun SearchResultCard(
     onAddToPlaylist: (() -> Unit)? = null
 ) {
     val appColors = ObsidianTheme.colors
-    val rowTintBrush = remember(item.album, item.artist, appColors.surfaceCard, appColors.primary, appColors.secondary) {
-        val hash = ((item.album.hashCode() * 31) + item.artist.hashCode()) and 0x7FFFFFFF
-        val ratio = (hash % 100) / 100f
-        val tintColor = Color(
-            red = appColors.primary.red * (1f - ratio * 0.45f) + appColors.secondary.red * (ratio * 0.45f),
-            green = appColors.primary.green * (1f - ratio * 0.45f) + appColors.secondary.green * (ratio * 0.45f),
-            blue = appColors.primary.blue * (1f - ratio * 0.45f) + appColors.secondary.blue * (ratio * 0.45f),
-            alpha = 1f
-        )
-        Brush.horizontalGradient(
-            colors = listOf(
-                tintColor.copy(alpha = 0.10f),
-                appColors.surfaceCard.copy(alpha = 0.86f),
-                appColors.surfaceCard.copy(alpha = 0.92f)
-            )
-        )
-    }
-    val cardBorder = remember(appColors.surfaceBorder) { appColors.surfaceBorder.copy(alpha = 0.56f) }
-    val actionChipBg = remember(appColors.surfaceElevated) { appColors.surfaceElevated }
-    val actionChipBorder = remember(appColors.surfaceBorder) { appColors.surfaceBorder.copy(alpha = 0.45f) }
+    val actionChipBg = remember(appColors.surfaceElevated) { appColors.surfaceElevated.copy(alpha = 0.65f) }
+    val actionChipBorder = remember(appColors.surfaceBorder) { appColors.surfaceBorder.copy(alpha = 0.35f) }
     val downloadedChipBg = remember(appColors.secondary) { appColors.secondary.copy(alpha = 0.20f) }
     val subtitleText = remember(item.artist, item.album) {
         val cleanArtist = item.artist.trim()
@@ -183,14 +165,9 @@ fun SearchResultCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                shape = SearchResultCardShape
-                clip = true
-            }
-            .background(rowTintBrush, SearchResultCardShape)
-            .border(0.85.dp, cardBorder, SearchResultCardShape)
+            .clip(SearchResultThumbShape)
             .clickable(onClick = onPlay)
-            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
             .testTag("track_card_${item.id}"),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -231,13 +208,12 @@ fun SearchResultCard(
 
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(52.dp)
                 .graphicsLayer {
                     shape = SearchResultThumbShape
                     clip = true
                 }
-                .background(appColors.surfaceElevated)
-                .border(0.75.dp, actionChipBorder, SearchResultThumbShape),
+                .background(appColors.surfaceElevated),
             contentAlignment = Alignment.Center
         ) {
             val hasCandidateArt = hasRealArtwork(item.coverUrl) || item.title.isNotBlank()
@@ -253,7 +229,7 @@ fun SearchResultCard(
                 TrackArtworkPlaceholder(
                     modifier = Modifier.fillMaxSize(),
                     cornerRadius = 12.dp,
-                    iconSize = 22.dp
+                    iconSize = 20.dp
                 )
             }
             if (hasCandidateArt && !artFailed) {
@@ -293,8 +269,8 @@ fun SearchResultCard(
                 text = item.title,
                 color = appColors.textPrimary,
                 fontFamily = ObsidianTheme.displayFont,
-                fontSize = 14.5.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.2).sp,
                 maxLines = 1,
                 softWrap = false,
@@ -460,7 +436,7 @@ private fun HomeTrackActionButton(
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .size(32.dp)
                 .clip(CircleShape)
                 .background(circleColor, CircleShape)
                 .then(if (borderColor != null) Modifier.border(0.75.dp, borderColor, CircleShape) else Modifier),
@@ -776,18 +752,18 @@ fun ForYouSubsectionRow(
                     text = title,
                     color = appColors.textPrimary,
                     fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
-                    letterSpacing = (-0.3).sp
+                    letterSpacing = (-0.35).sp
                 )
                 if (subtitle.isNotBlank()) {
                     Text(
                         text = subtitle,
                         color = appColors.textSecondary,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.5.sp,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
@@ -796,38 +772,38 @@ fun ForYouSubsectionRow(
                 }
             }
             if (!actionLabel.isNullOrBlank() && onActionClick != null) {
-                Row(
-                    modifier = Modifier.padding(start = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                Box(
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .clip(CircleShape)
+                        .background(appColors.primary.copy(alpha = 0.18f), CircleShape)
+                        .pressSpring(scaleDown = 0.94f, shape = CircleShape)
+                        .clickable(onClick = onActionClick)
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
+                        .then(
+                            if (!actionTestTag.isNullOrBlank()) Modifier.testTag(actionTestTag)
+                            else Modifier
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    TextButton(
-                        onClick = onActionClick,
-                        modifier = if (!actionTestTag.isNullOrBlank()) {
-                            Modifier.testTag(actionTestTag)
-                        } else {
-                            Modifier
-                        }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = actionLabel,
-                                tint = appColors.onPrimary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = actionLabel,
-                                color = appColors.onPrimary,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = actionLabel,
+                            tint = appColors.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = actionLabel,
+                            color = appColors.primary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }
@@ -881,11 +857,9 @@ fun ForYouSubsectionRow(
             DisposableEffect(Unit) {
                 onDispose { DevicePerformanceManager.setListScrolling(false) }
             }
-            val cardBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
-            val artBorderColor = remember(appColors.surfaceBorder) { appColors.surfaceBorder.copy(alpha = 0.45f) }
             LazyRow(
                 state = rowState,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 itemsIndexed(
@@ -898,27 +872,23 @@ fun ForYouSubsectionRow(
                     }
                     Column(
                         modifier = Modifier
-                            .width(130.dp)
+                            .width(128.dp)
                             .graphicsLayer {
                                 shape = ForYouCardShape
                                 clip = true
                             }
-                            .background(appColors.surfaceCard, ForYouCardShape)
-                            .border(0.75.dp, cardBorderColor, ForYouCardShape)
-                            .clickable(onClick = onCardClick)
-                            .padding(8.dp),
+                            .clickable(onClick = onCardClick),
                         horizontalAlignment = Alignment.Start
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(114.dp)
+                                .aspectRatio(1f)
                                 .graphicsLayer {
                                     shape = ForYouArtShape
                                     clip = true
                                 }
                                 .background(appColors.surfaceElevated)
-                                .border(0.75.dp, artBorderColor, ForYouArtShape)
                         ) {
                             val hasForYouArt = remember(track.id, track.albumArtUrl, track.localFilePath) {
                                 hasRealArtwork(track)
@@ -1036,8 +1006,8 @@ fun ForYouSubsectionRow(
                             text = track.title,
                             color = appColors.textPrimary,
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
@@ -1046,7 +1016,7 @@ fun ForYouSubsectionRow(
                         Text(
                             text = track.artist,
                             color = appColors.textSecondary,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.5.sp,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
@@ -1182,27 +1152,23 @@ fun CategoryArtworkCard(
     val context = LocalContext.current
     Column(
         modifier = modifier
-            .width(160.dp)
+            .width(148.dp)
             .graphicsLayer {
                 shape = CategoryCardShape
                 clip = true
             }
-            .background(appColors.surfaceCard, CategoryCardShape)
-            .border(0.75.dp, appColors.primary.copy(alpha = 0.20f), CategoryCardShape)
-            .clickable(onClick = onPlay)
-            .padding(10.dp),
+            .clickable(onClick = onPlay),
         horizontalAlignment = Alignment.Start
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(140.dp)
+                .aspectRatio(1f)
                 .graphicsLayer {
                     shape = CategoryArtShape
                     clip = true
                 }
                 .background(appColors.surfaceElevated)
-                .border(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.45f), CategoryArtShape)
         ) {
             val hasCandidateArt = hasRealArtwork(item.coverUrl) || item.title.isNotBlank()
             val memKey = remember(item.id, item.coverUrl) {
@@ -1263,17 +1229,18 @@ fun CategoryArtworkCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .padding(8.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
-                        .background(appColors.primary, CircleShape)
+                        .background(appColors.surfaceElevated.copy(alpha = 0.86f), CircleShape)
                         .padding(4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.PlayArrow,
                         contentDescription = "Play",
-                        tint = appColors.onPrimary,
-                        modifier = Modifier.size(20.dp)
+                        tint = appColors.textPrimary,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }

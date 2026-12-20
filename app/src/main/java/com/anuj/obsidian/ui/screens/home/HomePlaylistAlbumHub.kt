@@ -79,16 +79,16 @@ internal fun HomePlaylistAlbumHub(
                 imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                 contentDescription = null,
                 tint = appColors.primary,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(19.dp)
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(7.dp))
             Text(
                 text = "Playlists & Albums",
                 color = appColors.textPrimary,
                 fontFamily = ObsidianTheme.displayFont,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.55).sp
+                letterSpacing = (-0.45).sp
             )
         }
 
@@ -99,10 +99,10 @@ internal fun HomePlaylistAlbumHub(
                 val selected = shelfTab == index
                 Surface(
                     shape = CircleShape,
-                    color = if (selected) appColors.primary.copy(alpha = 0.20f) else appColors.surfaceCard,
+                    color = if (selected) appColors.primary.copy(alpha = 0.18f) else appColors.surfaceCard.copy(alpha = 0.62f),
                     border = BorderStroke(
                         0.75.dp,
-                        if (selected) appColors.primary.copy(alpha = 0.45f) else appColors.surfaceBorder.copy(alpha = 0.55f)
+                        if (selected) appColors.primary.copy(alpha = 0.30f) else appColors.surfaceBorder.copy(alpha = 0.32f)
                     ),
                     modifier = Modifier
                         .pressSpring(scaleDown = 0.94f, shape = CircleShape)
@@ -110,9 +110,9 @@ internal fun HomePlaylistAlbumHub(
                 ) {
                     Text(
                         text = label,
-                        color = if (selected) appColors.primary else appColors.textSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        color = if (selected) appColors.primary else appColors.textPrimary,
+                        fontSize = 12.5.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }
@@ -187,7 +187,7 @@ internal fun HomePlaylistAlbumHub(
 @Composable
 private fun HubShelfRow(content: LazyListScope.() -> Unit) {
     LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(end = 24.dp),
         content = content
     )
@@ -217,20 +217,20 @@ private fun HubEntryCard(
     val context = LocalContext.current
     Surface(
         shape = ObsidianShapes.Dp16,
-        color = appColors.surfaceCard,
-        border = BorderStroke(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.55f)),
+        color = appColors.surfaceCard.copy(alpha = 0.78f),
+        border = BorderStroke(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.32f)),
         modifier = Modifier
-            .width(176.dp)
+            .width(182.dp)
             .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp16)
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(9.dp),
+            modifier = Modifier.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(44.dp)
                     .clip(ObsidianShapes.Dp10)
                     .background(appColors.surfaceElevated),
                 contentAlignment = Alignment.Center
@@ -259,20 +259,22 @@ private fun HubEntryCard(
                     )
                 }
             }
-            Spacer(modifier = Modifier.width(9.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     color = appColors.textPrimary,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = ObsidianTheme.displayFont,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Spacer(modifier = Modifier.height(1.dp))
                 Text(
                     text = subtitle,
                     color = appColors.textSecondary,
-                    fontSize = 10.5.sp,
+                    fontSize = 11.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

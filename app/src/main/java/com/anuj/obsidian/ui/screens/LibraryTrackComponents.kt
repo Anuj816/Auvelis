@@ -126,11 +126,11 @@ fun ObsidianSongCard(
     val density = LocalDensity.current
     val swipeScope = rememberCoroutineScope()
     val isHighlighted = isPlaying || isSelected
-    val cardBase = remember(isHighlighted, appColors.primary, appColors.surfaceCard) {
-        if (isHighlighted) appColors.primary.copy(alpha = 0.22f) else appColors.surfaceCard
+    val cardBase = remember(isHighlighted, appColors.primary) {
+        if (isHighlighted) appColors.primary.copy(alpha = 0.14f) else Color.Transparent
     }
-    val cardBorderColor = remember(isHighlighted, appColors.primary, appColors.surfaceBorder) {
-        if (isHighlighted) appColors.primary.copy(alpha = 0.45f) else appColors.surfaceBorder.copy(alpha = 0.55f)
+    val cardBorderColor = remember(isHighlighted, appColors.primary) {
+        if (isHighlighted) appColors.primary.copy(alpha = 0.30f) else Color.Transparent
     }
     val latestTrack by rememberUpdatedState(track)
     val latestOnSelectTrack by rememberUpdatedState(onSelectTrack)
@@ -400,9 +400,9 @@ fun ObsidianSongCard(
                     }
                 )
                 .background(cardBase, SongCardShape)
-                .border(0.85.dp, cardBorderColor, SongCardShape)
+                .border(0.75.dp, cardBorderColor, SongCardShape)
                 .then(clickModifier)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isPlaying) {
@@ -428,7 +428,7 @@ fun ObsidianSongCard(
                 isScrollingProvider = isScrollingProvider
             )
 
-            Spacer(modifier = Modifier.width(13.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
             val artistAlbumText = remember(track.id, track.artist, track.album) {
                 if (track.album.isNotBlank() && track.album != "Unknown Album") {
@@ -456,10 +456,10 @@ fun ObsidianSongCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = track.title,
-                    color = if (isPlaying) appColors.primary else appColors.textPrimary,
+                    color = appColors.textPrimary,
                     fontFamily = ObsidianTheme.displayFont,
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-0.2).sp,
                     maxLines = 1,
                     softWrap = false,
@@ -481,7 +481,7 @@ fun ObsidianSongCard(
                     Icon(
                         imageVector = Icons.Default.MusicNote,
                         contentDescription = null,
-                        tint = appColors.primary,
+                        tint = appColors.textMuted,
                         modifier = Modifier.size(12.dp)
                     )
                     Spacer(modifier = Modifier.width(3.dp))

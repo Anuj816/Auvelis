@@ -94,7 +94,7 @@ private val TopPickTopHighlightSheen = Brush.verticalGradient(
         1f to Color.Black.copy(alpha = 0.28f)
     )
 )
-private val TopPickPosterBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+private val TopPickPosterBorder = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.12f))
 
 @Immutable
 private data class TopPicksSummary(
@@ -318,9 +318,9 @@ internal fun HomeTopPicksSection(
             text = "Top Picks for You",
             color = appColors.textPrimary,
             fontFamily = ObsidianTheme.displayFont,
-            fontSize = 24.sp,
+            fontSize = 22.sp,
             fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.5).sp,
+            letterSpacing = (-0.45).sp,
             modifier = Modifier.padding(top = 6.dp)
         )
 
@@ -579,7 +579,7 @@ internal fun HomeQuickBentoGrid(
         }
     }
     val onFoldersClick = remember(viewModel) { { viewModel.setTab(AppTab.FOLDER_EXPLORER) } }
-    val shuffleCardBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.44f) }
+    val shuffleCardBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.28f) }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1052,16 +1052,17 @@ private fun HomeDailyMixSlot(
                 text = "Your Daily Mixes",
                 color = appColors.textPrimary,
                 fontFamily = ObsidianTheme.displayFont,
-                fontSize = 14.5.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.3).sp,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = "Dynamic mixes clustered from your artists, albums & listening sessions",
-                color = appColors.textMuted,
-                fontSize = 11.sp,
+                color = appColors.textSecondary,
+                fontSize = 12.sp,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -1084,11 +1085,11 @@ private fun HomeDailyMixSlot(
                         2 -> appColors.tertiary
                         else -> appColors.goldAccent
                     }
-                    val cardBorder = remember(accent) { BorderStroke(1.dp, accent.copy(alpha = 0.34f)) }
+                    val cardBorder = remember(accent) { BorderStroke(0.75.dp, accent.copy(alpha = 0.22f)) }
                     val cardGradient = remember(accent, appColors.surfaceCard) {
                         Brush.verticalGradient(
                             colors = listOf(
-                                accent.copy(alpha = 0.22f),
+                                accent.copy(alpha = 0.16f),
                                 appColors.surfaceCard
                             )
                         )

@@ -5,7 +5,6 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -17,7 +16,6 @@ import com.anuj.obsidian.ui.animation.LocalReducedMotion
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.SharedArtworkCacheRegistry
-import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
 import androidx.compose.foundation.background
@@ -28,18 +26,13 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -95,7 +89,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private val MiniPreviewShape = ObsidianShapes.Dp20
-private val MiniBarCardShape = ObsidianShapes.Dp16
+private val MiniBarCardShape = ObsidianShapes.Dp20
 private val MiniArtShape = ObsidianShapes.Dp12
 private val MiniFormatChipShape = ObsidianShapes.Dp6
 private val MiniThumbSmallShape = ObsidianShapes.Dp9
@@ -163,7 +157,7 @@ fun MiniPlayerBar(
         // Tint an opaque palette surface: lerping the near-transparent glass token with
         // the accent produced a washed-out near-white bar whose light text was unreadable.
         val miniBarContainerColor = remember(colors.surfaceElevated, colors.primary) {
-            androidx.compose.ui.graphics.lerp(colors.surfaceElevated, colors.primary, 0.10f).copy(alpha = 0.97f)
+            androidx.compose.ui.graphics.lerp(colors.surfaceElevated, colors.primary, 0.07f).copy(alpha = 0.98f)
         }
         val miniArtRimColor = remember(colorScheme.outlineVariant) {
             colorScheme.outlineVariant.copy(alpha = 0.42f)
@@ -506,11 +500,21 @@ fun MiniPlayerBar(
             tonalElevation = 0.dp,
             shadowElevation = 0.dp
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.White.copy(alpha = if (isReducedMotion) 0f else 0.065f),
+                            0.42f to Color.Transparent
+                        )
+                    )
+            ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 7.dp),
+                        .padding(start = 10.dp, end = 4.dp, top = 9.dp, bottom = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val previousArtCacheKeySlot = remember { arrayOfNulls<coil.memory.MemoryCache.Key>(1) }
@@ -677,29 +681,21 @@ fun MiniPlayerBar(
                                 .semantics {
                                     contentDescription = miniPlayPauseLabel
                                 }
-                                .pressSpring(scaleDown = 0.86f, shape = CircleShape)
+                                .pressSpring(scaleDown = 0.86f)
                                 .testTag("mini_player_play_pause")
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = colors.primary,
-                                modifier = Modifier.size(38.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    if (loadingType != PlaybackLoadingType.NONE) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(17.dp),
-                                            color = colors.onPrimary,
-                                            strokeWidth = 2.dp
-                                        )
-                                    } else {
-                                        AnimatedPlayPauseIcon(
-                                            isPlaying = isPlaying,
-                                            tint = colors.onPrimary,
-                                            size = 22.dp
-                                        )
-                                    }
-                                }
+                            if (loadingType != PlaybackLoadingType.NONE) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(21.dp),
+                                    color = colors.textPrimary,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                AnimatedPlayPauseIcon(
+                                    isPlaying = isPlaying,
+                                    tint = colors.textPrimary,
+                                    size = 27.dp
+                                )
                             }
                         }
 
@@ -710,14 +706,14 @@ fun MiniPlayerBar(
                             },
                             modifier = Modifier
                                 .size(48.dp)
-                                .pressSpring(scaleDown = 0.88f, shape = CircleShape)
+                                .pressSpring(scaleDown = 0.88f)
                                 .testTag("mini_player_next")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.SkipNext,
                                 contentDescription = "Next track",
-                                tint = colorScheme.onSurface,
-                                modifier = Modifier.size(26.dp)
+                                tint = colors.textPrimary,
+                                modifier = Modifier.size(27.dp)
                             )
                         }
                     }
@@ -734,6 +730,7 @@ fun MiniPlayerBar(
                     onSeek = onSeek,
                     modifier = Modifier.nonArtContentTransition()
                 )
+            }
             }
         }
     }
@@ -1036,8 +1033,8 @@ private fun MiniPlayerSeekbarTrackCanvas(
     Spacer(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 3.dp)
-            .height(4.dp)
+            .padding(horizontal = 12.dp, vertical = 2.dp)
+            .height(5.dp)
             .drawWithCache {
                 val safeDurFloat = safeDuration.coerceAtLeast(1).toFloat()
                 val invDur = 1f / safeDurFloat
@@ -1071,6 +1068,15 @@ private fun MiniPlayerSeekbarTrackCanvas(
                             size = androidx.compose.ui.geometry.Size(size.width * progressFraction, barHeight),
                             cornerRadius = corner
                         )
+                        if (isScrubbingMiniState.value) {
+                            val dotRadius = barHeight * 0.95f
+                            val dotX = (size.width * progressFraction).coerceIn(dotRadius, size.width - dotRadius)
+                            drawCircle(
+                                color = Color.White,
+                                radius = dotRadius,
+                                center = androidx.compose.ui.geometry.Offset(dotX, barTopY + barHeight * 0.5f)
+                            )
+                        }
                     }
                 }
             }

@@ -144,13 +144,14 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
                             miniSnapJobProvider()?.cancel()
                             onUpdateMiniSnapJob(null)
                             val curY = miniDragOffsetState.floatValue
-                            val damping = if (curY + deltaY > 0f) 0.25f else 0.78f
-                            miniDragOffsetState.floatValue = (curY + deltaY * damping).coerceIn(-128f, 32f)
+                            val damping = if (curY + deltaY > 0f) 0.22f else 0.86f
+                            miniDragOffsetState.floatValue = (curY + deltaY * damping).coerceIn(-168f, 28f)
                         },
                         onVerticalDragEnd = { velocityY ->
                             val curY = miniDragOffsetState.floatValue
-                            val shouldOpen = curY < -48f || velocityY < -440f
+                            val shouldOpen = curY < -54f || velocityY < -420f
                             miniSnapJobProvider()?.cancel()
+                            onUpdateMiniSnapJob(null)
                             if (shouldOpen) {
                                 // Hold lifted placement coordinate so SharedTransitionLayout launches artwork/title
                                 // directly from the user's release height without snapping downward first.

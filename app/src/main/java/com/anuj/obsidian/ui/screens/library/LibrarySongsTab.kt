@@ -393,16 +393,16 @@ internal fun LibrarySongsTab(
                     state = songListState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = 14.dp,
-                        end = if (filtered.size >= 8) 24.dp else 14.dp,
-                        top = 6.dp,
+                        start = 10.dp,
+                        end = if (filtered.size >= 8) 20.dp else 10.dp,
+                        top = 2.dp,
                         bottom = 6.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     if (!isSelectionMode && filtered.isNotEmpty()) {
                         item(key = "library_editorial_play_shuffle_bar", contentType = "library_action_bar") {
-                            val shuffleBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.45f) }
+                            val shuffleBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.24f) }
                             val onPlayAllClick = remember(viewModel, haptic) {
                                 {
                                     haptic.safePerform(HapticFeedbackType.LongPress)
@@ -426,7 +426,7 @@ internal fun LibrarySongsTab(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 4.dp),
+                                    .padding(top = 4.dp, bottom = 6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Button(
@@ -469,7 +469,7 @@ internal fun LibrarySongsTab(
                                             containerColor = appColors.surfaceCard,
                                             elevated = true,
                                             accentTint = appColors.primary,
-                                            accentBlend = 0.14f,
+                                            accentBlend = 0.06f,
                                             borderColor = shuffleBorderColor
                                         )
                                         .testTag("library_shuffle_all_btn")
@@ -482,16 +482,16 @@ internal fun LibrarySongsTab(
                                         Icon(
                                             imageVector = Icons.Default.Shuffle,
                                             contentDescription = null,
-                                            tint = appColors.primary,
+                                            tint = appColors.textPrimary,
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = "Shuffle",
-                                            color = appColors.primary,
+                                            color = appColors.textPrimary,
                                             fontFamily = ObsidianTheme.displayFont,
                                             fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                 }

@@ -1,6 +1,8 @@
 package com.anuj.obsidian.ui.components.mornye
 
 import android.os.Build
+import android.view.WindowManager
+import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -30,12 +32,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
@@ -220,6 +226,41 @@ fun MornyeActionSheet(
 }
 
 /**
+ * Blurs only the content behind the popup's own window (API 31+). Applied from inside the
+ * popup content so LocalView is the popup root, never the player surface.
+ */
+@Composable
+private fun PopupWindowBlurBehind(radiusDp: Int) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    PopupWindowBlurBehindApi31(radiusDp)
+}
+
+@RequiresApi(Build.VERSION_CODES.S)
+@Composable
+private fun PopupWindowBlurBehindApi31(radiusDp: Int) {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val windowView = view.rootView
+        val params = windowView.layoutParams as? WindowManager.LayoutParams
+        val windowManager = view.context.getSystemService(WindowManager::class.java)
+        var applied = false
+        if (params != null && windowManager != null) {
+            val radiusPx = (radiusDp * view.resources.displayMetrics.density).toInt()
+            params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+            params.blurBehindRadius = radiusPx
+            applied = runCatching { windowManager.updateViewLayout(windowView, params) }.isSuccess
+        }
+        onDispose {
+            if (applied && params != null && windowManager != null) {
+                params.flags = params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+                params.blurBehindRadius = 0
+                runCatching { windowManager.updateViewLayout(windowView, params) }
+            }
+        }
+    }
+}
+
+/**
  * Popover presentation of the Mornye action sheet: a frosted floating card anchored to
  * the parent layout's bottom edge (place it inside the trigger's Box), dismissed by
  * outside tap or back press. Same rows, tags and hairline dividers as [MornyeActionSheet].
@@ -253,7 +294,7 @@ fun MornyeActionMenu(
         }
     }
     // API 31+ blurs the player behind the popup, so the card can stay translucent.
-    val containerAlpha = if (Build.VERSION.SDK_INT >= 31) 0.62f else 0.94f
+    val containerAlpha = if (Build.VERSION.SDK_INT >= 31) 0.58f else 0.94f
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
@@ -274,35 +315,48 @@ fun MornyeActionMenu(
         shadowElevation = 18.dp,
         border = BorderStroke(0.5.dp, tokens.glassHairlineTop.copy(alpha = 0.16f))
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                MornyeActionHeader(
-                    title = title,
-                    subtitle = subtitle,
-                    artworkModel = artworkModel,
-                    onDismiss = onDismiss
+        PopupWindowBlurBehind(radiusDp = 26)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (artworkModel != null) {
+                MornyeSquircleArtwork(
+                    model = artworkModel,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer { alpha = 0.32f }
+                        .blur(26.dp, BlurredEdgeTreatment.Unbounded),
+                    radius = 30.dp
                 )
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .height(0.5.dp)
-                    .background(tokens.dividerHairline)
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 340.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                MornyeActionRowItems(actions)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    MornyeActionHeader(
+                        title = title,
+                        subtitle = subtitle,
+                        artworkModel = artworkModel,
+                        onDismiss = onDismiss
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .height(0.5.dp)
+                        .background(tokens.dividerHairline)
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 340.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    MornyeActionRowItems(actions)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
             }
-            Spacer(modifier = Modifier.height(6.dp))
         }
     }
 }

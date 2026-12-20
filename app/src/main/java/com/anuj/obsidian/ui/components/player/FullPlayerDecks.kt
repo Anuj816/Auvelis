@@ -35,8 +35,6 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.LibraryMusic
@@ -89,6 +87,7 @@ import com.anuj.obsidian.ui.components.FullPlayerTrackMetadataText
 import com.anuj.obsidian.ui.components.FullPlayerTransportBar
 import com.anuj.obsidian.ui.components.InlineSyncedLyricTicker
 import com.anuj.obsidian.ui.components.LyricsPanel
+import com.anuj.obsidian.ui.components.MadeByAnujPill
 import com.anuj.obsidian.ui.components.WaveformSeekbar
 import com.anuj.obsidian.ui.components.launchShareTrackIntent
 import com.anuj.obsidian.ui.components.mornye.MornyeActionMenu
@@ -176,7 +175,7 @@ private fun FullPlayerInlineLyricTickerSlot(
 internal fun FullPlayerAudioSpecSlot(
     track: DownloadedTrack,
     dynamicPrimaryColor: Color,
-    onToggleTools: () -> Unit,
+    onOpenTagInspector: (DownloadedTrack) -> Unit,
     onOpenUsbDacDialog: () -> Unit
 ) {
     val usbHardwareStatus by UsbDacOutputManager.hardwareStatus.collectAsStateWithLifecycle()
@@ -186,7 +185,7 @@ internal fun FullPlayerAudioSpecSlot(
         usbHardwareStatus = usbHardwareStatus,
         btAudioInfo = btAudioInfo,
         dynamicPrimaryColor = dynamicPrimaryColor,
-        onToggleTools = onToggleTools,
+        onOpenTagInspector = onOpenTagInspector,
         onOpenUsbDacDialog = onOpenUsbDacDialog
     )
 }
@@ -318,8 +317,6 @@ internal fun FullPlayerLandscapeDeck(
     onSeek: (Float, Boolean) -> Unit,
     onOpenLyrics: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onSkipToPreviousCategory: () -> Unit,
-    onSkipToNextCategory: () -> Unit,
     onToggleShuffle: () -> Unit,
     onOpenShuffleSheet: () -> Unit,
     onToggleRepeat: () -> Unit,
@@ -395,8 +392,6 @@ internal fun FullPlayerLandscapeDeck(
                     isPlaying = isPlaying,
                     dynamicPrimaryColor = dynamicPrimaryColor,
                     loadingType = loadingType,
-                    showUpNextPill = false,
-                    showSidePeeks = false,
                     isVisible = isArtworkVisible,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -480,6 +475,16 @@ internal fun FullPlayerLandscapeDeck(
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                MadeByAnujPill(
+                    compact = true,
+                    accentColor = dynamicPrimaryColor,
+                    modifier = Modifier
+                        .graphicsLayer { alpha = controlsAlphaProvider() }
+                        .nonArtContentTransition()
+                )
             }
 
             Column(
@@ -500,15 +505,9 @@ internal fun FullPlayerLandscapeDeck(
                     autoplayMode = autoplayMode,
                     playBtnSize = layoutMetrics.playBtnSize,
                     playIconSize = layoutMetrics.playIconSize,
-                    sideBtnSize = layoutMetrics.sideBtnSize,
-                    sideIconSize = layoutMetrics.sideIconSize,
                     dynamicPrimaryColor = dynamicPrimaryColor,
                     isLandscape = true,
                     onTogglePlayPause = onTogglePlayPause,
-                    onPlayNext = onPlayNext,
-                    onPlayPrevious = onPlayPrevious,
-                    onSkipToPreviousCategory = onSkipToPreviousCategory,
-                    onSkipToNextCategory = onSkipToNextCategory,
                     onToggleShuffle = onToggleShuffle,
                     onOpenShuffleSheet = onOpenShuffleSheet,
                     onToggleRepeat = onToggleRepeat
@@ -534,7 +533,7 @@ internal fun FullPlayerLandscapeDeck(
                 FullPlayerAudioSpecSlot(
                     track = track,
                     dynamicPrimaryColor = dynamicPrimaryColor,
-                    onToggleTools = onOpenUsbDacDialog,
+                    onOpenTagInspector = onOpenTagInspector,
                     onOpenUsbDacDialog = onOpenUsbDacDialog
                 )
             }
@@ -638,8 +637,6 @@ internal fun FullPlayerPortraitDeck(
     showInlineLyrics: Boolean,
     onToggleInlineLyrics: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onSkipToPreviousCategory: () -> Unit,
-    onSkipToNextCategory: () -> Unit,
     onToggleShuffle: () -> Unit,
     onOpenShuffleSheet: () -> Unit,
     onToggleRepeat: () -> Unit,
@@ -917,6 +914,15 @@ internal fun FullPlayerPortraitDeck(
                         }
                     }
 
+                    MadeByAnujPill(
+                        compact = true,
+                        accentColor = dynamicPrimaryColor,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .graphicsLayer { alpha = controlsAlphaProvider() }
+                            .nonArtContentTransition()
+                    )
+
                     if (layoutMetrics.showInlineLyricTicker) {
                         FullPlayerInlineLyricTickerSlot(
                             trackId = track.id,
@@ -970,7 +976,7 @@ internal fun FullPlayerPortraitDeck(
                 FullPlayerAudioSpecSlot(
                     track = track,
                     dynamicPrimaryColor = dynamicPrimaryColor,
-                    onToggleTools = onToggleMoreTools,
+                    onOpenTagInspector = onOpenTagInspector,
                     onOpenUsbDacDialog = onOpenUsbDacDialog
                 )
 
@@ -986,15 +992,9 @@ internal fun FullPlayerPortraitDeck(
                 autoplayMode = autoplayMode,
                 playBtnSize = layoutMetrics.playBtnSize,
                 playIconSize = layoutMetrics.playIconSize,
-                sideBtnSize = layoutMetrics.sideBtnSize,
-                sideIconSize = layoutMetrics.sideIconSize,
                 dynamicPrimaryColor = dynamicPrimaryColor,
                 isLandscape = false,
                 onTogglePlayPause = onTogglePlayPause,
-                onPlayNext = onPlayNext,
-                onPlayPrevious = onPlayPrevious,
-                onSkipToPreviousCategory = onSkipToPreviousCategory,
-                onSkipToNextCategory = onSkipToNextCategory,
                 onToggleShuffle = onToggleShuffle,
                 onOpenShuffleSheet = onOpenShuffleSheet,
                 onToggleRepeat = onToggleRepeat,

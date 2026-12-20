@@ -94,7 +94,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -119,7 +118,6 @@ import com.anuj.obsidian.ui.components.SelectSongsForQueueSheet
 import com.anuj.obsidian.ui.player.PrefetchStatus
 import com.anuj.obsidian.ui.player.PrefetchTrackState
 import com.anuj.obsidian.ui.components.mornye.MornyeAudioQualityPill
-import com.anuj.obsidian.ui.theme.MornyeTypography
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -342,7 +340,11 @@ fun QueueScreen(
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "Playing Next",
-                    style = MornyeTypography.sectionHeader.copy(color = appColors.textPrimary),
+                    color = appColors.textPrimary,
+                    fontFamily = ObsidianTheme.displayFont,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.5).sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -368,9 +370,11 @@ fun QueueScreen(
                 )
             }
 
-            val activeChipBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.55f) }
+            val activeChipBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.30f) }
             val outlineVariant = MaterialTheme.colorScheme.outlineVariant
-            val neutralChipBorderColor = remember(outlineVariant) { outlineVariant.copy(alpha = 0.55f) }
+            val neutralChipBorderColor = remember(outlineVariant) { outlineVariant.copy(alpha = 0.35f) }
+            val activeChipColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
+            val neutralChipColor = remember { MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -382,10 +386,10 @@ fun QueueScreen(
                     if (queueTracks.isNotEmpty() || upcomingTracks.isNotEmpty()) {
                         Surface(
                             shape = CircleShape,
-                            color = if (showQueueSearch) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                            border = obsidianOutlineBorder(
-                                color = if (showQueueSearch) activeChipBorderColor else neutralChipBorderColor,
-                                width = 1.dp
+                            color = if (showQueueSearch) activeChipColor else neutralChipColor,
+                            border = BorderStroke(
+                                0.75.dp,
+                                if (showQueueSearch) activeChipBorderColor else neutralChipBorderColor
                             ),
                             modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
                         ) {
@@ -412,10 +416,10 @@ fun QueueScreen(
                     // Queue Lock Toggle Button (prevents accidental reorder/remove/clear)
                     Surface(
                         shape = CircleShape,
-                        color = if (isQueueLocked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                        border = obsidianOutlineBorder(
-                            color = if (isQueueLocked) activeChipBorderColor else neutralChipBorderColor,
-                            width = 1.dp
+                        color = if (isQueueLocked) activeChipColor else neutralChipColor,
+                        border = BorderStroke(
+                            0.75.dp,
+                            if (isQueueLocked) activeChipBorderColor else neutralChipBorderColor
                         ),
                         modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
                     ) {
@@ -442,8 +446,8 @@ fun QueueScreen(
                     // Add Songs Button
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = obsidianOutlineBorder(),
+                        color = neutralChipColor,
+                        border = BorderStroke(0.75.dp, neutralChipBorderColor),
                         modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
                     ) {
                         IconButton(
@@ -471,10 +475,10 @@ fun QueueScreen(
                         val isShuffleOn = playerState.isShuffle
                         Surface(
                             shape = CircleShape,
-                            color = if (isShuffleOn) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                            border = obsidianOutlineBorder(
-                                color = if (isShuffleOn) activeChipBorderColor else neutralChipBorderColor,
-                                width = 1.dp
+                            color = if (isShuffleOn) activeChipColor else neutralChipColor,
+                            border = BorderStroke(
+                                0.75.dp,
+                                if (isShuffleOn) activeChipBorderColor else neutralChipBorderColor
                             ),
                             modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
                         ) {
@@ -511,8 +515,8 @@ fun QueueScreen(
                     Box {
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            border = obsidianOutlineBorder(),
+                            color = neutralChipColor,
+                            border = BorderStroke(0.75.dp, neutralChipBorderColor),
                             modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
                         ) {
                             IconButton(
@@ -819,11 +823,11 @@ fun QueueScreen(
                     shape = ObsidianShapes.Dp16,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = appColors.primary,
-                        unfocusedBorderColor = appColors.surfaceBorder.copy(alpha = 0.65f),
+                        unfocusedBorderColor = Color.Transparent,
                         focusedTextColor = appColors.textPrimary,
                         unfocusedTextColor = appColors.textPrimary,
-                        focusedContainerColor = appColors.surfaceCard.copy(alpha = 0.92f),
-                        unfocusedContainerColor = appColors.surfaceCard.copy(alpha = 0.82f)
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent
                     ),
                     modifier = Modifier
                         .fillMaxWidth()

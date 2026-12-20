@@ -26,16 +26,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -727,16 +723,6 @@ fun FullPlayerSheet(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .graphicsLayer {
-                // Frost the player behind the popover without recomposing it: the menu state is
-                // read in the layer phase and the GPU does a single offscreen blur render.
-                if (showMoreToolsState.value && android.os.Build.VERSION.SDK_INT >= 31) {
-                    val radius = 22.dp.toPx()
-                    renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
-                } else {
-                    renderEffect = null
-                }
-            }
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -899,8 +885,6 @@ fun FullPlayerSheet(
                         onSeek = onSeek,
                         onOpenLyrics = openLyricsExclusive,
                         onTogglePlayPause = onTogglePlayPause,
-                        onSkipToPreviousCategory = onSkipToPreviousCategory,
-                        onSkipToNextCategory = onSkipToNextCategory,
                         onToggleShuffle = onToggleShuffle,
                         onOpenShuffleSheet = openShuffle,
                         onToggleRepeat = onToggleRepeat,
@@ -977,8 +961,6 @@ fun FullPlayerSheet(
                         showInlineLyrics = showInlineLyrics,
                         onToggleInlineLyrics = toggleInlineLyrics,
                         onTogglePlayPause = onTogglePlayPause,
-                        onSkipToPreviousCategory = onSkipToPreviousCategory,
-                        onSkipToNextCategory = onSkipToNextCategory,
                         onToggleShuffle = onToggleShuffle,
                         onOpenShuffleSheet = openShuffle,
                         onToggleRepeat = onToggleRepeat,

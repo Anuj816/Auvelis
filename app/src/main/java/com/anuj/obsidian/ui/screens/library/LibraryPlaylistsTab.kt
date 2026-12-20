@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -92,6 +93,7 @@ import com.anuj.obsidian.data.repository.SmartPlaylistRule
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
+import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.components.DirectoryFolderBrowserSheet
 import com.anuj.obsidian.ui.components.LibraryIntegrityDoctorSheet
 import com.anuj.obsidian.ui.components.OnlinePlaylistBrowserDialog
@@ -100,7 +102,7 @@ import com.anuj.obsidian.ui.components.ObsidianVerticalFastScroller
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ErrorRed
 import com.anuj.obsidian.ui.theme.ObsidianShapes
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
+import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -518,13 +520,9 @@ internal fun LibraryModalsHost(
                 } else {
                     Surface(
                         shape = ObsidianShapes.Dp16,
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .obsidianMaterialSurface(
-                                shape = ObsidianShapes.Dp16,
-                                containerColor = appColors.surfaceCard
-                            )
+                        color = appColors.surfaceCard.copy(alpha = 0.78f),
+                        border = BorderStroke(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.32f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         val pickerPlaylistKeys = remember(playlists) {
                             val seen = HashMap<Long, Int>(playlists.size.coerceAtLeast(8))
@@ -922,21 +920,22 @@ internal fun LibraryPlaylistsTab(
                         state = playlistListState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
-                            start = 14.dp,
-                            end = if (totalPlaylistCount >= 8) 28.dp else 14.dp,
+                            start = 12.dp,
+                            end = if (totalPlaylistCount >= 8) 24.dp else 12.dp,
                             bottom = 120.dp
                         ),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                     if (smartPlaylists.isNotEmpty()) {
                         item(key = "smart_playlists_header", contentType = "section_header") {
                             Text(
-                                text = "RULE-BASED SMART PLAYLISTS",
-                                color = appColors.primary,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                                text = "Smart Playlists",
+                                color = appColors.textPrimary,
+                                fontFamily = ObsidianTheme.displayFont,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = (-0.3).sp,
+                                modifier = Modifier.padding(top = 10.dp, bottom = 4.dp, start = 4.dp)
                             )
                         }
                         itemsIndexed(
@@ -959,16 +958,13 @@ internal fun LibraryPlaylistsTab(
                                         )
                                     )
                                     .fillMaxWidth()
-                                    .obsidianMaterialSurface(
-                                        shape = ObsidianShapes.Dp14,
-                                        containerColor = appColors.surfaceCard
-                                    )
+                                    .pressSpring(scaleDown = 0.97f, shape = ObsidianShapes.Dp14)
                                     .clickable(onClick = onPlaySmart),
                                 shape = ObsidianShapes.Dp14,
                                 color = Color.Transparent
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(14.dp),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -976,17 +972,18 @@ internal fun LibraryPlaylistsTab(
                                         Text(
                                             text = sp.name,
                                             color = appColors.textPrimary,
-                                            fontSize = 14.5.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = ObsidianTheme.displayFont,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             softWrap = false,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                        Spacer(modifier = Modifier.height(1.dp))
                                         Text(
                                             text = "$matchingCount matching tracks • Tap to play",
-                                            color = appColors.primary,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Medium,
+                                            color = appColors.textSecondary,
+                                            fontSize = 12.5.sp,
                                             maxLines = 1,
                                             softWrap = false,
                                             overflow = TextOverflow.Ellipsis
@@ -1015,12 +1012,13 @@ internal fun LibraryPlaylistsTab(
 
                     item(key = "user_playlists_header", contentType = "section_header") {
                         Text(
-                            text = "USER PLAYLISTS",
-                            color = appColors.textSecondary,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+                            text = "User Playlists",
+                            color = appColors.textPrimary,
+                            fontFamily = ObsidianTheme.displayFont,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.3).sp,
+                            modifier = Modifier.padding(top = 10.dp, bottom = 4.dp, start = 4.dp)
                         )
                     }
 
@@ -1040,16 +1038,13 @@ internal fun LibraryPlaylistsTab(
                                     )
                                 )
                                 .fillMaxWidth()
-                                .obsidianMaterialSurface(
-                                    shape = ObsidianShapes.Dp14,
-                                    containerColor = appColors.surfaceCard
-                                )
+                                .pressSpring(scaleDown = 0.97f, shape = ObsidianShapes.Dp14)
                                 .clickable { onSelectPlaylist(playlist) },
                             shape = ObsidianShapes.Dp14,
                             color = Color.Transparent
                         ) {
                             Row(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -1057,8 +1052,9 @@ internal fun LibraryPlaylistsTab(
                                     Text(
                                         text = playlist.name,
                                         color = appColors.textPrimary,
+                                        fontFamily = ObsidianTheme.displayFont,
                                         fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis
@@ -1067,7 +1063,7 @@ internal fun LibraryPlaylistsTab(
                                         Text(
                                             text = playlist.description,
                                             color = appColors.textSecondary,
-                                            fontSize = 12.sp,
+                                            fontSize = 12.5.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )

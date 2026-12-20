@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -98,7 +99,6 @@ import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.flow.distinctUntilChanged
 
@@ -235,10 +235,10 @@ fun GlobalSearchBarOverlay(
                     keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                     shape = SearchInputShape,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         focusedBorderColor = appColors.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                         focusedTextColor = appColors.textPrimary,
                         unfocusedTextColor = appColors.textPrimary
                     ),
@@ -283,14 +283,15 @@ fun GlobalSearchBarOverlay(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = appColors.primary.copy(alpha = 0.2f),
+                            selectedContainerColor = appColors.primary.copy(alpha = 0.18f),
                             selectedLabelColor = appColors.primary,
-                            containerColor = appColors.surfaceCard,
-                            labelColor = appColors.textSecondary
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            labelColor = appColors.textPrimary
                         ),
                         border = BorderStroke(
-                            1.dp,
-                            if (isSelected) appColors.primary.copy(alpha = 0.6f) else appColors.surfaceBorder
+                            0.75.dp,
+                            if (isSelected) appColors.primary.copy(alpha = 0.30f)
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                         ),
                         shape = SearchFilterChipShape,
                         modifier = Modifier
@@ -479,10 +480,11 @@ fun GlobalSearchBarOverlay(
 private fun SectionHeader(title: String) {
     Text(
         text = title,
-        color = ObsidianTheme.colors.primary,
-        fontSize = 11.5.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.sp,
+        color = ObsidianTheme.colors.textPrimary,
+        fontFamily = ObsidianTheme.displayFont,
+        fontSize = 19.sp,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = (-0.35).sp,
         modifier = Modifier.padding(vertical = 4.dp, horizontal = 2.dp)
     )
 }
@@ -498,48 +500,50 @@ private fun ArtistSearchCard(
     Surface(
         onClick = onClick,
         shape = SearchCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = obsidianOutlineBorder(),
-        tonalElevation = 1.dp,
+        color = Color.Transparent,
+        tonalElevation = 0.dp,
         modifier = modifier
-            .width(130.dp)
+            .width(108.dp)
             .pressSpring(scaleDown = 0.95f, shape = SearchCardShape)
             .testTag("artist_card_${artist.name}")
     ) {
         Column(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.padding(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
                 modifier = Modifier
-                    .size(52.dp)
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
                     .graphicsLayer {
                         shape = CircleShape
                         clip = true
                     }
-                    .background(appColors.primary.copy(alpha = 0.15f)),
+                    .background(appColors.primary.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Person,
                     contentDescription = null,
                     tint = appColors.primary,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(40.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(7.dp))
             Text(
                 text = artist.name,
                 color = appColors.textPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
+                fontFamily = ObsidianTheme.displayFont,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = "${artist.tracks.size} tracks",
                 color = appColors.textSecondary,
-                fontSize = 10.5.sp
+                fontSize = 11.5.sp,
+                maxLines = 1
             )
         }
     }
@@ -556,18 +560,18 @@ private fun AlbumSearchCard(
     Surface(
         onClick = onClick,
         shape = SearchCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = obsidianOutlineBorder(),
-        tonalElevation = 1.dp,
+        color = Color.Transparent,
+        tonalElevation = 0.dp,
         modifier = modifier
-            .width(130.dp)
+            .width(140.dp)
             .pressSpring(scaleDown = 0.95f, shape = SearchCardShape)
             .testTag("album_card_${album.title}")
     ) {
-        Column(modifier = Modifier.padding(8.dp)) {
+        Column(modifier = Modifier.padding(2.dp)) {
             Box(
                 modifier = Modifier
-                    .size(114.dp)
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
                     .graphicsLayer {
                         shape = SearchAlbumArtShape
                         clip = true
@@ -606,15 +610,17 @@ private fun AlbumSearchCard(
             Text(
                 text = album.title,
                 color = appColors.textPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
+                fontFamily = ObsidianTheme.displayFont,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            Spacer(modifier = Modifier.height(1.dp))
             Text(
                 text = album.artist,
                 color = appColors.textSecondary,
-                fontSize = 10.5.sp,
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -635,8 +641,7 @@ private fun TrackSearchRow(
     Surface(
         onClick = onPlay,
         shape = SearchTrackRowShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = obsidianOutlineBorder(),
+        color = Color.Transparent,
         tonalElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
@@ -644,12 +649,12 @@ private fun TrackSearchRow(
             .testTag("search_track_row_${track.id}")
     ) {
         Row(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(52.dp)
                     .graphicsLayer {
                         shape = SearchTrackArtShape
                         clip = true
@@ -686,17 +691,18 @@ private fun TrackSearchRow(
                 Text(
                     text = track.title,
                     color = appColors.textPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = ObsidianTheme.displayFont,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(1.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "${track.artist} • ${track.album}",
                         color = appColors.textSecondary,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -705,23 +711,26 @@ private fun TrackSearchRow(
                     Text(
                         text = track.format,
                         color = appColors.goldAccent,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            IconButton(
-                onClick = onPlay,
-                modifier = Modifier.size(48.dp)
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(appColors.primary.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
                     contentDescription = "Play",
                     tint = appColors.primary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }
@@ -741,11 +750,12 @@ private fun GlobalSearchEmptyState(
             .padding(horizontal = 20.dp, vertical = 12.dp)
     ) {
         Text(
-            text = "QUICK SUGGESTIONS",
-            color = appColors.textMuted,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp
+            text = "Quick Suggestions",
+            color = appColors.textPrimary,
+            fontFamily = ObsidianTheme.displayFont,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-0.3).sp
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -760,16 +770,19 @@ private fun GlobalSearchEmptyState(
                 Surface(
                     onClick = { onSuggestionClick(tag) },
                     shape = SearchFilterChipShape,
-                    color = appColors.surfaceCard,
-                    border = BorderStroke(1.dp, appColors.surfaceBorder),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(
+                        0.75.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    ),
                     modifier = Modifier.pressSpring(scaleDown = 0.94f, shape = SearchFilterChipShape)
                 ) {
                     Text(
                         text = tag,
-                        color = appColors.primary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        color = appColors.textPrimary,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp)
                     )
                 }
             }
@@ -781,8 +794,8 @@ private fun GlobalSearchEmptyState(
         Surface(
             onClick = onEnrichClick,
             shape = SearchCardShape,
-            color = appColors.primary.copy(alpha = 0.12f),
-            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.35f)),
+            color = appColors.primary.copy(alpha = 0.10f),
+            border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.28f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .pressSpring(scaleDown = 0.97f, shape = SearchCardShape)
@@ -802,13 +815,15 @@ private fun GlobalSearchEmptyState(
                     Text(
                         text = "Identify Missing Library Tags",
                         color = appColors.textPrimary,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold
+                        fontFamily = ObsidianTheme.displayFont,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
+                    Spacer(modifier = Modifier.height(1.dp))
                     Text(
                         text = "Scan audio acoustic peaks to fix unknown artists and fetch Hi-Res covers.",
                         color = appColors.textSecondary,
-                        fontSize = 11.5.sp
+                        fontSize = 12.sp
                     )
                 }
             }

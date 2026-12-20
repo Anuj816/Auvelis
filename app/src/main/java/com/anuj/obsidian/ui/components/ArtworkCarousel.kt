@@ -13,7 +13,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -23,15 +22,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -58,26 +54,22 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
@@ -90,11 +82,7 @@ import com.anuj.obsidian.ui.animation.LocalSharedTransitionScope
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.SharedArtworkCacheRegistry
-import com.anuj.obsidian.ui.animation.inlineQueueFadeScale
-import com.anuj.obsidian.ui.animation.inlineQueueSharedArt
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
-import com.anuj.obsidian.ui.animation.nonArtContentTransition
-import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.animation.sharedAlbumArt
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
@@ -106,13 +94,10 @@ import kotlin.math.absoluteValue
 
 private val PeekArtShape = ObsidianShapes.Dp20
 private val CenterArtShape = ObsidianShapes.Dp26
-private val NextPillShape = CircleShape
-private val NextPillThumbShape = CircleShape
 private val PagerArtShape = ObsidianShapes.Dp22
 private val FeedbackPillShape = ObsidianShapes.Dp24
 private val Black72 = Color.Black.copy(alpha = 0.72f)
 private val Black35 = Color.Black.copy(alpha = 0.35f)
-private val White94 = Color.White.copy(alpha = 0.94f)
 
 private enum class ArtworkTapFeedbackKind {
     REWIND_10,
@@ -137,8 +122,6 @@ fun ArtworkCarousel(
     isPlaying: Boolean = false,
     dynamicPrimaryColor: Color = appColors.primary,
     loadingType: PlaybackLoadingType = PlaybackLoadingType.NONE,
-    showUpNextPill: Boolean = true,
-    showSidePeeks: Boolean = true,
     isVisible: Boolean = true,
     modifier: Modifier = Modifier
 ) {
@@ -235,24 +218,8 @@ fun ArtworkCarousel(
     val nextBorderColor = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.35f) }
     val prevPlaceholderTint = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.6f) }
     val nextPlaceholderTint = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.7f) }
-    val upNextLabelColor = remember { Color.White.copy(alpha = 0.64f) }
-    val upNextBorder = remember { BorderStroke(0.75.dp, Color.White.copy(alpha = 0.18f)) }
     val feedbackBorder = remember(dynamicPrimaryColor) { BorderStroke(1.dp, dynamicPrimaryColor.copy(alpha = 0.65f)) }
     val imageLoader = remember(context) { coil.Coil.imageLoader(context) }
-    val handlePrevPeekClick = remember(view) {
-        {
-            ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-            lastSkipDirection.intValue = 1
-            latestOnPlayPrevious(true)
-        }
-    }
-    val handleNextSkipClick = remember(view) {
-        {
-            ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-            lastSkipDirection.intValue = -1
-            latestOnPlayNext()
-        }
-    }
 
     fun settleDragFromGesture() {
         dragSettleJob?.cancel()
@@ -271,6 +238,7 @@ fun ArtworkCarousel(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxWidth()
+            .clipToBounds()
             .pointerInput(Unit) {
                 val velocityTracker = VelocityTracker()
                 detectHorizontalDragGestures(
@@ -338,18 +306,17 @@ fun ArtworkCarousel(
         val isCompactStage = maxHeight < 220.dp || maxWidth < 330.dp
         val isWideStage = maxWidth >= 500.dp
         val widthRatio = when {
-            isWideStage -> 0.78f
-            maxWidth < 360.dp -> 0.86f
-            else -> 0.88f
+            isWideStage -> 0.86f
+            maxWidth < 360.dp -> 0.90f
+            else -> 0.92f
         }
-        val heightRatio = if (isCompactStage) 0.94f else 0.90f
+        val heightRatio = if (isCompactStage) 0.94f else 0.96f
         val centerArtSize = minOf(maxWidth * widthRatio, maxHeight * heightRatio)
-            .coerceIn(112.dp, 420.dp)
-        val peekArtSize = (centerArtSize * 0.76f).coerceIn(84.dp, 300.dp)
+            .coerceIn(112.dp, 440.dp)
         val heroDecodeSizePx = if (isWideStage) 640 else 512
         val peekDecodeSizePx = if (isWideStage) 224 else 192
-        val canShowPeeks = showSidePeeks && maxWidth >= 280.dp && maxHeight >= 150.dp
-        val canShowUpNext = showUpNextPill && nextTrack != null && centerArtSize >= 170.dp
+        val centerArtSizePx = with(LocalDensity.current) { centerArtSize.toPx() }
+        val neighborGapPx = with(LocalDensity.current) { 14.dp.toPx() }
 
         // Ensure current, previous, and next artwork preload only when carousel is visible
         LaunchedEffect(isVisible, track.id, previousTrack?.id, nextTrack?.id, heroDecodeSizePx, peekDecodeSizePx, allowRgb565) {
@@ -365,33 +332,31 @@ fun ArtworkCarousel(
             )
         }
 
-        // Left Edge Peeking Previous Track Card (drag state read strictly inside graphicsLayer)
-        if (canShowPeeks && previousTrack != null) {
+        // Drag-revealed neighbor cards: invisible at rest, they follow the finger in from
+        // either edge as the center artwork is dragged away.
+        if (previousTrack != null) {
             val prevPeekKey = remember(previousTrack.id, previousTrack.albumArtUrl, peekDecodeSizePx) {
                 "peek_art_${previousTrack.id}_${previousTrack.albumArtUrl.hashCode()}_$peekDecodeSizePx"
             }
             Box(
                 modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .offset(x = (-24).dp)
-                    .nonArtContentTransition()
                     .graphicsLayer {
-                        compositingStrategy = CompositingStrategy.ModulateAlpha
                         val d = dragOffsetPx.floatValue
-                        val dragFrac = (d / 300f).coerceIn(-1f, 1f)
-                        val prevProgress = dragFrac.coerceIn(0f, 1f)
-                        val prevScale = lerp(0.76f, 0.93f, prevProgress)
-                        translationX = d * 0.56f
-                        scaleX = prevScale
-                        scaleY = prevScale
-                        alpha = lerp(0.42f, 0.96f, prevProgress)
+                        val progress = (d / centerArtSizePx).coerceIn(0f, 1f)
+                        alpha = lerp(0f, 0.96f, progress)
+                        val neighborScale = lerp(0.82f, 0.94f, progress)
+                        scaleX = neighborScale
+                        scaleY = neighborScale
+                        translationX = d - (centerArtSizePx + neighborGapPx)
                         shape = PeekArtShape
                         clip = true
                     }
-                    .size(peekArtSize)
+                    .size(centerArtSize)
                     .background(appColors.surfaceCard)
                     .border(1.dp, prevBorderColor, PeekArtShape)
-                    .clickable(onClickLabel = "Play previous track", onClick = handlePrevPeekClick),
+                    .semantics {
+                        contentDescription = "Previous track: ${previousTrack.title}"
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 CarouselPeekArtworkLeaf(
@@ -400,39 +365,34 @@ fun ArtworkCarousel(
                     decodeSizePx = peekDecodeSizePx,
                     allowRgb565 = allowRgb565,
                     playbackArtRevision = playbackArtRevision,
-                    contentDescription = "Previous track: ${previousTrack.title}",
+                    contentDescription = null,
                     placeholderTint = prevPlaceholderTint
                 )
             }
         }
-
-        // Right Edge Peeking Next Track Card ("Next Song Edge Preview")
-        val nextPeekKey = remember(nextTrack?.id, nextTrack?.albumArtUrl, peekDecodeSizePx) {
-            nextTrack?.let { "peek_art_${it.id}_${it.albumArtUrl.hashCode()}_$peekDecodeSizePx" }
-        }
-        if (canShowPeeks && nextTrack != null && nextPeekKey != null) {
+        if (nextTrack != null) {
+            val nextPeekKey = remember(nextTrack.id, nextTrack.albumArtUrl, peekDecodeSizePx) {
+                "peek_art_${nextTrack.id}_${nextTrack.albumArtUrl.hashCode()}_$peekDecodeSizePx"
+            }
             Box(
                 modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .offset(x = 24.dp)
-                    .nonArtContentTransition()
                     .graphicsLayer {
-                        compositingStrategy = CompositingStrategy.ModulateAlpha
                         val d = dragOffsetPx.floatValue
-                        val dragFrac = (d / 300f).coerceIn(-1f, 1f)
-                        val nextProgress = (-dragFrac).coerceIn(0f, 1f)
-                        val nextScale = lerp(0.78f, 0.95f, nextProgress)
-                        translationX = d * 0.56f
-                        scaleX = nextScale
-                        scaleY = nextScale
-                        alpha = lerp(0.52f, 0.98f, nextProgress)
+                        val progress = (-d / centerArtSizePx).coerceIn(0f, 1f)
+                        alpha = lerp(0f, 0.96f, progress)
+                        val neighborScale = lerp(0.82f, 0.94f, progress)
+                        scaleX = neighborScale
+                        scaleY = neighborScale
+                        translationX = d + (centerArtSizePx + neighborGapPx)
                         shape = PeekArtShape
                         clip = true
                     }
-                    .size(peekArtSize)
+                    .size(centerArtSize)
                     .background(appColors.surfaceCard)
                     .border(1.dp, nextBorderColor, PeekArtShape)
-                    .clickable(onClickLabel = "Play next track", onClick = handleNextSkipClick),
+                    .semantics {
+                        contentDescription = "Next track: ${nextTrack.title}"
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 CarouselPeekArtworkLeaf(
@@ -441,7 +401,7 @@ fun ArtworkCarousel(
                     decodeSizePx = peekDecodeSizePx,
                     allowRgb565 = allowRgb565,
                     playbackArtRevision = playbackArtRevision,
-                    contentDescription = "Next track: ${nextTrack.title}",
+                    contentDescription = null,
                     placeholderTint = nextPlaceholderTint
                 )
             }
@@ -660,86 +620,6 @@ fun ArtworkCarousel(
             }
         }
 
-        // Next Song Capsule Pill tucked cleanly at Bottom-Right
-        if (canShowUpNext) {
-            val upNextDecodePx = if (canShowPeeks) peekDecodeSizePx else 96
-            val upNextCacheKey = remember(canShowPeeks, nextPeekKey, nextTrack.id, nextTrack.albumArtUrl, upNextDecodePx) {
-                if (canShowPeeks && nextPeekKey != null) {
-                    nextPeekKey
-                } else {
-                    "upnext_thumb_${nextTrack.id}_${nextTrack.albumArtUrl.hashCode()}_$upNextDecodePx"
-                }
-            }
-            Surface(
-                onClick = handleNextSkipClick,
-                shape = NextPillShape,
-                color = Black72,
-                border = upNextBorder,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(bottom = 10.dp, end = 12.dp)
-                    .nonArtContentTransition()
-                    .defaultMinSize(minHeight = 40.dp)
-                    .widthIn(max = 192.dp)
-                    .graphicsLayer {
-                        val dragFrac = (dragOffsetPx.floatValue / 300f).coerceIn(-1f, 1f).absoluteValue
-                        alpha = (1f - dragFrac * 2.4f).coerceIn(0f, 1f)
-                        translationX = dragFrac * 24f
-                    }
-                    .pressSpring(scaleDown = 0.94f, shape = NextPillShape)
-                    .semantics(mergeDescendants = true) {
-                        role = Role.Button
-                        contentDescription = "Up next: ${nextTrack.title}. Double tap to skip."
-                    }
-                    .testTag("artwork_carousel_up_next_pill")
-            ) {
-                Row(
-                    modifier = Modifier.padding(start = 5.dp, end = 11.dp, top = 5.dp, bottom = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(22.dp)
-                            .graphicsLayer {
-                                shape = NextPillThumbShape
-                                clip = true
-                            }
-                            .background(appColors.surfaceCard)
-                    ) {
-                        CarouselUpNextThumbLeaf(
-                            track = nextTrack,
-                            cacheKey = upNextCacheKey,
-                            decodeSizePx = upNextDecodePx,
-                            allowRgb565 = allowRgb565,
-                            playbackArtRevision = playbackArtRevision,
-                            dynamicPrimaryColor = dynamicPrimaryColor
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f, fill = false)) {
-                        Text(
-                            text = "UP NEXT",
-                            color = upNextLabelColor,
-                            fontFamily = ObsidianTheme.monoFont,
-                            fontSize = 7.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = nextTrack.title,
-                            color = White94,
-                            fontFamily = ObsidianTheme.bodyFont,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.15).sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -846,7 +726,7 @@ private fun CarouselPeekArtworkLeaf(
     decodeSizePx: Int,
     allowRgb565: Boolean,
     playbackArtRevision: Int,
-    contentDescription: String,
+    contentDescription: String?,
     placeholderTint: Color
 ) {
     val context = LocalContext.current
@@ -1001,50 +881,6 @@ private fun CarouselCenterArtworkLeaf(
             contentDescription = track.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
-        )
-    }
-}
-
-@Composable
-private fun CarouselUpNextThumbLeaf(
-    track: DownloadedTrack,
-    cacheKey: String,
-    decodeSizePx: Int,
-    allowRgb565: Boolean,
-    playbackArtRevision: Int,
-    dynamicPrimaryColor: Color
-) {
-    val context = LocalContext.current
-    val hasUpNextArt = remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
-        hasRealArtwork(track)
-    }
-    var upNextFailed by remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
-        mutableStateOf(false)
-    }
-    if (hasUpNextArt && !upNextFailed) {
-        AsyncImage(
-            model = remember(track.id, track.albumArtUrl, track.localFilePath, allowRgb565, cacheKey, decodeSizePx, playbackArtRevision) {
-                ImageRequest.Builder(context)
-                    .data(track)
-                    .memoryCacheKey(cacheKey)
-                    .size(decodeSizePx)
-                    .allowRgb565(allowRgb565)
-                    .precision(coil.size.Precision.INEXACT)
-                    .crossfade(false)
-                    .build()
-            },
-            onSuccess = { upNextFailed = false },
-            onError = { upNextFailed = true },
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-    } else {
-        TrackArtworkPlaceholder(
-            modifier = Modifier.fillMaxSize(),
-            cornerRadius = 11.dp,
-            iconSize = 12.dp,
-            tint = dynamicPrimaryColor
         )
     }
 }

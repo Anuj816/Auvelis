@@ -474,20 +474,20 @@ internal fun FullPlayerAmbientBackdrop(
         label = "m3_player_ambient_mid"
     )
 
-    // A 56px decode stretched across the screen is bilinearly interpolated, which reads as a
-    // soft blur of the actual cover for the cost of one tiny texture (no RenderEffect needed).
+    // A 192px decode stretched across the screen reads as a smooth soft-focus backdrop while
+    // keeping memory and decode cost low. RGB565 is disabled so dark gradients don't band.
     val context = LocalContext.current
     val artworkRequest = remember(artworkModel, context) {
         artworkModel?.let { model ->
-            val cacheKey = (model as? DownloadedTrack)?.let { "ambient_art_${it.id}_56" }
-                ?: "ambient_art_${model.hashCode()}_56"
+            val cacheKey = (model as? DownloadedTrack)?.let { "ambient_art_${it.id}_192" }
+                ?: "ambient_art_${model.hashCode()}_192"
             ImageRequest.Builder(context)
                 .data(model)
                 .memoryCacheKey(cacheKey)
-                .size(56)
-                .allowRgb565(true)
+                .size(192)
+                .allowRgb565(false)
                 .precision(coil.size.Precision.INEXACT)
-                .crossfade(240)
+                .crossfade(320)
                 .build()
         }
     }
@@ -559,7 +559,7 @@ internal fun FullPlayerAmbientBackdrop(
                 model = artworkRequest,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                alpha = 0.30f,
+                alpha = 0.36f,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -569,7 +569,7 @@ internal fun FullPlayerAmbientBackdrop(
                 .fillMaxSize()
                 .drawBehind {
                     if (!isFixedMode) {
-                        drawRect(color = Color.Black.copy(alpha = 0.18f), size = size)
+                        drawRect(color = Color.Black.copy(alpha = 0.20f), size = size)
                         drawRect(brush = TopChromeScrim, size = size)
                         drawRect(brush = BottomChromeScrim, size = size)
                     }

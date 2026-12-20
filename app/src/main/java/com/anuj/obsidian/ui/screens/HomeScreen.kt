@@ -78,10 +78,8 @@ import com.anuj.obsidian.ui.components.ObsidianLoadingSpinner
 import com.anuj.obsidian.ui.components.ObsidianPullToRefreshIndicator
 import com.anuj.obsidian.ui.components.hasRealArtwork
 import com.anuj.obsidian.data.model.DownloadedTrack
-import androidx.compose.ui.graphics.Brush
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -492,9 +490,6 @@ fun HomeScreen(
         // Search / Paste URL Input Field
         item(key = "home_search_header", contentType = "search_header") {
             val colorScheme = androidx.compose.material3.MaterialTheme.colorScheme
-            val unfocusedBorderColor = remember(colorScheme.outlineVariant) {
-                colorScheme.outlineVariant.copy(alpha = 0.55f)
-            }
             val handleQueryChange = remember(viewModel) { { next: String -> viewModel.onQueryChange(next) } }
             val handleOpenRecognition = remember(viewModel) { { viewModel.showSongRecognition(true) } }
             val handlePasteClipboard = remember(context, viewModel) {
@@ -539,8 +534,8 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(ObsidianShapes.Dp28)
-                        .background(appColors.surfaceElevated)
-                        .border(1.dp, appColors.surfaceBorder.copy(alpha = 0.5f))
+                        .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.78f))
+                        .border(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f))
                         .pressSpring(scaleDown = 0.98f, shape = ObsidianShapes.Dp28)
                 ) {
                     OutlinedTextField(
@@ -618,11 +613,11 @@ fun HomeScreen(
                     shape = HomeSearchInputShape,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = appColors.primary,
-                        unfocusedBorderColor = unfocusedBorderColor,
+                        unfocusedBorderColor = Color.Transparent,
                         focusedTextColor = appColors.textPrimary,
                         unfocusedTextColor = appColors.textPrimary,
-                        focusedContainerColor = colorScheme.surfaceContainerHigh,
-                        unfocusedContainerColor = colorScheme.surfaceContainerHigh
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -651,11 +646,11 @@ fun HomeScreen(
                 // Quick Action Buttons Row — Theme-Aware M3 Tonal Pill Capsules
                 val quickActionShape = ObsidianShapes.Dp22
                 val secondaryActionColors = ButtonDefaults.buttonColors(
-                    containerColor = colorScheme.surfaceContainerHigh,
+                    containerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     contentColor = appColors.textPrimary
                 )
                 val secondaryActionBorder = remember(colorScheme.outlineVariant) {
-                    BorderStroke(0.9.dp, colorScheme.outlineVariant.copy(alpha = 0.58f))
+                    BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f))
                 }
                 if (searchResults.isNotEmpty()) {
                     Row(
@@ -886,18 +881,30 @@ fun HomeScreen(
         } else if (scopedSearchResults.isNotEmpty()) {
             item(key = "home_search_results_header", contentType = "section_header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, start = 2.dp, end = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = if (selectedSearchScope == HomeSearchScope.ALL) "SEARCH RESULTS (${scopedSearchResults.size})" else "${selectedSearchScope.label.uppercase()} RESULTS (${scopedSearchResults.size})",
-                        color = appColors.textMuted,
-                        fontFamily = ObsidianTheme.monoFont,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = if (selectedSearchScope == HomeSearchScope.ALL) "Search Results" else "${selectedSearchScope.label} Results",
+                            color = appColors.textPrimary,
+                            fontFamily = ObsidianTheme.displayFont,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.4).sp
+                        )
+                        Text(
+                            text = "${scopedSearchResults.size}",
+                            color = appColors.textMuted,
+                            fontFamily = ObsidianTheme.monoFont,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
 
                     val clearChipShape = ObsidianShapes.Dp10
                     Box(
@@ -1006,97 +1013,81 @@ fun HomeScreen(
             } else {
                 // Trending Charts — Premium Spotify-style hero header
                 item(key = "home_charts_header", contentType = "charts_header") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Box(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(132.dp)
-                            .clip(ObsidianShapes.Dp20)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        appColors.background.copy(alpha = 0.95f)
-                                    )
-                                )
-                            ),
-                        contentAlignment = Alignment.BottomStart
+                            .padding(top = 4.dp, start = 2.dp, end = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Box(
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.TrendingUp,
+                                contentDescription = null,
+                                tint = appColors.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = "Trending Charts",
+                                    color = appColors.textPrimary,
+                                    fontFamily = ObsidianTheme.displayFont,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.45).sp,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "Live charts, updated automatically",
+                                    color = appColors.textSecondary,
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = HomeRefreshChipShape,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            border = BorderStroke(
+                                0.75.dp,
+                                androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            ),
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            Color.Black.copy(alpha = 0.45f)
-                                        )
-                                    ),
-                                    ObsidianShapes.Dp20
-                                ),
-                            contentAlignment = Alignment.BottomCenter
+                                .pressSpring(scaleDown = 0.92f, shape = HomeRefreshChipShape)
+                                .clickable(
+                                    enabled = !isRefreshingHome && !isChartsLoading,
+                                    onClick = onRefreshHomeData
+                                )
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.TrendingUp,
-                                        contentDescription = null,
-                                        tint = appColors.primaryLight,
-                                        modifier = Modifier.size(18.dp)
+                                if (isRefreshingHome || isChartsLoading) {
+                                    ObsidianLoadingSpinner(
+                                        size = 11.dp,
+                                        color = appColors.primary,
+                                        strokeWidth = 1.5.dp
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Spacer(modifier = Modifier.width(5.dp))
                                     Text(
-                                        text = "Trending Charts",
-                                        color = Color.White,
-                                        fontFamily = ObsidianTheme.displayFont,
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = (-0.45).sp,
-                                        maxLines = 1
+                                        text = "Updating...",
+                                        color = appColors.textPrimary,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold
                                     )
-                                }
-                                Surface(
-                                    shape = HomeRefreshChipShape,
-                                    color = appColors.surfaceCard,
-                                    tonalElevation = 1.dp,
-                                    border = BorderStroke(1.dp, appColors.surfaceBorder.copy(alpha = 0.6f)),
-                                    modifier = Modifier
-                                        .pressSpring(scaleDown = 0.94f, shape = HomeRefreshChipShape)
-                                        .clickable(
-                                            enabled = !isRefreshingHome && !isChartsLoading,
-                                            onClick = onRefreshHomeData
-                                        )
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (isRefreshingHome || isChartsLoading) {
-                                            ObsidianLoadingSpinner(
-                                                size = 11.dp,
-                                                color = appColors.primary,
-                                                strokeWidth = 1.5.dp
-                                            )
-                                            Spacer(modifier = Modifier.width(5.dp))
-                                            Text(
-                                                text = "Updating...",
-                                                color = appColors.textPrimary,
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        } else {
-                                            Text(
-                                                text = "Refresh Live",
-                                                color = appColors.textPrimary,
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
+                                } else {
+                                    Text(
+                                        text = "Refresh",
+                                        color = appColors.textPrimary,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
                                 }
                             }
                         }
@@ -1123,12 +1114,12 @@ fun HomeScreen(
                                 color = if (isSelected) {
                                     androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer
                                 } else {
-                                    androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
+                                    androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.65f)
                                 },
                                 border = BorderStroke(
-                                    1.dp,
-                                    if (isSelected) appColors.primary.copy(alpha = 0.55f)
-                                    else androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                                    0.75.dp,
+                                    if (isSelected) appColors.primary.copy(alpha = 0.45f)
+                                    else androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
                                 ),
                                 modifier = Modifier
                                     .bounceClickable(scaleDown = 0.94f) { viewModel.selectChart(chart.id) }
@@ -1156,9 +1147,12 @@ fun HomeScreen(
                     if (currentChart != null) {
                         Surface(
                             shape = HomeGlassShape14,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
-                            tonalElevation = 1.dp,
-                            border = obsidianOutlineBorder(),
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f),
+                            tonalElevation = 0.dp,
+                            border = BorderStroke(
+                                0.75.dp,
+                                androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
+                            ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(

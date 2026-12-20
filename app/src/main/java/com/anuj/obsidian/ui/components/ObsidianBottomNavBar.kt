@@ -326,10 +326,10 @@ fun ObsidianSlidingBottomNavBar(
     }
 
     val activePillBg = remember(colorScheme.surfaceContainerHigh, appColors.primary) {
-        lerp(colorScheme.surfaceContainerHigh, appColors.primary, 0.24f)
+        lerp(colorScheme.surfaceContainerHigh, appColors.primary, 0.20f)
     }
     val activePillBorderColor = remember(appColors.primary) {
-        appColors.primary.copy(alpha = 0.34f)
+        appColors.primary.copy(alpha = 0.28f)
     }
     val mornyeTokens = LocalMornyeTokens.current
     val dockBorder = remember(mornyeTokens.glassHairlineTop) {
@@ -642,7 +642,7 @@ private fun ObsidianNavTabContentLeaf(
         contentDescription = item.label,
         tint = contentTint,
         modifier = Modifier
-            .size(21.dp)
+            .size(22.dp)
             .graphicsLayer {
                 val s = iconScaleState.value
                 scaleX = s
@@ -697,8 +697,8 @@ private fun ObsidianNavSearchOrb(
         onClick = handleClick,
         shape = CircleShape,
         color = searchBg,
-        tonalElevation = 4.dp,
-        shadowElevation = 2.dp,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
         border = if (isSearchActive) activeBorder else inactiveBorder,
         modifier = Modifier
             .size(56.dp)

@@ -168,11 +168,13 @@ internal fun ObsidianMiniPlayerSlot(
             }
             .graphicsLayer {
                 val dy = miniDragOffsetProvider()
-                if (dy < -1f) {
-                    val lift = ((-dy) / 140f).coerceIn(0f, 1f)
-                    val s = 1f + lift * 0.022f
+                if (dy < -1f && !isObsidianReducedMotion()) {
+                    val lift = ((-dy) / 148f).coerceIn(0f, 1f)
+                    val s = 1f + lift * 0.03f
                     scaleX = s
                     scaleY = s
+                    // Anchor lift at the dock edge so the bar grows upward, not over the nav bar.
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
                 }
             },
         track = miniSlice.currentTrack,

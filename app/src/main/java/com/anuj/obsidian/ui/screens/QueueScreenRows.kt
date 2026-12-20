@@ -1,6 +1,8 @@
 package com.anuj.obsidian.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -54,13 +57,13 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.components.QualityBadge
 import com.anuj.obsidian.ui.player.PrefetchStatus
 import com.anuj.obsidian.ui.player.PrefetchTrackState
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 
-private val NowPlayingCardShape = ObsidianShapes.Dp18
+private val NowPlayingCardShape = ObsidianShapes.Dp20
 private val NowPlayingArtShape = ObsidianShapes.Dp10
 private val QueueRowShape = ObsidianShapes.Dp12
 private val QueueArtShape = ObsidianShapes.Dp8
@@ -79,14 +82,22 @@ fun NowPlayingQueueCard(
 ) {
     val appColors = ObsidianTheme.colors
     val context = LocalContext.current
+    val colorScheme = MaterialTheme.colorScheme
+    val cardColor = remember(colorScheme.surfaceContainerHigh, appColors.primary) {
+        lerp(colorScheme.surfaceContainerHigh, appColors.primary, 0.10f)
+    }
+    val cardBorder = remember(appColors.primary) {
+        BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.26f))
+    }
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .pressSpring(scaleDown = 0.985f, shape = NowPlayingCardShape)
             .clickable(onClick = onCardClick),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 2.dp,
-        border = obsidianOutlineBorder(),
+        color = cardColor,
+        tonalElevation = 0.dp,
+        border = cardBorder,
         shape = NowPlayingCardShape
     ) {
         Row(
@@ -166,16 +177,18 @@ fun NowPlayingQueueCard(
                 }
             }
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
             // Track Details
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = track.title,
                     color = appColors.textPrimary,
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = ObsidianTheme.displayFont,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -204,18 +217,20 @@ fun NowPlayingQueueCard(
             }
 
             // Play / Pause Action Button
+            Spacer(modifier = Modifier.width(6.dp))
             IconButton(
                 onClick = onPlayPauseToggle,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(44.dp)
+                    .pressSpring(scaleDown = 0.90f, shape = CircleShape)
                     .clip(CircleShape)
-                    .background(appColors.primary.copy(alpha = 0.15f))
+                    .background(appColors.primary.copy(alpha = 0.16f))
             ) {
                 Icon(
                     imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                     contentDescription = if (isPlaying) "Pause" else "Play",
                     tint = appColors.primary,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }
@@ -243,6 +258,9 @@ fun ClassicQueueTrackRow(
     val actionIconTint = remember(appColors.textSecondary) { appColors.textSecondary.copy(alpha = 0.7f) }
     val formattedDuration = remember(track.durationSeconds) { formatDuration(track.durationSeconds) }
 
+    val rowBg = if (isHighlighted) appColors.primary.copy(alpha = 0.14f) else Color.Transparent
+    val rowBorder = if (isHighlighted) appColors.primary.copy(alpha = 0.30f) else Color.Transparent
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -250,6 +268,8 @@ fun ClassicQueueTrackRow(
                 shape = QueueRowShape
                 clip = true
             }
+            .background(rowBg, QueueRowShape)
+            .border(0.75.dp, rowBorder, QueueRowShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -303,9 +323,9 @@ fun ClassicQueueTrackRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = track.title,
-                color = if (isHighlighted) appColors.primary else appColors.textPrimary,
+                color = appColors.textPrimary,
                 fontSize = 14.5.sp,
-                fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.SemiBold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -431,6 +451,9 @@ fun UpcomingTrackRow(
     val actionIconTint = remember(appColors.textSecondary) { appColors.textSecondary.copy(alpha = 0.7f) }
     val formattedDuration = remember(track.durationSeconds) { formatDuration(track.durationSeconds) }
 
+    val rowBg = if (isHighlighted) appColors.primary.copy(alpha = 0.14f) else Color.Transparent
+    val rowBorder = if (isHighlighted) appColors.primary.copy(alpha = 0.30f) else Color.Transparent
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -438,6 +461,8 @@ fun UpcomingTrackRow(
                 shape = QueueRowShape
                 clip = true
             }
+            .background(rowBg, QueueRowShape)
+            .border(0.75.dp, rowBorder, QueueRowShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -491,9 +516,9 @@ fun UpcomingTrackRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = track.title,
-                color = if (isHighlighted) appColors.primary else appColors.textPrimary,
+                color = appColors.textPrimary,
                 fontSize = 14.5.sp,
-                fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.SemiBold,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis

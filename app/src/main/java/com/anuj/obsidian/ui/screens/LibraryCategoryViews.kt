@@ -231,7 +231,6 @@ fun AlbumCard(
     trimOffscreenMemory: Boolean = false
 ) {
     val appColors = ObsidianTheme.colors
-    val cardBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.14f) }
     val subtitleText = remember(album.tracks.size, album.totalDurationSeconds) {
         "${album.tracks.size} tracks • ${formatSecToTime(album.totalDurationSeconds)}"
     }
@@ -243,10 +242,7 @@ fun AlbumCard(
                 shape = AlbumCardShape
                 clip = true
             }
-            .background(appColors.surfaceCard, AlbumCardShape)
-            .border(0.75.dp, cardBorderColor, AlbumCardShape)
             .clickable(onClick = onClick)
-            .padding(8.dp)
     ) {
         Box(
             modifier = Modifier
@@ -296,19 +292,20 @@ fun AlbumCard(
         Text(
             text = album.title,
             color = appColors.textPrimary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
+            fontFamily = ObsidianTheme.displayFont,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(1.dp))
 
         Text(
             text = album.artist,
             color = appColors.textSecondary,
-            fontSize = 12.sp,
+            fontSize = 12.5.sp,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis
@@ -421,8 +418,8 @@ fun AlbumDetailView(
         }
 
         val isReducedMotion = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()
-        val activeRowBg = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
-        val activeRowBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.42f) }
+        val activeRowBg = remember(appColors.primary) { appColors.primary.copy(alpha = 0.14f) }
+        val activeRowBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.30f) }
 
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             LazyColumn(
@@ -639,8 +636,8 @@ fun AlbumDetailView(
                         }
                     }
 
-                    val rowBg = if (isCurrentlyPlaying) activeRowBg else appColors.surfaceCard
-                    val rowBorder = if (isCurrentlyPlaying) activeRowBorder else White06
+                    val rowBg = if (isCurrentlyPlaying) activeRowBg else Color.Transparent
+                    val rowBorder = if (isCurrentlyPlaying) activeRowBorder else Color.Transparent
                     val trackMetaText = remember(track.durationSeconds, track.format, track.bitDepth) {
                         "${formatSecToTime(track.durationSeconds)} • ${track.format} • ${track.bitDepth}"
                     }
@@ -672,7 +669,7 @@ fun AlbumDetailView(
                             .background(rowBg, CategoryTrackRowShape)
                             .border(0.75.dp, rowBorder, CategoryTrackRowShape)
                             .clickable(onClick = onPlayTrack)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -686,9 +683,9 @@ fun AlbumDetailView(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = track.title,
-                                color = if (isCurrentlyPlaying) appColors.primary else appColors.textPrimary,
+                                color = appColors.textPrimary,
                                 fontSize = 14.5.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -1082,8 +1079,8 @@ fun PlaylistDetailView(
                     contentType = { _, _ -> "playlist_track_item" }
                 ) { index, track ->
                     val isCurrentlyPlaying = currentPlayingTrackId != null && currentPlayingTrackId == track.id
-                    val rowBg = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.16f) else appColors.surfaceCard
-                    val rowBorder = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.06f)
+                    val rowBg = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.14f) else Color.Transparent
+                    val rowBorder = if (isCurrentlyPlaying) appColors.primary.copy(alpha = 0.30f) else Color.Transparent
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1118,9 +1115,9 @@ fun PlaylistDetailView(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = track.title,
-                                    color = if (isCurrentlyPlaying) appColors.primary else appColors.textPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    color = appColors.textPrimary,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis

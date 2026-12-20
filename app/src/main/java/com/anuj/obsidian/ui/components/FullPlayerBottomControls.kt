@@ -2,10 +2,8 @@ package com.anuj.obsidian.ui.components
 
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -32,8 +30,6 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Waves
@@ -42,7 +38,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +49,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -72,12 +66,9 @@ import com.anuj.obsidian.ui.animation.circularBounceClickable
 import com.anuj.obsidian.ui.animation.circularBounceCombinedClickable
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.safePerform
-import com.anuj.obsidian.ui.haptics.ObsidianHapticService
-import kotlinx.coroutines.launch
 
 private val CutterAccent = Color(0xFFFF8800)
 private val White74 = Color.White.copy(alpha = 0.74f)
-private val SkipNudgeSpring = spring<Float>(dampingRatio = 0.34f, stiffness = 320f)
 
 @Composable
 internal fun FullPlayerTransportBar(
@@ -89,15 +80,9 @@ internal fun FullPlayerTransportBar(
     autoplayMode: AutoplayMode,
     playBtnSize: Dp,
     playIconSize: Dp,
-    sideBtnSize: Dp,
-    sideIconSize: Dp,
     dynamicPrimaryColor: Color,
     isLandscape: Boolean,
     onTogglePlayPause: () -> Unit,
-    onPlayNext: () -> Unit,
-    onPlayPrevious: (Boolean) -> Unit,
-    onSkipToPreviousCategory: () -> Unit,
-    onSkipToNextCategory: () -> Unit,
     onToggleShuffle: () -> Unit,
     onOpenShuffleSheet: () -> Unit,
     onToggleRepeat: () -> Unit,
@@ -107,9 +92,6 @@ internal fun FullPlayerTransportBar(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val view = LocalView.current
-    val resolvedSideBtn = sideBtnSize.coerceAtLeast(48.dp)
-    val resolvedSideIcon = (sideIconSize + 4.dp).coerceAtLeast(30.dp)
     val latestAutoplayMode by rememberUpdatedState(autoplayMode)
     val handleToggleShuffle = remember(haptic, onToggleShuffle) {
         {
@@ -121,43 +103,6 @@ internal fun FullPlayerTransportBar(
         {
             haptic.safePerform(HapticFeedbackType.LongPress)
             onOpenShuffleSheet()
-        }
-    }
-    val nudgeScope = rememberCoroutineScope()
-    val prevNudge = remember { Animatable(0f) }
-    val nextNudge = remember { Animatable(0f) }
-    val handlePrevLongClick = remember(view, context, onSkipToPreviousCategory) {
-        {
-            ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-            onSkipToPreviousCategory()
-            Toast.makeText(context, "Previous Category", Toast.LENGTH_SHORT).show()
-        }
-    }
-    val handlePrevClick = remember(view, onPlayPrevious, prevNudge, nudgeScope) {
-        {
-            ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-            nudgeScope.launch {
-                prevNudge.snapTo(1f)
-                prevNudge.animateTo(0f, SkipNudgeSpring)
-            }
-            onPlayPrevious(false)
-        }
-    }
-    val handleNextLongClick = remember(view, context, onSkipToNextCategory) {
-        {
-            ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-            onSkipToNextCategory()
-            Toast.makeText(context, "Next Category", Toast.LENGTH_SHORT).show()
-        }
-    }
-    val handleNextClick = remember(view, onPlayNext, nextNudge, nudgeScope) {
-        {
-            ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-            nudgeScope.launch {
-                nextNudge.snapTo(1f)
-                nextNudge.animateTo(0f, SkipNudgeSpring)
-            }
-            onPlayNext()
         }
     }
     val handleToggleRepeat = remember(haptic, onToggleRepeat) {
@@ -177,11 +122,10 @@ internal fun FullPlayerTransportBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = if (isLandscape) 8.dp else 6.dp),
-        horizontalArrangement = if (isLandscape) {
+        horizontalArrangement = if (showShuffle || showRepeat) {
             Arrangement.SpaceEvenly
         } else {
-            // Apple-style tight cluster: prev / play / next grouped around the center.
-            Arrangement.spacedBy(30.dp, Alignment.CenterHorizontally)
+            Arrangement.Center
         },
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -197,38 +141,6 @@ internal fun FullPlayerTransportBar(
             )
         }
 
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(resolvedSideBtn)
-                .graphicsLayer {
-                    val nudge = prevNudge.value
-                    if (nudge > 0.001f) {
-                        val s = 1f + 0.18f * nudge
-                        scaleX = s
-                        scaleY = s
-                        translationX = -9.dp.toPx() * nudge
-                    }
-                }
-                .semantics(mergeDescendants = true) {
-                    role = Role.Button
-                    contentDescription = "Previous track"
-                }
-                .circularBounceCombinedClickable(
-                    hapticEnabled = false,
-                    onLongClick = handlePrevLongClick,
-                    onClick = handlePrevClick
-                )
-                .testTag("full_player_previous")
-        ) {
-            Icon(
-                imageVector = Icons.Default.SkipPrevious,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(resolvedSideIcon)
-            )
-        }
-
         FullPlayerDominantPlayButton(
             isPlaying = isPlaying,
             loadingType = loadingType,
@@ -236,38 +148,6 @@ internal fun FullPlayerTransportBar(
             playIconSize = playIconSize,
             onTogglePlayPause = onTogglePlayPause
         )
-
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(resolvedSideBtn)
-                .graphicsLayer {
-                    val nudge = nextNudge.value
-                    if (nudge > 0.001f) {
-                        val s = 1f + 0.18f * nudge
-                        scaleX = s
-                        scaleY = s
-                        translationX = 9.dp.toPx() * nudge
-                    }
-                }
-                .semantics(mergeDescendants = true) {
-                    role = Role.Button
-                    contentDescription = "Next track"
-                }
-                .circularBounceCombinedClickable(
-                    hapticEnabled = false,
-                    onLongClick = handleNextLongClick,
-                    onClick = handleNextClick
-                )
-                .testTag("full_player_next")
-        ) {
-            Icon(
-                imageVector = Icons.Default.SkipNext,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(resolvedSideIcon)
-            )
-        }
 
         if (showRepeat) {
             FullPlayerRepeatButton(

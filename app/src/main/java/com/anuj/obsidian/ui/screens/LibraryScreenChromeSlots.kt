@@ -1,7 +1,9 @@
 package com.anuj.obsidian.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -107,10 +109,10 @@ internal fun LibraryCategoryStripSlot(
 
     val colorScheme = MaterialTheme.colorScheme
     val selectedChipBorder = remember(appColors.primary) {
-        BorderStroke(1.dp, appColors.primary)
+        BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.90f))
     }
     val unselectedChipBorder = remember(colorScheme.outlineVariant) {
-        BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.56f))
+        BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.32f))
     }
 
     Row(
@@ -135,6 +137,11 @@ internal fun LibraryCategoryStripSlot(
             val label = if (cat == LibraryCategory.ANALYTICS) cat.label else "${cat.label} ($count)"
 
             val selectedBg = appColors.primary
+            val labelColor by animateColorAsState(
+                targetValue = if (isSelected) appColors.onPrimary else appColors.textPrimary,
+                animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
+                label = "lib_cat_label_${cat.name}"
+            )
             val activeFillAlphaState = animateFloatAsState(
                 targetValue = if (isSelected) 1f else 0f,
                 animationSpec = if (isReducedMotion) {
@@ -147,7 +154,7 @@ internal fun LibraryCategoryStripSlot(
             Surface(
                 onClick = { onSelectCategory(cat) },
                 shape = LibraryCategoryChipShape,
-                color = colorScheme.surfaceContainer,
+                color = colorScheme.surfaceContainer.copy(alpha = 0.62f),
                 border = if (isSelected) selectedChipBorder else unselectedChipBorder,
                 modifier = Modifier
                     .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -167,7 +174,7 @@ internal fun LibraryCategoryStripSlot(
                 ) {
                     Text(
                         text = label,
-                        color = if (isSelected) appColors.onPrimary else appColors.textPrimary,
+                        color = labelColor,
                         fontSize = 13.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1,

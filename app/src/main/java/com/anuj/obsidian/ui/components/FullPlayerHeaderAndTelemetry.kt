@@ -380,7 +380,7 @@ internal fun FullPlayerAudioSpecPill(
     usbHardwareStatus: UsbDacHardwareStatus,
     btAudioInfo: BluetoothAudioInfo,
     dynamicPrimaryColor: Color,
-    onToggleTools: () -> Unit,
+    onOpenTagInspector: (DownloadedTrack) -> Unit,
     onOpenUsbDacDialog: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -446,10 +446,13 @@ internal fun FullPlayerAudioSpecPill(
     }
     val accessibilitySummary = remember(outputBadgeLabel, displaySpecLine) {
         if (displaySpecLine.isNotEmpty()) {
-            "Audio output $outputBadgeLabel, $displaySpecLine. Tap to toggle player tools."
+            "Audio output $outputBadgeLabel, $displaySpecLine. Tap to open track info."
         } else {
-            "Audio output $outputBadgeLabel. Tap to toggle player tools."
+            "Audio output $outputBadgeLabel. Tap to open track info."
         }
+    }
+    val handleOpenTagInspector = remember(track, onOpenTagInspector) {
+        { onOpenTagInspector(track) }
     }
 
     val isReducedMotion = isObsidianReducedMotion()
@@ -475,7 +478,7 @@ internal fun FullPlayerAudioSpecPill(
                 role = Role.Button
                 contentDescription = accessibilitySummary
             }
-            .bounceClickable(shape = CircleShape, onClick = onToggleTools)
+            .bounceClickable(shape = CircleShape, onClick = handleOpenTagInspector)
             .testTag("full_player_audio_spec_toggle")
     ) {
         Row(

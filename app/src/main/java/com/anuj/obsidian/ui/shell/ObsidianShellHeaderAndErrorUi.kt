@@ -74,7 +74,10 @@ fun ObsidianHeader(
     val appColors = ObsidianTheme.colors
     val colorScheme = MaterialTheme.colorScheme
     val actionBtnBorder = remember(colorScheme.outlineVariant) {
-        BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f))
+        BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f))
+    }
+    val actionBtnColor = remember(colorScheme.surfaceContainerHigh) {
+        colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
     }
 
     val activeSettingsBorder = remember(appColors.primary) {
@@ -141,9 +144,9 @@ fun ObsidianHeader(
                             text = title,
                             color = appColors.textPrimary,
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.8).sp,
+                            fontSize = 31.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-1.0).sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -214,17 +217,17 @@ fun ObsidianHeader(
                     Surface(
                         onClick = onOpenRecognition,
                         shape = CircleShape,
-                        color = colorScheme.surfaceContainerHigh,
+                        color = actionBtnColor,
                         border = actionBtnBorder,
                         modifier = Modifier
                             .size(40.dp)
-                            .pressSpring(scaleDown = 0.90f, shape = CircleShape)
+                            .pressSpring(scaleDown = 0.88f, shape = CircleShape)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Filled.GraphicEq,
                                 contentDescription = "Identify Song",
-                                tint = appColors.primary,
+                                tint = appColors.textPrimary,
                                 modifier = Modifier.size(19.dp)
                             )
                         }
@@ -240,17 +243,17 @@ fun ObsidianHeader(
                     Surface(
                         onClick = onOpenSettings,
                         shape = CircleShape,
-                        color = if (currentTab == AppTab.SETTINGS) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                        color = if (currentTab == AppTab.SETTINGS) colorScheme.primaryContainer else actionBtnColor,
                         border = if (currentTab == AppTab.SETTINGS) activeSettingsBorder else actionBtnBorder,
                         modifier = Modifier
                             .size(40.dp)
-                            .pressSpring(scaleDown = 0.90f, shape = CircleShape)
+                            .pressSpring(scaleDown = 0.88f, shape = CircleShape)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Filled.Settings,
                                 contentDescription = "Settings & Audio Studio",
-                                tint = if (currentTab == AppTab.SETTINGS) appColors.primary else colorScheme.onSurface,
+                                tint = if (currentTab == AppTab.SETTINGS) appColors.primary else appColors.textPrimary,
                                 modifier = Modifier.size(19.dp)
                             )
                         }

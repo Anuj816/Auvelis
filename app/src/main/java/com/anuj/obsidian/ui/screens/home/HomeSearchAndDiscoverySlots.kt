@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Close
@@ -43,7 +44,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,7 +56,6 @@ import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.staggeredListItemEnter
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -73,9 +72,9 @@ internal fun HomeOfflineBannerSlot(
     Spacer(modifier = Modifier.height(10.dp))
     Surface(
         shape = ObsidianShapes.Dp12,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.40f)),
-        tonalElevation = 1.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.28f)),
+        tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -155,8 +154,11 @@ internal fun HomeAutocompleteSuggestionsSlot(
                 ) { index, suggestion ->
                     Surface(
                         shape = HomeGlassShape14,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = obsidianOutlineBorder(),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        border = BorderStroke(
+                            0.75.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                        ),
                         modifier = Modifier
                             .staggeredListItemEnter(index = index)
                             .pressSpring(scaleDown = 0.94f, shape = HomeGlassShape14)
@@ -249,10 +251,11 @@ internal fun HomeSearchScopeChipsSlot(
                         onClick = { onSelectScope(scope) },
                         modifier = Modifier.staggeredListItemEnter(index = scope.ordinal),
                         shape = ObsidianShapes.Dp20,
-                        color = if (isSelected) appColors.primary else Color.White.copy(alpha = 0.08f),
+                        color = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         border = BorderStroke(
                             width = 0.75.dp,
-                            color = if (isSelected) appColors.primaryLight.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f)
+                            color = if (isSelected) appColors.primaryLight.copy(alpha = 0.55f)
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                         )
                     ) {
                         Row(
@@ -302,27 +305,35 @@ internal fun HomeRecentSearchesSlot(
                 Icon(
                     imageVector = Icons.Default.History,
                     contentDescription = null,
-                    tint = appColors.textMuted,
-                    modifier = Modifier.size(16.dp)
+                    tint = appColors.primary,
+                    modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(7.dp))
                 Text(
-                    text = "RECENT SEARCHES",
-                    color = appColors.textMuted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
+                    text = "Recent Searches",
+                    color = appColors.textPrimary,
+                    fontFamily = ObsidianTheme.displayFont,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.3).sp
                 )
             }
-            Text(
-                text = "Clear All",
-                color = appColors.textSecondary,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium,
+            Surface(
+                shape = CircleShape,
+                color = appColors.surfaceCard.copy(alpha = 0.65f),
+                border = BorderStroke(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.32f)),
                 modifier = Modifier
+                    .pressSpring(scaleDown = 0.94f, shape = CircleShape)
                     .clickable { viewModel.clearSearchHistory() }
-                    .padding(4.dp)
-            )
+            ) {
+                Text(
+                    text = "Clear All",
+                    color = appColors.textSecondary,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
         }
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -335,8 +346,11 @@ internal fun HomeRecentSearchesSlot(
             ) { index, historyItem ->
                 Surface(
                     shape = HomeGlassShape16,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = obsidianOutlineBorder(),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(
+                        0.75.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    ),
                     modifier = Modifier
                         .staggeredListItemEnter(index = index)
                         .pressSpring(scaleDown = 0.94f, shape = HomeGlassShape16)
@@ -404,11 +418,12 @@ internal fun HomePopularSearchQueriesSlot(
     val onlineSearchSuggestions by viewModel.onlineSearchSuggestions.collectAsStateWithLifecycle()
     Column(modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
         Text(
-            text = "POPULAR SEARCH QUERIES",
-            color = appColors.textMuted,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.8.sp
+            text = "Popular Search Queries",
+            color = appColors.textPrimary,
+            fontFamily = ObsidianTheme.displayFont,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-0.3).sp
         )
         Spacer(modifier = Modifier.height(8.dp))
         FlowRow(
@@ -418,8 +433,11 @@ internal fun HomePopularSearchQueriesSlot(
         ) {
             onlineSearchSuggestions.forEach { suggestion ->
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = obsidianOutlineBorder(),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(
+                        0.75.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    ),
                     shape = HomeGlassShape14,
                     modifier = Modifier
                         .pressSpring(scaleDown = 0.94f, shape = HomeGlassShape14)

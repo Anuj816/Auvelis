@@ -23,6 +23,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -208,8 +210,10 @@ class FullPlayerOptimizationTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("artwork_carousel_center").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_play_pause").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("full_player_previous").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("full_player_next").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_made_by_anuj_logo").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_tag_inspector").assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("full_player_previous").assertCountEquals(0)
+        composeTestRule.onAllNodesWithTag("full_player_next").assertCountEquals(0)
         composeTestRule.onNodeWithTag("full_player_action_capsule").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_dsp_capsule_button").assertIsDisplayed()
         composeTestRule.onAllNodesWithTag("full_player_cast_button").assertCountEquals(0)
@@ -332,12 +336,14 @@ class FullPlayerOptimizationTest {
         composeTestRule.waitForIdle()
         assertEquals(6, playPauseClicks)
 
-        // Rapid track switches (next & prev)
+        // Rapid track switches via artwork carousel swipes (left = next, right = previous)
         repeat(5) {
-            composeTestRule.onNodeWithTag("full_player_next").performClick()
+            composeTestRule.onNodeWithTag("artwork_carousel_center").performTouchInput { swipeLeft() }
+            composeTestRule.waitForIdle()
         }
         repeat(2) {
-            composeTestRule.onNodeWithTag("full_player_previous").performClick()
+            composeTestRule.onNodeWithTag("artwork_carousel_center").performTouchInput { swipeRight() }
+            composeTestRule.waitForIdle()
         }
         composeTestRule.waitForIdle()
         assertEquals(5, nextClicks)
