@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.12.0] - 2026-12-20
+
+### Changed
+- Now Playing: lyrics expand in place inside the player, with the full lyrics panel (online fetch, custom search, sync offset, romanized/translation toggles, auto-scroll and tap-to-seek) instead of opening a separate surface.
+- Now Playing: the three-dot menu is now an anchored frosted popover with grouped sections, an animated trigger and a spring entrance; the DSP action replaces Cast in the bottom capsule.
+- Now Playing: the backdrop is now album-derived, blending a softly upscaled cover into the palette wash with readable chrome scrims; artwork swaps crossfade and a committed swipe settles continuously from the gesture.
+- Now Playing chrome is neutral: centered plain lyrics, white seekbar, soft active capsule orb and an animated favorite burst.
+- Navigation drops the redundant Player tab (the full player opens from the mini player); Drive Mode was removed.
+- The theme system is curated to four identities - Studio Velvet, Auvelis Signature, Titanium Stealth and Pearl Daylight - sharing one neutral surface ramp, with a new preview-grid picker and matching quick swatches.
+
+### Fixed
+- Playback progress and the inline queue no longer fight the sheet drag while lyrics are open; back closes lyrics before the player.
+
 ## [2.11.1] - 2026-12-20
 
 ### Changed
