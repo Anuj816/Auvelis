@@ -40,22 +40,10 @@ data class CustomPalettePreset(
 object AudioPaletteHelper {
 
     val CuratedPalettePresets = listOf(
-        CustomPalettePreset("sunset_synth", "Sunset Synthwave", 0xFFFF0055L, 0xFFFFB300L, 0xFF0D0814L),
-        CustomPalettePreset("aurora_borealis", "Aurora Borealis", 0xFF00FFCCL, 0xFF76FF03L, 0xFF040E10L),
-        CustomPalettePreset("neon_cyber", "Cyberpunk Cyan", 0xFF00E5FFL, 0xFFFF0055L, 0xFF080A12L),
-        CustomPalettePreset("golden_vinyl", "Gold Turntable", 0xFFFFB300L, 0xFFFF5722L, 0xFF110D09L),
-        CustomPalettePreset("amethyst_dream", "Midnight Amethyst", 0xFFBB86FCL, 0xFF03DAC6L, 0xFF0C0814L),
-        CustomPalettePreset("electric_sapphire", "Sapphire Ocean", 0xFF2979FFL, 0xFF00E5FFL, 0xFF060D1AL),
-        CustomPalettePreset("vacuum_tube", "Tube Amplifier", 0xFFFF3366L, 0xFFFF9900L, 0xFF12080AL),
-        CustomPalettePreset("matrix_green", "Matrix Phosphor", 0xFF00FF66L, 0xFF33FF33L, 0xFF040D07L),
-        CustomPalettePreset("sakura_pink", "Tokyo Neon Pink", 0xFFFF4081L, 0xFFE040FBL, 0xFF120710L),
-        CustomPalettePreset("acid_lemon", "Acid Techno", 0xFFAEEA00L, 0xFF00E5FFL, 0xFF080F03L),
-        CustomPalettePreset("deep_space", "Deep Space Violet", 0xFF9C27B0L, 0xFF3F51B5L, 0xFF07050EL),
-        CustomPalettePreset("volcano_red", "Volcanic Magma", 0xFFFF3D00L, 0xFFFFC107L, 0xFF120503L),
-        CustomPalettePreset("emerald_glow", "Spotify Emerald", 0xFF1DB954L, 0xFF1ED760L, 0xFF000000L),
-        CustomPalettePreset("pure_monochrome", "Monochrome Stealth", 0xFFFFFFFFL, 0xFFAAAAAAL, 0xFF000000L),
-        CustomPalettePreset("laser_lime", "Laser Cyber Lime", 0xFF00FF00L, 0xFF00FFFFL, 0xFF000A02L),
-        CustomPalettePreset("nordic_frost", "Nordic Frost Blue", 0xFF80D8FFL, 0xFF82B1FFL, 0xFF081018L)
+        CustomPalettePreset("studio_velvet", "Studio Velvet", 0xFFE02B4AL, 0xFFFF9EB0L, 0xFF0A0B0EL),
+        CustomPalettePreset("auvelis_signature", "Auvelis Signature", 0xFFD8C29BL, 0xFFC9CDD4L, 0xFF0A0B0EL),
+        CustomPalettePreset("titanium_stealth", "Titanium Stealth", 0xFFECEEF2L, 0xFFC6CBD3L, 0xFF0A0B0EL),
+        CustomPalettePreset("pearl_daylight", "Pearl Daylight", 0xFF2559E6L, 0xFF6C93FFL, 0xFFF1F3F7L)
     )
 
     /**

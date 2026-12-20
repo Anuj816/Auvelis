@@ -276,18 +276,20 @@ class DjEngineThemeAndSpotifyUnitTest {
 
     @Test
     fun `getActiveThemePalette drives distinct app-wide surfaces for presets, pitch black, and custom RGB`() {
-        assertEquals(10, PRESET_THEMES.size)
+        assertEquals(4, PRESET_THEMES.size)
 
-        val emerald = getActiveThemePalette(AppSettings(themePreset = "emerald", themeMode = "tinted"))
-        val violet = getActiveThemePalette(AppSettings(themePreset = "violet", themeMode = "tinted"))
-        val crimson = getActiveThemePalette(AppSettings(themePreset = "crimson", themeMode = "tinted"))
+        val velvet = getActiveThemePalette(AppSettings(themePreset = "velvet", themeMode = "tinted"))
+        val auvelis = getActiveThemePalette(AppSettings(themePreset = "auvelis", themeMode = "tinted"))
         val monochrome = getActiveThemePalette(AppSettings(themePreset = "monochrome", themeMode = "tinted"))
+        val daylight = getActiveThemePalette(AppSettings(themePreset = "daylight", themeMode = "tinted"))
 
-        // Theme must transform entire background/surface/card/border hierarchy, not only a single accent
-        assertNotEquals(emerald.background, violet.background)
-        assertNotEquals(violet.surfaceCard, crimson.surfaceCard)
-        assertNotEquals(crimson.border, emerald.border)
-        assertNotEquals(monochrome.surface, emerald.surface)
+        // Curated catalog: one shared dark surface system, distinct accent identity per preset
+        assertEquals(velvet.background, auvelis.background)
+        assertEquals(velvet.surfaceCard, monochrome.surfaceCard)
+        assertEquals(velvet.border, auvelis.border)
+        assertNotEquals(velvet.primary, auvelis.primary)
+        assertNotEquals(auvelis.primary, monochrome.primary)
+        assertNotEquals(velvet.background, daylight.background)
 
         // Elevation hierarchy must stay progressively brighter from background -> surface -> card -> elevated
         for (preset in PRESET_THEMES) {
@@ -307,9 +309,9 @@ class DjEngineThemeAndSpotifyUnitTest {
         }
 
         // Pitch black mode enforces true OLED black background while retaining accent-tinted surface cards
-        val oledCyan = getActiveThemePalette(AppSettings(themePreset = "cyan", themeMode = "pitch_black"))
-        assertEquals(PitchBlack, oledCyan.background)
-        assertNotEquals(PitchBlack, oledCyan.surfaceCard)
+        val oledVelvet = getActiveThemePalette(AppSettings(themePreset = "velvet", themeMode = "pitch_black"))
+        assertEquals(PitchBlack, oledVelvet.background)
+        assertNotEquals(PitchBlack, oledVelvet.surfaceCard)
 
         // Custom RGB palette dynamically tints surfaces & computes legible contrast onPrimary
         val customBrightYellow = getActiveThemePalette(

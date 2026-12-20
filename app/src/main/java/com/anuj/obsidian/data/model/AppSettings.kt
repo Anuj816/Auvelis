@@ -39,7 +39,7 @@ data class AppSettings(
     val downloadOverWifiOnly: Boolean = false,
     val autoRetryFailed: Boolean = true,
     val themeMode: String = "tinted", // tinted (full-app themed surfaces), pitch_black (OLED black background)
-    val themePreset: String = "velvet", // velvet, auvelis, emerald, cyan, violet, crimson, monochrome, custom
+    val themePreset: String = "velvet", // velvet, auvelis, monochrome, daylight, custom
     val customPrimaryColor: Long = 0xFFFA243CL,
     val customSecondaryColor: Long = 0xFF64D2FFL,
     val customBackgroundColor: Long = 0xFF000000L,

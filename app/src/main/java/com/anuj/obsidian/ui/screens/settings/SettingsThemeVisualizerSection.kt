@@ -1,7 +1,9 @@
 package com.anuj.obsidian.ui.screens.settings
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.snap
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,6 +54,7 @@ import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.pressScale
 import com.anuj.obsidian.ui.components.ColorTarget
+import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.PRESET_THEMES
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
@@ -671,121 +674,31 @@ fun LazyListScope.settingsThemeVisualizerSection(
                 }
             }
 
-            // 2. Preset Themes Catalog
+            // 2. Curated Preset Themes
             SettingsStudioCard(
                 title = "Studio Theme Presets (${PRESET_THEMES.size})",
-                subtitle = "Styles backgrounds, cards, borders & accents across the entire app",
+                subtitle = "Four tuned identities sharing one neutral surface system",
                 icon = Icons.Default.Palette
             ) {
                 val isReducedMotion = DevicePerformanceManager.currentBudget.isReducedMotion
                 val presetColorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PRESET_THEMES.forEach { preset ->
-                        val isSelected = settings.themePreset == preset.id
-                        val cardContainerColor by animateColorAsState(
-                            targetValue = if (isSelected) preset.primary.copy(alpha = 0.15f) else colors.surfaceElevated,
-                            animationSpec = presetColorSpec,
-                            label = "preset_card_bg_${preset.id}"
-                        )
-                        val cardBorderColor by animateColorAsState(
-                            targetValue = if (isSelected) preset.primary.copy(alpha = 0.55f) else colors.surfaceBorder.copy(alpha = 0.45f),
-                            animationSpec = presetColorSpec,
-                            label = "preset_card_border_${preset.id}"
-                        )
-                        val titleColor by animateColorAsState(
-                            targetValue = if (isSelected) preset.primary else colors.textPrimary,
-                            animationSpec = presetColorSpec,
-                            label = "preset_card_title_${preset.id}"
-                        )
-                        val presetCardShape = ObsidianShapes.Dp14
-                        Surface(
-                            color = cardContainerColor,
-                            tonalElevation = if (isSelected) 2.dp else 0.dp,
-                            shape = presetCardShape,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = 60.dp)
-                                .border(
-                                    width = if (isSelected) 1.25.dp else 0.75.dp,
-                                    color = cardBorderColor,
-                                    shape = presetCardShape
-                                )
-                                .pressScale(
-                                    scaleDown = 0.985f,
-                                    shape = presetCardShape,
-                                    onClick = { viewModel.selectThemePreset(preset.id) }
-                                )
-                                .testTag("theme_preset_${preset.id}")
+                    PRESET_THEMES.chunked(2).forEach { rowPresets ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            rowPresets.forEach { preset ->
+                                ThemePresetPreviewCard(
+                                    preset = preset,
+                                    isSelected = settings.themePreset == preset.id,
+                                    colorSpec = presetColorSpec,
+                                    onClick = { viewModel.selectThemePreset(preset.id) },
                                     modifier = Modifier.weight(1f)
-                                ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(24.dp)
-                                                .clip(CircleShape)
-                                                .background(preset.primary)
-                                                .border(1.5.dp, colors.background, CircleShape)
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .size(24.dp)
-                                                .clip(CircleShape)
-                                                .background(preset.secondary)
-                                                .border(1.5.dp, colors.background, CircleShape)
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .size(24.dp)
-                                                .clip(CircleShape)
-                                                .background(preset.surfaceCard)
-                                                .border(1.5.dp, colors.background, CircleShape)
-                                        )
-                                    }
-
-                                    Column {
-                                        Text(
-                                            text = preset.name,
-                                            color = titleColor,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        Text(
-                                            text = preset.description,
-                                            color = colors.textSecondary,
-                                            fontSize = 12.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-
-                                if (isSelected) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .clip(CircleShape)
-                                            .background(preset.primary),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = "Selected",
-                                            tint = preset.onPrimary,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    }
-                                }
+                                )
+                            }
+                            if (rowPresets.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -1205,6 +1118,98 @@ private fun ColorSwatchHeader(
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemePresetPreviewCard(
+    preset: AppThemePalette,
+    isSelected: Boolean,
+    colorSpec: AnimationSpec<Color>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = ObsidianShapes.Dp16
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) preset.primary else preset.surfaceBorder.copy(alpha = 0.55f),
+        animationSpec = colorSpec,
+        label = "preset_preview_border_${preset.id}"
+    )
+    Surface(
+        shape = shape,
+        color = preset.background,
+        border = BorderStroke(if (isSelected) 1.5.dp else 0.75.dp, borderColor),
+        modifier = modifier
+            .height(116.dp)
+            .pressScale(scaleDown = 0.97f, shape = shape, onClick = onClick)
+            .testTag("theme_preset_${preset.id}")
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(ObsidianShapes.Dp8)
+                        .background(Brush.linearGradient(listOf(preset.primary, preset.secondary)))
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .width(40.dp)
+                            .height(5.dp)
+                            .clip(CircleShape)
+                            .background(preset.textPrimary.copy(alpha = 0.92f))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(26.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(preset.textMuted)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .clip(ObsidianShapes.Dp6)
+                    .background(preset.surfaceCard)
+                    .border(0.5.dp, preset.surfaceBorder, ObsidianShapes.Dp6)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = preset.name,
+                    color = preset.textPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (isSelected) {
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(preset.primary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Selected",
+                            tint = preset.onPrimary,
+                            modifier = Modifier.size(11.dp)
+                        )
+                    }
+                }
             }
         }
     }

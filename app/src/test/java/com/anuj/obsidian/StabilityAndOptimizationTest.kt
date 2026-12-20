@@ -1346,12 +1346,13 @@ class StabilityAndOptimizationTest {
     }
 
     @Test
-    fun `preset theme catalog maintains unique ids readable contrast and includes cobalt and daylight`() {
+    fun `preset theme catalog maintains unique ids readable contrast across the curated set`() {
         val presets = com.anuj.obsidian.ui.theme.PRESET_THEMES
         val ids = presets.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
-        assertTrue(ids.contains("emerald"))
-        assertTrue(ids.contains("ocean"))
+        assertTrue(ids.contains("auvelis"))
+        assertTrue(ids.contains("velvet"))
+        assertTrue(ids.contains("monochrome"))
         assertTrue(ids.contains("daylight"))
 
         presets.forEach { preset ->
