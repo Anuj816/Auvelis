@@ -320,6 +320,11 @@ private fun FullPlayerCapsuleIconButton(
     modifier: Modifier = Modifier
 ) {
     val tint = MaterialTheme.colorScheme.onSurface
+    val activeOrbColor by animateColorAsState(
+        targetValue = if (isActive) Color.White.copy(alpha = 0.12f) else Color.Transparent,
+        animationSpec = MotionSpec.SpringColor,
+        label = "capsule_active_orb"
+    )
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -336,7 +341,7 @@ private fun FullPlayerCapsuleIconButton(
             modifier = Modifier
                 .size(34.dp)
                 .clip(CircleShape)
-                .background(if (isActive) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+                .background(activeOrbColor)
         )
         Icon(
             imageVector = icon,

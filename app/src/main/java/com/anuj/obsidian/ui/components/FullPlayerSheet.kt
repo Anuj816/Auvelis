@@ -317,6 +317,22 @@ fun FullPlayerSheet(
         }
     }
 
+    // Warm the next track's palette so a skip adapts the backdrop immediately instead of
+    // waiting for a cold decode + Palette pass after the track has already changed.
+    LaunchedEffect(nextTrack?.id, settings.visualizerBackgroundMode) {
+        val upcoming = nextTrack ?: return@LaunchedEffect
+        if (settings.visualizerBackgroundMode == "fixed") return@LaunchedEffect
+        runCatching {
+            ArtworkPaletteCache.extractColors(
+                context = context,
+                track = upcoming,
+                fallbackPrimary = appColors.primary,
+                fallbackSecondary = appColors.secondary,
+                fallbackBackground = Color.Black
+            )
+        }
+    }
+
     var visualizerPresetId by remember(initialVisualizerPresetId, settings.lastVisualizerPresetId) {
         mutableIntStateOf(settings.lastVisualizerPresetId)
     }
