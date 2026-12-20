@@ -11,8 +11,8 @@ import androidx.compose.ui.unit.sp
 
 /**
  * Mornye (Apple Music-inspired) design tokens, layered over the existing
- * [AppThemePalette] presets. Presets (Studio Velvet, Auvelis Signature,
- * Emerald Studio, Material You) stay untouched; these tokens only describe
+ * [AppThemePalette] presets. Curated presets (Studio Velvet, Auvelis Signature,
+ * Titanium Stealth, Pearl Daylight) stay untouched; these tokens only describe
  * how surfaces resolve to translucent glass on top of the active palette.
  */
 data class MornyeDesignTokens(
