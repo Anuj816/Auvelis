@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,13 +10,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -26,6 +27,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -36,22 +38,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -114,7 +110,7 @@ fun SpeedControlSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = appColors.surfaceCard,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = appColors.textPrimary,
         dragHandle = {
             Box(
@@ -122,7 +118,7 @@ fun SpeedControlSheet(
                     .padding(top = 10.dp, bottom = 6.dp)
                     .size(width = 38.dp, height = 4.5.dp)
                     .clip(SpeedHandleShape)
-                    .background(appColors.surfaceBorder)
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
             )
         }
     ) {
@@ -139,33 +135,35 @@ fun SpeedControlSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(appColors.primary.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
+                    Surface(
+                        shape = ObsidianShapes.Dp10,
+                        color = appColors.primary.copy(alpha = 0.14f),
+                        border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
+                        modifier = Modifier.size(36.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Speed,
-                            contentDescription = "Playback Speed & Pitch",
-                            tint = appColors.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Speed,
+                                contentDescription = "Playback Speed & Pitch",
+                                tint = appColors.primary,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "SPEED & PITCH",
+                            text = "Speed & Pitch",
                             color = appColors.textPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp
+                            fontFamily = ObsidianTheme.displayFont,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.3).sp
                         )
                         Text(
                             text = "Independent time-stretch & harmonic pitch shifter",
                             color = appColors.textSecondary,
-                            fontSize = 11.sp
+                            fontSize = 12.sp
                         )
                     }
                 }
@@ -191,28 +189,31 @@ fun SpeedControlSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val speedActive = safeSpeed != 1.0f
+                    val pitchActive = safePitch != 1.0f
                     Surface(
-                        color = Color.Transparent,
                         shape = SpeedBadgeShape,
-                        modifier = Modifier.obsidianMaterialSurface(
-                            shape = SpeedBadgeShape,
-                            containerColor = appColors.surfaceElevated,
-                            borderColor = if (safeSpeed != 1.0f) appColors.primary else appColors.surfaceBorder,
-                            elevated = safeSpeed != 1.0f,
-                            accentTint = if (safeSpeed != 1.0f) appColors.primary else null,
-                            accentBlend = 0.12f
+                        color = if (speedActive) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        border = BorderStroke(
+                            0.75.dp,
+                            if (speedActive) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                         )
                     ) {
-                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
                             Text(
                                 text = "SPEED",
-                                color = appColors.textMuted,
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold
+                                color = appColors.textSecondary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp
                             )
                             Text(
                                 text = formatFactor2f(currentSpeed),
-                                color = appColors.primary,
+                                color = if (speedActive) appColors.primary else appColors.textPrimary,
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFamily = FontFamily.Monospace
@@ -220,27 +221,28 @@ fun SpeedControlSheet(
                         }
                     }
                     Surface(
-                        color = Color.Transparent,
                         shape = SpeedBadgeShape,
-                        modifier = Modifier.obsidianMaterialSurface(
-                            shape = SpeedBadgeShape,
-                            containerColor = appColors.surfaceElevated,
-                            borderColor = if (safePitch != 1.0f) appColors.secondary else appColors.surfaceBorder,
-                            elevated = safePitch != 1.0f,
-                            accentTint = if (safePitch != 1.0f) appColors.secondary else null,
-                            accentBlend = 0.12f
+                        color = if (pitchActive) appColors.secondary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        border = BorderStroke(
+                            0.75.dp,
+                            if (pitchActive) appColors.secondary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                         )
                     ) {
-                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
                             Text(
                                 text = "PITCH",
-                                color = appColors.textMuted,
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold
+                                color = appColors.textSecondary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp
                             )
                             Text(
                                 text = formatFactor2f(currentPitch),
-                                color = appColors.secondary,
+                                color = if (pitchActive) appColors.secondary else appColors.textPrimary,
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFamily = FontFamily.Monospace
@@ -251,18 +253,15 @@ fun SpeedControlSheet(
 
                 // Reset Button
                 Surface(
-                    color = Color.Transparent,
                     shape = SpeedResetShape,
+                    color = if (isModified) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(
+                        0.75.dp,
+                        if (isModified) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    ),
                     modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .pressSpring(scaleDown = 0.94f, shape = SpeedResetShape)
-                        .obsidianMaterialSurface(
-                            shape = SpeedResetShape,
-                            containerColor = appColors.surfaceElevated,
-                            borderColor = if (isModified) appColors.primary else appColors.surfaceBorder,
-                            elevated = isModified,
-                            accentTint = if (isModified) appColors.primary else null,
-                            accentBlend = 0.12f
-                        )
                         .clickable {
                             haptic.safePerform(HapticFeedbackType.TextHandleMove)
                             onSpeedChange(1.0f)
@@ -271,19 +270,19 @@ fun SpeedControlSheet(
                         .testTag("speed_pitch_reset")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Default.RestartAlt,
                             contentDescription = "Reset Speed and Pitch",
-                            tint = if (isModified) appColors.primary else appColors.textMuted,
+                            tint = if (isModified) appColors.primary else appColors.textSecondary,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "Reset 1.0x",
-                            color = if (isModified) appColors.primary else appColors.textMuted,
+                            color = if (isModified) appColors.primary else appColors.textSecondary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -305,7 +304,7 @@ fun SpeedControlSheet(
                     colors = SliderDefaults.colors(
                         thumbColor = appColors.primary,
                         activeTrackColor = appColors.primary,
-                        inactiveTrackColor = appColors.surfaceBorder
+                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -371,7 +370,7 @@ fun SpeedControlSheet(
                     colors = SliderDefaults.colors(
                         thumbColor = appColors.secondary,
                         activeTrackColor = appColors.secondary,
-                        inactiveTrackColor = appColors.surfaceBorder
+                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -408,8 +407,8 @@ fun SpeedControlSheet(
                 text = "ONE-TAP VIBE PRESETS",
                 color = appColors.textSecondary,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.05.sp
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -423,17 +422,14 @@ fun SpeedControlSheet(
                     val isVibeActive = abs(safeSpeed - preset.speed) < 0.02f && abs(safePitch - preset.pitch) < 0.02f
                     Surface(
                         shape = SpeedBadgeShape,
-                        color = Color.Transparent,
+                        color = if (isVibeActive) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        border = BorderStroke(
+                            0.75.dp,
+                            if (isVibeActive) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                        ),
                         modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
                             .pressSpring(scaleDown = 0.94f, shape = SpeedBadgeShape)
-                            .obsidianMaterialSurface(
-                                shape = SpeedBadgeShape,
-                                containerColor = appColors.surfaceElevated,
-                                borderColor = if (isVibeActive) appColors.primary else appColors.surfaceBorder,
-                                elevated = isVibeActive,
-                                accentTint = if (isVibeActive) appColors.primary else null,
-                                accentBlend = 0.16f
-                            )
                             .clickable {
                                 haptic.safePerform(HapticFeedbackType.TextHandleMove)
                                 onSpeedChange(preset.speed)
@@ -442,17 +438,17 @@ fun SpeedControlSheet(
                             .testTag("vibe_preset_${preset.label.lowercase(Locale.ROOT).replace(' ', '_')}")
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
                             Text(
                                 text = preset.label,
-                                color = if (isVibeActive) appColors.primaryLight else appColors.textPrimary,
+                                color = if (isVibeActive) appColors.primary else appColors.textPrimary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = preset.subtitle,
-                                color = if (isVibeActive) appColors.primary else appColors.textMuted,
+                                color = appColors.textSecondary,
                                 fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace
                             )
@@ -467,8 +463,8 @@ fun SpeedControlSheet(
                 text = "PRESET SPEED SELECTOR",
                 color = appColors.textSecondary,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.05.sp
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -495,19 +491,21 @@ fun SpeedControlSheet(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = appColors.primary,
-                            selectedLabelColor = Color.Black,
-                            containerColor = appColors.surfaceElevated,
+                            selectedContainerColor = appColors.primary.copy(alpha = 0.16f),
+                            selectedLabelColor = appColors.primary,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             labelColor = appColors.textPrimary
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = isSelected,
-                            borderColor = if (isSelected) appColors.primary else appColors.surfaceBorder,
-                            selectedBorderColor = appColors.primary,
-                            borderWidth = 1.dp
+                            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            selectedBorderColor = appColors.primary.copy(alpha = 0.30f),
+                            borderWidth = 0.75.dp
                         ),
-                        modifier = Modifier.pressSpring(scaleDown = 0.94f, shape = SpeedChipShape)
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .pressSpring(scaleDown = 0.94f, shape = SpeedChipShape)
                     )
                 }
             }
