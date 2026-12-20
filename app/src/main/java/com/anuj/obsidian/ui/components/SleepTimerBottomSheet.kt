@@ -27,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -57,7 +58,7 @@ import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
+import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import kotlin.math.roundToInt
 
 private val SleepExtendMinutes = listOf(5, 10, 15)
@@ -88,10 +89,10 @@ fun SleepTimerBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = appColors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         dragHandle = {
             androidx.compose.material3.BottomSheetDefaults.DragHandle(
-                color = appColors.surfaceBorder
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
             )
         }
     ) {
@@ -114,14 +115,15 @@ fun SleepTimerBottomSheet(
                         imageVector = Icons.Default.Bedtime,
                         contentDescription = null,
                         tint = appColors.primary,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "SLEEP TIMER",
-                        color = appColors.primary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp
+                        text = "Sleep Timer",
+                        color = appColors.textPrimary,
+                        fontFamily = ObsidianTheme.displayFont,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.3).sp
                     )
                 }
                 AnimatedVisibility(
@@ -133,13 +135,13 @@ fun SleepTimerBottomSheet(
                 ) {
                     Surface(
                         shape = ObsidianShapes.Dp8,
-                        color = appColors.primary.copy(alpha = 0.15f),
-                        border = BorderStroke(1.dp, appColors.primary)
+                        color = appColors.primary.copy(alpha = 0.16f),
+                        border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f))
                     ) {
                         Text(
                             text = if (currentTimerMinutes == -1) "ACTIVE: TRACK END" else "ACTIVE: ${currentTimerMinutes}m",
                             color = appColors.primary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
@@ -148,49 +150,50 @@ fun SleepTimerBottomSheet(
             }
             Text(
                 text = "Smoothly fades out audio and pauses playback upon expiry",
-                color = appColors.textMuted,
-                fontSize = 12.sp,
+                color = appColors.textSecondary,
+                fontSize = 12.5.sp,
                 modifier = Modifier.padding(top = 4.dp)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             // End of Current Track Quick Toggle
+            val endOfTrackSelected = currentTimerMinutes == -1
             Surface(
-                shape = ObsidianShapes.Dp10,
-                color = Color.Transparent,
+                shape = ObsidianShapes.Dp12,
+                color = if (endOfTrackSelected) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                border = BorderStroke(
+                    0.75.dp,
+                    if (endOfTrackSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .pressSpring(scaleDown = 0.97f, shape = ObsidianShapes.Dp10)
-                    .obsidianMaterialSurface(
-                        shape = ObsidianShapes.Dp10,
-                        containerColor = appColors.surfaceCard,
-                        borderColor = if (currentTimerMinutes == -1) appColors.primary else appColors.surfaceBorder,
-                        elevated = currentTimerMinutes == -1,
-                        accentTint = if (currentTimerMinutes == -1) appColors.primary else null,
-                        accentBlend = 0.12f
-                    )
+                    .pressSpring(scaleDown = 0.97f, shape = ObsidianShapes.Dp12)
                     .clickable {
                         onSetTimer(-1)
                         onDismiss()
                     }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "End of Current Track",
-                        color = if (currentTimerMinutes == -1) appColors.primary else appColors.textPrimary,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold
+                        color = appColors.textPrimary,
+                        fontFamily = ObsidianTheme.displayFont,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = if (currentTimerMinutes == -1) "ON" else "STOP AFTER SONG",
-                        color = if (currentTimerMinutes == -1) appColors.primary else appColors.textMuted,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
+                        text = if (endOfTrackSelected) "ON" else "STOP AFTER SONG",
+                        color = if (endOfTrackSelected) appColors.primary else appColors.textSecondary,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -209,14 +212,14 @@ fun SleepTimerBottomSheet(
                                 customTimerMinutes = nextVal
                                 onSetTimer(nextVal)
                             },
-                            shape = ObsidianShapes.Dp10,
-                            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.55f)),
+                            shape = ObsidianShapes.Dp12,
+                            border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = appColors.primary),
                             contentPadding = PaddingValues(vertical = 8.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
-                                .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp10)
+                                .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp12)
                         ) {
                             Text("+${addMins} Min", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
@@ -239,19 +242,15 @@ fun SleepTimerBottomSheet(
                         rowMins.forEach { mins ->
                             val isSelected = (currentTimerMinutes == mins) || (customTimerMinutes == mins)
                             Surface(
-                                shape = ObsidianShapes.Dp10,
-                                color = Color.Transparent,
+                                shape = ObsidianShapes.Dp12,
+                                color = if (isSelected) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                border = BorderStroke(
+                                    0.75.dp,
+                                    if (isSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .pressSpring(scaleDown = 0.94f, shape = ObsidianShapes.Dp10)
-                                    .obsidianMaterialSurface(
-                                        shape = ObsidianShapes.Dp10,
-                                        containerColor = appColors.surfaceCard,
-                                        borderColor = if (isSelected) appColors.primary else appColors.surfaceBorder,
-                                        elevated = isSelected,
-                                        accentTint = if (isSelected) appColors.primary else null,
-                                        accentBlend = 0.14f
-                                    )
+                                    .pressSpring(scaleDown = 0.94f, shape = ObsidianShapes.Dp12)
                                     .clickable {
                                         customTimerMinutes = mins
                                         onSetTimer(mins)
@@ -260,13 +259,17 @@ fun SleepTimerBottomSheet(
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(vertical = 12.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .padding(vertical = 12.dp)
                                 ) {
                                     Text(
                                         text = "${mins} Min",
                                         color = if (isSelected) appColors.primary else appColors.textPrimary,
-                                        fontSize = 13.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        fontFamily = ObsidianTheme.bodyFont,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
                                     )
                                 }
                             }
@@ -279,15 +282,13 @@ fun SleepTimerBottomSheet(
 
             // Custom Slider
             Surface(
-                color = Color.Transparent,
-                shape = ObsidianShapes.Dp14,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = ObsidianShapes.Dp14,
-                        containerColor = appColors.surfaceCard,
-                        borderColor = appColors.surfaceBorder
-                    )
+                shape = ObsidianShapes.Dp16,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                border = BorderStroke(
+                    0.75.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                ),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -296,6 +297,7 @@ fun SleepTimerBottomSheet(
                     Text(
                         text = "Custom: $customTimerMinutes Minutes",
                         color = appColors.textPrimary,
+                        fontFamily = ObsidianTheme.displayFont,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -316,7 +318,7 @@ fun SleepTimerBottomSheet(
                         colors = SliderDefaults.colors(
                             thumbColor = appColors.primary,
                             activeTrackColor = appColors.primary,
-                            inactiveTrackColor = appColors.surfaceBorder
+                            inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -346,14 +348,15 @@ fun SleepTimerBottomSheet(
                             onDismiss()
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFFF5252).copy(alpha = 0.15f),
+                            containerColor = Color(0xFFFF5252).copy(alpha = 0.14f),
                             contentColor = Color(0xFFFF5252)
                         ),
-                        border = BorderStroke(1.dp, Color(0xFFFF5252).copy(alpha = 0.5f)),
-                        shape = ObsidianShapes.Dp10,
+                        border = BorderStroke(0.75.dp, Color(0xFFFF5252).copy(alpha = 0.30f)),
+                        shape = ObsidianShapes.Dp12,
                         modifier = Modifier
                             .weight(1f)
-                            .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp10)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp12)
                     ) {
                         Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
@@ -368,12 +371,13 @@ fun SleepTimerBottomSheet(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = appColors.primary,
-                        contentColor = Color.Black
+                        contentColor = computeContrastOnColor(appColors.primary)
                     ),
-                    shape = ObsidianShapes.Dp10,
+                    shape = ObsidianShapes.Dp12,
                     modifier = Modifier
                         .weight(1f)
-                        .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp10)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp12)
                 ) {
                     Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
