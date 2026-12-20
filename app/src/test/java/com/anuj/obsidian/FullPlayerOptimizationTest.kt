@@ -222,6 +222,8 @@ class FullPlayerOptimizationTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("full_player_visualizer_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_dsp_button").assertIsDisplayed()
+        // Portrait overflow is an anchored popover, not the modal bottom sheet.
+        composeTestRule.onAllNodesWithTag("mornye_action_sheet_scrim").assertCountEquals(0)
         composeTestRule.onNodeWithTag("mornye_action_sheet_close").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onAllNodesWithTag("full_player_dsp_button").assertCountEquals(0)

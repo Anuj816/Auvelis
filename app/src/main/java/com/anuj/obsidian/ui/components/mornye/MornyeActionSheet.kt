@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components.mornye
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -29,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -36,7 +39,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.MornyeTypography
 
-/** One row in a [MornyeActionSheet]; [destructive] rows render in red (e.g. Delete). */
+/** One row in a [MornyeActionSheet] or [MornyeActionMenu]; [destructive] rows render in red (e.g. Delete). */
 data class MornyeSheetAction(
     val label: String,
     val icon: ImageVector,
@@ -45,6 +48,85 @@ data class MornyeSheetAction(
     val onClick: () -> Unit,
     val testTag: String? = null
 )
+
+@Composable
+private fun MornyeActionHeader(
+    title: String,
+    subtitle: String?,
+    artworkModel: Any?,
+    onDismiss: () -> Unit
+) {
+    val tokens = LocalMornyeTokens.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        MornyeSquircleArtwork(model = artworkModel, modifier = Modifier.size(48.dp), radius = 10.dp)
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MornyeTypography.rowTitle.copy(color = tokens.textPrimary),
+                maxLines = 1
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MornyeTypography.rowSubtitle.copy(color = tokens.textSecondary),
+                    maxLines = 1
+                )
+            }
+        }
+        IconButton(
+            onClick = onDismiss,
+            modifier = Modifier.testTag("mornye_action_sheet_close")
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Close",
+                tint = tokens.textSecondary
+            )
+        }
+    }
+}
+
+@Composable
+private fun MornyeActionRowItems(actions: List<MornyeSheetAction>) {
+    val tokens = LocalMornyeTokens.current
+    actions.forEachIndexed { index, action ->
+        val tint = when {
+            action.destructive -> Color(0xFFFF5A52)
+            !action.enabled -> tokens.textTertiary
+            else -> tokens.textPrimary
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = action.enabled) { action.onClick() }
+                .then(if (action.testTag != null) Modifier.testTag(action.testTag) else Modifier)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Icon(
+                imageVector = action.icon,
+                contentDescription = action.label,
+                tint = tint,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = action.label,
+                style = MornyeTypography.rowTitle.copy(color = tint, fontSize = 15.sp)
+            )
+        }
+        if (index < actions.lastIndex) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 50.dp, end = 16.dp)
+                    .height(0.5.dp)
+                    .background(tokens.dividerHairline)
+            )
+        }
+    }
+}
 
 /**
  * Mornye frosted action sheet (§6.7.1): dark glass sheet with a mini track/album
@@ -89,34 +171,12 @@ fun MornyeActionSheet(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 16.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        MornyeSquircleArtwork(model = artworkModel, modifier = Modifier.size(48.dp), radius = 10.dp)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = title,
-                                style = MornyeTypography.rowTitle.copy(color = tokens.textPrimary),
-                                maxLines = 1
-                            )
-                            if (!subtitle.isNullOrBlank()) {
-                                Text(
-                                    text = subtitle,
-                                    style = MornyeTypography.rowSubtitle.copy(color = tokens.textSecondary),
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.testTag("mornye_action_sheet_close")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Close",
-                                tint = tokens.textSecondary
-                            )
-                        }
-                    }
+                    MornyeActionHeader(
+                        title = title,
+                        subtitle = subtitle,
+                        artworkModel = artworkModel,
+                        onDismiss = onDismiss
+                    )
                     Spacer(modifier = Modifier.height(14.dp))
                     Column(
                         modifier = Modifier
@@ -126,45 +186,62 @@ fun MornyeActionSheet(
                             .verticalScroll(rememberScrollState())
                             .padding(vertical = 6.dp)
                     ) {
-                        actions.forEachIndexed { index, action ->
-                            val tint = when {
-                                action.destructive -> Color(0xFFFF5A52)
-                                !action.enabled -> tokens.textTertiary
-                                else -> tokens.textPrimary
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(enabled = action.enabled) { action.onClick() }
-                                    .then(if (action.testTag != null) Modifier.testTag(action.testTag) else Modifier)
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                Icon(
-                                    imageVector = action.icon,
-                                    contentDescription = action.label,
-                                    tint = tint,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = action.label,
-                                    style = MornyeTypography.rowTitle.copy(color = tint, fontSize = 15.sp)
-                                )
-                            }
-                            if (index < actions.lastIndex) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 50.dp, end = 16.dp)
-                                        .height(0.5.dp)
-                                        .background(tokens.dividerHairline)
-                                )
-                            }
-                        }
+                        MornyeActionRowItems(actions)
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * Popover presentation of the Mornye action sheet: a frosted floating card anchored to
+ * the parent layout's bottom edge (place it inside the trigger's Box), dismissed by
+ * outside tap or back press. Same rows, tags and hairline dividers as [MornyeActionSheet].
+ */
+@Composable
+fun MornyeActionMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    artworkModel: Any? = null,
+    actions: List<MornyeSheetAction>
+) {
+    val tokens = LocalMornyeTokens.current
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        modifier = modifier.width(300.dp),
+        offset = DpOffset(x = 0.dp, y = 6.dp),
+        shape = RoundedCornerShape(22.dp),
+        // Near-opaque canvas: without a scrim or real blur, 15% glass over artwork kills text contrast.
+        containerColor = tokens.canvasBase.copy(alpha = 0.94f),
+        tonalElevation = 0.dp,
+        shadowElevation = 12.dp,
+        border = BorderStroke(0.5.dp, tokens.glassHairlineTop)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            MornyeActionHeader(
+                title = title,
+                subtitle = subtitle,
+                artworkModel = artworkModel,
+                onDismiss = onDismiss
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 340.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            MornyeActionRowItems(actions)
+        }
+        Spacer(modifier = Modifier.height(6.dp))
     }
 }

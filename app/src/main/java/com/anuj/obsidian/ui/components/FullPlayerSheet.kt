@@ -189,9 +189,12 @@ fun FullPlayerSheet(
     var extractedSecondary by remember(track.id) {
         mutableStateOf(initialCached?.secondary ?: appColors.secondary)
     }
+    var extractedBackground by remember(track.id) {
+        mutableStateOf(initialCached?.background ?: appColors.background)
+    }
     val dynamicPrimaryColor = extractedPrimary
     val dynamicSecondaryColor = extractedSecondary
-    val dynamicBackgroundColor = appColors.background
+    val dynamicBackgroundColor = extractedBackground
 
     var showSpeedSheet by remember { mutableStateOf(false) }
     var showDspSheet by remember { mutableStateOf(false) }
@@ -276,11 +279,13 @@ fun FullPlayerSheet(
         if (settings.visualizerBackgroundMode == "fixed") {
             extractedPrimary = appColors.primary
             extractedSecondary = appColors.secondary
+            extractedBackground = appColors.background
         } else {
             val cached = runCatching { ArtworkPaletteCache.getCachedColors(track) }.getOrNull()
             if (cached != null) {
                 extractedPrimary = cached.primary
                 extractedSecondary = cached.secondary
+                extractedBackground = cached.background
             } else {
                 try {
                     val colors = ArtworkPaletteCache.extractColors(
@@ -292,6 +297,7 @@ fun FullPlayerSheet(
                     )
                     extractedPrimary = colors.primary
                     extractedSecondary = colors.secondary
+                    extractedBackground = colors.background
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {

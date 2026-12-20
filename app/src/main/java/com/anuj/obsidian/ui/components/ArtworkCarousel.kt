@@ -166,11 +166,22 @@ fun ArtworkCarousel(
         val dir = lastSkipDirection.intValue
         lastSkipDirection.intValue = 0
         val residualDrag = dragOffsetPx.floatValue
-        if (residualDrag != 0f) {
-            dragOffsetPx.floatValue = 0f
-            dragOffsetAnim.snapTo(0f)
-        }
-        if (dir != 0 && !isReducedMotion && isVisible) {
+        if (residualDrag != 0f && !isReducedMotion && isVisible) {
+            // Keep the gesture continuous across the track swap: the new artwork settles
+            // from where the finger left the card instead of snapping to center first.
+            dragSettleJob = scope.launch {
+                dragOffsetAnim.snapTo(residualDrag)
+                dragOffsetAnim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = ObsidianMotion.CarouselSnapSpring
+                ) {
+                    dragOffsetPx.floatValue = value
+                }
+            }
+            arrivalDirState.intValue = 0
+            if (arrivalProgressAnim.value != 0f) arrivalProgressAnim.snapTo(0f)
+        } else if (dir != 0 && !isReducedMotion && isVisible) {
+            // Button-driven skip has no gesture residue; keep the short directional arrival glide.
             arrivalDirState.intValue = if (dir < 0) 1 else -1
             arrivalProgressAnim.snapTo(1f)
             arrivalProgressAnim.animateTo(
@@ -179,6 +190,10 @@ fun ArtworkCarousel(
             )
             arrivalDirState.intValue = 0
         } else {
+            if (residualDrag != 0f) {
+                dragOffsetPx.floatValue = 0f
+                dragOffsetAnim.snapTo(0f)
+            }
             arrivalDirState.intValue = 0
             if (arrivalProgressAnim.value != 0f) arrivalProgressAnim.snapTo(0f)
         }
@@ -236,6 +251,19 @@ fun ArtworkCarousel(
         }
     }
 
+    fun settleDragFromGesture() {
+        dragSettleJob?.cancel()
+        dragSettleJob = scope.launch {
+            dragOffsetAnim.snapTo(dragOffsetPx.floatValue)
+            dragOffsetAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = ObsidianMotion.CarouselSnapSpring
+            ) {
+                dragOffsetPx.floatValue = value
+            }
+        }
+    }
+
     BoxWithConstraints(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -261,15 +289,16 @@ fun ArtworkCarousel(
                             (delta < -82f || (velX < -640f && delta < -24f)) -> {
                                 ObsidianHapticService.onTrackTransition(isManual = true, view = view)
                                 lastSkipDirection.intValue = -1
-                                // Snap drag offset cleanly so track-arrival glide runs alone without competing springs
-                                dragOffsetPx.floatValue = 0f
+                                // Keep the offset through the swap so the incoming artwork
+                                // continues the gesture instead of snapping back first.
                                 latestOnPlayNext()
+                                settleDragFromGesture()
                             }
                             (delta > 82f || (velX > 640f && delta > 24f)) -> {
                                 ObsidianHapticService.onTrackTransition(isManual = true, view = view)
                                 lastSkipDirection.intValue = 1
-                                dragOffsetPx.floatValue = 0f
                                 latestOnPlayPrevious(true)
+                                settleDragFromGesture()
                             }
                             else -> {
                                 dragSettleJob = scope.launch {

@@ -429,18 +429,33 @@ internal fun FullPlayerAmbientBackdrop(
     backgroundColor: Color,
     isReducedMotion: Boolean
 ) {
+    // Album art drives the backdrop instead of tinting chrome: dim the extracted
+    // background enough that white text stays readable, then bloom primary/secondary over it.
+    val baseBackground = remember(backgroundColor) {
+        androidx.compose.ui.graphics.lerp(backgroundColor, Color.Black, 0.30f)
+    }
+    val colorSpec = if (isReducedMotion) {
+        androidx.compose.animation.core.snap<Color>()
+    } else {
+        androidx.compose.animation.core.tween<Color>(durationMillis = 420)
+    }
     val tonalTopColorState = androidx.compose.animation.animateColorAsState(
         targetValue = if (isFixedMode) {
             backgroundColor
         } else {
-            androidx.compose.ui.graphics.lerp(backgroundColor, targetPrimaryColor, 0.16f)
+            androidx.compose.ui.graphics.lerp(baseBackground, targetPrimaryColor, 0.38f)
         },
-        animationSpec = if (isReducedMotion) {
-            androidx.compose.animation.core.snap()
+        animationSpec = colorSpec,
+        label = "m3_player_ambient_top"
+    )
+    val tonalMidColorState = androidx.compose.animation.animateColorAsState(
+        targetValue = if (isFixedMode) {
+            backgroundColor
         } else {
-            androidx.compose.animation.core.tween(durationMillis = 360)
+            androidx.compose.ui.graphics.lerp(baseBackground, targetSecondaryColor, 0.20f)
         },
-        label = "m3_player_tonal_backdrop"
+        animationSpec = colorSpec,
+        label = "m3_player_ambient_mid"
     )
 
     Spacer(
@@ -448,6 +463,7 @@ internal fun FullPlayerAmbientBackdrop(
             .fillMaxSize()
             .drawWithCache {
                 var cachedTopColor = Color.Unspecified
+                var cachedMidColor = Color.Unspecified
                 var cachedBgColor = Color.Unspecified
                 var cachedBrush: Brush? = null
                 onDrawBehind {
@@ -455,17 +471,25 @@ internal fun FullPlayerAmbientBackdrop(
                         drawRect(color = backgroundColor, size = size)
                     } else {
                         val topColor = tonalTopColorState.value
+                        val midColor = tonalMidColorState.value
+                        val bgColor = baseBackground
                         val existingBrush = cachedBrush
-                        val brush = if (existingBrush != null && topColor == cachedTopColor && backgroundColor == cachedBgColor) {
+                        val brush = if (
+                            existingBrush != null &&
+                            topColor == cachedTopColor &&
+                            midColor == cachedMidColor &&
+                            bgColor == cachedBgColor
+                        ) {
                             existingBrush
                         } else {
                             Brush.verticalGradient(
                                 0.0f to topColor,
-                                0.52f to backgroundColor,
-                                1.0f to backgroundColor
+                                0.52f to midColor,
+                                1.0f to bgColor
                             ).also {
                                 cachedTopColor = topColor
-                                cachedBgColor = backgroundColor
+                                cachedMidColor = midColor
+                                cachedBgColor = bgColor
                                 cachedBrush = it
                             }
                         }

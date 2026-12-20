@@ -339,6 +339,7 @@ internal fun InlineSyncedLyricTicker(
     onClick: () -> Unit,
     isPlaying: Boolean = true,
     showPlaceholderWhenEmpty: Boolean = false,
+    plain: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     InlineLyricRecompositionProbes.onTickerOuterRecompose?.invoke()
@@ -390,6 +391,32 @@ internal fun InlineSyncedLyricTicker(
 
     val isFallbackHint = parsedData.firstNonBlank.isEmpty() && plainFirstLine.isEmpty()
     if (isFallbackHint && !showPlaceholderWhenEmpty) return
+
+    if (plain) {
+        // Neutral centered lyric line (Apple Music style): no accent pill, no quote glyph.
+        Box(
+            modifier = modifier
+                .semantics(mergeDescendants = true) { role = Role.Button }
+                .bounceClickable(
+                    scaleDown = 0.98f,
+                    shape = androidx.compose.foundation.shape.RectangleShape,
+                    onClick = onClick
+                )
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            InlineSyncedLyricTextLeaf(
+                parsedData = parsedData,
+                plainFirstLine = plainFirstLine,
+                isFallbackHint = isFallbackHint,
+                offsetMsState = offsetMsState,
+                currentPositionFlow = currentPositionFlow,
+                isPlaying = isPlaying,
+                isReducedMotion = isReducedMotion
+            )
+        }
+        return
+    }
 
     val colorScheme = MaterialTheme.colorScheme
     val containerBg = remember(colorScheme.surfaceContainer, colorScheme.surfaceContainerHigh, isFallbackHint) {

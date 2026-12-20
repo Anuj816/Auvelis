@@ -22,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -85,7 +84,7 @@ import com.anuj.obsidian.ui.components.FullPlayerTransportBar
 import com.anuj.obsidian.ui.components.InlineSyncedLyricTicker
 import com.anuj.obsidian.ui.components.WaveformSeekbar
 import com.anuj.obsidian.ui.components.launchShareTrackIntent
-import com.anuj.obsidian.ui.components.mornye.MornyeActionSheet
+import com.anuj.obsidian.ui.components.mornye.MornyeActionMenu
 import com.anuj.obsidian.ui.components.mornye.MornyeSheetAction
 import com.anuj.obsidian.ui.player.ShuffleMode
 import com.anuj.obsidian.ui.theme.AppThemePalette
@@ -140,7 +139,8 @@ private fun FullPlayerInlineLyricTickerSlot(
     accentColor: Color,
     centered: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    plain: Boolean = false
 ) {
     val fetchedLiveLyrics by if (liveLyricsFlow != null) {
         liveLyricsFlow.collectAsStateWithLifecycle()
@@ -157,6 +157,7 @@ private fun FullPlayerInlineLyricTickerSlot(
         isPlaying = isPlaying,
         accentColor = accentColor,
         centered = centered,
+        plain = plain,
         showPlaceholderWhenEmpty = true,
         onClick = onClick,
         modifier = modifier
@@ -829,60 +830,84 @@ internal fun FullPlayerPortraitDeck(
                                     Icons.Default.FavoriteBorder
                                 },
                                 contentDescription = null,
-                                tint = if (track.isFavorite) dynamicPrimaryColor else Color.White,
+                                tint = Color.White,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
 
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .semantics(mergeDescendants = true) {
-                                    role = Role.Button
-                                    contentDescription = "More player tools"
-                                }
-                                .circularBounceClickable(onClick = onToggleMoreTools)
-                                .testTag("full_player_more_tools_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MoreHoriz,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(24.dp)
+                        Box {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .semantics(mergeDescendants = true) {
+                                        role = Role.Button
+                                        contentDescription = "More player tools"
+                                    }
+                                    .circularBounceClickable(onClick = onToggleMoreTools)
+                                    .testTag("full_player_more_tools_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreHoriz,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                            FullPlayerPortraitMoreToolsSheet(
+                                track = track,
+                                bookmarksFlow = bookmarksFlow,
+                                showMoreToolsState = showMoreToolsState,
+                                backgroundVisualizer = backgroundVisualizer,
+                                visualizerMasterEnabled = visualizerMasterEnabled,
+                                isVisualizerVisibleActive = isVisualizerVisibleActive,
+                                speed = speed,
+                                pitch = pitch,
+                                sleepTimerMinutes = sleepTimerMinutes,
+                                abLoopStartMs = abLoopStartMs,
+                                abLoopEndMs = abLoopEndMs,
+                                onToggleMoreTools = onToggleMoreTools,
+                                onOpenDsp = onOpenDsp,
+                                onToggleBackgroundVisualizer = onToggleBackgroundVisualizer,
+                                onOpenVisualizerSheet = onOpenVisualizerSheet,
+                                onOpenImmersiveVisualizer = onOpenImmersiveVisualizer,
+                                onOpenSpeedSheet = onOpenSpeedSheet,
+                                onOpenSleepTimerSheet = onOpenSleepTimerSheet,
+                                onOpenCanvasSheet = onOpenCanvasSheet,
+                                onOpenTrimmerSheet = onOpenTrimmerSheet,
+                                onCycleAbLoop = onCycleAbLoop,
+                                onOpenBookmarks = onOpenBookmarks,
+                                onOpenDlnaCast = onOpenDlnaCast,
+                                onOpenSonicDossier = onOpenSonicDossier,
+                                onOpenPartyLink = onOpenPartyLink,
+                                onOpenMasteringStudio = onOpenMasteringStudio,
+                                onOpenDriveMode = onOpenDriveMode,
+                                onToggleShuffle = onToggleShuffle,
+                                onToggleRepeat = onToggleRepeat,
+                                onOpenVolumeDialog = onOpenVolumeDialog,
+                                onOpenUsbDacDialog = onOpenUsbDacDialog
                             )
                         }
                     }
 
                     if (layoutMetrics.showInlineLyricTicker) {
-                        Row(
+                        FullPlayerInlineLyricTickerSlot(
+                            trackId = track.id,
+                            fallbackLyrics = track.lyrics,
+                            liveLyricsFlow = liveLyricsFlow,
+                            currentPositionFlow = currentPositionFlow,
+                            isPlaying = isPlaying,
+                            accentColor = dynamicPrimaryColor,
+                            centered = true,
+                            plain = true,
+                            onClick = onOpenLyrics,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 10.dp, vertical = 2.dp)
                                 .graphicsLayer { alpha = controlsAlphaProvider() }
-                                .nonArtContentTransition(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            FullPlayerInlineLyricTickerSlot(
-                                trackId = track.id,
-                                fallbackLyrics = track.lyrics,
-                                liveLyricsFlow = liveLyricsFlow,
-                                currentPositionFlow = currentPositionFlow,
-                                isPlaying = isPlaying,
-                                accentColor = dynamicPrimaryColor,
-                                centered = false,
-                                onClick = onOpenLyrics,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("port_inline_lyric_ticker")
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = Color.White.copy(alpha = 0.7f),
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                                .nonArtContentTransition()
+                                .testTag("port_inline_lyric_ticker")
+                        )
                     }
                 }
             }
@@ -901,7 +926,7 @@ internal fun FullPlayerPortraitDeck(
                 onSeek = onSeek,
                 trackId = track,
                 waveformHeight = layoutMetrics.waveformHeight,
-                activeColor = dynamicPrimaryColor,
+                activeColor = Color.White,
                 inactiveColor = Color.White.copy(alpha = 0.28f),
                 isPlaying = isPlaying,
                 playbackSpeed = speed,
@@ -963,40 +988,6 @@ internal fun FullPlayerPortraitDeck(
                 modifier = Modifier.padding(bottom = 4.dp)
             )
         }
-
-        FullPlayerPortraitMoreToolsSheet(
-            track = track,
-            bookmarksFlow = bookmarksFlow,
-            showMoreToolsState = showMoreToolsState,
-            backgroundVisualizer = backgroundVisualizer,
-            visualizerMasterEnabled = visualizerMasterEnabled,
-            isVisualizerVisibleActive = isVisualizerVisibleActive,
-            speed = speed,
-            pitch = pitch,
-            sleepTimerMinutes = sleepTimerMinutes,
-            abLoopStartMs = abLoopStartMs,
-            abLoopEndMs = abLoopEndMs,
-            onToggleMoreTools = onToggleMoreTools,
-            onOpenDsp = onOpenDsp,
-            onToggleBackgroundVisualizer = onToggleBackgroundVisualizer,
-            onOpenVisualizerSheet = onOpenVisualizerSheet,
-            onOpenImmersiveVisualizer = onOpenImmersiveVisualizer,
-            onOpenSpeedSheet = onOpenSpeedSheet,
-            onOpenSleepTimerSheet = onOpenSleepTimerSheet,
-            onOpenCanvasSheet = onOpenCanvasSheet,
-            onOpenTrimmerSheet = onOpenTrimmerSheet,
-            onCycleAbLoop = onCycleAbLoop,
-            onOpenBookmarks = onOpenBookmarks,
-            onOpenDlnaCast = onOpenDlnaCast,
-            onOpenSonicDossier = onOpenSonicDossier,
-            onOpenPartyLink = onOpenPartyLink,
-            onOpenMasteringStudio = onOpenMasteringStudio,
-            onOpenDriveMode = onOpenDriveMode,
-            onToggleShuffle = onToggleShuffle,
-            onToggleRepeat = onToggleRepeat,
-            onOpenVolumeDialog = onOpenVolumeDialog,
-            onOpenUsbDacDialog = onOpenUsbDacDialog
-        )
     }
 }
 
@@ -1226,8 +1217,8 @@ private fun FullPlayerPortraitMoreToolsSheet(
         )
     }
 
-    MornyeActionSheet(
-        visible = true,
+    MornyeActionMenu(
+        expanded = true,
         onDismiss = onToggleMoreTools,
         title = title,
         subtitle = subtitle,
