@@ -187,7 +187,6 @@ internal fun ObsidianViewModel.buildStateSyncHelper(): ViewModelStateSyncHelper 
         visualizerFadeModeFlow = _visualizerFadeMode,
         isFullPlayerVisibleFlow = _isFullPlayerVisible,
         isLyricsVisibleFlow = _isLyricsVisible,
-        isDriveModeVisibleFlow = _isDriveModeVisible,
         isTagInspectorVisibleFlow = _isTagInspectorVisible,
         tagInspectorTrackFlow = _tagInspectorTrack,
         trendingChartsFlow = _trendingCharts,

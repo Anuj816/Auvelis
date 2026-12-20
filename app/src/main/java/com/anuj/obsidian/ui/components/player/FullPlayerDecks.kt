@@ -222,7 +222,6 @@ internal fun FullPlayerToolsStripSlot(
     onOpenSonicDossier: () -> Unit,
     onOpenPartyLink: () -> Unit,
     onOpenMasteringStudio: () -> Unit,
-    onOpenDriveMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val bookmarksCount by remember(bookmarksFlow) {
@@ -263,7 +262,6 @@ internal fun FullPlayerToolsStripSlot(
         onOpenSonicDossier = onOpenSonicDossier,
         onOpenPartyLink = onOpenPartyLink,
         onOpenMasteringStudio = onOpenMasteringStudio,
-        onOpenDriveMode = onOpenDriveMode,
         modifier = modifier
     )
 }
@@ -336,7 +334,6 @@ internal fun FullPlayerLandscapeDeck(
     onOpenSonicDossier: () -> Unit,
     onOpenPartyLink: () -> Unit,
     onOpenMasteringStudio: () -> Unit,
-    onOpenDriveMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val toggleFavMemo = remember(track, onToggleFavorite) { { onToggleFavorite(track) } }
@@ -573,7 +570,6 @@ internal fun FullPlayerLandscapeDeck(
             onOpenSonicDossier = onOpenSonicDossier,
             onOpenPartyLink = onOpenPartyLink,
             onOpenMasteringStudio = onOpenMasteringStudio,
-            onOpenDriveMode = onOpenDriveMode,
             modifier = Modifier
                 .padding(top = 2.dp, bottom = 4.dp)
                 .graphicsLayer { alpha = controlsAlphaProvider() }
@@ -671,7 +667,6 @@ internal fun FullPlayerPortraitDeck(
     onOpenSonicDossier: () -> Unit,
     onOpenPartyLink: () -> Unit,
     onOpenMasteringStudio: () -> Unit,
-    onOpenDriveMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val portraitScrollModifier = if (layoutMetrics.needsVerticalScrollFallback && !showInlineQueue && !showInlineLyrics) {
@@ -919,7 +914,6 @@ internal fun FullPlayerPortraitDeck(
                                 onOpenSonicDossier = onOpenSonicDossier,
                                 onOpenPartyLink = onOpenPartyLink,
                                 onOpenMasteringStudio = onOpenMasteringStudio,
-                                onOpenDriveMode = onOpenDriveMode,
                                 onToggleShuffle = onToggleShuffle,
                                 onToggleRepeat = onToggleRepeat,
                                 onOpenVolumeDialog = onOpenVolumeDialog,
@@ -1057,7 +1051,6 @@ private fun FullPlayerPortraitMoreToolsSheet(
     onOpenSonicDossier: () -> Unit,
     onOpenPartyLink: () -> Unit,
     onOpenMasteringStudio: () -> Unit,
-    onOpenDriveMode: () -> Unit,
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onOpenVolumeDialog: () -> Unit,
@@ -1123,7 +1116,6 @@ private fun FullPlayerPortraitMoreToolsSheet(
         onOpenSonicDossier,
         onOpenPartyLink,
         onOpenMasteringStudio,
-        onOpenDriveMode,
         onToggleShuffle,
         onToggleRepeat,
         onOpenVolumeDialog,

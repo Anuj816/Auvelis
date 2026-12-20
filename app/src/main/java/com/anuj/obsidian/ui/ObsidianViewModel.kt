@@ -222,7 +222,6 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
 
     internal val _isFullPlayerVisible = MutableStateFlow(false)
     internal val _isLyricsVisible = MutableStateFlow(false)
-    internal val _isDriveModeVisible = MutableStateFlow(false)
     internal val _isTagInspectorVisible = MutableStateFlow(false)
     internal val _tagInspectorTrack = MutableStateFlow<DownloadedTrack?>(null)
     private val _isImmersiveVisualizerVisible = MutableStateFlow(false)
@@ -560,13 +559,6 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun toggleLyricsSheet(visible: Boolean? = null) = showLyrics(visible ?: !_isLyricsVisible.value)
-
-    fun showDriveMode(visible: Boolean) {
-        _isDriveModeVisible.value = visible
-        _playerState.update { it.copy(isDriveModeVisible = visible) }
-    }
-
-    fun toggleDriveMode(visible: Boolean? = null) = showDriveMode(visible ?: !_isDriveModeVisible.value)
 
     fun openTagInspector(track: DownloadedTrack? = null) {
         val target = track ?: _playerState.value.currentTrack

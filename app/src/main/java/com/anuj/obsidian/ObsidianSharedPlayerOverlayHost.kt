@@ -121,7 +121,7 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
             contentAlignment = Alignment.BottomCenter
         ) {
             playerTransition.AnimatedVisibility(
-                visible = { isFull -> !isFull && hasCurrentTrack && currentTab != AppTab.PLAYER && !isGlobalSearchVisible },
+                visible = { isFull -> !isFull && hasCurrentTrack && !isGlobalSearchVisible },
                 enter = if (isReducedPlayerMotion) {
                     fadeIn(animationSpec = MotionSpec.TweenQuick)
                 } else {

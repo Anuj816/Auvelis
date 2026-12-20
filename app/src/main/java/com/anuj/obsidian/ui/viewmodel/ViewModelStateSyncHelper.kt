@@ -68,7 +68,6 @@ internal class ViewModelStateSyncHelper(
     private val visualizerFadeModeFlow: StateFlow<VisualizerFadeController.FadeMode>,
     private val isFullPlayerVisibleFlow: StateFlow<Boolean>,
     private val isLyricsVisibleFlow: StateFlow<Boolean>,
-    private val isDriveModeVisibleFlow: StateFlow<Boolean>,
     private val isTagInspectorVisibleFlow: StateFlow<Boolean>,
     private val tagInspectorTrackFlow: StateFlow<DownloadedTrack?>,
     private val trendingChartsFlow: StateFlow<List<TrendingChart>>,
@@ -117,7 +116,6 @@ internal class ViewModelStateSyncHelper(
     private var lastSyncAutoplay: AutoplayMode = AutoplayMode.AUTOPLAY_LIBRARY
     private var lastSyncFullPlayer: Boolean = false
     private var lastSyncLyrics: Boolean = false
-    private var lastSyncDrive: Boolean = false
     private var lastSyncTagInspector: Boolean = false
     private var lastSyncTagInspectorTrack: DownloadedTrack? = null
 
@@ -590,7 +588,6 @@ internal class ViewModelStateSyncHelper(
             val dbFavNow = dbMatchedTrack?.isFavorite
             val isFullPlayerNow = isFullPlayerVisibleFlow.value
             val isLyricsNow = isLyricsVisibleFlow.value
-            val isDriveNow = isDriveModeVisibleFlow.value
             val isTagInspectorNow = isTagInspectorVisibleFlow.value
             val tagTrackNow = tagInspectorTrackFlow.value
 
@@ -610,7 +607,6 @@ internal class ViewModelStateSyncHelper(
                 activeAutoplay == lastSyncAutoplay &&
                 isFullPlayerNow == lastSyncFullPlayer &&
                 isLyricsNow == lastSyncLyrics &&
-                isDriveNow == lastSyncDrive &&
                 isTagInspectorNow == lastSyncTagInspector &&
                 tagTrackNow == lastSyncTagInspectorTrack
             ) {
@@ -699,7 +695,6 @@ internal class ViewModelStateSyncHelper(
                 upcomingEntries = upcomingEntries,
                 isFullPlayerVisible = isFullPlayerVisibleFlow.value,
                 isLyricsVisible = isLyricsVisibleFlow.value,
-                isDriveModeVisible = isDriveModeVisibleFlow.value,
                 isTagInspectorVisible = isTagInspectorVisibleFlow.value,
                 tagInspectorTrack = tagInspectorTrackFlow.value ?: curTrack
             )
@@ -746,7 +741,6 @@ internal class ViewModelStateSyncHelper(
             lastSyncAutoplay = activeAutoplay
             lastSyncFullPlayer = isFullPlayerNow
             lastSyncLyrics = isLyricsNow
-            lastSyncDrive = isDriveNow
             lastSyncTagInspector = isTagInspectorNow
             lastSyncTagInspectorTrack = tagTrackNow
         } catch (e: Throwable) {
@@ -933,7 +927,6 @@ internal class ViewModelStateSyncHelper(
         lastSyncAutoplay = AutoplayMode.AUTOPLAY_LIBRARY
         lastSyncFullPlayer = false
         lastSyncLyrics = false
-        lastSyncDrive = false
         lastSyncTagInspector = false
         lastSyncTagInspectorTrack = null
 
@@ -950,7 +943,6 @@ internal class ViewModelStateSyncHelper(
         playerStateFlow.value = PlayerState(
             isFullPlayerVisible = false,
             isLyricsVisible = isLyricsVisibleFlow.value,
-            isDriveModeVisible = isDriveModeVisibleFlow.value,
             isTagInspectorVisible = isTagInspectorVisibleFlow.value,
             tagInspectorTrack = tagInspectorTrackFlow.value,
             isImmersiveVisualizerVisible = previousState.isImmersiveVisualizerVisible,

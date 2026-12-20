@@ -114,7 +114,7 @@ internal fun ObsidianBottomNavigationSection(
             .navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (!isFullPlayerVisible && hasCurrentTrack && currentTab != AppTab.PLAYER) {
+        if (!isFullPlayerVisible && hasCurrentTrack) {
             Spacer(modifier = Modifier.height(78.dp))
         }
 

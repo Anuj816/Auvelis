@@ -113,7 +113,6 @@ fun FullPlayerSheet(
     sleepTimerMinutes: Int? = null,
     onSetSleepTimer: (Int) -> Unit = {},
     onCancelSleepTimer: () -> Unit = {},
-    onOpenDriveMode: () -> Unit = {},
     initialVisualizerPresetId: Int = 3,
     initialBackgroundVisualizer: Boolean = false,
     initialVisualizerAlpha: Float = 1.0f,
@@ -855,7 +854,6 @@ fun FullPlayerSheet(
                         onOpenSonicDossier = openDossier,
                         onOpenPartyLink = openParty,
                         onOpenMasteringStudio = openMastering,
-                        onOpenDriveMode = onOpenDriveMode,
                         modifier = Modifier.align(Alignment.Center)
                     )
                 } else {
@@ -947,7 +945,6 @@ fun FullPlayerSheet(
                         onOpenSonicDossier = openDossier,
                         onOpenPartyLink = openParty,
                         onOpenMasteringStudio = openMastering,
-                        onOpenDriveMode = onOpenDriveMode,
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }

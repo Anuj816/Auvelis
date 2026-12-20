@@ -331,7 +331,6 @@ fun ObsidianApp(
                     isPlaying = st.isPlaying,
                     isBlockingTabSwipeOverlayOpen = st.isFullPlayerVisible ||
                         st.isLyricsVisible ||
-                        st.isDriveModeVisible ||
                         st.isImmersiveVisualizerVisible ||
                         st.isVisualizerSelectorVisible ||
                         st.isTagInspectorVisible
@@ -347,7 +346,6 @@ fun ObsidianApp(
                 isPlaying = st.isPlaying,
                 isBlockingTabSwipeOverlayOpen = st.isFullPlayerVisible ||
                     st.isLyricsVisible ||
-                    st.isDriveModeVisible ||
                     st.isImmersiveVisualizerVisible ||
                     st.isVisualizerSelectorVisible ||
                     st.isTagInspectorVisible
@@ -510,8 +508,6 @@ fun ObsidianApp(
             viewModel.showVisualizerSelector(false)
         } else if (st.isImmersiveVisualizerVisible) {
             viewModel.showImmersiveVisualizer(false)
-        } else if (st.isDriveModeVisible) {
-            viewModel.showDriveMode(false)
         } else if (st.isLyricsVisible) {
             viewModel.showLyrics(false)
         } else if (st.isFullPlayerVisible) {
@@ -714,7 +710,6 @@ fun ObsidianApp(
                 rootSettings.visualizerShowEverywhere &&
                 rootSettings.visualizerAlpha > 0.01f &&
                 !isSecondaryRootTab &&
-                currentTab != AppTab.PLAYER &&
                 !rootPlayerShell.isFullPlayerVisible &&
                 !rootPlayerShell.isBlockingTabSwipeOverlayOpen
             ) {
@@ -782,8 +777,7 @@ fun ObsidianApp(
                 contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
                     topBar = {
                         AnimatedVisibility(
-                            visible = currentTab != AppTab.PLAYER &&
-                                currentTab != AppTab.SETTINGS &&
+                            visible = currentTab != AppTab.SETTINGS &&
                                 currentTab != AppTab.LIBRARY_HEALTH,
                             enter = fadeIn(com.anuj.obsidian.ui.animation.ObsidianMotion.PlayerFadeEnterSpring) + slideInVertically(
                                 animationSpec = com.anuj.obsidian.ui.animation.MotionSpec.SpringSmoothIntOffset,

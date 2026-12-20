@@ -268,7 +268,6 @@ internal fun ObsidianFullPlayerOverlaySlot(
     val onSelectAutoplayMode = remember(viewModel) { { m: com.anuj.obsidian.ui.AutoplayMode -> viewModel.setAutoplayMode(m) } }
     val onSetSleepTimer = remember(viewModel) { { min: Int -> viewModel.startSleepTimer(min) } }
     val onCancelSleepTimer = remember(viewModel) { { viewModel.cancelSleepTimer() } }
-    val onOpenDriveMode = remember(viewModel) { { viewModel.showDriveMode(true) } }
     val onSaveVisualizerSettings = remember(viewModel) {
         { presetId: Int, bg: Boolean, alpha: Float -> viewModel.saveVisualizerSettings(presetId, bg, alpha) }
     }
@@ -366,7 +365,6 @@ internal fun ObsidianFullPlayerOverlaySlot(
             sleepTimerMinutes = sleepTimerMinutes,
             onSetSleepTimer = onSetSleepTimer,
             onCancelSleepTimer = onCancelSleepTimer,
-            onOpenDriveMode = onOpenDriveMode,
             initialVisualizerPresetId = settings.lastVisualizerPresetId,
             initialBackgroundVisualizer = settings.backgroundVisualizerEnabled,
             initialVisualizerAlpha = settings.visualizerAlpha,

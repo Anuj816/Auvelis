@@ -10,7 +10,6 @@ import com.anuj.obsidian.ui.player.ShuffleMode
 enum class AppTab {
     HOME,
     LIBRARY,
-    PLAYER,
     QUEUE,
     SETTINGS,
     FOLDER_SELECTION,
@@ -53,7 +52,6 @@ data class PlayerState(
     val upcomingEntries: List<QueueEntry> = emptyList(),
     val isFullPlayerVisible: Boolean = false,
     val isLyricsVisible: Boolean = false,
-    val isDriveModeVisible: Boolean = false,
     val isTagInspectorVisible: Boolean = false,
     val tagInspectorTrack: DownloadedTrack? = null,
     val isImmersiveVisualizerVisible: Boolean = false,

@@ -380,7 +380,6 @@ internal fun FullPlayerToolsStrip(
     onOpenSonicDossier: () -> Unit,
     onOpenPartyLink: () -> Unit,
     onOpenMasteringStudio: () -> Unit,
-    onOpenDriveMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current

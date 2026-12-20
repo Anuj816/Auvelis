@@ -81,7 +81,6 @@ class NavigationAndFastScrollTest {
     private fun buildNavItems(): List<ObsidianNavItem> = listOf(
         ObsidianNavItem(AppTab.HOME, "Home", Icons.Filled.Home, Icons.Outlined.Home, "nav_tab_home"),
         ObsidianNavItem(AppTab.LIBRARY, "Library", Icons.Filled.LibraryMusic, Icons.Outlined.LibraryMusic, "nav_tab_library"),
-        ObsidianNavItem(AppTab.PLAYER, "Player", Icons.Filled.PlayArrow, Icons.Outlined.PlayArrow, "nav_tab_player"),
         ObsidianNavItem(AppTab.QUEUE, "Queue", Icons.AutoMirrored.Filled.QueueMusic, Icons.AutoMirrored.Outlined.QueueMusic, "nav_tab_queue")
     )
 
