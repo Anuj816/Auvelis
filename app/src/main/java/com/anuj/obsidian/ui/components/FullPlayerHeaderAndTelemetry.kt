@@ -65,6 +65,7 @@ import com.anuj.obsidian.ui.animation.sharedTrackTitle
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.util.AudioOutputQualityEvaluator
 import com.anuj.obsidian.util.BluetoothAudioInfo
+import com.anuj.obsidian.util.TrackQualityClassifier
 
 private val GoldAccent = Color(0xFFFFD700)
 private val GoldAccent50 = Color(0xFFFFD700).copy(alpha = 0.50f)
@@ -447,10 +448,20 @@ internal fun FullPlayerAudioSpecPill(
         else -> SrcAudioAccent
     }
     val badgeBgColor = remember(badgeColor) { badgeColor.copy(alpha = 0.18f) }
+    val qualityTier = remember(track.format, track.sampleRate, track.bitDepth, track.bitrateKbps) {
+        TrackQualityClassifier.classify(track)
+    }
+    val displaySpecLine = remember(verifiedSpecLine, qualityTier) {
+        when {
+            verifiedSpecLine.isEmpty() -> if (qualityTier.isLossless) qualityTier.label.uppercase() else ""
+            qualityTier.isLossless -> "${qualityTier.label.uppercase()} • $verifiedSpecLine"
+            else -> verifiedSpecLine
+        }
+    }
 
-    val accessibilitySummary = remember(badgeLabel, verifiedSpecLine) {
-        if (verifiedSpecLine.isNotEmpty()) {
-            "Audio output $badgeLabel, $verifiedSpecLine. Tap to toggle player tools."
+    val accessibilitySummary = remember(badgeLabel, displaySpecLine) {
+        if (displaySpecLine.isNotEmpty()) {
+            "Audio output $badgeLabel, $displaySpecLine. Tap to toggle player tools."
         } else {
             "Audio output $badgeLabel. Tap to toggle player tools."
         }
@@ -495,7 +506,7 @@ internal fun FullPlayerAudioSpecPill(
                     Text(
                         text = badgeLabel,
                         color = dynamicPrimaryColor,
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = ObsidianTheme.monoFont,
                         maxLines = 1,
@@ -529,7 +540,7 @@ internal fun FullPlayerAudioSpecPill(
                         Text(
                             text = badgeLabel,
                             color = badgeColor,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = ObsidianTheme.monoFont,
                             maxLines = 1,
@@ -539,14 +550,14 @@ internal fun FullPlayerAudioSpecPill(
                 }
             }
 
-            if (verifiedSpecLine.isNotEmpty()) {
+            if (displaySpecLine.isNotEmpty()) {
                 if (btAudioInfo.isConnected) {
-                    Text(text = "•", color = onSurface45, fontSize = 11.sp)
+                    Text(text = "•", color = onSurface45, fontSize = 10.sp)
                 }
                 Text(
-                    text = verifiedSpecLine,
+                    text = displaySpecLine,
                     color = onSurface90,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
                     fontFamily = ObsidianTheme.monoFont,
                     maxLines = 1,

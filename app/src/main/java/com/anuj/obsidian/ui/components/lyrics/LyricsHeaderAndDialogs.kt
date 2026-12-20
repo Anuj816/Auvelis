@@ -1,6 +1,7 @@
 package com.anuj.obsidian.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -43,10 +45,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -54,6 +59,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.ui.theme.ObsidianTheme
+import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.ui.animation.ObsidianMotion
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
+import com.anuj.obsidian.ui.components.mornye.MornyeSquircleArtwork
+import com.anuj.obsidian.util.TrackQualityClassifier
 
 @Composable
 internal fun LyricsCustomSearchDialog(
@@ -137,9 +147,7 @@ internal fun LyricsCustomSearchDialog(
 
 @Composable
 internal fun LyricsHeaderBar(
-    title: String,
-    artist: String,
-    isSyncedLyrics: Boolean,
+    track: DownloadedTrack,
     hasLines: Boolean,
     onShareQuoteCard: () -> Unit,
     onDismiss: () -> Unit
@@ -147,7 +155,19 @@ internal fun LyricsHeaderBar(
     if (LyricsSheetRecompositionProbes.enabled) {
         LyricsSheetRecompositionProbes.headerCount.incrementAndGet()
     }
-    val appColors = ObsidianTheme.colors
+    val qualityTier = remember(track.format, track.sampleRate, track.bitDepth, track.bitrateKbps) {
+        TrackQualityClassifier.classify(track)
+    }
+    val isReducedMotion = isObsidianReducedMotion()
+    val artProgress = remember(track.id) { Animatable(if (isReducedMotion) 1f else 0f) }
+    LaunchedEffect(track.id, isReducedMotion) {
+        if (isReducedMotion) {
+            artProgress.snapTo(1f)
+        } else {
+            artProgress.snapTo(0f)
+            artProgress.animateTo(1f, ObsidianMotion.Player.HeroSwitchSpring)
+        }
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -159,33 +179,37 @@ internal fun LyricsHeaderBar(
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(ObsidianShapes.Dp11)
-                    .background(Color.White.copy(alpha = 0.10f))
-                    .border(0.75.dp, Color.White.copy(alpha = 0.16f), ObsidianShapes.Dp11),
-                contentAlignment = Alignment.Center
+                    .size(40.dp)
+                    .graphicsLayer {
+                        // Art settles in from the hero's scale as the lyrics stage takes over.
+                        val progress = artProgress.value
+                        val scale = 1f + (1f - progress) * 0.9f
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = progress
+                    }
             ) {
-                Icon(
-                    imageVector = Icons.Default.FormatQuote,
-                    contentDescription = null,
-                    tint = appColors.primary,
-                    modifier = Modifier.size(20.dp)
+                MornyeSquircleArtwork(
+                    model = track,
+                    modifier = Modifier.fillMaxSize(),
+                    radius = 11.dp,
+                    contentDescription = "Album artwork for ${track.title}"
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = title,
+                    text = track.title.ifBlank { "Untitled Track" },
                     color = Color.White,
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "$artist • ${if (isSyncedLyrics) "Time-Synced" else "Lyrics"}",
-                    color = Color.White.copy(alpha = 0.64f),
-                    fontSize = 12.5.sp,
+                    text = "${track.artist} • ${qualityTier.label}",
+                    color = Color.White.copy(alpha = 0.58f),
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

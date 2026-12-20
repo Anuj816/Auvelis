@@ -2,6 +2,10 @@
 
 ## [2.12.1] - 2026-12-20
 
+### Changed
+- The lyrics header now shows the album artwork settling in beside smaller song information, including Lossless / Hi-Res Lossless quality labels.
+- The Now Playing audio spec pill is tighter and surfaces the lossless tier alongside the technical spec.
+
 ### Fixed
 - Inline lyrics no longer paint a hard-edged dark rectangle over Now Playing; the panel is transparent and blends into the album-adaptive backdrop.
 

@@ -397,9 +397,7 @@ fun LyricsPanel(
     ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 LyricsHeaderBar(
-                    title = track.title,
-                    artist = track.artist,
-                    isSyncedLyrics = isSyncedLyrics,
+                    track = track,
                     hasLines = parsedLines.isNotEmpty(),
                     onShareQuoteCard = {
                         haptic.safePerform(HapticFeedbackType.LongPress)
