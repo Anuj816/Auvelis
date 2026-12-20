@@ -265,15 +265,15 @@ class WrappedAndGitHubUpdatesTest {
         assertEquals("velvet", defaultSettings.themePreset)
         val defaultPalette = com.anuj.obsidian.ui.theme.getActiveThemePalette(defaultSettings)
         assertEquals("Studio Velvet", defaultPalette.name)
-        assertEquals(androidx.compose.ui.graphics.Color(0xFF000000), defaultPalette.background)
-        assertEquals(androidx.compose.ui.graphics.Color(0xFFFA243C), defaultPalette.primary)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF0A0B0E), defaultPalette.background)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFFE02B4A), defaultPalette.primary)
 
         val signaturePalette = com.anuj.obsidian.ui.theme.getActiveThemePalette(
             defaultSettings.copy(themePreset = "auvelis")
         )
         assertEquals("Auvelis Signature", signaturePalette.name)
-        assertEquals(androidx.compose.ui.graphics.Color(0xFF080B10), signaturePalette.background)
-        assertEquals(androidx.compose.ui.graphics.Color(0xFFD6BE96), signaturePalette.primary)
-        assertEquals(androidx.compose.ui.graphics.Color(0xFFC8CDD4), signaturePalette.secondary)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF0A0B0E), signaturePalette.background)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFFD8C29B), signaturePalette.primary)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFFC9CDD4), signaturePalette.secondary)
     }
 }
