@@ -51,7 +51,8 @@ data class MornyeSheetAction(
     val destructive: Boolean = false,
     val enabled: Boolean = true,
     val onClick: () -> Unit,
-    val testTag: String? = null
+    val testTag: String? = null,
+    val group: String? = null
 )
 
 @Composable
@@ -95,7 +96,21 @@ private fun MornyeActionHeader(
 @Composable
 private fun MornyeActionRowItems(actions: List<MornyeSheetAction>) {
     val tokens = LocalMornyeTokens.current
+    var lastGroup: String? = null
     actions.forEachIndexed { index, action ->
+        val group = action.group
+        if (group != null && group != lastGroup) {
+            if (lastGroup != null) Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = group.uppercase(),
+                color = tokens.textTertiary,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp)
+            )
+            lastGroup = group
+        }
         val tint = when {
             action.destructive -> Color(0xFFFF5A52)
             !action.enabled -> tokens.textTertiary
@@ -121,7 +136,7 @@ private fun MornyeActionRowItems(actions: List<MornyeSheetAction>) {
                 style = MornyeTypography.rowTitle.copy(color = tint, fontSize = 15.sp)
             )
         }
-        if (index < actions.lastIndex) {
+        if (index < actions.lastIndex && actions[index + 1].group == group) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

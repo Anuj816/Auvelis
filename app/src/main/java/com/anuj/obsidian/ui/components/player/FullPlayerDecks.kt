@@ -1135,114 +1135,133 @@ private fun FullPlayerPortraitMoreToolsSheet(
                 label = if (visSwitchOn) "VIS ON" else "VIS OFF",
                 icon = Icons.Default.Waves,
                 testTag = "full_player_vis_switch_pill",
+                group = "Visual",
                 onClick = { dismissThen(onToggleBackgroundVisualizer) }
             ),
             MornyeSheetAction(
                 label = "VIS PRESETS",
                 icon = Icons.Default.Tune,
                 testTag = "full_player_visualizer_button",
+                group = "Visual",
                 onClick = { dismissThen(onOpenVisualizerSheet) }
             ),
             MornyeSheetAction(
                 label = "FULL VIS",
                 icon = Icons.Default.Fullscreen,
                 testTag = "full_player_immersive_visualizer_btn",
+                group = "Visual",
                 onClick = { dismissThen(onOpenImmersiveVisualizer) }
             ),
             MornyeSheetAction(
                 label = "DSP",
                 icon = Icons.Default.Tune,
                 testTag = "full_player_dsp_button",
+                group = "Audio",
                 onClick = { dismissThen(onOpenDsp) }
             ),
             MornyeSheetAction(
                 label = speedLabel,
                 icon = Icons.Default.Speed,
                 testTag = "full_player_speed_button",
+                group = "Audio",
                 onClick = { dismissThen(onOpenSpeedSheet) }
             ),
             MornyeSheetAction(
                 label = timerLabel,
                 icon = Icons.Default.Bedtime,
                 testTag = "full_player_timer_button",
+                group = "Audio",
                 onClick = { dismissThen(onOpenSleepTimerSheet) }
             ),
             MornyeSheetAction(
                 label = "CANVAS",
                 icon = Icons.Default.AutoAwesome,
                 testTag = "full_player_canvas_button",
+                group = "Studio",
                 onClick = { dismissThen(onOpenCanvasSheet) }
             ),
             MornyeSheetAction(
                 label = "CUTTER",
                 icon = Icons.Default.ContentCut,
                 testTag = "full_player_cutter_button",
+                group = "Studio",
                 onClick = { dismissThen(onOpenTrimmerSheet) }
             ),
             MornyeSheetAction(
                 label = abLabel,
                 icon = Icons.Default.RepeatOne,
                 testTag = "full_player_ab_loop_button",
+                group = "Studio",
                 onClick = { dismissThen(onCycleAbLoop) }
             ),
             MornyeSheetAction(
                 label = bookmarksLabel,
                 icon = Icons.Default.LibraryMusic,
                 testTag = "full_player_bookmarks_button",
+                group = "Studio",
                 onClick = { dismissThen(onOpenBookmarks) }
             ),
             MornyeSheetAction(
                 label = "DLNA CAST",
                 icon = Icons.Default.Cast,
                 testTag = "full_player_dlna_cast_button",
+                group = "Connect",
                 onClick = { dismissThen(onOpenDlnaCast) }
             ),
             MornyeSheetAction(
                 label = "SONIC RADIO",
                 icon = Icons.Default.AutoAwesome,
                 testTag = "full_player_sonic_radio_button",
+                group = "Connect",
                 onClick = { dismissThen(onOpenSonicDossier) }
             ),
             MornyeSheetAction(
                 label = "PARTY LINK",
                 icon = Icons.Default.Waves,
                 testTag = "full_player_party_link_button",
+                group = "Connect",
                 onClick = { dismissThen(onOpenPartyLink) }
             ),
             MornyeSheetAction(
                 label = "MASTER LAB",
                 icon = Icons.Default.GraphicEq,
                 testTag = "full_player_mastering_lab_button",
+                group = "Connect",
                 onClick = { dismissThen(onOpenMasteringStudio) }
             ),
             MornyeSheetAction(
                 label = "SHUFFLE",
                 icon = Icons.Default.Shuffle,
                 testTag = "full_player_shuffle",
+                group = "Queue",
                 onClick = { dismissThen(onToggleShuffle) }
             ),
             MornyeSheetAction(
                 label = "REPEAT",
                 icon = Icons.Default.Repeat,
                 testTag = "full_player_repeat",
+                group = "Queue",
                 onClick = { dismissThen(onToggleRepeat) }
             ),
             MornyeSheetAction(
                 label = "VOLUME",
                 icon = Icons.AutoMirrored.Filled.VolumeUp,
                 testTag = "full_player_volume_button",
+                group = "Output",
                 onClick = { dismissThen(onOpenVolumeDialog) }
             ),
             MornyeSheetAction(
                 label = "USB DAC",
                 icon = Icons.Default.Usb,
                 testTag = "full_player_usb_dac_button",
+                group = "Output",
                 onClick = { dismissThen(onOpenUsbDacDialog) }
             ),
             MornyeSheetAction(
                 label = "SHARE",
                 icon = Icons.Default.Share,
                 testTag = "full_player_share_button",
+                group = "Output",
                 onClick = {
                     dismissThen { launchShareTrackIntent(context, track) }
                 }
