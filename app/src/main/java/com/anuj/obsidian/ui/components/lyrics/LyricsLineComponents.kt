@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -175,7 +176,7 @@ internal fun LyricsLazyList(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(vertical = 136.dp),
+            contentPadding = PaddingValues(vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             itemsIndexed(
@@ -361,20 +362,26 @@ private fun KaraokeSweepWord(
     val wordDurationMs = (token.endMs - token.startMs).coerceAtLeast(80L).toFloat()
     val invWordDur = 1.0f / wordDurationMs
     val currentLocalStyle = LocalTextStyle.current
+    // Same metrics for unplayed and highlighted text keeps every word perfectly aligned;
+    // the karaoke emphasis comes from white color + glow, not from a size jump.
     val baseStyle = remember(currentLocalStyle, unplayedColor) {
         currentLocalStyle.copy(
             color = unplayedColor,
-            fontSize = 20.sp,
+            fontSize = 22.sp,
             fontWeight = FontWeight.ExtraBold,
-            lineHeight = 28.sp
+            lineHeight = 30.sp
         )
     }
     val activeStyle = remember(currentLocalStyle, activeWordBrush) {
         currentLocalStyle.copy(
             brush = activeWordBrush,
-            fontSize = 24.sp,
+            fontSize = 22.sp,
             fontWeight = FontWeight.ExtraBold,
-            lineHeight = 32.sp
+            lineHeight = 30.sp,
+            shadow = Shadow(
+                color = Color.White.copy(alpha = 0.85f),
+                blurRadius = 18f
+            )
         )
     }
 
@@ -584,10 +591,17 @@ private fun LyricLineItem(
             } else {
                 Text(
                     text = line.text,
-                    color = if (isActive) primaryColor else inactiveTextColor,
-                    fontSize = if (isActive) 26.sp else 22.sp,
+                    color = if (isActive) Color.White else inactiveTextColor,
+                    fontSize = 22.sp,
                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
-                    lineHeight = if (isActive) 34.sp else 30.sp
+                    lineHeight = 30.sp,
+                    style = LocalTextStyle.current.copy(
+                        shadow = if (isActive) {
+                            Shadow(color = Color.White.copy(alpha = 0.70f), blurRadius = 16f)
+                        } else {
+                            null
+                        }
+                    )
                 )
             }
 

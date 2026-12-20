@@ -179,7 +179,7 @@ internal fun LyricsHeaderBar(
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(36.dp)
                     .graphicsLayer {
                         // Art settles in from the hero's scale as the lyrics stage takes over.
                         val progress = artProgress.value
@@ -196,12 +196,12 @@ internal fun LyricsHeaderBar(
                     contentDescription = "Album artwork for ${track.title}"
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = track.title.ifBlank { "Untitled Track" },
                     color = Color.White,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -209,7 +209,7 @@ internal fun LyricsHeaderBar(
                 Text(
                     text = "${track.artist} • ${qualityTier.label}",
                     color = Color.White.copy(alpha = 0.58f),
-                    fontSize = 10.5.sp,
+                    fontSize = 9.5.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -561,6 +563,13 @@ private fun InlineSyncedLyricTextLeaf(
             letterSpacing = (-0.15).sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            style = LocalTextStyle.current.copy(
+                shadow = if (isFallbackHint) {
+                    null
+                } else {
+                    Shadow(color = Color.White.copy(alpha = 0.45f), blurRadius = 10f)
+                }
+            ),
             modifier = if (isReducedMotion || !isPlaying) Modifier else Modifier.basicMarquee(initialDelayMillis = 1600, repeatDelayMillis = 3000)
         )
     }

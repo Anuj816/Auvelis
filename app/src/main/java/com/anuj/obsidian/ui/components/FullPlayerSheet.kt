@@ -26,7 +26,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -39,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.ObsidianApplication
 import com.anuj.obsidian.ObsidianCrashLogger
+import com.anuj.obsidian.audio.lyrics.SyncedLyricsParser
 import com.anuj.obsidian.data.model.AdvancedShuffleMode
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.PlaybackLoadingType
@@ -61,6 +65,7 @@ import com.anuj.obsidian.ui.util.ArtworkPaletteCache
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import com.anuj.obsidian.ui.visualizer.VisualizerLibrary
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,6 +75,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 @Composable
@@ -334,6 +340,19 @@ fun FullPlayerSheet(
             throw e
         } catch (e: Throwable) {
             ObsidianCrashLogger.logException(e, "FullPlayerSheet.prewarmPalette")
+        }
+    }
+
+    // Pre-parse the next track's lyrics off the main thread so a skip shows its lines instantly.
+    LaunchedEffect(nextTrack?.id) {
+        val upcoming = nextTrack ?: return@LaunchedEffect
+        if (upcoming.lyrics.isBlank()) return@LaunchedEffect
+        try {
+            withContext(Dispatchers.Default) { SyncedLyricsParser.parse(upcoming.lyrics) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            ObsidianCrashLogger.logException(e, "FullPlayerSheet.prewarmLyrics")
         }
     }
 
@@ -705,7 +724,20 @@ fun FullPlayerSheet(
         showDlnaCastSheet || showSonicDossierSheet || showPartyLinkSheet ||
         showMasteringStudioSheet || showBookmarksDialog
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                // Frost the player behind the popover without recomposing it: the menu state is
+                // read in the layer phase and the GPU does a single offscreen blur render.
+                if (showMoreToolsState.value && android.os.Build.VERSION.SDK_INT >= 31) {
+                    val radius = 22.dp.toPx()
+                    renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
+                } else {
+                    renderEffect = null
+                }
+            }
+    ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()

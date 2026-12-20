@@ -346,8 +346,9 @@ fun LyricsPanel(
             radius = 1200f
         )
     }
-    val activeWordBrush = remember(appColors.primary, appColors.secondary) {
-        Brush.horizontalGradient(listOf(appColors.primary, appColors.secondary))
+    val activeWordBrush = remember {
+        // Karaoke highlight is a white glow, not a second accent hue.
+        Brush.horizontalGradient(listOf(Color.White, Color.White.copy(alpha = 0.72f)))
     }
     val activeContainerBaseColor = remember(appColors.surfaceCard) {
         appColors.surfaceCard.copy(alpha = 0.78f)

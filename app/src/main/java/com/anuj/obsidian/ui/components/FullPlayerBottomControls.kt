@@ -2,7 +2,9 @@ package com.anuj.obsidian.ui.components
 
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -42,10 +44,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -72,9 +76,11 @@ import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
 import com.anuj.obsidian.ui.theme.ObsidianShapes
+import kotlinx.coroutines.launch
 
 private val CutterAccent = Color(0xFFFF8800)
 private val White74 = Color.White.copy(alpha = 0.74f)
+private val SkipNudgeSpring = spring<Float>(dampingRatio = 0.34f, stiffness = 320f)
 
 @Composable
 internal fun FullPlayerTransportBar(
@@ -120,6 +126,9 @@ internal fun FullPlayerTransportBar(
             onOpenShuffleSheet()
         }
     }
+    val nudgeScope = rememberCoroutineScope()
+    val prevNudge = remember { Animatable(0f) }
+    val nextNudge = remember { Animatable(0f) }
     val handlePrevLongClick = remember(view, context, onSkipToPreviousCategory) {
         {
             ObsidianHapticService.onTrackTransition(isManual = true, view = view)
@@ -127,9 +136,13 @@ internal fun FullPlayerTransportBar(
             Toast.makeText(context, "Previous Category", Toast.LENGTH_SHORT).show()
         }
     }
-    val handlePrevClick = remember(view, onPlayPrevious) {
+    val handlePrevClick = remember(view, onPlayPrevious, prevNudge, nudgeScope) {
         {
             ObsidianHapticService.onTrackTransition(isManual = true, view = view)
+            nudgeScope.launch {
+                prevNudge.snapTo(1f)
+                prevNudge.animateTo(0f, SkipNudgeSpring)
+            }
             onPlayPrevious(false)
         }
     }
@@ -140,9 +153,13 @@ internal fun FullPlayerTransportBar(
             Toast.makeText(context, "Next Category", Toast.LENGTH_SHORT).show()
         }
     }
-    val handleNextClick = remember(view, onPlayNext) {
+    val handleNextClick = remember(view, onPlayNext, nextNudge, nudgeScope) {
         {
             ObsidianHapticService.onTrackTransition(isManual = true, view = view)
+            nudgeScope.launch {
+                nextNudge.snapTo(1f)
+                nextNudge.animateTo(0f, SkipNudgeSpring)
+            }
             onPlayNext()
         }
     }
@@ -187,6 +204,15 @@ internal fun FullPlayerTransportBar(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(resolvedSideBtn)
+                .graphicsLayer {
+                    val nudge = prevNudge.value
+                    if (nudge > 0.001f) {
+                        val s = 1f + 0.18f * nudge
+                        scaleX = s
+                        scaleY = s
+                        translationX = -9.dp.toPx() * nudge
+                    }
+                }
                 .semantics(mergeDescendants = true) {
                     role = Role.Button
                     contentDescription = "Previous track"
@@ -218,6 +244,15 @@ internal fun FullPlayerTransportBar(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(resolvedSideBtn)
+                .graphicsLayer {
+                    val nudge = nextNudge.value
+                    if (nudge > 0.001f) {
+                        val s = 1f + 0.18f * nudge
+                        scaleX = s
+                        scaleY = s
+                        translationX = 9.dp.toPx() * nudge
+                    }
+                }
                 .semantics(mergeDescendants = true) {
                     role = Role.Button
                     contentDescription = "Next track"

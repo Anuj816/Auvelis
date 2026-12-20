@@ -718,18 +718,18 @@ internal fun FullPlayerPortraitDeck(
                 } else {
                     // Each stage enters along its own axis: queue from the side, lyrics from below.
                     val enter = when (targetState) {
-                        1 -> fadeIn(tween(160)) +
+                        1 -> fadeIn(tween(220)) +
                             slideInHorizontally(ObsidianMotion.Player.NonArtSlideOffsetSpring) { it / 6 }
-                        2 -> fadeIn(tween(180)) +
+                        2 -> fadeIn(tween(260)) +
                             slideInVertically(ObsidianMotion.Player.NonArtSlideOffsetSpring) { it / 8 }
-                        else -> fadeIn(tween(140))
+                        else -> fadeIn(tween(200))
                     }
                     val exit = when (initialState) {
-                        1 -> fadeOut(tween(110)) +
+                        1 -> fadeOut(tween(160)) +
                             slideOutHorizontally(ObsidianMotion.Player.NonArtSlideOffsetSpring) { it / 8 }
-                        2 -> fadeOut(tween(110)) +
+                        2 -> fadeOut(tween(160)) +
                             slideOutVertically(ObsidianMotion.Player.NonArtSlideOffsetSpring) { -it / 10 }
-                        else -> fadeOut(tween(100))
+                        else -> fadeOut(tween(150))
                     }
                     (enter togetherWith exit)
                         .using(SizeTransform(clip = false) { _, _ -> snap() })

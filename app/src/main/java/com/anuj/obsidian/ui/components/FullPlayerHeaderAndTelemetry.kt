@@ -484,7 +484,7 @@ internal fun FullPlayerAudioSpecPill(
             specPopScale.snapTo(1f)
         } else {
             specPopScale.snapTo(0.94f)
-            specPopScale.animateTo(1f, animationSpec = MotionSpec.SpringPop)
+            specPopScale.animateTo(1f, animationSpec = MotionSpec.SpringSmooth)
         }
     }
 

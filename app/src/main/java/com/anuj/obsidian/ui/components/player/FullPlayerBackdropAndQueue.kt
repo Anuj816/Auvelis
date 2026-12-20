@@ -453,7 +453,7 @@ internal fun FullPlayerAmbientBackdrop(
     val colorSpec = if (isReducedMotion) {
         androidx.compose.animation.core.snap<Color>()
     } else {
-        androidx.compose.animation.core.tween<Color>(durationMillis = 420)
+        androidx.compose.animation.core.tween<Color>(durationMillis = 560)
     }
     val tonalTopColorState = androidx.compose.animation.animateColorAsState(
         targetValue = if (isFixedMode) {

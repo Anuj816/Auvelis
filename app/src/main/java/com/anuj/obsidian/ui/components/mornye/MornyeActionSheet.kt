@@ -240,7 +240,7 @@ fun MornyeActionMenu(
         } else {
             enterProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f)
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = 300f)
             )
         }
     }
