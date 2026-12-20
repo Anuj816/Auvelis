@@ -1021,7 +1021,6 @@ internal fun FullPlayerPortraitDeck(
             FullPlayerActionCapsule(
                 isSheet = isSheet,
                 showInlineQueue = showInlineQueue,
-                dynamicPrimaryColor = dynamicPrimaryColor,
                 compactWidth = layoutMetrics.isNarrowWidth,
                 onOpenLyrics = onToggleInlineLyrics,
                 onOpenDsp = onOpenDsp,

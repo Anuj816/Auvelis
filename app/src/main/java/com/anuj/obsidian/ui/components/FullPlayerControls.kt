@@ -231,7 +231,6 @@ internal fun FullPlayerDominantPlayButton(
     loadingType: PlaybackLoadingType,
     playBtnSize: Dp,
     playIconSize: Dp,
-    dynamicPrimaryColor: Color,
     onTogglePlayPause: () -> Unit,
     modifier: Modifier = Modifier
 ) {

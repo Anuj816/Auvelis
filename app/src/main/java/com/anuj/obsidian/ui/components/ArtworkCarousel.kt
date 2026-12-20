@@ -234,7 +234,7 @@ fun ArtworkCarousel(
     val nextBorderColor = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.35f) }
     val prevPlaceholderTint = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.6f) }
     val nextPlaceholderTint = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.7f) }
-    val upNextLabelColor = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.92f) }
+    val upNextLabelColor = remember { Color.White.copy(alpha = 0.64f) }
     val upNextBorder = remember { BorderStroke(0.75.dp, Color.White.copy(alpha = 0.18f)) }
     val feedbackBorder = remember(dynamicPrimaryColor) { BorderStroke(1.dp, dynamicPrimaryColor.copy(alpha = 0.65f)) }
     val imageLoader = remember(context) { coil.Coil.imageLoader(context) }

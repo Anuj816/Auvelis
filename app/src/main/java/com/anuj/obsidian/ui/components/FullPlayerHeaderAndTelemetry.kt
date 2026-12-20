@@ -182,7 +182,7 @@ internal fun FullPlayerTopHeaderBar(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                                 contentDescription = null,
-                                tint = if (showInlineQueue) dynamicPrimaryColor else colorScheme.onSurface,
+                                tint = colorScheme.onSurface,
                                 modifier = Modifier.size(20.dp)
                             )
                         }

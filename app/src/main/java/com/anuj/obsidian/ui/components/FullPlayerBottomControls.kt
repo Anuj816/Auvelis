@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -205,7 +206,6 @@ internal fun FullPlayerTransportBar(
             loadingType = loadingType,
             playBtnSize = playBtnSize,
             playIconSize = playIconSize,
-            dynamicPrimaryColor = dynamicPrimaryColor,
             onTogglePlayPause = onTogglePlayPause
         )
 
@@ -248,7 +248,6 @@ internal fun FullPlayerTransportBar(
 internal fun FullPlayerActionCapsule(
     isSheet: Boolean,
     showInlineQueue: Boolean,
-    dynamicPrimaryColor: Color,
     compactWidth: Boolean,
     onOpenLyrics: () -> Unit,
     onOpenDsp: () -> Unit,
@@ -281,7 +280,6 @@ internal fun FullPlayerActionCapsule(
                 contentDescription = "Open Lyrics",
                 testTag = "full_player_lyrics_button",
                 isActive = false,
-                dynamicPrimaryColor = dynamicPrimaryColor,
                 onClick = onOpenLyrics,
                 modifier = Modifier.weight(1f)
             )
@@ -291,7 +289,6 @@ internal fun FullPlayerActionCapsule(
                 contentDescription = "DSP / Equalizer",
                 testTag = "full_player_dsp_capsule_button",
                 isActive = false,
-                dynamicPrimaryColor = dynamicPrimaryColor,
                 onClick = onOpenDsp,
                 modifier = Modifier.weight(1f)
             )
@@ -305,7 +302,6 @@ internal fun FullPlayerActionCapsule(
                     "full_player_portrait_queue_btn"
                 },
                 isActive = showInlineQueue,
-                dynamicPrimaryColor = dynamicPrimaryColor,
                 onClick = onToggleInlineQueue,
                 modifier = Modifier.weight(1f)
             )
@@ -319,11 +315,10 @@ private fun FullPlayerCapsuleIconButton(
     contentDescription: String,
     testTag: String,
     isActive: Boolean,
-    dynamicPrimaryColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tint = if (isActive) dynamicPrimaryColor else MaterialTheme.colorScheme.onSurface
+    val tint = MaterialTheme.colorScheme.onSurface
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -336,6 +331,12 @@ private fun FullPlayerCapsuleIconButton(
             .circularBounceClickable(onClick = onClick)
             .testTag(testTag)
     ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(if (isActive) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+        )
         Icon(
             imageVector = icon,
             contentDescription = null,
