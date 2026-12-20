@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.anuj.obsidian.ui.AppTab
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.LocalNavAnimatedVisibilityScope
 import com.anuj.obsidian.ui.animation.LocalSharedTransitionScope
@@ -69,7 +68,6 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
     density: Density,
     playerTransition: Transition<Boolean>,
     hasCurrentTrack: Boolean,
-    currentTab: AppTab,
     isGlobalSearchVisible: Boolean,
     isExpandedLayout: Boolean,
     bottomNavHeightPx: Int,

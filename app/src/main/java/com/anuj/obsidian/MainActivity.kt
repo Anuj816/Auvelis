@@ -888,7 +888,6 @@ fun ObsidianApp(
                 density = density,
                 playerTransition = playerTransition,
                 hasCurrentTrack = rootPlayerShell.hasCurrentTrack,
-                currentTab = currentTab,
                 isGlobalSearchVisible = isGlobalSearchVisible,
                 isExpandedLayout = isExpandedLayout,
                 bottomNavHeightPx = bottomNavHeightPx,
