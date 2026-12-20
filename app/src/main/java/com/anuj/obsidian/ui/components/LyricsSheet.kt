@@ -385,8 +385,9 @@ fun LyricsPanel(
             .fillMaxSize()
             .then(
                 if (embedded) {
-                    // Keep the player backdrop visible but guarantee lyric contrast over it.
-                    Modifier.background(Color.Black.copy(alpha = 0.38f))
+                    // Blend into the player's ambient backdrop: no rectangle, no scrim.
+                    // The backdrop's own scrims already guarantee lyric contrast.
+                    Modifier
                 } else {
                     Modifier.background(Color.Black).background(sheetBackdropBrush)
                 }

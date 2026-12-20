@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.12.1] - 2026-12-20
+
+### Fixed
+- Inline lyrics no longer paint a hard-edged dark rectangle over Now Playing; the panel is transparent and blends into the album-adaptive backdrop.
+
 ## [2.12.0] - 2026-12-20
 
 ### Changed
