@@ -55,7 +55,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -116,28 +115,20 @@ internal fun ObsidianQueueSongRow(
     val scope = rememberCoroutineScope()
     val appColors = ObsidianTheme.colors
     val colorScheme = MaterialTheme.colorScheme
-    val rowBgColor = remember(
-        isSelected,
-        isDragging,
-        isCurrent,
-        isPlayNext,
-        accentColor,
-        appColors.surfaceCard,
-        appColors.surfaceElevated
-    ) {
+    val rowBgColor = remember(isSelected, isDragging, isCurrent, isPlayNext, accentColor, colorScheme.surfaceContainerHigh) {
         when {
-            isSelected -> lerp(appColors.surfaceCard, accentColor, 0.20f)
-            isDragging -> appColors.surfaceElevated
-            isCurrent -> lerp(appColors.surfaceCard, accentColor, 0.14f)
-            isPlayNext -> lerp(appColors.surfaceCard, accentColor, 0.08f)
+            isSelected -> accentColor.copy(alpha = 0.16f)
+            isDragging -> colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            isCurrent -> accentColor.copy(alpha = 0.14f)
+            isPlayNext -> accentColor.copy(alpha = 0.14f)
             else -> Color.Transparent
         }
     }
     val rowBorderColor = remember(isSelected, isDragging, isCurrent, isPlayNext, accentColor) {
         when {
-            isSelected || isDragging -> accentColor.copy(alpha = 0.50f)
-            isCurrent -> accentColor.copy(alpha = 0.34f)
-            isPlayNext -> accentColor.copy(alpha = 0.26f)
+            isSelected || isDragging -> accentColor.copy(alpha = 0.30f)
+            isCurrent -> accentColor.copy(alpha = 0.30f)
+            isPlayNext -> accentColor.copy(alpha = 0.30f)
             else -> Color.Transparent
         }
     }
@@ -381,14 +372,14 @@ internal fun ObsidianQueueSongRow(
                                     track.title.contains("explicit version", ignoreCase = true)
                                 )
                     }
-                    val badgeBorderColor = remember(appColors.surfaceBorder) {
-                        appColors.surfaceBorder.copy(alpha = 0.6f)
+                    val badgeBorderColor = remember(colorScheme.outlineVariant) {
+                        colorScheme.outlineVariant.copy(alpha = 0.35f)
                     }
                     if (isPlayNext) {
                         Box(
                             modifier = Modifier
                                 .background(accentColor.copy(alpha = 0.16f), ObsidianShapes.Dp3)
-                                .border(0.5.dp, accentColor.copy(alpha = 0.55f), ObsidianShapes.Dp3)
+                                .border(0.5.dp, accentColor.copy(alpha = 0.30f), ObsidianShapes.Dp3)
                                 .padding(horizontal = 4.dp, vertical = 0.5.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -405,7 +396,7 @@ internal fun ObsidianQueueSongRow(
                     if (isExplicitTrack) {
                         Box(
                             modifier = Modifier
-                                .background(appColors.surfaceElevated, ObsidianShapes.Dp3)
+                                .background(colorScheme.surfaceContainerHighest.copy(alpha = 0.70f), ObsidianShapes.Dp3)
                                 .border(0.5.dp, badgeBorderColor, ObsidianShapes.Dp3)
                                 .padding(horizontal = 4.dp, vertical = 0.5.dp),
                             contentAlignment = Alignment.Center
@@ -432,7 +423,7 @@ internal fun ObsidianQueueSongRow(
                         if (qualityBadgeLabel != null) {
                             Box(
                                 modifier = Modifier
-                                    .background(appColors.surfaceElevated, ObsidianShapes.Dp3)
+                                    .background(colorScheme.surfaceContainerHighest.copy(alpha = 0.70f), ObsidianShapes.Dp3)
                                     .border(0.5.dp, badgeBorderColor, ObsidianShapes.Dp3)
                                     .padding(horizontal = 4.dp, vertical = 0.5.dp),
                                 contentAlignment = Alignment.Center
@@ -510,7 +501,7 @@ internal fun ObsidianQueueSongRow(
                                 // No-op dismiss keeps the menu open until an action is selected.
                                 onDismissRequest = {},
                                 modifier = Modifier
-                                    .background(appColors.surfaceElevated)
+                                    .background(colorScheme.surfaceContainerHigh)
                                     .then(Modifier.clickable {})  // consume clicks to block background
                             ) {
                             if (onMoveToPlayNext != null) {
@@ -710,7 +701,6 @@ internal fun QueueRowArtworkThumbnail(
     allowRgb565: Boolean = DevicePerformanceManager.currentBudget.allowRgb565
 ) {
     val context = LocalContext.current
-    val appColors = ObsidianTheme.colors
     val hasArt = remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
         hasRealArtwork(track)
     }
@@ -727,8 +717,9 @@ internal fun QueueRowArtworkThumbnail(
     var loadFailed by remember(memKey, playbackArtRevision) {
         mutableStateOf(false)
     }
-    val idleThumbBorderColor = remember(appColors.surfaceBorder) {
-        appColors.surfaceBorder.copy(alpha = 0.55f)
+    val colorScheme = MaterialTheme.colorScheme
+    val idleThumbBorderColor = remember(colorScheme.outlineVariant) {
+        colorScheme.outlineVariant.copy(alpha = 0.35f)
     }
     Box(
         modifier = Modifier
@@ -737,10 +728,10 @@ internal fun QueueRowArtworkThumbnail(
                 shape = ObsidianShapes.Dp10
                 clip = true
             }
-            .background(appColors.surfaceElevated)
+            .background(colorScheme.surfaceContainerHighest.copy(alpha = 0.70f))
             .border(
                 width = 0.75.dp,
-                color = if (isPlaying) accentColor else idleThumbBorderColor,
+                color = if (isPlaying) accentColor.copy(alpha = 0.30f) else idleThumbBorderColor,
                 shape = ObsidianShapes.Dp10
             ),
         contentAlignment = Alignment.Center
