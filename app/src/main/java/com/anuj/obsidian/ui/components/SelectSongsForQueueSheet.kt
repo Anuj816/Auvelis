@@ -1,13 +1,14 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,13 +21,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.Button
@@ -36,6 +34,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -68,9 +67,10 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
+import com.anuj.obsidian.ui.theme.computeContrastOnColor
 
 private val SelectableTrackRowShape = ObsidianShapes.Dp10
 private val SelectableArtShape = ObsidianShapes.Dp8
@@ -182,7 +182,7 @@ fun SelectSongsForQueueSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = appColors.surfaceCard,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = appColors.textPrimary,
         dragHandle = {
             Box(
@@ -193,7 +193,7 @@ fun SelectSongsForQueueSheet(
                         shape = SheetDragHandleShape
                         clip = true
                     }
-                    .background(appColors.surfaceBorder)
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
             )
         }
     ) {
@@ -213,16 +213,18 @@ fun SelectSongsForQueueSheet(
                 Column {
                     Text(
                         text = "SELECT FOR NEXT QUEUE",
-                        color = appColors.primary,
+                        color = appColors.textSecondary,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.05.sp
                     )
                     Text(
                         text = "Add Songs to Queue",
                         color = appColors.textPrimary,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
+                        fontFamily = ObsidianTheme.displayFont,
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.4).sp
                     )
                 }
 
@@ -230,7 +232,7 @@ fun SelectSongsForQueueSheet(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Close",
-                        tint = appColors.textMuted
+                        tint = appColors.textSecondary
                     )
                 }
             }
@@ -263,14 +265,14 @@ fun SelectSongsForQueueSheet(
                     focusManager.clearFocus(force = true)
                 }),
                 singleLine = true,
-                shape = ObsidianShapes.Dp12,
+                shape = ObsidianShapes.Dp14,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = appColors.primary,
-                    unfocusedBorderColor = appColors.surfaceBorder,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                     focusedTextColor = appColors.textPrimary,
                     unfocusedTextColor = appColors.textPrimary,
-                    focusedContainerColor = appColors.surfaceElevated,
-                    unfocusedContainerColor = appColors.surfaceElevated
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -287,13 +289,16 @@ fun SelectSongsForQueueSheet(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clickable {
-                        selectedTrackKeys = if (allSelected) {
-                            selectedTrackKeys - filteredKeysSet
-                        } else {
-                            selectedTrackKeys + filteredKeysSet
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp10)
+                        .clickable {
+                            selectedTrackKeys = if (allSelected) {
+                                selectedTrackKeys - filteredKeysSet
+                            } else {
+                                selectedTrackKeys + filteredKeysSet
+                            }
                         }
-                    }
                 ) {
                     Icon(
                         imageVector = Icons.Default.SelectAll,
@@ -311,15 +316,11 @@ fun SelectSongsForQueueSheet(
                 }
 
                 Surface(
-                    color = Color.Transparent,
                     shape = SelectedBadgeShape,
-                    modifier = Modifier.obsidianMaterialSurface(
-                        shape = SelectedBadgeShape,
-                        containerColor = appColors.surfaceElevated,
-                        borderColor = if (selectedCount > 0) appColors.primary else appColors.surfaceBorder,
-                        elevated = selectedCount > 0,
-                        accentTint = if (selectedCount > 0) appColors.primary else null,
-                        accentBlend = 0.14f
+                    color = if (selectedCount > 0) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(
+                        0.75.dp,
+                        if (selectedCount > 0) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     )
                 ) {
                     Text(
@@ -327,7 +328,7 @@ fun SelectSongsForQueueSheet(
                         color = if (selectedCount > 0) appColors.primary else appColors.textSecondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
             }
@@ -356,17 +357,13 @@ fun SelectSongsForQueueSheet(
                         hasRealArtwork(track)
                     }
                     val isSelected = trackKey in selectedTrackKeys
-                    Row(
+                    Surface(
+                        shape = SelectableTrackRowShape,
+                        color = if (isSelected) appColors.primary.copy(alpha = 0.16f) else Color.Transparent,
+                        border = if (isSelected) BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)) else null,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .obsidianMaterialSurface(
-                                shape = SelectableTrackRowShape,
-                                containerColor = appColors.surfaceElevated,
-                                borderColor = if (isSelected) appColors.primary else appColors.surfaceBorder,
-                                elevated = isSelected,
-                                accentTint = if (isSelected) appColors.primary else null,
-                                accentBlend = 0.12f
-                            )
+                            .pressSpring(scaleDown = 0.98f, shape = SelectableTrackRowShape)
                             .clickable {
                                 selectedTrackKeys = if (isSelected) {
                                     selectedTrackKeys - trackKey
@@ -374,6 +371,11 @@ fun SelectSongsForQueueSheet(
                                     selectedTrackKeys + trackKey
                                 }
                             }
+                    ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 56.dp)
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -388,51 +390,44 @@ fun SelectSongsForQueueSheet(
                             },
                             colors = CheckboxDefaults.colors(
                                 checkedColor = appColors.primary,
-                                checkmarkColor = appColors.onPrimary,
-                                uncheckedColor = appColors.textMuted
+                                checkmarkColor = computeContrastOnColor(appColors.primary),
+                                uncheckedColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                             ),
                             modifier = Modifier.size(28.dp)
                         )
 
                         Spacer(modifier = Modifier.width(8.dp))
 
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .graphicsLayer {
-                                    shape = SelectableArtShape
-                                    clip = true
-                                }
-                                .background(appColors.surfaceCard)
-                                .obsidianMaterialSurface(
-                                    shape = SelectableArtShape,
-                                    containerColor = appColors.surfaceCard,
-                                    borderColor = appColors.surfaceBorder.copy(alpha = 0.55f)
-                                ),
-                            contentAlignment = Alignment.Center
+                        Surface(
+                            shape = SelectableArtShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.70f),
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                            modifier = Modifier.size(42.dp)
                         ) {
-                            if (hasArt) {
-                                AsyncImage(
-                                    model = remember(track.id, track.albumArtUrl, track.localFilePath, allowRgb565) {
-                                        ImageRequest.Builder(context)
-                                            .data(track)
-                                            .memoryCacheKey("thumb_${track.id}_${track.localFilePath.hashCode()}")
-                                            .size(128)
-                                            .allowRgb565(allowRgb565)
-                                            .precision(coil.size.Precision.INEXACT)
-                                            .crossfade(false)
-                                            .build()
-                                    },
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                TrackArtworkPlaceholder(
-                                    modifier = Modifier.fillMaxSize(),
-                                    cornerRadius = 8.dp,
-                                    iconSize = 16.dp
-                                )
+                            Box(contentAlignment = Alignment.Center) {
+                                if (hasArt) {
+                                    AsyncImage(
+                                        model = remember(track.id, track.albumArtUrl, track.localFilePath, allowRgb565) {
+                                            ImageRequest.Builder(context)
+                                                .data(track)
+                                                .memoryCacheKey("thumb_${track.id}_${track.localFilePath.hashCode()}")
+                                                .size(128)
+                                                .allowRgb565(allowRgb565)
+                                                .precision(coil.size.Precision.INEXACT)
+                                                .crossfade(false)
+                                                .build()
+                                        },
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    TrackArtworkPlaceholder(
+                                        modifier = Modifier.fillMaxSize(),
+                                        cornerRadius = 8.dp,
+                                        iconSize = 16.dp
+                                    )
+                                }
                             }
                         }
 
@@ -443,7 +438,7 @@ fun SelectSongsForQueueSheet(
                                 text = track.title,
                                 color = if (isSelected) appColors.primary else appColors.textPrimary,
                                 fontFamily = ObsidianTheme.displayFont,
-                                fontSize = 13.5.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -462,6 +457,7 @@ fun SelectSongsForQueueSheet(
                             color = appColors.textMuted,
                             fontSize = 11.5.sp
                         )
+                    }
                     }
                 }
             }
@@ -489,14 +485,15 @@ fun SelectSongsForQueueSheet(
                     enabled = selectedCount > 0,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = appColors.primary,
-                        contentColor = appColors.onPrimary,
-                        disabledContainerColor = appColors.surfaceBorder,
+                        contentColor = computeContrastOnColor(appColors.primary),
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         disabledContentColor = appColors.textMuted
                     ),
                     shape = ObsidianShapes.Dp12,
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
+                        .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp12)
                         .testTag("play_next_selected_btn")
                 ) {
                     Icon(
@@ -525,15 +522,20 @@ fun SelectSongsForQueueSheet(
                     },
                     enabled = selectedCount > 0,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = appColors.surfaceElevated,
-                        contentColor = appColors.textPrimary,
-                        disabledContainerColor = appColors.surfaceBorder,
+                        containerColor = appColors.primary.copy(alpha = 0.16f),
+                        contentColor = appColors.primary,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         disabledContentColor = appColors.textMuted
+                    ),
+                    border = BorderStroke(
+                        0.75.dp,
+                        appColors.primary.copy(alpha = 0.30f)
                     ),
                     shape = ObsidianShapes.Dp12,
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
+                        .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp12)
                         .testTag("add_to_queue_selected_btn")
                 ) {
                     Icon(
