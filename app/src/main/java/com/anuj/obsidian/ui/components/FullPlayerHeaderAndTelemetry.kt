@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BluetoothAudio
 import androidx.compose.material.icons.filled.GraphicEq
@@ -38,14 +37,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -59,20 +54,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.audio.usb.UsbDacHardwareStatus
 import com.anuj.obsidian.data.model.DownloadedTrack
-import com.anuj.obsidian.ui.animation.AnimatedFavoriteIcon
 import com.anuj.obsidian.ui.animation.LocalSharedTransitionScope
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.bounceClickable
 import com.anuj.obsidian.ui.animation.circularBounceClickable
-import com.anuj.obsidian.ui.animation.circularBounceCombinedClickable
-import com.anuj.obsidian.ui.animation.inlineQueueFadeScale
-import com.anuj.obsidian.ui.animation.inlineQueueSharedArtist
-import com.anuj.obsidian.ui.animation.inlineQueueSharedFavorite
-import com.anuj.obsidian.ui.animation.inlineQueueSharedTitle
 import com.anuj.obsidian.ui.animation.sharedTrackArtist
 import com.anuj.obsidian.ui.animation.sharedTrackTitle
-import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.util.AudioOutputQualityEvaluator
 import com.anuj.obsidian.util.BluetoothAudioInfo
@@ -389,132 +377,6 @@ internal fun FullPlayerTrackMetadataText(
                     )
                     .testTag("full_player_track_artist")
             )
-        }
-    }
-}
-
-@Composable
-internal fun FullPlayerTrackActionCluster(
-    track: DownloadedTrack,
-    isSheet: Boolean,
-    showVolumeDialog: Boolean,
-    dynamicPrimaryColor: Color,
-    onToggleFavorite: (DownloadedTrack) -> Unit,
-    onOpenVolumeDialog: () -> Unit,
-    onOpenInlineQueue: () -> Unit,
-    onOpenQueueTab: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val tonalBorder = remember(colorScheme.outlineVariant) {
-        BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f))
-    }
-    val favBgColor = remember(track.isFavorite, dynamicPrimaryColor, colorScheme.surfaceContainerHigh) {
-        if (track.isFavorite) dynamicPrimaryColor.copy(alpha = 0.22f) else colorScheme.surfaceContainerHigh
-    }
-    val favBorder = remember(track.isFavorite, dynamicPrimaryColor, tonalBorder) {
-        if (track.isFavorite) BorderStroke(1.dp, dynamicPrimaryColor.copy(alpha = 0.50f)) else tonalBorder
-    }
-    val onSurface88 = remember(colorScheme.onSurface) { colorScheme.onSurface.copy(alpha = 0.88f) }
-    val onSurface92 = remember(colorScheme.onSurface) { colorScheme.onSurface.copy(alpha = 0.92f) }
-    val dividerColor = remember(colorScheme.outlineVariant) { colorScheme.outlineVariant.copy(alpha = 0.45f) }
-    val handleToggleFavorite = remember(track, onToggleFavorite) {
-        { onToggleFavorite(track) }
-    }
-
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        // Favorite button (48dp accessible touch target)
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(48.dp)
-                .inlineQueueSharedFavorite(track.id)
-                .semantics(mergeDescendants = true) {
-                    role = Role.Button
-                    contentDescription = if (track.isFavorite) "Remove from favorites" else "Add to favorites"
-                }
-                .circularBounceClickable(onClick = handleToggleFavorite)
-                .testTag("full_player_favorite_button")
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = favBgColor,
-                border = favBorder,
-                modifier = Modifier.size(42.dp)
-            ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    AnimatedFavoriteIcon(
-                        isFavorite = track.isFavorite,
-                        activeTint = dynamicPrimaryColor,
-                        inactiveTint = onSurface88,
-                        size = 20.dp
-                    )
-                }
-            }
-        }
-
-        // Unified Volume + Queue M3 Capsule (each interactive segment >= 48dp height & width)
-        Surface(
-            shape = ObsidianShapes.Dp24,
-            color = colorScheme.surfaceContainerHigh,
-            border = tonalBorder,
-            modifier = Modifier
-                .defaultMinSize(minHeight = 48.dp)
-                .inlineQueueFadeScale()
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .semantics(mergeDescendants = true) {
-                            role = Role.Button
-                            contentDescription = "Open volume control"
-                        }
-                        .clickable(onClick = onOpenVolumeDialog)
-                        .testTag("full_player_volume_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                        contentDescription = null,
-                        tint = if (showVolumeDialog) dynamicPrimaryColor else onSurface88,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                if (isSheet) {
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(18.dp)
-                            .background(dividerColor)
-                    )
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .semantics(mergeDescendants = true) {
-                                role = Role.Button
-                                contentDescription = "Open playback queue"
-                            }
-                            .circularBounceCombinedClickable(
-                                onClick = onOpenInlineQueue,
-                                onLongClick = onOpenQueueTab
-                            )
-                            .testTag("full_player_queue_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                            contentDescription = null,
-                            tint = onSurface92,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                }
-            }
         }
     }
 }

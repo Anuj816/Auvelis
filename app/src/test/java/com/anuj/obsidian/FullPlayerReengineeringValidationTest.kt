@@ -44,7 +44,6 @@ import com.anuj.obsidian.util.AudioWaveformExtractor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -521,11 +520,16 @@ class FullPlayerReengineeringValidationTest {
         repeat(2) {
             composeTestRule.onNodeWithTag("full_player_more_tools_button").performClick()
             composeTestRule.waitForIdle()
-            composeTestRule.onNodeWithTag("full_player_more_tools_button").performClick()
+            composeTestRule.onNodeWithTag("full_player_vis_switch_pill").assertIsDisplayed()
+            composeTestRule.onNodeWithTag("mornye_action_sheet_close").performClick()
             composeTestRule.waitForIdle()
+            assertEquals(
+                0,
+                composeTestRule.onAllNodesWithTag("mornye_action_sheet_close").fetchSemanticsNodes().size
+            )
         }
 
-        // Open Tools and trigger A-B Loop button
+        // Open overflow and trigger A-B Loop button; row auto-closes the sheet
         composeTestRule.onNodeWithTag("full_player_more_tools_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("full_player_ab_loop_button")
@@ -534,13 +538,13 @@ class FullPlayerReengineeringValidationTest {
             .performClick()
         composeTestRule.waitForIdle()
         assertEquals(1, loopACount)
-
-        // Close Tools again -> tools strip unmounts cleanly
-        composeTestRule.onNodeWithTag("full_player_more_tools_button").performClick()
-        composeTestRule.waitForIdle()
         assertEquals(
             0,
             composeTestRule.onAllNodesWithTag("full_player_ab_loop_button").fetchSemanticsNodes().size
+        )
+        assertEquals(
+            0,
+            composeTestRule.onAllNodesWithTag("mornye_action_sheet_close").fetchSemanticsNodes().size
         )
     }
 

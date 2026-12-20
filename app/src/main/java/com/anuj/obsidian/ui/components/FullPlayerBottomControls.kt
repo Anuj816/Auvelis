@@ -11,22 +11,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.BluetoothAudio
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
@@ -41,16 +42,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -69,6 +67,7 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.PlaybackLoadingType
 import com.anuj.obsidian.ui.AutoplayMode
 import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.circularBounceClickable
 import com.anuj.obsidian.ui.animation.circularBounceCombinedClickable
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.safePerform
@@ -100,6 +99,8 @@ internal fun FullPlayerTransportBar(
     onToggleShuffle: () -> Unit,
     onOpenShuffleSheet: () -> Unit,
     onToggleRepeat: () -> Unit,
+    showShuffle: Boolean = true,
+    showRepeat: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -166,15 +167,17 @@ internal fun FullPlayerTransportBar(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FullPlayerShuffleButton(
-            isShuffle = isShuffle,
-            shuffleMode = shuffleMode,
-            smartShuffleMode = smartShuffleMode,
-            dynamicPrimaryColor = dynamicPrimaryColor,
-            testTag = if (isLandscape) "land_player_shuffle" else "full_player_shuffle",
-            onToggleShuffle = handleToggleShuffle,
-            onOpenShuffleSheet = handleOpenShuffleSheet
-        )
+        if (showShuffle) {
+            FullPlayerShuffleButton(
+                isShuffle = isShuffle,
+                shuffleMode = shuffleMode,
+                smartShuffleMode = smartShuffleMode,
+                dynamicPrimaryColor = dynamicPrimaryColor,
+                testTag = if (isLandscape) "land_player_shuffle" else "full_player_shuffle",
+                onToggleShuffle = handleToggleShuffle,
+                onOpenShuffleSheet = handleOpenShuffleSheet
+            )
+        }
 
         Box(
             contentAlignment = Alignment.Center,
@@ -231,28 +234,27 @@ internal fun FullPlayerTransportBar(
             )
         }
 
-        FullPlayerRepeatButton(
-            autoplayMode = autoplayMode,
-            dynamicPrimaryColor = dynamicPrimaryColor,
-            testTag = if (isLandscape) "land_player_repeat" else "full_player_repeat",
-            onToggleRepeat = handleToggleRepeat,
-            onLongClick = handleRepeatLongClick
-        )
+        if (showRepeat) {
+            FullPlayerRepeatButton(
+                autoplayMode = autoplayMode,
+                dynamicPrimaryColor = dynamicPrimaryColor,
+                testTag = if (isLandscape) "land_player_repeat" else "full_player_repeat",
+                onToggleRepeat = handleToggleRepeat,
+                onLongClick = handleRepeatLongClick
+            )
+        }
     }
 }
 
 @Composable
 internal fun FullPlayerActionCapsule(
-    showDspSheet: Boolean,
-    visActive: Boolean,
-    showMoreToolsState: State<Boolean>,
+    isSheet: Boolean,
+    showInlineQueue: Boolean,
     dynamicPrimaryColor: Color,
     compactWidth: Boolean,
-    onOpenDsp: () -> Unit,
-    onOpenVisuals: () -> Unit,
-    onToggleBackgroundVisualizer: () -> Unit,
     onOpenLyrics: () -> Unit,
-    onToggleMoreTools: () -> Unit,
+    onOpenDlnaCast: () -> Unit,
+    onToggleInlineQueue: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -276,48 +278,37 @@ internal fun FullPlayerActionCapsule(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FullPlayerCapsuleActionButton(
-                icon = Icons.Default.Tune,
-                contentDescription = "Open DSP Equalizer",
-                label = "DSP",
-                accentColor = dynamicPrimaryColor,
-                testTag = "full_player_dsp_button",
-                isActive = showDspSheet,
-                compactWidth = compactWidth,
-                onClick = onOpenDsp,
-                modifier = Modifier.weight(1f)
-            )
-
-            FullPlayerCapsuleActionButton(
-                icon = Icons.Default.Waves,
-                contentDescription = "Open Visualizer Presets. Long press to toggle background visualizer.",
-                label = "Visuals",
-                accentColor = dynamicPrimaryColor,
-                testTag = "full_player_visualizer_button",
-                isActive = visActive,
-                compactWidth = compactWidth,
-                onClick = onOpenVisuals,
-                onLongClick = onToggleBackgroundVisualizer,
-                modifier = Modifier.weight(1f)
-            )
-
-            FullPlayerCapsuleActionButton(
+            FullPlayerCapsuleIconButton(
                 icon = Icons.Default.FormatQuote,
                 contentDescription = "Open Lyrics",
-                label = "Lyrics",
-                accentColor = dynamicPrimaryColor,
                 testTag = "full_player_lyrics_button",
                 isActive = false,
-                compactWidth = compactWidth,
+                dynamicPrimaryColor = dynamicPrimaryColor,
                 onClick = onOpenLyrics,
                 modifier = Modifier.weight(1f)
             )
 
-            FullPlayerToolsCapsuleActionButton(
-                showMoreToolsState = showMoreToolsState,
+            FullPlayerCapsuleIconButton(
+                icon = Icons.Default.Cast,
+                contentDescription = "DLNA / UPnP Network Cast",
+                testTag = "full_player_cast_button",
+                isActive = false,
                 dynamicPrimaryColor = dynamicPrimaryColor,
-                compactWidth = compactWidth,
-                onToggleMoreTools = onToggleMoreTools,
+                onClick = onOpenDlnaCast,
+                modifier = Modifier.weight(1f)
+            )
+
+            FullPlayerCapsuleIconButton(
+                icon = Icons.AutoMirrored.Filled.QueueMusic,
+                contentDescription = if (showInlineQueue) "Close queue" else "Open playback queue",
+                testTag = if (isSheet && !showInlineQueue) {
+                    "full_player_queue_btn"
+                } else {
+                    "full_player_portrait_queue_btn"
+                },
+                isActive = showInlineQueue,
+                dynamicPrimaryColor = dynamicPrimaryColor,
+                onClick = onToggleInlineQueue,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -325,69 +316,35 @@ internal fun FullPlayerActionCapsule(
 }
 
 @Composable
-internal fun FullPlayerActionCapsule(
-    showDspSheet: Boolean,
-    visActive: Boolean,
-    showMoreTools: Boolean,
+private fun FullPlayerCapsuleIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    testTag: String,
+    isActive: Boolean,
     dynamicPrimaryColor: Color,
-    compactWidth: Boolean,
-    onOpenDsp: () -> Unit,
-    onOpenVisuals: () -> Unit,
-    onToggleBackgroundVisualizer: () -> Unit,
-    onOpenLyrics: () -> Unit,
-    onToggleMoreTools: () -> Unit,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val updatedState = rememberUpdatedState(showMoreTools)
-    val derivedToolsState = remember(updatedState) { derivedStateOf { updatedState.value } }
-    FullPlayerActionCapsule(
-        showDspSheet = showDspSheet,
-        visActive = visActive,
-        showMoreToolsState = derivedToolsState,
-        dynamicPrimaryColor = dynamicPrimaryColor,
-        compactWidth = compactWidth,
-        onOpenDsp = onOpenDsp,
-        onOpenVisuals = onOpenVisuals,
-        onToggleBackgroundVisualizer = onToggleBackgroundVisualizer,
-        onOpenLyrics = onOpenLyrics,
-        onToggleMoreTools = onToggleMoreTools,
+    val tint = if (isActive) dynamicPrimaryColor else MaterialTheme.colorScheme.onSurface
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
-    )
-}
-
-@Composable
-private fun FullPlayerToolsCapsuleActionButton(
-    showMoreToolsState: State<Boolean>,
-    dynamicPrimaryColor: Color,
-    compactWidth: Boolean,
-    onToggleMoreTools: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isToolsMenuOpen by remember(showMoreToolsState) {
-        derivedStateOf { showMoreToolsState.value }
+            .height(48.dp)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                selected = isActive
+                this.contentDescription = contentDescription
+            }
+            .circularBounceClickable(onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(21.dp)
+        )
     }
-    val toolsIcon by remember(showMoreToolsState) {
-        derivedStateOf {
-            if (showMoreToolsState.value) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp
-        }
-    }
-    val toolsContentDescription by remember(showMoreToolsState) {
-        derivedStateOf {
-            if (showMoreToolsState.value) "Hide player tools" else "Show more player tools"
-        }
-    }
-
-    FullPlayerCapsuleActionButton(
-        icon = toolsIcon,
-        contentDescription = toolsContentDescription,
-        label = "Tools",
-        accentColor = dynamicPrimaryColor,
-        testTag = "full_player_more_tools_button",
-        isActive = isToolsMenuOpen,
-        compactWidth = compactWidth,
-        onClick = onToggleMoreTools,
-        modifier = modifier
-    )
 }
 
 @Composable

@@ -1,11 +1,8 @@
 package com.anuj.obsidian.ui.components
 
 import android.content.Context
-import android.content.Intent
-import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
@@ -46,7 +43,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -77,7 +73,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.audio.lyrics.KaraokeEnhancerAndCardExporter
 import com.anuj.obsidian.audio.lyrics.SyncedLyricLine
 import com.anuj.obsidian.audio.lyrics.SyncedLyricsParser
@@ -87,7 +82,6 @@ import com.anuj.obsidian.ui.animation.AnimatedPlayPauseIcon
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.bounceClickable
-import com.anuj.obsidian.ui.animation.bounceCombinedClickable
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
@@ -96,7 +90,6 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.flow.StateFlow
 
 private val FullPlayerToolPillShape = ObsidianShapes.Dp16
-private val CapsulePillShape = ObsidianShapes.Dp21
 private val InlineLyricPillShape = CircleShape
 private val INLINE_BRACKET_TAG_REGEX = Regex("""\[[^\]]*]""")
 private val LoadingLocalColor = Color(0xFFFFB300)
@@ -128,121 +121,6 @@ private class ParsedInlineLyricsData(
 
 internal fun launchShareTrackIntent(context: Context, track: DownloadedTrack) {
     com.anuj.obsidian.util.TrackShareHelper.shareTrack(context, track)
-}
-
-@Composable
-internal fun FullPlayerCapsuleActionButton(
-    icon: ImageVector,
-    contentDescription: String,
-    label: String,
-    accentColor: Color,
-    testTag: String,
-    isActive: Boolean,
-    compactWidth: Boolean,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
-) {
-    val isReducedMotion = isObsidianReducedMotion()
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    val targetBg = if (isActive) accentColor.copy(alpha = 0.24f) else Color.Transparent
-    val targetTint = if (isActive) accentColor else onSurface.copy(alpha = 0.90f)
-
-    val animatedBgState = animateColorAsState(
-        targetValue = targetBg,
-        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
-        label = "capsule_btn_bg_$testTag"
-    )
-    val animatedTintState = animateColorAsState(
-        targetValue = targetTint,
-        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
-        label = "capsule_btn_tint_$testTag"
-    )
-
-    val clickMod = if (onLongClick != null) {
-        Modifier.bounceCombinedClickable(
-            shape = CapsulePillShape,
-            onClick = onClick,
-            onLongClick = onLongClick
-        )
-    } else {
-        Modifier.bounceClickable(
-            shape = CapsulePillShape,
-            onClick = onClick
-        )
-    }
-
-    val horizontalPad = if (compactWidth) 4.dp else 8.dp
-    val iconSize = if (compactWidth) 15.dp else 16.dp
-    val fontSize = if (compactWidth) 10.5.sp else 11.5.sp
-
-    Row(
-        modifier = modifier
-            .defaultMinSize(minHeight = 48.dp)
-            .drawWithCache {
-                val outline = CapsulePillShape.createOutline(size, layoutDirection, this)
-                val strokeStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.75.dp.toPx())
-                onDrawBehind {
-                    val bg = animatedBgState.value
-                    if (bg.alpha > 0.004f) {
-                        drawOutline(outline = outline, color = bg)
-                        drawOutline(
-                            outline = outline,
-                            color = accentColor.copy(alpha = (bg.alpha * 2f).coerceIn(0f, 0.48f)),
-                            style = strokeStyle
-                        )
-                    }
-                }
-            }
-            .semantics(mergeDescendants = true) {
-                role = Role.Button
-                selected = isActive
-                this.contentDescription = contentDescription
-            }
-            .then(clickMod)
-            .testTag(testTag)
-            .padding(horizontal = horizontalPad, vertical = 10.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        CapsuleTintedContentLeaf(
-            icon = icon,
-            label = label,
-            iconSize = iconSize,
-            fontSize = fontSize,
-            compactWidth = compactWidth,
-            tintState = animatedTintState
-        )
-    }
-}
-
-@Composable
-private fun CapsuleTintedContentLeaf(
-    icon: ImageVector,
-    label: String,
-    iconSize: Dp,
-    fontSize: TextUnit,
-    compactWidth: Boolean,
-    tintState: androidx.compose.runtime.State<Color>
-) {
-    val tint = tintState.value
-    Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = tint,
-        modifier = Modifier.size(iconSize)
-    )
-    Spacer(modifier = Modifier.width(if (compactWidth) 3.dp else 4.dp))
-    Text(
-        text = label,
-        color = tint,
-        fontSize = fontSize,
-        fontWeight = FontWeight.SemiBold,
-        fontFamily = ObsidianTheme.bodyFont,
-        maxLines = 1,
-        softWrap = false,
-        overflow = TextOverflow.Ellipsis
-    )
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)

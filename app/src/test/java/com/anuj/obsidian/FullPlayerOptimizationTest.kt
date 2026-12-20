@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -209,10 +210,22 @@ class FullPlayerOptimizationTest {
         composeTestRule.onNodeWithTag("full_player_play_pause").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_previous").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_next").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("full_player_dsp_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("full_player_visualizer_button").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("full_player_lyrics_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_action_capsule").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_favorite_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_more_tools_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_audio_spec_toggle").assertIsDisplayed()
+
+        // Power tools moved to overflow sheet on default portrait player
+        composeTestRule.onAllNodesWithTag("full_player_dsp_button").assertCountEquals(0)
+        composeTestRule.onAllNodesWithTag("full_player_visualizer_button").assertCountEquals(0)
+        composeTestRule.onNodeWithTag("full_player_more_tools_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("full_player_visualizer_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_dsp_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mornye_action_sheet_close").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithTag("full_player_dsp_button").assertCountEquals(0)
+        composeTestRule.onAllNodesWithTag("full_player_visualizer_button").assertCountEquals(0)
 
         // Must NOT fabricate default audio specs when missing
         composeTestRule.onAllNodesWithText("44.1 KHZ", substring = true).assertCountEquals(0)
@@ -328,30 +341,67 @@ class FullPlayerOptimizationTest {
         assertEquals(2, prevClicks)
         assertEquals(4, trackIndex)
 
-        // Favorite, Shuffle, Repeat, Lyrics
+        // Favorite and Lyrics remain direct portrait controls
         composeTestRule.onNodeWithTag("full_player_favorite_button").performClick()
-        composeTestRule.onNodeWithTag("full_player_shuffle").performClick()
-        composeTestRule.onNodeWithTag("full_player_repeat").performClick()
         composeTestRule.onNodeWithTag("full_player_lyrics_button").performClick()
         composeTestRule.waitForIdle()
         assertEquals(1, favoriteClicks)
-        assertTrue(isShuffle)
-        assertEquals(AutoplayMode.REPEAT_ALL, autoplayMode)
         assertEquals(1, lyricsClicks)
 
-        // Expand Tools drawer and interact with Visualizer switch, Full Vis, and horizontally scrolled A-B loop
+        // Shuffle, Repeat, Visualizer switch, Full Vis, A-B loop and DSP live in overflow and auto-close
+        composeTestRule.onNodeWithTag("full_player_more_tools_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("full_player_shuffle")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithTag("mornye_action_sheet_close").assertCountEquals(0)
+        assertTrue(isShuffle)
+
+        composeTestRule.onNodeWithTag("full_player_more_tools_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("full_player_repeat")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithTag("mornye_action_sheet_close").assertCountEquals(0)
+        assertEquals(AutoplayMode.REPEAT_ALL, autoplayMode)
+
         composeTestRule.onNodeWithTag("full_player_more_tools_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("full_player_vis_switch_pill").assertIsDisplayed().performClick()
-        composeTestRule.onNodeWithTag("full_player_immersive_visualizer_btn").performScrollTo().assertIsDisplayed().performClick()
-        composeTestRule.onNodeWithTag("full_player_ab_loop_button").performScrollTo().assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithTag("mornye_action_sheet_close").assertCountEquals(0)
+
+        composeTestRule.onNodeWithTag("full_player_more_tools_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("full_player_immersive_visualizer_btn")
+            .assertIsDisplayed()
+            .performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithTag("mornye_action_sheet_close").assertCountEquals(0)
         assertEquals(1, immersiveVisClicks)
+
+        composeTestRule.onNodeWithTag("full_player_more_tools_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("full_player_ab_loop_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithTag("mornye_action_sheet_close").assertCountEquals(0)
         assertEquals(15_000L, abStartMs)
 
-        // Open DSP & Visualizer controls remain responsive during playback
-        composeTestRule.onNodeWithTag("full_player_dsp_button").performClick()
+        // Open DSP control remains responsive during playback
+        composeTestRule.onNodeWithTag("full_player_more_tools_button").performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("full_player_dsp_button")
+            .assertIsDisplayed()
+            .performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithTag("mornye_action_sheet_close").assertCountEquals(0)
     }
 
     @Test
@@ -416,6 +466,9 @@ class FullPlayerOptimizationTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("full_player_play_pause").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_action_capsule").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_favorite_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_more_tools_button").assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("full_player_audio_spec_toggle").assertCountEquals(0)
 
         // Switch to large tablet screen (840x1100)
         composeTestRule.runOnIdle {
@@ -425,6 +478,7 @@ class FullPlayerOptimizationTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("full_player_play_pause").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_action_capsule").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_audio_spec_toggle").assertIsDisplayed()
 
         // Rapid expand/collapse stress test
         repeat(6) {
@@ -576,6 +630,7 @@ class FullPlayerOptimizationTest {
         composeTestRule.onNodeWithTag("full_player_queue_btn").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("obsidian_queue_header_artwork").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_portrait_queue_btn").assertIsDisplayed()
 
         // Switch track while Inline Queue is open — playback state & position must not reset
         composeTestRule.runOnIdle {
@@ -586,26 +641,31 @@ class FullPlayerOptimizationTest {
         assertTrue(isPlaying)
         assertEquals(74.5f, positionFlow.value, 0.01f)
 
-        // Close Inline Queue and verify artwork deck returns smoothly
+        // Close Inline Queue via hero close control and verify artwork deck returns smoothly
         composeTestRule.onNodeWithTag("full_player_queue_btn").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("artwork_carousel_center").assertIsDisplayed()
 
-        // 2. Rapidly switch across Tools -> Lyrics -> Tools -> Queue -> Close Queue
+        // 2. Rapidly switch across Overflow -> Lyrics -> Queue -> Close Queue
         composeTestRule.onNodeWithTag("full_player_more_tools_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("full_player_vis_switch_pill").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mornye_action_sheet_close").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithTag("mornye_action_sheet_close").assertCountEquals(0)
 
         composeTestRule.onNodeWithTag("full_player_lyrics_button").performClick()
         composeTestRule.waitForIdle()
         assertEquals(1, lyricsOpenCount)
 
-        // Opening Queue while Tools is expanded should mutually-exclude Tools cleanly
-        composeTestRule.onNodeWithTag("full_player_more_tools_button").performClick()
-        composeTestRule.waitForIdle()
+        // Reopen Queue and close via active capsule queue button
         composeTestRule.onNodeWithTag("full_player_queue_btn").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("obsidian_queue_header_artwork").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_portrait_queue_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_portrait_queue_btn").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("artwork_carousel_center").assertIsDisplayed()
 
         // Playback position and state remain untouched throughout all panel transitions
         assertTrue(isPlaying)

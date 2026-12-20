@@ -1,7 +1,6 @@
 package com.anuj.obsidian.ui.components.player
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -23,23 +22,44 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.ContentCut
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Usb
+import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.audio.usb.UsbDacOutputManager
@@ -52,6 +72,7 @@ import com.anuj.obsidian.ui.AutoplayMode
 import com.anuj.obsidian.ui.animation.AnimatedFavoriteIcon
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.circularBounceClickable
+import com.anuj.obsidian.ui.animation.inlineQueueSharedFavorite
 import com.anuj.obsidian.ui.animation.nonArtContentTransition
 import com.anuj.obsidian.ui.components.ArtworkCarousel
 import com.anuj.obsidian.ui.components.FullPlayerActionCapsule
@@ -59,11 +80,13 @@ import com.anuj.obsidian.ui.components.FullPlayerAudioSpecPill
 import com.anuj.obsidian.ui.components.FullPlayerLayoutMetrics
 import com.anuj.obsidian.ui.components.FullPlayerToolsStrip
 import com.anuj.obsidian.ui.components.FullPlayerTopHeaderBar
-import com.anuj.obsidian.ui.components.FullPlayerTrackActionCluster
 import com.anuj.obsidian.ui.components.FullPlayerTrackMetadataText
 import com.anuj.obsidian.ui.components.FullPlayerTransportBar
 import com.anuj.obsidian.ui.components.InlineSyncedLyricTicker
 import com.anuj.obsidian.ui.components.WaveformSeekbar
+import com.anuj.obsidian.ui.components.launchShareTrackIntent
+import com.anuj.obsidian.ui.components.mornye.MornyeActionSheet
+import com.anuj.obsidian.ui.components.mornye.MornyeSheetAction
 import com.anuj.obsidian.ui.player.ShuffleMode
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.util.BluetoothAudioCodecManager
@@ -573,21 +596,15 @@ internal fun FullPlayerPortraitDeck(
     isSheet: Boolean,
     showInlineQueue: Boolean,
     isArtworkVisible: Boolean,
-    showVolumeDialog: Boolean,
     showMoreToolsState: State<Boolean>,
     playerIsReducedMotion: Boolean,
     appColors: AppThemePalette,
     dynamicPrimaryColor: Color,
     layoutMetrics: FullPlayerLayoutMetrics,
     controlsAlphaProvider: () -> Float,
-    showDspSheet: Boolean,
-    showVisualizerSheet: Boolean,
     backgroundVisualizer: Boolean,
     visualizerMasterEnabled: Boolean,
     isVisualizerVisibleActive: Boolean,
-    showCanvasSheet: Boolean,
-    isCanvasEnabled: Boolean,
-    showTrimmerSheet: Boolean,
     sleepTimerMinutes: Int?,
     abLoopStartMs: Long?,
     abLoopEndMs: Long?,
@@ -639,7 +656,6 @@ internal fun FullPlayerPortraitDeck(
     onOpenSleepTimerSheet: () -> Unit,
     onOpenTrimmerSheet: () -> Unit,
     onCycleAbLoop: () -> Unit,
-    onClearAbLoop: () -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenDlnaCast: () -> Unit,
     onOpenSonicDossier: () -> Unit,
@@ -655,6 +671,7 @@ internal fun FullPlayerPortraitDeck(
     }
     val openInlineQueueMemo = remember(onSetShowInlineQueue) { { onSetShowInlineQueue(true) } }
     val closeInlineQueueMemo = remember(onSetShowInlineQueue) { { onSetShowInlineQueue(false) } }
+    val toggleFavoriteMemo = remember(track, onToggleFavorite) { { onToggleFavorite(track) } }
 
     Column(
         modifier = modifier
@@ -768,36 +785,12 @@ internal fun FullPlayerPortraitDeck(
                             .weight(1f)
                     )
 
-                    if (layoutMetrics.showInlineLyricTicker) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(42.dp)
-                                .padding(horizontal = 10.dp, vertical = 2.dp)
-                                .graphicsLayer { alpha = controlsAlphaProvider() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            FullPlayerInlineLyricTickerSlot(
-                                trackId = track.id,
-                                fallbackLyrics = track.lyrics,
-                                liveLyricsFlow = liveLyricsFlow,
-                                currentPositionFlow = currentPositionFlow,
-                                isPlaying = isPlaying,
-                                accentColor = dynamicPrimaryColor,
-                                centered = true,
-                                onClick = onOpenLyrics,
-                                modifier = Modifier
-                                    .nonArtContentTransition()
-                                    .testTag("port_inline_lyric_ticker")
-                            )
-                        }
-                    }
-
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp, vertical = 4.dp)
-                            .graphicsLayer { alpha = controlsAlphaProvider() },
+                            .graphicsLayer { alpha = controlsAlphaProvider() }
+                            .nonArtContentTransition(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -813,17 +806,83 @@ internal fun FullPlayerPortraitDeck(
                                 .padding(start = 2.dp, end = 2.dp)
                         )
 
-                        FullPlayerTrackActionCluster(
-                            track = track,
-                            isSheet = isSheet,
-                            showVolumeDialog = showVolumeDialog,
-                            dynamicPrimaryColor = dynamicPrimaryColor,
-                            onToggleFavorite = onToggleFavorite,
-                            onOpenVolumeDialog = onOpenVolumeDialog,
-                            onOpenInlineQueue = openInlineQueueMemo,
-                            onOpenQueueTab = onOpenQueue,
-                            modifier = Modifier.nonArtContentTransition()
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .inlineQueueSharedFavorite(track.id)
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Button
+                                    contentDescription = if (track.isFavorite) {
+                                        "Remove from favorites"
+                                    } else {
+                                        "Add to favorites"
+                                    }
+                                }
+                                .circularBounceClickable(onClick = toggleFavoriteMemo)
+                                .testTag("full_player_favorite_button")
+                        ) {
+                            Icon(
+                                imageVector = if (track.isFavorite) {
+                                    Icons.Default.Favorite
+                                } else {
+                                    Icons.Default.FavoriteBorder
+                                },
+                                contentDescription = null,
+                                tint = if (track.isFavorite) dynamicPrimaryColor else Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Button
+                                    contentDescription = "More player tools"
+                                }
+                                .circularBounceClickable(onClick = onToggleMoreTools)
+                                .testTag("full_player_more_tools_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreHoriz,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+
+                    if (layoutMetrics.showInlineLyricTicker) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                                .graphicsLayer { alpha = controlsAlphaProvider() }
+                                .nonArtContentTransition(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            FullPlayerInlineLyricTickerSlot(
+                                trackId = track.id,
+                                fallbackLyrics = track.lyrics,
+                                liveLyricsFlow = liveLyricsFlow,
+                                currentPositionFlow = currentPositionFlow,
+                                isPlaying = isPlaying,
+                                accentColor = dynamicPrimaryColor,
+                                centered = false,
+                                onClick = onOpenLyrics,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("port_inline_lyric_ticker")
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.7f),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -855,6 +914,17 @@ internal fun FullPlayerPortraitDeck(
 
             Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 4.dp else 6.dp))
 
+            if (!layoutMetrics.isUltraCompactHeight) {
+                FullPlayerAudioSpecSlot(
+                    track = track,
+                    dynamicPrimaryColor = dynamicPrimaryColor,
+                    onToggleTools = onToggleMoreTools,
+                    onOpenUsbDacDialog = onOpenUsbDacDialog
+                )
+
+                Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 6.dp else 9.dp))
+            }
+
             FullPlayerTransportBar(
                 isPlaying = isPlaying,
                 loadingType = loadingType,
@@ -875,177 +945,293 @@ internal fun FullPlayerPortraitDeck(
                 onSkipToNextCategory = onSkipToNextCategory,
                 onToggleShuffle = onToggleShuffle,
                 onOpenShuffleSheet = onOpenShuffleSheet,
-                onToggleRepeat = onToggleRepeat
+                onToggleRepeat = onToggleRepeat,
+                showShuffle = false,
+                showRepeat = false
             )
 
             Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 6.dp else 10.dp))
 
-            FullPlayerAudioSpecSlot(
-                track = track,
+            FullPlayerActionCapsule(
+                isSheet = isSheet,
+                showInlineQueue = showInlineQueue,
                 dynamicPrimaryColor = dynamicPrimaryColor,
-                onToggleTools = onToggleMoreTools,
-                onOpenUsbDacDialog = onOpenUsbDacDialog
-            )
-
-            Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 6.dp else 9.dp))
-
-            val visActive = showVisualizerSheet ||
-                (backgroundVisualizer && visualizerMasterEnabled && isVisualizerVisibleActive)
-            FullPlayerPortraitToolsSection(
-                track = track,
-                showMoreToolsState = showMoreToolsState,
-                playerIsReducedMotion = playerIsReducedMotion,
-                visActive = visActive,
                 compactWidth = layoutMetrics.isNarrowWidth,
-                showDspSheet = showDspSheet,
-                showVisualizerSheet = showVisualizerSheet,
-                backgroundVisualizer = backgroundVisualizer,
-                visualizerMasterEnabled = visualizerMasterEnabled,
-                isVisualizerVisibleActive = isVisualizerVisibleActive,
-                showCanvasSheet = showCanvasSheet,
-                isCanvasEnabled = isCanvasEnabled,
-                showTrimmerSheet = showTrimmerSheet,
-                speed = speed,
-                pitch = pitch,
-                sleepTimerMinutes = sleepTimerMinutes,
-                abLoopStartMs = abLoopStartMs,
-                abLoopEndMs = abLoopEndMs,
-                bookmarksFlow = bookmarksFlow,
-                dynamicPrimaryColor = dynamicPrimaryColor,
-                onOpenDsp = onOpenDsp,
-                onToggleBackgroundVisualizer = onToggleBackgroundVisualizer,
-                onOpenVisualizerSheet = onOpenVisualizerSheet,
-                onOpenImmersiveVisualizer = onOpenImmersiveVisualizer,
-                onOpenCanvasSheet = onOpenCanvasSheet,
                 onOpenLyrics = onOpenLyrics,
-                onToggleMoreTools = onToggleMoreTools,
-                onOpenSpeedSheet = onOpenSpeedSheet,
-                onOpenSleepTimerSheet = onOpenSleepTimerSheet,
-                onOpenTrimmerSheet = onOpenTrimmerSheet,
-                onCycleAbLoop = onCycleAbLoop,
-                onClearAbLoop = onClearAbLoop,
-                onOpenBookmarks = onOpenBookmarks,
                 onOpenDlnaCast = onOpenDlnaCast,
-                onOpenSonicDossier = onOpenSonicDossier,
-                onOpenPartyLink = onOpenPartyLink,
-                onOpenMasteringStudio = onOpenMasteringStudio,
-                onOpenDriveMode = onOpenDriveMode
+                onToggleInlineQueue = onToggleInlineQueue,
+                modifier = Modifier.padding(bottom = 4.dp)
             )
         }
-    }
-}
 
-@Composable
-private fun FullPlayerPortraitToolsSection(
-    track: DownloadedTrack,
-    showMoreToolsState: State<Boolean>,
-    playerIsReducedMotion: Boolean,
-    visActive: Boolean,
-    compactWidth: Boolean,
-    showDspSheet: Boolean,
-    showVisualizerSheet: Boolean,
-    backgroundVisualizer: Boolean,
-    visualizerMasterEnabled: Boolean,
-    isVisualizerVisibleActive: Boolean,
-    showCanvasSheet: Boolean,
-    isCanvasEnabled: Boolean,
-    showTrimmerSheet: Boolean,
-    speed: Float,
-    pitch: Float,
-    sleepTimerMinutes: Int?,
-    abLoopStartMs: Long?,
-    abLoopEndMs: Long?,
-    bookmarksFlow: Flow<List<TrackBookmarkEntity>>,
-    dynamicPrimaryColor: Color,
-    onOpenDsp: () -> Unit,
-    onToggleBackgroundVisualizer: () -> Unit,
-    onOpenVisualizerSheet: () -> Unit,
-    onOpenImmersiveVisualizer: () -> Unit,
-    onOpenCanvasSheet: () -> Unit,
-    onOpenLyrics: () -> Unit,
-    onToggleMoreTools: () -> Unit,
-    onOpenSpeedSheet: () -> Unit,
-    onOpenSleepTimerSheet: () -> Unit,
-    onOpenTrimmerSheet: () -> Unit,
-    onCycleAbLoop: () -> Unit,
-    onClearAbLoop: () -> Unit,
-    onOpenBookmarks: () -> Unit,
-    onOpenDlnaCast: () -> Unit,
-    onOpenSonicDossier: () -> Unit,
-    onOpenPartyLink: () -> Unit,
-    onOpenMasteringStudio: () -> Unit,
-    onOpenDriveMode: () -> Unit
-) {
-    val derivedToolsMenuOpenState = remember(showMoreToolsState) {
-        derivedStateOf { showMoreToolsState.value }
-    }
-    val isToolsOpen = derivedToolsMenuOpenState.value
-
-    FullPlayerActionCapsule(
-        showDspSheet = showDspSheet,
-        visActive = visActive,
-        showMoreToolsState = derivedToolsMenuOpenState,
-        dynamicPrimaryColor = dynamicPrimaryColor,
-        compactWidth = compactWidth,
-        onOpenDsp = onOpenDsp,
-        onOpenVisuals = onOpenVisualizerSheet,
-        onToggleBackgroundVisualizer = onToggleBackgroundVisualizer,
-        onOpenLyrics = onOpenLyrics,
-        onToggleMoreTools = onToggleMoreTools,
-        modifier = Modifier.padding(bottom = 4.dp)
-    )
-
-    // Pure GPU fade avoids per-frame height relayout of ArtworkCarousel's weight(1f) BoxWithConstraints
-    AnimatedVisibility(
-        visible = isToolsOpen,
-        enter = if (playerIsReducedMotion) {
-            ObsidianMotion.Sheets.ReducedFadeIn
-        } else {
-            fadeIn(animationSpec = tween(durationMillis = 110))
-        },
-        exit = if (playerIsReducedMotion) {
-            ObsidianMotion.Sheets.ReducedFadeOut
-        } else {
-            fadeOut(animationSpec = tween(durationMillis = 80))
-        },
-        label = "full_player_tools_drawer_transition"
-    ) {
-        FullPlayerToolsStripSlot(
+        FullPlayerPortraitMoreToolsSheet(
             track = track,
-            isLandscape = false,
-            showDspSheet = showDspSheet,
-            showVisualizerSheet = showVisualizerSheet,
+            bookmarksFlow = bookmarksFlow,
+            showMoreToolsState = showMoreToolsState,
             backgroundVisualizer = backgroundVisualizer,
             visualizerMasterEnabled = visualizerMasterEnabled,
             isVisualizerVisibleActive = isVisualizerVisibleActive,
-            showCanvasSheet = showCanvasSheet,
-            isCanvasEnabled = isCanvasEnabled,
-            showTrimmerSheet = showTrimmerSheet,
             speed = speed,
             pitch = pitch,
             sleepTimerMinutes = sleepTimerMinutes,
             abLoopStartMs = abLoopStartMs,
             abLoopEndMs = abLoopEndMs,
-            bookmarksFlow = bookmarksFlow,
-            dynamicPrimaryColor = dynamicPrimaryColor,
+            onToggleMoreTools = onToggleMoreTools,
             onOpenDsp = onOpenDsp,
             onToggleBackgroundVisualizer = onToggleBackgroundVisualizer,
             onOpenVisualizerSheet = onOpenVisualizerSheet,
             onOpenImmersiveVisualizer = onOpenImmersiveVisualizer,
-            onOpenCanvasSheet = onOpenCanvasSheet,
-            onOpenLyrics = onOpenLyrics,
             onOpenSpeedSheet = onOpenSpeedSheet,
             onOpenSleepTimerSheet = onOpenSleepTimerSheet,
+            onOpenCanvasSheet = onOpenCanvasSheet,
             onOpenTrimmerSheet = onOpenTrimmerSheet,
             onCycleAbLoop = onCycleAbLoop,
-            onClearAbLoop = onClearAbLoop,
             onOpenBookmarks = onOpenBookmarks,
             onOpenDlnaCast = onOpenDlnaCast,
             onOpenSonicDossier = onOpenSonicDossier,
             onOpenPartyLink = onOpenPartyLink,
             onOpenMasteringStudio = onOpenMasteringStudio,
             onOpenDriveMode = onOpenDriveMode,
-            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
+            onToggleShuffle = onToggleShuffle,
+            onToggleRepeat = onToggleRepeat,
+            onOpenVolumeDialog = onOpenVolumeDialog,
+            onOpenUsbDacDialog = onOpenUsbDacDialog
         )
     }
+}
+
+@Composable
+private fun FullPlayerPortraitMoreToolsSheet(
+    track: DownloadedTrack,
+    bookmarksFlow: Flow<List<TrackBookmarkEntity>>,
+    showMoreToolsState: State<Boolean>,
+    backgroundVisualizer: Boolean,
+    visualizerMasterEnabled: Boolean,
+    isVisualizerVisibleActive: Boolean,
+    speed: Float,
+    pitch: Float,
+    sleepTimerMinutes: Int?,
+    abLoopStartMs: Long?,
+    abLoopEndMs: Long?,
+    onToggleMoreTools: () -> Unit,
+    onOpenDsp: () -> Unit,
+    onToggleBackgroundVisualizer: () -> Unit,
+    onOpenVisualizerSheet: () -> Unit,
+    onOpenImmersiveVisualizer: () -> Unit,
+    onOpenSpeedSheet: () -> Unit,
+    onOpenSleepTimerSheet: () -> Unit,
+    onOpenCanvasSheet: () -> Unit,
+    onOpenTrimmerSheet: () -> Unit,
+    onCycleAbLoop: () -> Unit,
+    onOpenBookmarks: () -> Unit,
+    onOpenDlnaCast: () -> Unit,
+    onOpenSonicDossier: () -> Unit,
+    onOpenPartyLink: () -> Unit,
+    onOpenMasteringStudio: () -> Unit,
+    onOpenDriveMode: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onToggleRepeat: () -> Unit,
+    onOpenVolumeDialog: () -> Unit,
+    onOpenUsbDacDialog: () -> Unit
+) {
+    if (!showMoreToolsState.value) return
+    val context = LocalContext.current
+    val bookmarksCount by remember(bookmarksFlow) {
+        bookmarksFlow.map { it.size }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = 0)
+    val visSwitchOn = backgroundVisualizer && visualizerMasterEnabled && isVisualizerVisibleActive
+    val timerLabel = when {
+        sleepTimerMinutes == -1 -> "END"
+        sleepTimerMinutes != null && sleepTimerMinutes > 0 -> "${sleepTimerMinutes}m"
+        else -> "TIMER"
+    }
+    val speedLabel = remember(speed, pitch) {
+        if (pitch != 1.0f) "${speed}x • ${pitch}p" else "${speed}x"
+    }
+    val abLabel = when {
+        abLoopStartMs != null && abLoopEndMs != null -> "A⇄B ON"
+        abLoopStartMs != null -> "SET B"
+        else -> "A-B LOOP"
+    }
+    val bookmarksLabel = if (bookmarksCount > 0) "MARKS ($bookmarksCount)" else "MARKS"
+    val title = remember(track.title) { track.title.ifBlank { "Untitled Track" } }
+    val subtitle = remember(track.artist, track.album) {
+        val cleanArtist = track.artist.trim()
+        val cleanAlbum = track.album.trim()
+        when {
+            cleanArtist.isNotEmpty() && cleanAlbum.isNotEmpty() -> "$cleanArtist  •  $cleanAlbum"
+            cleanArtist.isNotEmpty() -> cleanArtist
+            cleanAlbum.isNotEmpty() -> cleanAlbum
+            else -> "Unknown Artist"
+        }
+    }
+    val dismissThen = remember(showMoreToolsState, onToggleMoreTools) {
+        { action: () -> Unit ->
+            if (showMoreToolsState.value) onToggleMoreTools()
+            action()
+        }
+    }
+    val actions = remember(
+        visSwitchOn,
+        speedLabel,
+        timerLabel,
+        abLabel,
+        bookmarksLabel,
+        dismissThen,
+        context,
+        track,
+        onToggleBackgroundVisualizer,
+        onOpenVisualizerSheet,
+        onOpenImmersiveVisualizer,
+        onOpenDsp,
+        onOpenSpeedSheet,
+        onOpenSleepTimerSheet,
+        onOpenCanvasSheet,
+        onOpenTrimmerSheet,
+        onCycleAbLoop,
+        onOpenBookmarks,
+        onOpenDlnaCast,
+        onOpenSonicDossier,
+        onOpenPartyLink,
+        onOpenMasteringStudio,
+        onOpenDriveMode,
+        onToggleShuffle,
+        onToggleRepeat,
+        onOpenVolumeDialog,
+        onOpenUsbDacDialog
+    ) {
+        listOf(
+            MornyeSheetAction(
+                label = if (visSwitchOn) "VIS ON" else "VIS OFF",
+                icon = Icons.Default.Waves,
+                testTag = "full_player_vis_switch_pill",
+                onClick = { dismissThen(onToggleBackgroundVisualizer) }
+            ),
+            MornyeSheetAction(
+                label = "VIS PRESETS",
+                icon = Icons.Default.Tune,
+                testTag = "full_player_visualizer_button",
+                onClick = { dismissThen(onOpenVisualizerSheet) }
+            ),
+            MornyeSheetAction(
+                label = "FULL VIS",
+                icon = Icons.Default.Fullscreen,
+                testTag = "full_player_immersive_visualizer_btn",
+                onClick = { dismissThen(onOpenImmersiveVisualizer) }
+            ),
+            MornyeSheetAction(
+                label = "DSP",
+                icon = Icons.Default.Tune,
+                testTag = "full_player_dsp_button",
+                onClick = { dismissThen(onOpenDsp) }
+            ),
+            MornyeSheetAction(
+                label = speedLabel,
+                icon = Icons.Default.Speed,
+                testTag = "full_player_speed_button",
+                onClick = { dismissThen(onOpenSpeedSheet) }
+            ),
+            MornyeSheetAction(
+                label = timerLabel,
+                icon = Icons.Default.Bedtime,
+                testTag = "full_player_timer_button",
+                onClick = { dismissThen(onOpenSleepTimerSheet) }
+            ),
+            MornyeSheetAction(
+                label = "CANVAS",
+                icon = Icons.Default.AutoAwesome,
+                testTag = "full_player_canvas_button",
+                onClick = { dismissThen(onOpenCanvasSheet) }
+            ),
+            MornyeSheetAction(
+                label = "CUTTER",
+                icon = Icons.Default.ContentCut,
+                testTag = "full_player_cutter_button",
+                onClick = { dismissThen(onOpenTrimmerSheet) }
+            ),
+            MornyeSheetAction(
+                label = abLabel,
+                icon = Icons.Default.RepeatOne,
+                testTag = "full_player_ab_loop_button",
+                onClick = { dismissThen(onCycleAbLoop) }
+            ),
+            MornyeSheetAction(
+                label = bookmarksLabel,
+                icon = Icons.Default.LibraryMusic,
+                testTag = "full_player_bookmarks_button",
+                onClick = { dismissThen(onOpenBookmarks) }
+            ),
+            MornyeSheetAction(
+                label = "DLNA CAST",
+                icon = Icons.Default.Cast,
+                testTag = "full_player_dlna_cast_button",
+                onClick = { dismissThen(onOpenDlnaCast) }
+            ),
+            MornyeSheetAction(
+                label = "SONIC RADIO",
+                icon = Icons.Default.AutoAwesome,
+                testTag = "full_player_sonic_radio_button",
+                onClick = { dismissThen(onOpenSonicDossier) }
+            ),
+            MornyeSheetAction(
+                label = "PARTY LINK",
+                icon = Icons.Default.Waves,
+                testTag = "full_player_party_link_button",
+                onClick = { dismissThen(onOpenPartyLink) }
+            ),
+            MornyeSheetAction(
+                label = "MASTER LAB",
+                icon = Icons.Default.GraphicEq,
+                testTag = "full_player_mastering_lab_button",
+                onClick = { dismissThen(onOpenMasteringStudio) }
+            ),
+            MornyeSheetAction(
+                label = "DRIVE",
+                icon = Icons.Default.DirectionsCar,
+                testTag = "full_player_drive_mode_button",
+                onClick = { dismissThen(onOpenDriveMode) }
+            ),
+            MornyeSheetAction(
+                label = "SHUFFLE",
+                icon = Icons.Default.Shuffle,
+                testTag = "full_player_shuffle",
+                onClick = { dismissThen(onToggleShuffle) }
+            ),
+            MornyeSheetAction(
+                label = "REPEAT",
+                icon = Icons.Default.Repeat,
+                testTag = "full_player_repeat",
+                onClick = { dismissThen(onToggleRepeat) }
+            ),
+            MornyeSheetAction(
+                label = "VOLUME",
+                icon = Icons.AutoMirrored.Filled.VolumeUp,
+                testTag = "full_player_volume_button",
+                onClick = { dismissThen(onOpenVolumeDialog) }
+            ),
+            MornyeSheetAction(
+                label = "USB DAC",
+                icon = Icons.Default.Usb,
+                testTag = "full_player_usb_dac_button",
+                onClick = { dismissThen(onOpenUsbDacDialog) }
+            ),
+            MornyeSheetAction(
+                label = "SHARE",
+                icon = Icons.Default.Share,
+                testTag = "full_player_share_button",
+                onClick = {
+                    dismissThen { launchShareTrackIntent(context, track) }
+                }
+            )
+        )
+    }
+
+    MornyeActionSheet(
+        visible = true,
+        onDismiss = onToggleMoreTools,
+        title = title,
+        subtitle = subtitle,
+        artworkModel = track,
+        actions = actions
+    )
 }

@@ -10,18 +10,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -35,7 +42,8 @@ data class MornyeSheetAction(
     val icon: ImageVector,
     val destructive: Boolean = false,
     val enabled: Boolean = true,
-    val onClick: () -> Unit
+    val onClick: () -> Unit,
+    val testTag: String? = null
 )
 
 /**
@@ -65,6 +73,7 @@ fun MornyeActionSheet(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.45f))
+                    .testTag("mornye_action_sheet_scrim")
                     .clickable(onClick = onDismiss)
             )
             MornyeGlassSurface(
@@ -97,12 +106,24 @@ fun MornyeActionSheet(
                                 )
                             }
                         }
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.testTag("mornye_action_sheet_close")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close",
+                                tint = tokens.textSecondary
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height(14.dp))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(tokens.glassSurfaceMedium)
+                            .heightIn(max = 380.dp)
+                            .verticalScroll(rememberScrollState())
                             .padding(vertical = 6.dp)
                     ) {
                         actions.forEachIndexed { index, action ->
@@ -115,6 +136,7 @@ fun MornyeActionSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable(enabled = action.enabled) { action.onClick() }
+                                    .then(if (action.testTag != null) Modifier.testTag(action.testTag) else Modifier)
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
