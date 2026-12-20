@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components.mornye
 
+import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,7 +68,7 @@ private fun MornyeActionHeader(
 ) {
     val tokens = LocalMornyeTokens.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        MornyeSquircleArtwork(model = artworkModel, modifier = Modifier.size(48.dp), radius = 10.dp)
+        MornyeSquircleArtwork(model = artworkModel, modifier = Modifier.size(44.dp), radius = 10.dp)
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -121,9 +123,10 @@ private fun MornyeActionRowItems(actions: List<MornyeSheetAction>) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
                 .clickable(enabled = action.enabled) { action.onClick() }
                 .then(if (action.testTag != null) Modifier.testTag(action.testTag) else Modifier)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -131,18 +134,18 @@ private fun MornyeActionRowItems(actions: List<MornyeSheetAction>) {
                 imageVector = action.icon,
                 contentDescription = action.label,
                 tint = tint,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(21.dp)
             )
             Text(
                 text = action.label,
-                style = MornyeTypography.rowTitle.copy(color = tint, fontSize = 15.sp)
+                style = MornyeTypography.rowTitle.copy(color = tint, fontSize = 16.sp)
             )
         }
         if (index < actions.lastIndex && actions[index + 1].group == group) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 50.dp, end = 16.dp)
+                    .padding(horizontal = 16.dp)
                     .height(0.5.dp)
                     .background(tokens.dividerHairline)
             )
@@ -233,36 +236,45 @@ fun MornyeActionMenu(
 ) {
     val tokens = LocalMornyeTokens.current
     val isReducedMotion = LocalReducedMotion.current
-    val enterProgress = androidx.compose.runtime.remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        if (isReducedMotion) {
+    val enterProgress = androidx.compose.runtime.remember {
+        Animatable(if (isReducedMotion) 1f else 0f)
+    }
+    LaunchedEffect(expanded, isReducedMotion) {
+        if (!expanded) {
+            enterProgress.snapTo(if (isReducedMotion) 1f else 0f)
+        } else if (isReducedMotion) {
             enterProgress.snapTo(1f)
         } else {
+            enterProgress.snapTo(0f)
             enterProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(dampingRatio = 0.78f, stiffness = 300f)
             )
         }
     }
+    // API 31+ blurs the player behind the popup, so the card can stay translucent.
+    val containerAlpha = if (Build.VERSION.SDK_INT >= 31) 0.62f else 0.94f
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        modifier = modifier.width(300.dp),
-        offset = DpOffset(x = 0.dp, y = 6.dp),
-        shape = RoundedCornerShape(22.dp),
-        // Near-opaque canvas: without a scrim or real blur, 15% glass over artwork kills text contrast.
-        containerColor = tokens.canvasBase.copy(alpha = 0.94f),
-        tonalElevation = 0.dp,
-        shadowElevation = 12.dp,
-        border = BorderStroke(0.5.dp, tokens.glassHairlineTop)
-    ) {
-        Column(
-            modifier = Modifier.graphicsLayer {
+        modifier = modifier
+            .width(300.dp)
+            .graphicsLayer {
                 val progress = enterProgress.value
                 alpha = progress
                 translationY = (1f - progress) * 14.dp.toPx()
-            }
-        ) {
+                val scale = 0.94f + 0.06f * progress
+                scaleX = scale
+                scaleY = scale
+            },
+        offset = DpOffset(x = 0.dp, y = 6.dp),
+        shape = RoundedCornerShape(30.dp),
+        containerColor = tokens.canvasBase.copy(alpha = containerAlpha),
+        tonalElevation = 0.dp,
+        shadowElevation = 18.dp,
+        border = BorderStroke(0.5.dp, tokens.glassHairlineTop.copy(alpha = 0.16f))
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -275,6 +287,13 @@ fun MornyeActionMenu(
                     onDismiss = onDismiss
                 )
             }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .height(0.5.dp)
+                    .background(tokens.dividerHairline)
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -30,12 +30,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.BluetoothAudio
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,9 +72,12 @@ import com.anuj.obsidian.util.TrackQualityClassifier
 private val GoldAccent = Color(0xFFFFD700)
 private val GoldAccent50 = Color(0xFFFFD700).copy(alpha = 0.50f)
 private val GoldContainer = Color(0xFF2B240F)
-private val White84 = Color.White.copy(alpha = 0.84f)
-private val NativeAudioAccent = Color(0xFF10B981)
-private val SrcAudioAccent = Color(0xFF38BDF8)
+private val White66 = Color.White.copy(alpha = 0.66f)
+private val HeaderGlassFill = Color.White.copy(alpha = 0.10f)
+private val HeaderGlassActive = Color.White.copy(alpha = 0.20f)
+private val HeaderGlassBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
+private val HeaderGlassActiveBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
+private val GoldBadgeBorder = BorderStroke(1.dp, GoldAccent50)
 
 @Composable
 internal fun FullPlayerTopHeaderBar(
@@ -93,13 +94,6 @@ internal fun FullPlayerTopHeaderBar(
     onOpenTagInspector: (DownloadedTrack) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val tonalBorder = remember(colorScheme.outlineVariant) {
-        BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f))
-    }
-    val activeQueueBorder = remember(dynamicPrimaryColor) {
-        BorderStroke(1.dp, dynamicPrimaryColor.copy(alpha = 0.50f))
-    }
     val headerBadgeLabel = remember(
         isUsbBitPerfect,
         isLandscape,
@@ -122,7 +116,7 @@ internal fun FullPlayerTopHeaderBar(
         }
     }
 
-    val handleColor = remember(colorScheme.onSurface) { colorScheme.onSurface.copy(alpha = 0.30f) }
+    val handleColor = Color.White.copy(alpha = 0.30f)
     val handleQueueClick = remember(isLandscape, onOpenQueue, onToggleInlineQueue) {
         { if (isLandscape) onOpenQueue() else onToggleInlineQueue() }
     }
@@ -152,15 +146,15 @@ internal fun FullPlayerTopHeaderBar(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = colorScheme.surfaceContainerHigh,
-                        border = tonalBorder,
+                        color = HeaderGlassFill,
+                        border = HeaderGlassBorder,
                         modifier = Modifier.size(40.dp)
                     ) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
                                 contentDescription = null,
-                                tint = colorScheme.onSurface,
+                                tint = Color.White,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -180,15 +174,15 @@ internal fun FullPlayerTopHeaderBar(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = if (showInlineQueue) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                        border = if (showInlineQueue) activeQueueBorder else tonalBorder,
+                        color = if (showInlineQueue) HeaderGlassActive else HeaderGlassFill,
+                        border = if (showInlineQueue) HeaderGlassActiveBorder else HeaderGlassBorder,
                         modifier = Modifier.size(40.dp)
                     ) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                                 contentDescription = null,
-                                tint = colorScheme.onSurface,
+                                tint = Color.White,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -220,16 +214,10 @@ internal fun FullPlayerTopHeaderBar(
                         .background(handleColor, CircleShape)
                 )
             }
-            val badgeBorder = remember(isUsbBitPerfect, colorScheme.outlineVariant) {
-                BorderStroke(
-                    1.dp,
-                    if (isUsbBitPerfect) GoldAccent50 else colorScheme.outlineVariant.copy(alpha = 0.55f)
-                )
-            }
             Surface(
                 shape = CircleShape,
-                color = if (isUsbBitPerfect) GoldContainer else colorScheme.surfaceContainerHigh,
-                border = badgeBorder
+                color = if (isUsbBitPerfect) GoldContainer else HeaderGlassFill,
+                border = if (isUsbBitPerfect) GoldBadgeBorder else HeaderGlassBorder
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -239,12 +227,12 @@ internal fun FullPlayerTopHeaderBar(
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
                         contentDescription = null,
-                        tint = if (isUsbBitPerfect) GoldAccent else dynamicPrimaryColor,
+                        tint = if (isUsbBitPerfect) GoldAccent else Color.White,
                         modifier = Modifier.size(11.dp)
                     )
                     Text(
                         text = headerBadgeLabel,
-                        color = colorScheme.onSurface,
+                        color = Color.White,
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.8.sp,
@@ -279,15 +267,15 @@ internal fun FullPlayerTopHeaderBar(
         ) {
             Surface(
                 shape = CircleShape,
-                color = colorScheme.surfaceContainerHigh,
-                border = tonalBorder,
+                color = HeaderGlassFill,
+                border = HeaderGlassBorder,
                 modifier = Modifier.size(40.dp)
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = null,
-                        tint = colorScheme.onSurface,
+                        tint = Color.White,
                         modifier = Modifier.size(19.dp)
                     )
                 }
@@ -337,7 +325,6 @@ internal fun FullPlayerTrackMetadataText(
             val cleanArtist = currentTrack.artist.trim()
             val cleanAlbum = currentTrack.album.trim()
             when {
-                cleanArtist.isNotEmpty() && cleanAlbum.isNotEmpty() -> "$cleanArtist  •  $cleanAlbum"
                 cleanArtist.isNotEmpty() -> cleanArtist
                 cleanAlbum.isNotEmpty() -> cleanAlbum
                 else -> "Unknown Artist"
@@ -353,7 +340,7 @@ internal fun FullPlayerTrackMetadataText(
                 color = Color.White,
                 fontFamily = ObsidianTheme.displayFont,
                 fontSize = titleFontSize,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.45).sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -369,8 +356,8 @@ internal fun FullPlayerTrackMetadataText(
             Spacer(modifier = Modifier.height(if (centered) 2.dp else 3.dp))
             Text(
                 text = subtitleText,
-                color = White84,
-                fontWeight = FontWeight.Medium,
+                color = White66,
+                fontWeight = FontWeight.Normal,
                 fontSize = subtitleFontSize,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -434,27 +421,22 @@ internal fun FullPlayerAudioSpecPill(
         )
     }
 
-    val btCodec = btAudioInfo.displayCodec
     val isDirectBitPerfect = usbHardwareStatus.isBitPerfect
     val isNativeMatch = !isDirectBitPerfect && outputState.outputStatusLabel == "NATIVE RATE"
-    val badgeLabel = when {
-        btAudioInfo.isConnected -> btCodec ?: "BT AUDIO"
+    val outputBadgeLabel = when {
+        btAudioInfo.isConnected -> btAudioInfo.displayCodec ?: "BT AUDIO"
         isDirectBitPerfect -> "DIRECT BIT-PERFECT"
         outputState.isUsbDac -> "USB AUDIO"
         isNativeMatch -> "NATIVE"
         outputState.outputStatusLabel == "SRC RESAMPLED" -> "SRC"
         else -> outputState.outputStatusLabel
     }
-    val badgeColor = when {
-        btAudioInfo.isConnected -> dynamicPrimaryColor
-        isDirectBitPerfect -> GoldAccent
-        outputState.isUsbDac || isNativeMatch -> NativeAudioAccent
-        else -> SrcAudioAccent
-    }
-    val badgeBgColor = remember(badgeColor) { badgeColor.copy(alpha = 0.18f) }
+    val showUsbChip = isDirectBitPerfect || outputState.isUsbDac || usbHardwareStatus.isUsbDacConnected
     val qualityTier = remember(track.format, track.sampleRate, track.bitDepth, track.bitrateKbps) {
         TrackQualityClassifier.classify(track)
     }
+    // Tracks without stored format metadata fall back to the live output route label.
+    val qualityLabel = if (track.format.isNotBlank()) qualityTier.label else outputBadgeLabel
     val displaySpecLine = remember(verifiedSpecLine, qualityTier) {
         when {
             verifiedSpecLine.isEmpty() -> if (qualityTier.isLossless) qualityTier.label.uppercase() else ""
@@ -462,21 +444,14 @@ internal fun FullPlayerAudioSpecPill(
             else -> verifiedSpecLine
         }
     }
-
-    val accessibilitySummary = remember(badgeLabel, displaySpecLine) {
+    val accessibilitySummary = remember(outputBadgeLabel, displaySpecLine) {
         if (displaySpecLine.isNotEmpty()) {
-            "Audio output $badgeLabel, $displaySpecLine. Tap to toggle player tools."
+            "Audio output $outputBadgeLabel, $displaySpecLine. Tap to toggle player tools."
         } else {
-            "Audio output $badgeLabel. Tap to toggle player tools."
+            "Audio output $outputBadgeLabel. Tap to toggle player tools."
         }
     }
 
-    val colorScheme = MaterialTheme.colorScheme
-    val tonalBorder = remember(colorScheme.outlineVariant) {
-        BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f))
-    }
-    val onSurface45 = remember(colorScheme.onSurface) { colorScheme.onSurface.copy(alpha = 0.45f) }
-    val onSurface90 = remember(colorScheme.onSurface) { colorScheme.onSurface.copy(alpha = 0.90f) }
     val isReducedMotion = isObsidianReducedMotion()
     val specPopScale = remember { Animatable(1f) }
     LaunchedEffect(track.id, isReducedMotion) {
@@ -488,10 +463,8 @@ internal fun FullPlayerAudioSpecPill(
         }
     }
 
-    Surface(
-        shape = CircleShape,
-        color = colorScheme.surfaceContainerHigh,
-        border = tonalBorder,
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
             .graphicsLayer {
                 scaleX = specPopScale.value
@@ -507,39 +480,21 @@ internal fun FullPlayerAudioSpecPill(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (btAudioInfo.isConnected) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.BluetoothAudio,
-                        contentDescription = null,
-                        tint = dynamicPrimaryColor,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = badgeLabel,
-                        color = dynamicPrimaryColor,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = ObsidianTheme.monoFont,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            } else {
+            if (showUsbChip) {
                 Surface(
-                    color = badgeBgColor,
                     shape = CircleShape,
+                    color = if (isDirectBitPerfect) {
+                        GoldAccent.copy(alpha = 0.18f)
+                    } else {
+                        Color.White.copy(alpha = 0.12f)
+                    },
+                    border = if (isDirectBitPerfect) GoldBadgeBorder else null,
                     modifier = Modifier
-                        .defaultMinSize(minHeight = 48.dp)
                         .semantics(mergeDescendants = true) {
                             role = Role.Button
-                            contentDescription = "Audio route $badgeLabel. Tap to open audio hardware and troubleshooting."
+                            contentDescription = "Audio route $outputBadgeLabel. Tap to open audio hardware and troubleshooting."
                         }
                         .clickable(role = Role.Button, onClick = onOpenUsbDacDialog)
                         .testTag("full_player_usb_dac_pill")
@@ -547,41 +502,69 @@ internal fun FullPlayerAudioSpecPill(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Icon(
                             imageVector = if (isDirectBitPerfect) Icons.Default.AutoAwesome else Icons.Default.GraphicEq,
                             contentDescription = null,
-                            tint = badgeColor,
-                            modifier = Modifier.size(12.dp)
+                            tint = if (isDirectBitPerfect) GoldAccent else Color.White.copy(alpha = 0.82f),
+                            modifier = Modifier.size(11.dp)
                         )
                         Text(
-                            text = badgeLabel,
-                            color = badgeColor,
+                            text = outputBadgeLabel,
+                            color = if (isDirectBitPerfect) GoldAccent else Color.White.copy(alpha = 0.82f),
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = ObsidianTheme.monoFont,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false
                         )
                     }
                 }
             }
-
-            if (displaySpecLine.isNotEmpty()) {
-                if (btAudioInfo.isConnected) {
-                    Text(text = "•", color = onSurface45, fontSize = 10.sp)
-                }
-                Text(
-                    text = displaySpecLine,
-                    color = onSurface90,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    fontFamily = ObsidianTheme.monoFont,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("full_player_audio_spec_text")
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier
+                    .background(Color.White.copy(alpha = 0.11f), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.GraphicEq,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.72f),
+                    modifier = Modifier.size(12.dp)
                 )
+                AnimatedContent(
+                    targetState = qualityLabel,
+                    transitionSpec = {
+                        if (isReducedMotion) {
+                            fadeIn(animationSpec = MotionSpec.TweenQuick) togetherWith
+                                fadeOut(animationSpec = MotionSpec.TweenQuick)
+                        } else {
+                            (fadeIn(animationSpec = MotionSpec.TweenQuick) +
+                                slideInVertically(
+                                    animationSpec = MotionSpec.SpringSmoothIntOffset,
+                                    initialOffsetY = { it / 2 }
+                                )) togetherWith
+                                (fadeOut(animationSpec = MotionSpec.TweenQuick) +
+                                    slideOutVertically(
+                                        animationSpec = MotionSpec.SpringSmoothIntOffset,
+                                        targetOffsetY = { -it / 2 }
+                                    ))
+                        }
+                    },
+                    label = "audio_spec_label"
+                ) { label ->
+                    Text(
+                        text = label,
+                        color = Color.White.copy(alpha = 0.72f),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.testTag("full_player_audio_spec_text")
+                    )
+                }
             }
         }
     }

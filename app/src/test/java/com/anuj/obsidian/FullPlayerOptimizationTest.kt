@@ -250,7 +250,7 @@ class FullPlayerOptimizationTest {
         }
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Pulse").assertIsDisplayed()
-        composeTestRule.onNodeWithText("192 KHZ · 5200 KBPS · FLAC", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Hi-Res Lossless", substring = true).assertIsDisplayed()
     }
 
     @Test

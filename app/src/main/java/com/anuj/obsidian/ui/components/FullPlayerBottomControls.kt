@@ -3,9 +3,9 @@ package com.anuj.obsidian.ui.components
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -38,8 +38,6 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -75,7 +73,6 @@ import com.anuj.obsidian.ui.animation.circularBounceCombinedClickable
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
-import com.anuj.obsidian.ui.theme.ObsidianShapes
 import kotlinx.coroutines.launch
 
 private val CutterAccent = Color(0xFFFF8800)
@@ -295,58 +292,45 @@ internal fun FullPlayerActionCapsule(
     onToggleInlineQueue: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val capsuleBorder = remember(colorScheme.outlineVariant) {
-        BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f))
-    }
-    Surface(
-        shape = ObsidianShapes.Dp26,
-        color = colorScheme.surfaceContainerHigh.copy(alpha = 0.58f),
-        tonalElevation = 0.dp,
-        border = capsuleBorder,
+    // Borderless Apple-style action row: three evenly spaced icon targets, no container chrome.
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = if (compactWidth) 4.dp else 10.dp)
-            .testTag("full_player_action_capsule")
+            .testTag("full_player_action_capsule"),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            FullPlayerCapsuleIconButton(
-                icon = Icons.Default.FormatQuote,
-                contentDescription = if (showInlineLyrics) "Close Lyrics" else "Open Lyrics",
-                testTag = "full_player_lyrics_button",
-                isActive = showInlineLyrics,
-                onClick = onOpenLyrics,
-                modifier = Modifier.weight(1f)
-            )
+        FullPlayerCapsuleIconButton(
+            icon = Icons.Default.FormatQuote,
+            contentDescription = if (showInlineLyrics) "Close Lyrics" else "Open Lyrics",
+            testTag = "full_player_lyrics_button",
+            isActive = showInlineLyrics,
+            onClick = onOpenLyrics,
+            modifier = Modifier.weight(1f)
+        )
 
-            FullPlayerCapsuleIconButton(
-                icon = Icons.Default.Tune,
-                contentDescription = "DSP / Equalizer",
-                testTag = "full_player_dsp_capsule_button",
-                isActive = false,
-                onClick = onOpenDsp,
-                modifier = Modifier.weight(1f)
-            )
+        FullPlayerCapsuleIconButton(
+            icon = Icons.Default.Tune,
+            contentDescription = "DSP / Equalizer",
+            testTag = "full_player_dsp_capsule_button",
+            isActive = false,
+            onClick = onOpenDsp,
+            modifier = Modifier.weight(1f)
+        )
 
-            FullPlayerCapsuleIconButton(
-                icon = Icons.AutoMirrored.Filled.QueueMusic,
-                contentDescription = if (showInlineQueue) "Close queue" else "Open playback queue",
-                testTag = if (isSheet && !showInlineQueue) {
-                    "full_player_queue_btn"
-                } else {
-                    "full_player_portrait_queue_btn"
-                },
-                isActive = showInlineQueue,
-                onClick = onToggleInlineQueue,
-                modifier = Modifier.weight(1f)
-            )
-        }
+        FullPlayerCapsuleIconButton(
+            icon = Icons.AutoMirrored.Filled.QueueMusic,
+            contentDescription = if (showInlineQueue) "Close queue" else "Open playback queue",
+            testTag = if (isSheet && !showInlineQueue) {
+                "full_player_queue_btn"
+            } else {
+                "full_player_portrait_queue_btn"
+            },
+            isActive = showInlineQueue,
+            onClick = onToggleInlineQueue,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
 
@@ -359,10 +343,10 @@ private fun FullPlayerCapsuleIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tint = MaterialTheme.colorScheme.onSurface
-    val activeOrbColor by animateColorAsState(
-        targetValue = if (isActive) Color.White.copy(alpha = 0.12f) else Color.Transparent,
-        animationSpec = MotionSpec.SpringColor,
+    val isReducedMotion = isObsidianReducedMotion()
+    val activeOrbProgress by animateFloatAsState(
+        targetValue = if (isActive) 1f else 0f,
+        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringSmooth,
         label = "capsule_active_orb"
     )
     Box(
@@ -379,15 +363,22 @@ private fun FullPlayerCapsuleIconButton(
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .size(42.dp)
+                .graphicsLayer {
+                    val progress = activeOrbProgress
+                    alpha = progress
+                    val orbScale = 0.72f + 0.28f * progress
+                    scaleX = orbScale
+                    scaleY = orbScale
+                }
                 .clip(CircleShape)
-                .background(activeOrbColor)
+                .background(Color.White.copy(alpha = 0.12f))
         )
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(21.dp)
+            tint = Color.White,
+            modifier = Modifier.size(24.dp)
         )
     }
 }

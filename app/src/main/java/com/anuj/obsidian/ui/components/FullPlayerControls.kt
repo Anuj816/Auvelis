@@ -3,7 +3,6 @@ package com.anuj.obsidian.ui.components
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Storage
@@ -54,7 +54,6 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -94,10 +93,6 @@ import kotlinx.coroutines.flow.StateFlow
 private val FullPlayerToolPillShape = ObsidianShapes.Dp16
 private val InlineLyricPillShape = CircleShape
 private val INLINE_BRACKET_TAG_REGEX = Regex("""\[[^\]]*]""")
-private val LoadingLocalColor = Color(0xFFFFB300)
-private val LoadingRecoverColor = Color(0xFF00ACC1)
-private val LoadingNetworkColor = Color(0xFF29B6F6)
-private val PlayIconDark = Color(0xFF0A0A0F)
 private val White25 = Color.White.copy(alpha = 0.25f)
 private val White56 = Color.White.copy(alpha = 0.56f)
 private val White64 = Color.White.copy(alpha = 0.64f)
@@ -225,8 +220,6 @@ internal fun FullPlayerToolPill(
     }
 }
 
-private val PlayButtonRippleShape = ObsidianShapes.Dp22
-
 @Composable
 internal fun FullPlayerDominantPlayButton(
     isPlaying: Boolean,
@@ -237,21 +230,6 @@ internal fun FullPlayerDominantPlayButton(
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
-    val isBusy = loadingType.isLoading
-    val isReducedMotion = isObsidianReducedMotion()
-    val targetMorphRadius = if (isPlaying && !isBusy) (playBtnSize * 0.30f) else (playBtnSize / 2f)
-    val morphRadiusState = animateDpAsState(
-        targetValue = targetMorphRadius,
-        animationSpec = if (isReducedMotion) snap() else ObsidianMotion.Component.PlayButtonMorph,
-        label = "m3_expressive_play_morph_radius"
-    )
-    val containerColor = when {
-        loadingType.isLocalStorage -> LoadingLocalColor
-        loadingType.isRecovering -> LoadingRecoverColor
-        loadingType.isNetwork -> LoadingNetworkColor
-        else -> Color.White
-    }
-    val iconColor = if (isBusy) Color.White else PlayIconDark
     val latestIsPlaying by rememberUpdatedState(isPlaying)
     val latestOnTogglePlayPause by rememberUpdatedState(onTogglePlayPause)
     val handlePlayToggle = remember(view) {
@@ -268,13 +246,12 @@ internal fun FullPlayerDominantPlayButton(
         isPlaying -> "Pause playback"
         else -> "Start playback"
     }
+    val resolvedIconSize = (playBtnSize * 0.72f).coerceAtLeast(playIconSize)
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
     ) {
-        // Draw the morphing rounded-rect strictly in drawBehind so play/pause morphing never
-        // allocates RoundedCornerShape or restarts bounceClickable on every animation frame.
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -283,14 +260,7 @@ internal fun FullPlayerDominantPlayButton(
                     role = Role.Button
                     contentDescription = actionDescription
                 }
-                .bounceClickable(shape = PlayButtonRippleShape, hapticEnabled = false, onClick = handlePlayToggle)
-                .drawBehind {
-                    val radiusPx = morphRadiusState.value.toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
-                    drawRoundRect(
-                        color = containerColor,
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusPx, radiusPx)
-                    )
-                }
+                .circularBounceClickable(hapticEnabled = false, onClick = handlePlayToggle)
                 .testTag("full_player_play_pause")
         ) {
             if (loadingType.isLocalStorage) {
@@ -322,8 +292,8 @@ internal fun FullPlayerDominantPlayButton(
             } else {
                 AnimatedPlayPauseIcon(
                     isPlaying = isPlaying,
-                    tint = iconColor,
-                    size = playIconSize
+                    tint = Color.White,
+                    size = resolvedIconSize
                 )
             }
         }
@@ -394,8 +364,8 @@ internal fun InlineSyncedLyricTicker(
     if (isFallbackHint && !showPlaceholderWhenEmpty) return
 
     if (plain) {
-        // Neutral centered lyric line (Apple Music style): no accent pill, no quote glyph.
-        Box(
+        // Left-aligned lyric with trailing chevron (Apple Music style): no accent pill, no quote glyph.
+        Row(
             modifier = modifier
                 .semantics(mergeDescendants = true) { role = Role.Button }
                 .bounceClickable(
@@ -404,7 +374,7 @@ internal fun InlineSyncedLyricTicker(
                     onClick = onClick
                 )
                 .padding(horizontal = 12.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
+            verticalAlignment = Alignment.CenterVertically
         ) {
             InlineSyncedLyricTextLeaf(
                 parsedData = parsedData,
@@ -413,7 +383,16 @@ internal fun InlineSyncedLyricTicker(
                 offsetMsState = offsetMsState,
                 currentPositionFlow = currentPositionFlow,
                 isPlaying = isPlaying,
-                isReducedMotion = isReducedMotion
+                isReducedMotion = isReducedMotion,
+                plain = true,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.55f),
+                modifier = Modifier.size(20.dp)
             )
         }
         return
@@ -481,7 +460,9 @@ private fun InlineSyncedLyricTextLeaf(
     offsetMsState: State<Long>,
     currentPositionFlow: StateFlow<Float>,
     isPlaying: Boolean,
-    isReducedMotion: Boolean
+    isReducedMotion: Boolean,
+    plain: Boolean = false,
+    modifier: Modifier = Modifier
 ) {
     InlineLyricRecompositionProbes.onLyricTextLeafRecompose?.invoke()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -547,7 +528,7 @@ private fun InlineSyncedLyricTextLeaf(
             }
         },
         label = "inline_lyric_ticker",
-        modifier = Modifier.semantics {
+        modifier = modifier.semantics {
             contentDescription = if (isFallbackHint) {
                 "Open live lyrics"
             } else {
@@ -558,8 +539,14 @@ private fun InlineSyncedLyricTextLeaf(
         Text(
             text = line,
             color = if (isFallbackHint) White64 else White96,
-            fontSize = 13.sp,
-            fontWeight = if (isFallbackHint) FontWeight.Medium else FontWeight.SemiBold,
+            fontSize = if (plain) 15.sp else 13.sp,
+            fontWeight = if (isFallbackHint) {
+                FontWeight.Medium
+            } else if (plain) {
+                FontWeight.Medium
+            } else {
+                FontWeight.SemiBold
+            },
             letterSpacing = (-0.15).sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
