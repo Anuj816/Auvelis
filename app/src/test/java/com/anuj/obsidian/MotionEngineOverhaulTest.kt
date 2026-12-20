@@ -213,7 +213,6 @@ class MotionEngineOverhaulTest {
                             loadingType = PlaybackLoadingType.NONE,
                             playBtnSize = 68.dp,
                             playIconSize = 34.dp,
-                            dynamicPrimaryColor = Color.Cyan,
                             onTogglePlayPause = { isPlaying = !isPlaying }
                         )
                         AnimatedVinylRecordPlatter(isPlaying = true)
