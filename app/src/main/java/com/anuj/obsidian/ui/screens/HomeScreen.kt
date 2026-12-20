@@ -1052,9 +1052,12 @@ fun HomeScreen(
                                 }
                                 Surface(
                                     shape = HomeRefreshChipShape,
-                                    color = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                     tonalElevation = 0.dp,
-                                    border = BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                                    border = BorderStroke(
+                                        0.75.dp,
+                                        androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                    ),
                                     modifier = Modifier
                                         .pressSpring(scaleDown = 0.92f, shape = HomeRefreshChipShape)
                                         .clickable(
