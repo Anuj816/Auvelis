@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.12.2] - 2026-12-20
+
+### Changed
+- Now Playing has an Apple Music-style layout: glass header buttons, a bold title with an artist-only subtitle, a centered Lossless / Hi-Res Lossless quality pill, a large borderless white play button, a left-aligned lyric line with a chevron, and a borderless bottom action row.
+- The three-dot menu is now a taller frosted popover with the track header, a hairline divider, roomier rows and a spring scale-and-fade entrance; Android 12+ keeps the player visible through it.
+- The USB / DAC chip now appears only for USB or direct bit-perfect output, with the gold bit-perfect styling kept and the full technical spec preserved for accessibility.
+- Play/pause, the active action orb, the quality pill label and the popover entrance now animate with spring motion and snap when reduced motion is on.
+
 ## [2.12.1] - 2026-12-20
 
 ### Changed
