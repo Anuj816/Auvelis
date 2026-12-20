@@ -8,7 +8,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
@@ -713,16 +715,23 @@ internal fun FullPlayerPortraitDeck(
                 if (playerIsReducedMotion) {
                     (ObsidianMotion.Sheets.ReducedFadeIn togetherWith ObsidianMotion.Sheets.ReducedFadeOut)
                         .using(SizeTransform(clip = false) { _, _ -> snap() })
-                } else if (targetState == 2 || initialState == 2) {
-                    // Lyrics expand upward into place instead of flat-fading.
-                    ((fadeIn(animationSpec = tween(durationMillis = 180)) +
-                        slideInVertically(animationSpec = ObsidianMotion.Player.NonArtSlideOffsetSpring) { it / 8 }) togetherWith
-                        (fadeOut(animationSpec = tween(durationMillis = 110)) +
-                            slideOutVertically(animationSpec = ObsidianMotion.Player.NonArtSlideOffsetSpring) { -it / 10 }))
-                        .using(SizeTransform(clip = false) { _, _ -> snap() })
                 } else {
-                    (fadeIn(animationSpec = tween(durationMillis = 140)) togetherWith
-                        fadeOut(animationSpec = tween(durationMillis = 100)))
+                    // Each stage enters along its own axis: queue from the side, lyrics from below.
+                    val enter = when (targetState) {
+                        1 -> fadeIn(tween(160)) +
+                            slideInHorizontally(ObsidianMotion.Player.NonArtSlideOffsetSpring) { it / 6 }
+                        2 -> fadeIn(tween(180)) +
+                            slideInVertically(ObsidianMotion.Player.NonArtSlideOffsetSpring) { it / 8 }
+                        else -> fadeIn(tween(140))
+                    }
+                    val exit = when (initialState) {
+                        1 -> fadeOut(tween(110)) +
+                            slideOutHorizontally(ObsidianMotion.Player.NonArtSlideOffsetSpring) { it / 8 }
+                        2 -> fadeOut(tween(110)) +
+                            slideOutVertically(ObsidianMotion.Player.NonArtSlideOffsetSpring) { -it / 10 }
+                        else -> fadeOut(tween(100))
+                    }
+                    (enter togetherWith exit)
                         .using(SizeTransform(clip = false) { _, _ -> snap() })
                 }
             },
