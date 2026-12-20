@@ -50,7 +50,6 @@ import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.components.ObsidianSwitch
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 
 private val StudioSectionBannerShape = ObsidianShapes.Dp22
@@ -68,31 +67,20 @@ fun SettingsGroupLabel(
     accentColor: Color = ObsidianTheme.colors.primary,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    Text(
+        text = text.uppercase(),
+        color = ObsidianTheme.colors.textSecondary,
+        fontFamily = ObsidianTheme.bodyFont,
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = 1.05.sp,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp, vertical = 2.dp)
-            .semantics(mergeDescendants = true) { heading() },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(6.dp)
-                .clip(CircleShape)
-                .background(accentColor)
-        )
-        Text(
-            text = text.uppercase(),
-            color = ObsidianTheme.colors.textSecondary,
-            fontFamily = ObsidianTheme.bodyFont,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 1.05.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+            .semantics(mergeDescendants = true) { heading() }
+    )
 }
 
 @Composable
@@ -115,13 +103,13 @@ fun SettingsQuickTile(
         targetValue = if (active) {
             lerp(colorScheme.surfaceContainerHigh, accentColor, 0.14f)
         } else {
-            colorScheme.surfaceContainer
+            colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
         },
         animationSpec = colorSpec,
         label = "quick_tile_bg_$title"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (active) accentColor.copy(alpha = 0.5f) else colorScheme.outlineVariant.copy(alpha = 0.55f),
+        targetValue = if (active) accentColor.copy(alpha = 0.30f) else colorScheme.outlineVariant.copy(alpha = 0.35f),
         animationSpec = colorSpec,
         label = "quick_tile_border_$title"
     )
@@ -131,7 +119,7 @@ fun SettingsQuickTile(
         label = "quick_tile_icon_$title"
     )
     val dotColor by animateColorAsState(
-        targetValue = if (active) accentColor else colorScheme.outlineVariant,
+        targetValue = if (active) accentColor else colorScheme.outlineVariant.copy(alpha = 0.55f),
         animationSpec = colorSpec,
         label = "quick_tile_dot_$title"
     )
@@ -139,8 +127,7 @@ fun SettingsQuickTile(
     Surface(
         shape = StudioQuickTileShape,
         color = containerColor,
-        tonalElevation = if (active) 2.dp else 0.dp,
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(0.75.dp, borderColor),
         modifier = modifier
             .defaultMinSize(minHeight = 82.dp)
             .pressSpring(scaleDown = 0.96f, shape = StudioQuickTileShape)
@@ -164,10 +151,10 @@ fun SettingsQuickTile(
             ) {
                 Surface(
                     shape = ObsidianShapes.Dp11,
-                    color = if (active) accentColor.copy(alpha = 0.20f) else colorScheme.surfaceContainerHighest,
+                    color = if (active) accentColor.copy(alpha = 0.16f) else colorScheme.surfaceContainerHighest,
                     border = BorderStroke(
-                        1.dp,
-                        if (active) accentColor.copy(alpha = 0.40f) else colorScheme.outlineVariant.copy(alpha = 0.55f)
+                        0.75.dp,
+                        if (active) accentColor.copy(alpha = 0.30f) else colorScheme.outlineVariant.copy(alpha = 0.35f)
                     ),
                     modifier = Modifier.size(34.dp)
                 ) {
@@ -182,7 +169,7 @@ fun SettingsQuickTile(
                 }
                 Box(
                     modifier = Modifier
-                        .size(8.dp)
+                        .size(6.dp)
                         .clip(CircleShape)
                         .background(dotColor)
                 )
@@ -223,15 +210,11 @@ fun SettingsStudioSectionHeader(
 ) {
     val colors = ObsidianTheme.colors
     val colorScheme = MaterialTheme.colorScheme
-    val bannerSurface = remember(colorScheme.surfaceContainerHigh, accentColor) {
-        lerp(colorScheme.surfaceContainerHigh, accentColor, 0.08f)
-    }
 
     Surface(
         shape = StudioSectionBannerShape,
-        color = bannerSurface,
-        tonalElevation = 2.dp,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
+        color = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        border = BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
@@ -243,8 +226,8 @@ fun SettingsStudioSectionHeader(
         ) {
             Surface(
                 shape = StudioSectionIconShape,
-                color = accentColor.copy(alpha = 0.16f),
-                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.36f)),
+                color = accentColor.copy(alpha = 0.14f),
+                border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.30f)),
                 modifier = Modifier.size(48.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -267,7 +250,7 @@ fun SettingsStudioSectionHeader(
                 ) {
                     Text(
                         text = overline.uppercase(),
-                        color = accentColor,
+                        color = colors.textSecondary,
                         fontFamily = ObsidianTheme.bodyFont,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -279,8 +262,8 @@ fun SettingsStudioSectionHeader(
                     if (!badgeText.isNullOrBlank()) {
                         Surface(
                             shape = StudioHeaderBadgeShape,
-                            color = accentColor.copy(alpha = 0.18f),
-                            border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.34f))
+                            color = accentColor.copy(alpha = 0.14f),
+                            border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.30f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp),
@@ -345,10 +328,10 @@ fun SettingsStudioCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = colorScheme.surfaceContainer
+            containerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
         ),
-        border = obsidianOutlineBorder(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = StudioCardShape
     ) {
         Column(
@@ -371,8 +354,8 @@ fun SettingsStudioCard(
                         if (icon != null) {
                             Surface(
                                 shape = StudioCardIconShape,
-                                color = accentColor.copy(alpha = 0.15f),
-                                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.30f)),
+                                color = accentColor.copy(alpha = 0.14f),
+                                border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.30f)),
                                 modifier = Modifier.size(38.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -437,15 +420,15 @@ fun SettingsStudioToggleRow(
     val isReducedMotion = DevicePerformanceManager.currentBudget.isReducedMotion
     val rowBgColor by animateColorAsState(
         targetValue = if (checked) {
-            lerp(colorScheme.surfaceContainerHigh, colors.primary, 0.10f)
+            lerp(colorScheme.surfaceContainerHigh, colors.primary, 0.12f)
         } else {
-            colorScheme.surfaceContainerLow
+            Color.Transparent
         },
         animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
         label = "studio_toggle_row_bg"
     )
     val rowBorderColor by animateColorAsState(
-        targetValue = if (checked) colors.primary.copy(alpha = 0.32f) else colorScheme.outlineVariant.copy(alpha = 0.45f),
+        targetValue = if (checked) colors.primary.copy(alpha = 0.30f) else colorScheme.outlineVariant.copy(alpha = 0.32f),
         animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
         label = "studio_toggle_row_border"
     )

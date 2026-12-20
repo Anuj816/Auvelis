@@ -489,14 +489,14 @@ fun LibraryScreen(
                     }
                 },
                 singleLine = true,
-                shape = ObsidianShapes.Dp16,
+                shape = ObsidianShapes.Dp18,
                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = appColors.primary,
-                    unfocusedBorderColor = androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    unfocusedBorderColor = androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                     focusedTextColor = appColors.textPrimary,
                     unfocusedTextColor = appColors.textPrimary,
-                    focusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
-                    unfocusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
+                    focusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    unfocusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()

@@ -41,9 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -56,7 +54,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.MotionSpec
-import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.AppThemePalette
@@ -108,12 +105,10 @@ internal fun LibraryCategoryStripSlot(
     }.collectAsStateWithLifecycle(initialValue = viewModel.playlists.value.size)
 
     val colorScheme = MaterialTheme.colorScheme
-    val selectedChipBorder = remember(appColors.primary) {
-        BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.90f))
-    }
-    val unselectedChipBorder = remember(colorScheme.outlineVariant) {
-        BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.32f))
-    }
+    val selectedChipContainer = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
+    val unselectedChipContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) }
+    val selectedChipBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.30f) }
+    val unselectedChipBorderColor = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
 
     Row(
         modifier = Modifier
@@ -136,52 +131,40 @@ internal fun LibraryCategoryStripSlot(
             val isSelected = selectedCategory == cat
             val label = if (cat == LibraryCategory.ANALYTICS) cat.label else "${cat.label} ($count)"
 
-            val selectedBg = appColors.primary
+            val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
+            val containerColor by animateColorAsState(
+                targetValue = if (isSelected) selectedChipContainer else unselectedChipContainer,
+                animationSpec = colorSpec,
+                label = "lib_cat_bg_${cat.name}"
+            )
             val labelColor by animateColorAsState(
-                targetValue = if (isSelected) appColors.onPrimary else appColors.textPrimary,
-                animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
+                targetValue = if (isSelected) appColors.primary else appColors.textPrimary,
+                animationSpec = colorSpec,
                 label = "lib_cat_label_${cat.name}"
             )
-            val activeFillAlphaState = animateFloatAsState(
-                targetValue = if (isSelected) 1f else 0f,
-                animationSpec = if (isReducedMotion) {
-                    ObsidianMotion.Micro.QuickFadeTween
-                } else {
-                    MotionSpec.SpringMicro
-                },
-                label = "lib_cat_alpha_${cat.name}"
+            val borderColor by animateColorAsState(
+                targetValue = if (isSelected) selectedChipBorderColor else unselectedChipBorderColor,
+                animationSpec = colorSpec,
+                label = "lib_cat_border_${cat.name}"
             )
             Surface(
                 onClick = { onSelectCategory(cat) },
                 shape = LibraryCategoryChipShape,
-                color = colorScheme.surfaceContainer.copy(alpha = 0.62f),
-                border = if (isSelected) selectedChipBorder else unselectedChipBorder,
+                color = containerColor,
+                border = BorderStroke(0.75.dp, borderColor),
                 modifier = Modifier
                     .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                     .pressSpring(scaleDown = 0.94f, shape = LibraryCategoryChipShape)
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.drawWithCache {
-                        val outline = LibraryCategoryChipShape.createOutline(size, layoutDirection, this)
-                        onDrawBehind {
-                            val a = activeFillAlphaState.value
-                            if (a > 0.005f) {
-                                drawOutline(outline = outline, color = selectedBg.copy(alpha = a))
-                            }
-                        }
-                    }
-                ) {
-                    Text(
-                        text = label,
-                        color = labelColor,
-                        fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp)
-                    )
-                }
+                Text(
+                    text = label,
+                    color = labelColor,
+                    fontSize = 13.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp)
+                )
             }
         }
     }
@@ -291,14 +274,14 @@ internal fun LibraryStatusAndSortBarSlot(
                 color = if (overlayState.isExpanded || activeFilterCount > 0) {
                     appColors.primary.copy(alpha = 0.14f)
                 } else {
-                    appColors.surfaceCard.copy(alpha = 0.72f)
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                 },
                 border = BorderStroke(
-                    width = 1.dp,
+                    width = 0.75.dp,
                     color = if (overlayState.isExpanded || activeFilterCount > 0) {
-                        appColors.primary.copy(alpha = 0.45f)
+                        appColors.primary.copy(alpha = 0.30f)
                     } else {
-                        appColors.surfaceBorder.copy(alpha = 0.45f)
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     }
                 ),
                 modifier = Modifier
@@ -424,9 +407,14 @@ internal fun LibraryStatusAndSortBarSlot(
                                     onShowSortMenuChanged(true)
                                 },
                                 shape = ObsidianShapes.Dp10,
-                                color = appColors.surfaceElevated.copy(alpha = 0.72f),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                border = BorderStroke(
+                                    0.75.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                ),
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 48.dp)
+                                    .pressSpring(scaleDown = 0.94f, shape = ObsidianShapes.Dp10)
                                     .testTag("library_sort_menu_btn")
                             ) {
                                 Row(
@@ -519,9 +507,10 @@ internal fun LibraryStatusAndSortBarSlot(
                             },
                             shape = ObsidianShapes.Dp10,
                             color = appColors.primary.copy(alpha = 0.16f),
-                            border = BorderStroke(0.8.dp, appColors.primary.copy(alpha = 0.42f)),
+                            border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .pressSpring(scaleDown = 0.94f, shape = ObsidianShapes.Dp10)
                                 .testTag("library_sort_direction_btn")
                         ) {
                             Box(
@@ -568,8 +557,8 @@ internal fun LibraryExtractionBannerSlot(
         )
         Surface(
             shape = ObsidianShapes.Dp14,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.35f)),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 4.dp)

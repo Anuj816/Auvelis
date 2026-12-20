@@ -82,8 +82,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -119,10 +117,7 @@ import com.anuj.obsidian.ui.screens.settings.settingsPlaybackQueueSection
 import com.anuj.obsidian.ui.screens.settings.settingsPresetsEqSection
 import com.anuj.obsidian.ui.screens.settings.settingsThemeVisualizerSection
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.theme.getActiveThemePalette
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -330,9 +325,11 @@ fun SettingsScreen(
     ) {
         // Unified Obsidian Material 3 Studio Header
         Surface(
-            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
-            tonalElevation = 2.dp,
-            border = obsidianOutlineBorder(),
+            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            border = BorderStroke(
+                0.75.dp,
+                androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+            ),
             shape = SettingsHeaderShape,
             modifier = Modifier
                 .fillMaxWidth()
@@ -346,14 +343,16 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(
+                    Surface(
+                        shape = ObsidianShapes.Dp15,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(
+                            0.75.dp,
+                            androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                        ),
                         modifier = Modifier
                             .size(48.dp)
                             .pressSpring(scaleDown = 0.90f, shape = ObsidianShapes.Dp15)
-                            .obsidianMaterialSurface(
-                                shape = ObsidianShapes.Dp15,
-                                elevated = true
-                            )
                     ) {
                         IconButton(
                             onClick = {
@@ -414,7 +413,7 @@ fun SettingsScreen(
                                 Surface(
                                     shape = ObsidianShapes.Dp8,
                                     color = appColors.primary.copy(alpha = 0.16f),
-                                    border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.34f))
+                                    border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f))
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
@@ -507,11 +506,11 @@ fun SettingsScreen(
                             shape = ObsidianShapes.Dp18,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = appColors.primary,
-                                unfocusedBorderColor = androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                unfocusedBorderColor = androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                                 focusedTextColor = appColors.textPrimary,
                                 unfocusedTextColor = appColors.textPrimary,
-                                focusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
-                                unfocusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh
+                                focusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                unfocusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -542,7 +541,10 @@ fun SettingsScreen(
                                         Surface(
                                             shape = ObsidianShapes.Dp14,
                                             color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
-                                            border = obsidianOutlineBorder(),
+                                            border = BorderStroke(
+                                                0.75.dp,
+                                                androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                            ),
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .defaultMinSize(minHeight = 52.dp)
@@ -615,13 +617,14 @@ fun SettingsScreen(
                             val isSelected = openedSection == railTab
                             Surface(
                                 shape = ObsidianShapes.Dp14,
-                                color = if (isSelected) appColors.primary else appColors.surfaceCard.copy(alpha = 0.72f),
+                                color = if (isSelected) appColors.primary.copy(alpha = 0.16f) else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                 border = BorderStroke(
-                                    1.dp,
-                                    if (isSelected) appColors.primary else appColors.surfaceBorder.copy(alpha = 0.65f)
+                                    0.75.dp,
+                                    if (isSelected) appColors.primary.copy(alpha = 0.30f) else androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                                 ),
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 48.dp)
+                                    .pressSpring(scaleDown = 0.94f, shape = ObsidianShapes.Dp14)
                                     .semantics(mergeDescendants = true) {
                                         selected = isSelected
                                         contentDescription = railTab.title
@@ -639,12 +642,12 @@ fun SettingsScreen(
                                     Icon(
                                         imageVector = railTab.icon,
                                         contentDescription = null,
-                                        tint = if (isSelected) computeContrastOnColor(appColors.primary) else appColors.primary,
+                                        tint = appColors.primary,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         text = railTab.chipLabel,
-                                        color = if (isSelected) computeContrastOnColor(appColors.primary) else appColors.textPrimary,
+                                        color = if (isSelected) appColors.primary else appColors.textPrimary,
                                         fontFamily = ObsidianTheme.bodyFont,
                                         fontSize = 12.5.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
@@ -741,9 +744,11 @@ fun SettingsScreen(
                     item(key = "settings_hero_console") {
                         Surface(
                             shape = SettingsHeroCardShape,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
-                            tonalElevation = 2.dp,
-                            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.28f)),
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            border = BorderStroke(
+                                0.75.dp,
+                                androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .pressSpring(scaleDown = 0.98f, shape = SettingsHeroCardShape)
@@ -771,8 +776,8 @@ fun SettingsScreen(
                                     ) {
                                         Surface(
                                             shape = ObsidianShapes.Dp13,
-                                            color = appColors.primary.copy(alpha = 0.18f),
-                                            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.36f)),
+                                            color = appColors.primary.copy(alpha = 0.14f),
+                                            border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                                             modifier = Modifier.size(42.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {

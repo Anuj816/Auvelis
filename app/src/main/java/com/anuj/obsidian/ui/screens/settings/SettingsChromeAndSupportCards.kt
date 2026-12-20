@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.ui.screens.settings.SettingsGroupLabel
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.util.CreatorDonationHelper
 
 internal data class SettingsSearchEntry(
@@ -122,9 +121,11 @@ internal fun SettingsCategoryGroupCard(
         SettingsGroupLabel(text = groupTitle, accentColor = groupAccent)
         Surface(
             shape = SettingsGroupCardShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            tonalElevation = 1.dp,
-            border = obsidianOutlineBorder(),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            border = BorderStroke(
+                0.75.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+            ),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -150,8 +151,8 @@ internal fun SettingsCategoryGroupCard(
                     ) {
                         Surface(
                             shape = ObsidianShapes.Dp13,
-                            color = rowAccent.copy(alpha = 0.15f),
-                            border = BorderStroke(1.dp, rowAccent.copy(alpha = 0.32f)),
+                            color = rowAccent.copy(alpha = 0.14f),
+                            border = BorderStroke(0.75.dp, rowAccent.copy(alpha = 0.30f)),
                             modifier = Modifier.size(42.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -188,8 +189,11 @@ internal fun SettingsCategoryGroupCard(
 
                         Surface(
                             shape = ObsidianShapes.Dp9,
-                            color = appColors.surfaceElevated.copy(alpha = 0.85f),
-                            border = BorderStroke(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.55f))
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.70f),
+                            border = BorderStroke(
+                                0.75.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            )
                         ) {
                             Text(
                                 text = badgeFor(tab),
@@ -212,8 +216,8 @@ internal fun SettingsCategoryGroupCard(
 
                     if (index < tabs.lastIndex) {
                         HorizontalDivider(
-                            thickness = 0.7.dp,
-                            color = appColors.surfaceBorder.copy(alpha = 0.48f),
+                            thickness = 0.75.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f),
                             modifier = Modifier.padding(start = 70.dp, end = 15.dp)
                         )
                     }
@@ -240,9 +244,8 @@ internal fun DonateToCreatorSectionCard(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 2.dp,
-            border = BorderStroke(1.dp, appColors.goldAccent.copy(alpha = 0.30f)),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            border = BorderStroke(0.75.dp, appColors.goldAccent.copy(alpha = 0.30f)),
             shape = SettingsGroupCardShape,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -258,8 +261,8 @@ internal fun DonateToCreatorSectionCard(
                 ) {
                     Surface(
                         shape = ObsidianShapes.Dp14,
-                        color = appColors.goldAccent.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, appColors.goldAccent.copy(alpha = 0.35f)),
+                        color = appColors.goldAccent.copy(alpha = 0.14f),
+                        border = BorderStroke(0.75.dp, appColors.goldAccent.copy(alpha = 0.30f)),
                         modifier = Modifier.size(48.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -290,8 +293,8 @@ internal fun DonateToCreatorSectionCard(
 
                 Surface(
                     shape = ObsidianShapes.Dp14,
-                    color = appColors.surfaceElevated,
-                    border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.34f)),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.60f),
+                    border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(ObsidianShapes.Dp14)
@@ -369,10 +372,10 @@ internal fun DonateToCreatorSectionCard(
                             val isSelected = selectedAmount == amt
                             Surface(
                                 shape = ObsidianShapes.Dp12,
-                                color = if (isSelected) appColors.primary.copy(alpha = 0.22f) else appColors.surfaceElevated,
+                                color = if (isSelected) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                 border = BorderStroke(
-                                    1.dp,
-                                    if (isSelected) appColors.primary else appColors.surfaceBorder
+                                    0.75.dp,
+                                    if (isSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
