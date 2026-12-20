@@ -155,6 +155,7 @@ internal fun ObsidianMiniPlayerSlot(
     )
     val previousTrack by viewModel.previousTrack.collectAsStateWithLifecycle()
     val nextTrack by viewModel.nextTrack.collectAsStateWithLifecycle()
+    val isReducedMotion = isObsidianReducedMotion()
 
     MiniPlayerBar(
         modifier = Modifier
@@ -168,7 +169,7 @@ internal fun ObsidianMiniPlayerSlot(
             }
             .graphicsLayer {
                 val dy = miniDragOffsetProvider()
-                if (dy < -1f && !isObsidianReducedMotion()) {
+                if (dy < -1f && !isReducedMotion) {
                     val lift = ((-dy) / 148f).coerceIn(0f, 1f)
                     val s = 1f + lift * 0.03f
                     scaleX = s

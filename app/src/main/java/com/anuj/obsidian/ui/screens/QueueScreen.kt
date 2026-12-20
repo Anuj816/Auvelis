@@ -374,7 +374,7 @@ fun QueueScreen(
             val outlineVariant = MaterialTheme.colorScheme.outlineVariant
             val neutralChipBorderColor = remember(outlineVariant) { outlineVariant.copy(alpha = 0.35f) }
             val activeChipColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
-            val neutralChipColor = remember { MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) }
+            val neutralChipColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

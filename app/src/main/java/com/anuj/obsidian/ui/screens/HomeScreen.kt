@@ -1292,7 +1292,6 @@ fun HomeScreen(
 }
 }
 
-}
 
 @Composable
 private fun HomeSearchResultItemRow(
