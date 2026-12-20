@@ -765,6 +765,7 @@ fun FullPlayerSheet(
 
             FullPlayerAmbientBackdrop(
                 isFixedMode = settings.visualizerBackgroundMode == "fixed",
+                artworkModel = track,
                 targetPrimaryColor = extractedPrimary,
                 targetSecondaryColor = extractedSecondary,
                 backgroundColor = dynamicBackgroundColor,

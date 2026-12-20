@@ -3,6 +3,7 @@ package com.anuj.obsidian.ui.components.player
 import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -18,10 +19,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -38,6 +41,8 @@ import com.anuj.obsidian.ui.components.ObsidianInlineQueueView
 import com.anuj.obsidian.ui.player.QueueSessionHelper
 import com.anuj.obsidian.ui.player.ShuffleMode
 import com.anuj.obsidian.ui.theme.AppThemePalette
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -423,17 +428,18 @@ internal fun FullPlayerInlineQueueStage(
 }
 
 private val TopChromeScrim = Brush.verticalGradient(
-    0.0f to Color.Black.copy(alpha = 0.30f),
-    0.22f to Color.Transparent
+    0.0f to Color.Black.copy(alpha = 0.32f),
+    0.24f to Color.Transparent
 )
 private val BottomChromeScrim = Brush.verticalGradient(
-    0.58f to Color.Transparent,
-    1.0f to Color.Black.copy(alpha = 0.42f)
+    0.45f to Color.Transparent,
+    1.0f to Color.Black.copy(alpha = 0.55f)
 )
 
 @Composable
 internal fun FullPlayerAmbientBackdrop(
     isFixedMode: Boolean,
+    artworkModel: Any?,
     targetPrimaryColor: Color,
     targetSecondaryColor: Color,
     backgroundColor: Color,
@@ -468,67 +474,107 @@ internal fun FullPlayerAmbientBackdrop(
         label = "m3_player_ambient_mid"
     )
 
-    Spacer(
-        modifier = Modifier
-            .fillMaxSize()
-            .drawWithCache {
-                var cachedTopColor = Color.Unspecified
-                var cachedMidColor = Color.Unspecified
-                var cachedBgColor = Color.Unspecified
-                var cachedBrush: Brush? = null
-                var cachedGlowColor = Color.Unspecified
-                var cachedGlowBrush: Brush? = null
-                onDrawBehind {
-                    if (isFixedMode || size.height <= 1f) {
-                        drawRect(color = backgroundColor, size = size)
-                    } else {
-                        val topColor = tonalTopColorState.value
-                        val midColor = tonalMidColorState.value
-                        val bgColor = baseBackground
-                        val existingBrush = cachedBrush
-                        val brush = if (
-                            existingBrush != null &&
-                            topColor == cachedTopColor &&
-                            midColor == cachedMidColor &&
-                            bgColor == cachedBgColor
-                        ) {
-                            existingBrush
-                        } else {
-                            Brush.verticalGradient(
-                                0.0f to topColor,
-                                0.52f to midColor,
-                                1.0f to bgColor
-                            ).also {
-                                cachedTopColor = topColor
-                                cachedMidColor = midColor
-                                cachedBgColor = bgColor
-                                cachedBrush = it
-                            }
-                        }
-                        drawRect(brush = brush, size = size)
+    // A 56px decode stretched across the screen is bilinearly interpolated, which reads as a
+    // soft blur of the actual cover for the cost of one tiny texture (no RenderEffect needed).
+    val context = LocalContext.current
+    val artworkRequest = remember(artworkModel, context) {
+        artworkModel?.let { model ->
+            val cacheKey = (model as? DownloadedTrack)?.let { "ambient_art_${it.id}_56" }
+                ?: "ambient_art_${model.hashCode()}_56"
+            ImageRequest.Builder(context)
+                .data(model)
+                .memoryCacheKey(cacheKey)
+                .size(56)
+                .allowRgb565(true)
+                .precision(coil.size.Precision.INEXACT)
+                .crossfade(false)
+                .build()
+        }
+    }
 
-                        // Soft album glow behind the artwork so the tint reads as light, not a flat wash.
-                        val glowColor = topColor.copy(alpha = 0.38f)
-                        val cachedGlow = cachedGlowBrush
-                        val glowBrush = if (cachedGlow != null && glowColor == cachedGlowColor) {
-                            cachedGlow
+    Box(modifier = Modifier.fillMaxSize()) {
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    var cachedTopColor = Color.Unspecified
+                    var cachedMidColor = Color.Unspecified
+                    var cachedBgColor = Color.Unspecified
+                    var cachedBrush: Brush? = null
+                    var cachedGlowColor = Color.Unspecified
+                    var cachedGlowBrush: Brush? = null
+                    onDrawBehind {
+                        if (isFixedMode || size.height <= 1f) {
+                            drawRect(color = backgroundColor, size = size)
                         } else {
-                            Brush.radialGradient(
-                                0f to glowColor,
-                                1f to glowColor.copy(alpha = 0f),
-                                center = Offset(size.width * 0.5f, size.height * 0.26f),
-                                radius = size.width.coerceAtLeast(1f) * 0.95f
-                            ).also {
-                                cachedGlowColor = glowColor
-                                cachedGlowBrush = it
+                            val topColor = tonalTopColorState.value
+                            val midColor = tonalMidColorState.value
+                            val bgColor = baseBackground
+                            val existingBrush = cachedBrush
+                            val brush = if (
+                                existingBrush != null &&
+                                topColor == cachedTopColor &&
+                                midColor == cachedMidColor &&
+                                bgColor == cachedBgColor
+                            ) {
+                                existingBrush
+                            } else {
+                                Brush.verticalGradient(
+                                    0.0f to topColor,
+                                    0.52f to midColor,
+                                    1.0f to bgColor
+                                ).also {
+                                    cachedTopColor = topColor
+                                    cachedMidColor = midColor
+                                    cachedBgColor = bgColor
+                                    cachedBrush = it
+                                }
                             }
+                            drawRect(brush = brush, size = size)
+
+                            // Soft album glow behind the artwork so the tint reads as light, not a flat wash.
+                            val glowColor = topColor.copy(alpha = 0.38f)
+                            val cachedGlow = cachedGlowBrush
+                            val glowBrush = if (cachedGlow != null && glowColor == cachedGlowColor) {
+                                cachedGlow
+                            } else {
+                                Brush.radialGradient(
+                                    0f to glowColor,
+                                    1f to glowColor.copy(alpha = 0f),
+                                    center = Offset(size.width * 0.5f, size.height * 0.26f),
+                                    radius = size.width.coerceAtLeast(1f) * 0.95f
+                                ).also {
+                                    cachedGlowColor = glowColor
+                                    cachedGlowBrush = it
+                                }
+                            }
+                            drawRect(brush = glowBrush, size = size)
                         }
-                        drawRect(brush = glowBrush, size = size)
+                    }
+                }
+        )
+
+        if (!isFixedMode && artworkRequest != null) {
+            AsyncImage(
+                model = artworkRequest,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alpha = 0.30f,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    if (!isFixedMode) {
+                        drawRect(color = Color.Black.copy(alpha = 0.18f), size = size)
                         drawRect(brush = TopChromeScrim, size = size)
                         drawRect(brush = BottomChromeScrim, size = size)
                     }
                 }
-            }
-    )
+        )
+    }
 }
 
