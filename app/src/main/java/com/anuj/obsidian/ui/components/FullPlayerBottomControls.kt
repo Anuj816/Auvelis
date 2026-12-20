@@ -278,7 +278,7 @@ internal fun FullPlayerActionCapsule(
         ) {
             FullPlayerCapsuleIconButton(
                 icon = Icons.Default.FormatQuote,
-                contentDescription = "Open Lyrics",
+                contentDescription = if (showInlineLyrics) "Close Lyrics" else "Open Lyrics",
                 testTag = "full_player_lyrics_button",
                 isActive = showInlineLyrics,
                 onClick = onOpenLyrics,
