@@ -211,6 +211,8 @@ class FullPlayerOptimizationTest {
         composeTestRule.onNodeWithTag("full_player_previous").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_next").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_action_capsule").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_dsp_capsule_button").assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("full_player_cast_button").assertCountEquals(0)
         composeTestRule.onNodeWithTag("full_player_favorite_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_more_tools_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_audio_spec_toggle").assertIsDisplayed()
@@ -471,6 +473,8 @@ class FullPlayerOptimizationTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("full_player_play_pause").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_action_capsule").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_dsp_capsule_button").assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("full_player_cast_button").assertCountEquals(0)
         composeTestRule.onNodeWithTag("full_player_favorite_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_more_tools_button").assertIsDisplayed()
         composeTestRule.onAllNodesWithTag("full_player_audio_spec_toggle").assertCountEquals(0)
@@ -483,6 +487,8 @@ class FullPlayerOptimizationTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("full_player_play_pause").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_action_capsule").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_dsp_capsule_button").assertIsDisplayed()
+        composeTestRule.onAllNodesWithTag("full_player_cast_button").assertCountEquals(0)
         composeTestRule.onNodeWithTag("full_player_audio_spec_toggle").assertIsDisplayed()
 
         // Rapid expand/collapse stress test
