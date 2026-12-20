@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.12.3] - 2026-12-20
+
+### Changed
+- The whole app now follows the Apple Music-style language: flat art-led rows and cards, hairline chips with neutral white text, and tighter section headers across Home, Library, Queue, Search and Playlists.
+- Home drops the gradient chart hero for a flat header with a compact Refresh chip, restyled chart pills and a softer selected-chart card; search fields are borderless with a single hairline outline.
+- Queue rows are flat with a soft highlight for the active track, the Now Playing queue card gets a subtle primary tint, and the Playing Next header is a bold display title.
+- Global search results use art-led artist and album cards, flat track rows with a round play pill, and display-font section headers.
+- Playlists are flat rows with display-font titles and quieter section headers; the playlist picker is a single soft card.
+- The mini player matches the new language and lifts into the full player with a spring-anchored scale; the artwork carousel now drives next/previous by horizontal swipe.
+- The full player shows "Made by Anuj", a tappable audio spec pill that opens the tag inspector, and the lossless pill keeps the gold bit-perfect styling.
+- The tag inspector now shows the full metadata superset (codec, bit depth, sample rate, bitrate, channels, file size, loudness, BPM, key, source, path and all embedded tags).
+- DSP Studio gains a parametric EQ section with a live response graph plus an RTA/meter dock for LUFS, true peak and phase.
+
+### Fixed
+- The mini player scrub dot can no longer crash on extremely narrow layouts when its radius exceeds the bar width.
+
 ## [2.12.2] - 2026-12-20
 
 ### Changed

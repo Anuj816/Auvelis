@@ -1070,7 +1070,8 @@ private fun MiniPlayerSeekbarTrackCanvas(
                         )
                         if (isScrubbingMiniState.value) {
                             val dotRadius = barHeight * 0.95f
-                            val dotX = (size.width * progressFraction).coerceIn(dotRadius, size.width - dotRadius)
+                            val dotX = (size.width * progressFraction)
+                                .coerceIn(dotRadius, (size.width - dotRadius).coerceAtLeast(dotRadius))
                             drawCircle(
                                 color = Color.White,
                                 radius = dotRadius,
