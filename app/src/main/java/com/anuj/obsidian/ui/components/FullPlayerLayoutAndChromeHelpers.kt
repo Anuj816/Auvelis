@@ -108,17 +108,20 @@ internal fun FullPlayerChromeFadeEffect(
 internal fun FullPlayerBackHandlerEffect(
     anyModalSheetOpen: Boolean,
     showInlineQueue: Boolean,
+    showInlineLyrics: Boolean,
     showMoreToolsState: State<Boolean>,
     onCloseModals: () -> Unit,
     onCloseInlineQueue: () -> Unit,
+    onCloseInlineLyrics: () -> Unit,
     onCloseMoreTools: () -> Unit
 ) {
-    val hasInternalBackTarget = anyModalSheetOpen || showInlineQueue || showMoreToolsState.value
+    val hasInternalBackTarget = anyModalSheetOpen || showInlineQueue || showInlineLyrics || showMoreToolsState.value
     if (hasInternalBackTarget) {
         BackHandler {
             when {
                 anyModalSheetOpen -> onCloseModals()
                 showInlineQueue -> onCloseInlineQueue()
+                showInlineLyrics -> onCloseInlineLyrics()
                 showMoreToolsState.value -> onCloseMoreTools()
             }
         }

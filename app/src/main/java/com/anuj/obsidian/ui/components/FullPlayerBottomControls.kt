@@ -248,6 +248,7 @@ internal fun FullPlayerTransportBar(
 internal fun FullPlayerActionCapsule(
     isSheet: Boolean,
     showInlineQueue: Boolean,
+    showInlineLyrics: Boolean,
     compactWidth: Boolean,
     onOpenLyrics: () -> Unit,
     onOpenDsp: () -> Unit,
@@ -279,7 +280,7 @@ internal fun FullPlayerActionCapsule(
                 icon = Icons.Default.FormatQuote,
                 contentDescription = "Open Lyrics",
                 testTag = "full_player_lyrics_button",
-                isActive = false,
+                isActive = showInlineLyrics,
                 onClick = onOpenLyrics,
                 modifier = Modifier.weight(1f)
             )

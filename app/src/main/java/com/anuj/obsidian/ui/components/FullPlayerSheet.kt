@@ -217,7 +217,12 @@ fun FullPlayerSheet(
     val derivedMoreToolsState = remember { androidx.compose.runtime.derivedStateOf { showMoreToolsState.value } }
     var showInlineQueue by remember { mutableStateOf(false) }
     var showInlineLyrics by remember { mutableStateOf(false) }
-    val toggleInlineLyrics = remember { { showInlineLyrics = !showInlineLyrics } }
+    val toggleInlineLyrics = remember {
+        {
+            showInlineLyrics = !showInlineLyrics
+            if (showInlineLyrics) showInlineQueue = false
+        }
+    }
 
     val settings by remember {
         ObsidianApplication.repository.settings
@@ -410,13 +415,16 @@ fun FullPlayerSheet(
         showDlnaCastSheet || showSonicDossierSheet
 
     val closeInlineQueue = remember { { showInlineQueue = false } }
+    val closeInlineLyrics = remember { { showInlineLyrics = false } }
     val closeMoreTools = remember { { showMoreToolsState.value = false } }
     FullPlayerBackHandlerEffect(
         anyModalSheetOpen = anyModalSheetOpen,
         showInlineQueue = showInlineQueue,
+        showInlineLyrics = showInlineLyrics,
         showMoreToolsState = derivedMoreToolsState,
         onCloseModals = closeAllModalSheets,
         onCloseInlineQueue = closeInlineQueue,
+        onCloseInlineLyrics = closeInlineLyrics,
         onCloseMoreTools = closeMoreTools
     )
 
@@ -501,11 +509,15 @@ fun FullPlayerSheet(
         {
             closeAllModalSheets()
             showInlineQueue = !showInlineQueue
+            if (showInlineQueue) showInlineLyrics = false
         }
     }
     val setInlineQueue = remember {
         { active: Boolean ->
-            if (active) closeAllModalSheets()
+            if (active) {
+                closeAllModalSheets()
+                showInlineLyrics = false
+            }
             showInlineQueue = active
         }
     }
@@ -652,7 +664,7 @@ fun FullPlayerSheet(
 
     val latestOnVerticalDrag by rememberUpdatedState(onVerticalDrag)
     val latestOnVerticalDragEnd by rememberUpdatedState(onVerticalDragEnd)
-    val latestCanVerticalDrag by rememberUpdatedState(isSheet && !showInlineQueue && !anyModalSheetOpen)
+    val latestCanVerticalDrag by rememberUpdatedState(isSheet && !showInlineQueue && !showInlineLyrics && !anyModalSheetOpen)
 
     val chromeFadeState = remember { FullPlayerChromeFadeState() }
     val controlsAlphaProvider = remember(chromeFadeState) { { chromeFadeState.alphaState.floatValue } }
