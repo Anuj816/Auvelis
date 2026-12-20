@@ -163,7 +163,12 @@ internal fun FullPlayerTransportBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = if (isLandscape) 8.dp else 6.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        horizontalArrangement = if (isLandscape) {
+            Arrangement.SpaceEvenly
+        } else {
+            // Apple-style tight cluster: prev / play / next grouped around the center.
+            Arrangement.spacedBy(30.dp, Alignment.CenterHorizontally)
+        },
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (showShuffle) {
@@ -261,8 +266,8 @@ internal fun FullPlayerActionCapsule(
     }
     Surface(
         shape = ObsidianShapes.Dp26,
-        color = colorScheme.surfaceContainerHigh,
-        tonalElevation = 2.dp,
+        color = colorScheme.surfaceContainerHigh.copy(alpha = 0.58f),
+        tonalElevation = 0.dp,
         border = capsuleBorder,
         modifier = modifier
             .fillMaxWidth()
