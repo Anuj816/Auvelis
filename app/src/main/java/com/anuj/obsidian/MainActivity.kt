@@ -426,7 +426,7 @@ fun ObsidianApp(
         )
     }
 
-    val primaryTabs = remember { listOf(AppTab.HOME, AppTab.LIBRARY, AppTab.PLAYER, AppTab.QUEUE) }
+    val primaryTabs = remember { listOf(AppTab.HOME, AppTab.LIBRARY, AppTab.QUEUE) }
     val mainPagerState = androidx.compose.foundation.pager.rememberPagerState(
         initialPage = primaryTabs.indexOf(currentTab).coerceAtLeast(0),
         pageCount = { primaryTabs.size }
@@ -697,7 +697,6 @@ fun ObsidianApp(
             val maxPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
             val maxWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(320f)
             val isExpandedLayout = maxWidth >= 600.dp
-            val isDualPaneLayout = maxWidth >= 840.dp
             val activePrimaryIndex = primaryTabs.indexOf(currentTab)
 
             val bgRecedeScaleState = androidx.compose.animation.core.animateFloatAsState(
@@ -852,7 +851,6 @@ fun ObsidianApp(
                         bottomBarInset = innerPadding.calculateBottomPadding(),
                         maxWidthPx = maxWidthPx,
                         isExpandedLayout = isExpandedLayout,
-                        isDualPaneLayout = isDualPaneLayout,
                         activePrimaryIndex = activePrimaryIndex,
                         currentTab = currentTab,
                         viewModel = viewModel,

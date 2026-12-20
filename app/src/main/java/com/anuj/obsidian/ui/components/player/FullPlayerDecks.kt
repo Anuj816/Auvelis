@@ -6,6 +6,8 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,8 +29,8 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Fullscreen
@@ -82,6 +84,7 @@ import com.anuj.obsidian.ui.components.FullPlayerTopHeaderBar
 import com.anuj.obsidian.ui.components.FullPlayerTrackMetadataText
 import com.anuj.obsidian.ui.components.FullPlayerTransportBar
 import com.anuj.obsidian.ui.components.InlineSyncedLyricTicker
+import com.anuj.obsidian.ui.components.LyricsPanel
 import com.anuj.obsidian.ui.components.WaveformSeekbar
 import com.anuj.obsidian.ui.components.launchShareTrackIntent
 import com.anuj.obsidian.ui.components.mornye.MornyeActionMenu
@@ -90,6 +93,7 @@ import com.anuj.obsidian.ui.player.ShuffleMode
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.util.BluetoothAudioCodecManager
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -584,6 +588,10 @@ internal fun FullPlayerPortraitDeck(
     previousTrack: DownloadedTrack?,
     nextTrack: DownloadedTrack?,
     liveLyricsFlow: StateFlow<String>?,
+    isFetchingLyricsFlow: StateFlow<Boolean>?,
+    lyricsStatusHintFlow: StateFlow<String?>?,
+    onFetchOnlineLyrics: () -> Unit,
+    onSearchCustomLyrics: (String, String) -> Unit,
     isPlaying: Boolean,
     currentPositionFlow: StateFlow<Float>,
     durationSeconds: Int,
@@ -627,7 +635,8 @@ internal fun FullPlayerPortraitDeck(
     onToggleFavorite: (DownloadedTrack) -> Unit,
     onQuickSeekDelta: (Float) -> Unit,
     onSeek: (Float, Boolean) -> Unit,
-    onOpenLyrics: () -> Unit,
+    showInlineLyrics: Boolean,
+    onToggleInlineLyrics: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onSkipToPreviousCategory: () -> Unit,
     onSkipToNextCategory: () -> Unit,
@@ -665,7 +674,7 @@ internal fun FullPlayerPortraitDeck(
     onOpenDriveMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val portraitScrollModifier = if (layoutMetrics.needsVerticalScrollFallback && !showInlineQueue) {
+    val portraitScrollModifier = if (layoutMetrics.needsVerticalScrollFallback && !showInlineQueue && !showInlineLyrics) {
         Modifier.verticalScroll(rememberScrollState())
     } else {
         Modifier
@@ -700,8 +709,9 @@ internal fun FullPlayerPortraitDeck(
 
         // Direct GPU-only AnimatedContent without nested SharedTransitionLayout lookahead passes.
         // Eliminates artwork drag frame-by-frame lookahead thrashing and the 800-song inline queue open hitch.
+        val portraitStage = if (showInlineQueue) 1 else if (showInlineLyrics) 2 else 0
         AnimatedContent(
-            targetState = showInlineQueue,
+            targetState = portraitStage,
             transitionSpec = {
                 if (playerIsReducedMotion) {
                     (ObsidianMotion.Sheets.ReducedFadeIn togetherWith ObsidianMotion.Sheets.ReducedFadeOut)
@@ -712,19 +722,19 @@ internal fun FullPlayerPortraitDeck(
                         .using(SizeTransform(clip = false) { _, _ -> snap() })
                 }
             },
-            label = "obsidian_hero_artwork_queue_morph",
+            label = "obsidian_hero_stage_morph",
             modifier = Modifier
                 .fillMaxWidth()
                 .then(
-                    if (layoutMetrics.needsVerticalScrollFallback && !showInlineQueue) {
+                    if (layoutMetrics.needsVerticalScrollFallback && !showInlineQueue && !showInlineLyrics) {
                         Modifier.height(176.dp)
                     } else {
                         Modifier.weight(1f)
                     }
                 )
                 .padding(top = 2.dp, bottom = 4.dp)
-        ) { inlineQueueActive ->
-            if (inlineQueueActive) {
+        ) { stage ->
+            if (stage == 1) {
                 FullPlayerInlineQueueStage(
                     track = track,
                     isPlaying = isPlaying,
@@ -759,6 +769,20 @@ internal fun FullPlayerPortraitDeck(
                     onReshuffleQueue = onReshuffleQueue,
                     onUndoQueueAction = onUndoQueueAction,
                     onDismissQueueUndo = onDismissQueueUndo
+                )
+            } else if (stage == 2) {
+                FullPlayerInlineLyricsSection(
+                    track = track,
+                    liveLyricsFlow = liveLyricsFlow,
+                    isFetchingLyricsFlow = isFetchingLyricsFlow,
+                    lyricsStatusHintFlow = lyricsStatusHintFlow,
+                    currentPositionFlow = currentPositionFlow,
+                    isPlaying = isPlaying,
+                    speed = speed,
+                    onFetchOnlineLyrics = onFetchOnlineLyrics,
+                    onSearchCustomLyrics = onSearchCustomLyrics,
+                    onSeek = onSeek,
+                    onDismiss = onToggleInlineLyrics
                 )
             } else {
                 Column(
@@ -847,12 +871,26 @@ internal fun FullPlayerPortraitDeck(
                                     .circularBounceClickable(onClick = onToggleMoreTools)
                                     .testTag("full_player_more_tools_button")
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.MoreHoriz,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
-                                )
+                                AnimatedContent(
+                                    targetState = showMoreToolsState.value,
+                                    transitionSpec = {
+                                        (fadeIn(tween(140)) +
+                                            scaleIn(
+                                                initialScale = 0.72f,
+                                                animationSpec = ObsidianMotion.Micro.IconPop
+                                            )) togetherWith
+                                            (fadeOut(tween(90)) +
+                                                scaleOut(targetScale = 0.72f, animationSpec = tween(90)))
+                                    },
+                                    label = "more_tools_trigger_icon"
+                                ) { isToolsOpen ->
+                                    Icon(
+                                        imageVector = if (isToolsOpen) Icons.Default.Close else Icons.Default.MoreHoriz,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
                             }
                             FullPlayerPortraitMoreToolsSheet(
                                 track = track,
@@ -900,7 +938,7 @@ internal fun FullPlayerPortraitDeck(
                             accentColor = dynamicPrimaryColor,
                             centered = true,
                             plain = true,
-                            onClick = onOpenLyrics,
+                            onClick = onToggleInlineLyrics,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 10.dp, vertical = 2.dp)
@@ -982,8 +1020,8 @@ internal fun FullPlayerPortraitDeck(
                 showInlineQueue = showInlineQueue,
                 dynamicPrimaryColor = dynamicPrimaryColor,
                 compactWidth = layoutMetrics.isNarrowWidth,
-                onOpenLyrics = onOpenLyrics,
-                onOpenDlnaCast = onOpenDlnaCast,
+                onOpenLyrics = onToggleInlineLyrics,
+                onOpenDsp = onOpenDsp,
                 onToggleInlineQueue = onToggleInlineQueue,
                 modifier = Modifier.padding(bottom = 4.dp)
             )
@@ -1177,12 +1215,6 @@ private fun FullPlayerPortraitMoreToolsSheet(
                 onClick = { dismissThen(onOpenMasteringStudio) }
             ),
             MornyeSheetAction(
-                label = "DRIVE",
-                icon = Icons.Default.DirectionsCar,
-                testTag = "full_player_drive_mode_button",
-                onClick = { dismissThen(onOpenDriveMode) }
-            ),
-            MornyeSheetAction(
                 label = "SHUFFLE",
                 icon = Icons.Default.Shuffle,
                 testTag = "full_player_shuffle",
@@ -1224,5 +1256,49 @@ private fun FullPlayerPortraitMoreToolsSheet(
         subtitle = subtitle,
         artworkModel = track,
         actions = actions
+    )
+}
+
+/**
+ * Inline lyrics stage: the same LyricsPanel the modal sheet hosts, embedded in the player so
+ * opening lyrics no longer leaves the Now Playing surface. All sheet options stay available.
+ */
+@Composable
+private fun FullPlayerInlineLyricsSection(
+    track: DownloadedTrack,
+    liveLyricsFlow: StateFlow<String>?,
+    isFetchingLyricsFlow: StateFlow<Boolean>?,
+    lyricsStatusHintFlow: StateFlow<String?>?,
+    currentPositionFlow: StateFlow<Float>,
+    isPlaying: Boolean,
+    speed: Float,
+    onFetchOnlineLyrics: () -> Unit,
+    onSearchCustomLyrics: (String, String) -> Unit,
+    onSeek: (Float, Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    // remember() must run unconditionally; only the fallback flows are remembered here.
+    val fallbackLyrics = remember { MutableStateFlow("") }
+    val fallbackFetching = remember { MutableStateFlow(false) }
+    val fallbackHint = remember { MutableStateFlow<String?>(null) }
+    val lyricsOverride by (liveLyricsFlow ?: fallbackLyrics).collectAsStateWithLifecycle()
+    val isFetching by (isFetchingLyricsFlow ?: fallbackFetching).collectAsStateWithLifecycle()
+    val statusHint by (lyricsStatusHintFlow ?: fallbackHint).collectAsStateWithLifecycle()
+    LyricsPanel(
+        track = track,
+        lyricsOverride = lyricsOverride,
+        currentPositionFlow = currentPositionFlow,
+        isPlaying = isPlaying,
+        playbackSpeed = speed,
+        isFetchingOnline = isFetching,
+        lyricsStatusHint = statusHint,
+        onFetchOnlineLyrics = onFetchOnlineLyrics,
+        onSearchCustomLyrics = onSearchCustomLyrics,
+        onSeek = onSeek,
+        onDismiss = onDismiss,
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("full_player_inline_lyrics_panel"),
+        embedded = true
     )
 }

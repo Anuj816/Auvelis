@@ -156,6 +156,10 @@ fun FullPlayerSheet(
     onJumpToBookmark: (TrackBookmarkEntity) -> Unit = {},
     onDeleteBookmark: (TrackBookmarkEntity) -> Unit = {},
     liveLyricsFlow: StateFlow<String>? = null,
+    isFetchingLyricsFlow: StateFlow<Boolean>? = null,
+    lyricsStatusHintFlow: StateFlow<String?>? = null,
+    onFetchOnlineLyrics: () -> Unit = {},
+    onSearchCustomLyrics: (String, String) -> Unit = { _, _ -> },
     suspendVisualizerGl: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -213,6 +217,8 @@ fun FullPlayerSheet(
     val showMoreToolsState = remember { mutableStateOf(false) }
     val derivedMoreToolsState = remember { androidx.compose.runtime.derivedStateOf { showMoreToolsState.value } }
     var showInlineQueue by remember { mutableStateOf(false) }
+    var showInlineLyrics by remember { mutableStateOf(false) }
+    val toggleInlineLyrics = remember { { showInlineLyrics = !showInlineLyrics } }
 
     val settings by remember {
         ObsidianApplication.repository.settings
@@ -651,7 +657,7 @@ fun FullPlayerSheet(
 
     val chromeFadeState = remember { FullPlayerChromeFadeState() }
     val controlsAlphaProvider = remember(chromeFadeState) { { chromeFadeState.alphaState.floatValue } }
-    val anyOverlaySheetOpen = showInlineQueue || anyModalSheetOpen
+    val anyOverlaySheetOpen = showInlineQueue || showInlineLyrics || anyModalSheetOpen
 
     FullPlayerChromeFadeEffect(
         chromeFadeState = chromeFadeState,
@@ -858,6 +864,10 @@ fun FullPlayerSheet(
                         previousTrack = previousTrack,
                         nextTrack = nextTrack,
                         liveLyricsFlow = liveLyricsFlow,
+                        isFetchingLyricsFlow = isFetchingLyricsFlow,
+                        lyricsStatusHintFlow = lyricsStatusHintFlow,
+                        onFetchOnlineLyrics = onFetchOnlineLyrics,
+                        onSearchCustomLyrics = onSearchCustomLyrics,
                         isPlaying = isPlaying,
                         currentPositionFlow = currentPositionFlow,
                         durationSeconds = durationSeconds,
@@ -901,7 +911,8 @@ fun FullPlayerSheet(
                         onToggleFavorite = onToggleFavorite,
                         onQuickSeekDelta = onQuickSeekDeltaMemo,
                         onSeek = onSeek,
-                        onOpenLyrics = openLyricsExclusive,
+                        showInlineLyrics = showInlineLyrics,
+                        onToggleInlineLyrics = toggleInlineLyrics,
                         onTogglePlayPause = onTogglePlayPause,
                         onSkipToPreviousCategory = onSkipToPreviousCategory,
                         onSkipToNextCategory = onSkipToNextCategory,

@@ -44,7 +44,6 @@ import com.anuj.obsidian.ui.components.TagInspectorDialog
 import com.anuj.obsidian.ui.components.VisualizerSelectorSheet
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
 import com.anuj.obsidian.ui.player.ShuffleMode
-import com.anuj.obsidian.ui.screens.DriveModeScreen
 import com.anuj.obsidian.ui.screens.ImmersiveVisualizerScreen
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -327,6 +326,12 @@ internal fun ObsidianFullPlayerOverlaySlot(
             isPlaying = playerState.isPlaying,
             currentPositionFlow = viewModel.currentPositionSeconds,
             liveLyricsFlow = viewModel.currentTrackLyrics,
+            isFetchingLyricsFlow = viewModel.isFetchingLyrics,
+            lyricsStatusHintFlow = viewModel.lyricsStatusHint,
+            onFetchOnlineLyrics = { viewModel.fetchLyricsForCurrentTrack(forceRefresh = true) },
+            onSearchCustomLyrics = { customTitle, customArtist ->
+                viewModel.searchCustomLyricsForCurrentTrack(customTitle, customArtist)
+            },
             suspendVisualizerGl = playerState.suspendVisualizerGl,
             durationSeconds = playerState.durationSeconds,
             isShuffle = playerState.isShuffle,
@@ -441,9 +446,6 @@ internal fun ObsidianAppModalOverlays(
             )
         }
     )
-    val isDriveModeVisible by remember(viewModel) {
-        viewModel.playerState.map { it.isDriveModeVisible }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = viewModel.playerState.value.isDriveModeVisible)
     val isLyricsVisible by remember(viewModel) {
         viewModel.playerState.map { it.isLyricsVisible }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = viewModel.playerState.value.isLyricsVisible)
@@ -468,20 +470,7 @@ internal fun ObsidianAppModalOverlays(
         initialValue = viewModel.playerState.value.let { it.currentTrack != null && !it.isFullPlayerVisible }
     )
 
-    // Drive Mode Sheet (Fluid Spring Overlay Transition)
-    AnimatedVisibility(
-        visible = isDriveModeVisible,
-        enter = MotionSpec.OverlaySheetEnter,
-        exit = MotionSpec.OverlaySheetExit
-    ) {
-        ErrorBoundary(screenName = "Drive Mode") {
-            DriveModeScreen(
-                viewModel = viewModel,
-                onExit = { viewModel.showDriveMode(false) }
-            )
-        }
-    }
-
+    // Drive Mode overlay removed from the player surface.
     // Synced Karaoke Lyrics Sheet (Fluid Spring Overlay Transition)
     AnimatedVisibility(
         visible = isLyricsVisible,

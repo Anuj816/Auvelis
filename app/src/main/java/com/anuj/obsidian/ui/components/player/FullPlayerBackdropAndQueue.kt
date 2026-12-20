@@ -19,6 +19,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -466,6 +467,8 @@ internal fun FullPlayerAmbientBackdrop(
                 var cachedMidColor = Color.Unspecified
                 var cachedBgColor = Color.Unspecified
                 var cachedBrush: Brush? = null
+                var cachedGlowColor = Color.Unspecified
+                var cachedGlowBrush: Brush? = null
                 onDrawBehind {
                     if (isFixedMode || size.height <= 1f) {
                         drawRect(color = backgroundColor, size = size)
@@ -494,6 +497,23 @@ internal fun FullPlayerAmbientBackdrop(
                             }
                         }
                         drawRect(brush = brush, size = size)
+
+                        // Soft album glow behind the artwork so the tint reads as light, not a flat wash.
+                        val glowColor = topColor.copy(alpha = 0.38f)
+                        val glowBrush = if (cachedGlowBrush != null && glowColor == cachedGlowColor) {
+                            cachedGlowBrush!!
+                        } else {
+                            Brush.radialGradient(
+                                0f to glowColor,
+                                1f to glowColor.copy(alpha = 0f),
+                                center = Offset(size.width * 0.5f, size.height * 0.26f),
+                                radius = size.width.coerceAtLeast(1f) * 0.95f
+                            ).also {
+                                cachedGlowColor = glowColor
+                                cachedGlowBrush = it
+                            }
+                        }
+                        drawRect(brush = glowBrush, size = size)
                     }
                 }
             }

@@ -261,7 +261,6 @@ class FullPlayerOptimizationTest {
         var playPauseClicks = 0
         var nextClicks = 0
         var prevClicks = 0
-        var lyricsClicks = 0
         var favoriteClicks = 0
         var immersiveVisClicks = 0
         var abStartMs by mutableStateOf<Long?>(null)
@@ -313,7 +312,7 @@ class FullPlayerOptimizationTest {
                                 }
                             },
                             onToggleFavorite = { favoriteClicks++ },
-                            onOpenLyrics = { lyricsClicks++ },
+                            onOpenLyrics = {},
                             onOpenTagInspector = {},
                             onOpenImmersiveVisualizer = { immersiveVisClicks++ }
                         )
@@ -348,7 +347,11 @@ class FullPlayerOptimizationTest {
         composeTestRule.onNodeWithTag("full_player_lyrics_button").performClick()
         composeTestRule.waitForIdle()
         assertEquals(1, favoriteClicks)
-        assertEquals(1, lyricsClicks)
+        // Lyrics now expands in place inside the player instead of leaving for a separate surface
+        composeTestRule.onNodeWithTag("full_player_inline_lyrics_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_lyrics_button").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithTag("full_player_inline_lyrics_panel").assertCountEquals(0)
 
         // Shuffle, Repeat, Visualizer switch, Full Vis, A-B loop and DSP live in overflow and auto-close
         composeTestRule.onNodeWithTag("full_player_more_tools_button").performClick()
@@ -594,7 +597,6 @@ class FullPlayerOptimizationTest {
         )
         var activeTrack by mutableStateOf(queueTracks[0])
         var isPlaying by mutableStateOf(true)
-        var lyricsOpenCount = 0
 
         composeTestRule.setContent {
             CompositionLocalProvider(LocalReducedMotion provides false) {
@@ -618,7 +620,7 @@ class FullPlayerOptimizationTest {
                             onToggleShuffle = {},
                             onToggleRepeat = {},
                             onToggleFavorite = {},
-                            onOpenLyrics = { lyricsOpenCount++ },
+                            onOpenLyrics = {},
                             onOpenTagInspector = {}
                         )
                     }
@@ -658,7 +660,9 @@ class FullPlayerOptimizationTest {
 
         composeTestRule.onNodeWithTag("full_player_lyrics_button").performClick()
         composeTestRule.waitForIdle()
-        assertEquals(1, lyricsOpenCount)
+        composeTestRule.onNodeWithTag("full_player_inline_lyrics_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("full_player_lyrics_button").performClick()
+        composeTestRule.waitForIdle()
 
         // Reopen Queue and close via active capsule queue button
         composeTestRule.onNodeWithTag("full_player_queue_btn").performClick()

@@ -24,11 +24,9 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
@@ -81,7 +79,6 @@ import com.anuj.obsidian.ui.screens.FolderSelectionScreen
 import com.anuj.obsidian.ui.screens.HomeScreen
 import com.anuj.obsidian.ui.screens.LibraryHealthScreen
 import com.anuj.obsidian.ui.screens.LibraryScreen
-import com.anuj.obsidian.ui.screens.PlayerScreen
 import com.anuj.obsidian.ui.screens.QueueScreen
 import com.anuj.obsidian.ui.screens.SettingsScreen
 import com.anuj.obsidian.ui.theme.AppThemePalette
@@ -137,13 +134,6 @@ internal fun ObsidianBottomNavigationSection(
                         selectedIcon = Icons.Filled.LibraryMusic,
                         unselectedIcon = Icons.Outlined.LibraryMusic,
                         testTag = "nav_tab_library"
-                    ),
-                    ObsidianNavItem(
-                        tab = AppTab.PLAYER,
-                        label = "Player",
-                        selectedIcon = Icons.Filled.PlayArrow,
-                        unselectedIcon = Icons.Outlined.PlayArrow,
-                        testTag = "nav_tab_player"
                     ),
                     ObsidianNavItem(
                         tab = AppTab.QUEUE,
@@ -249,27 +239,11 @@ internal fun ObsidianTabletNavigationRail(
             selected = activePrimaryIndex == 2,
             onClick = {
                 haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                if (currentTab != AppTab.PLAYER) onSelectTab(AppTab.PLAYER)
-            },
-            icon = {
-                Icon(
-                    imageVector = if (activePrimaryIndex == 2) Icons.Filled.PlayArrow else Icons.Outlined.PlayArrow,
-                    contentDescription = "Player"
-                )
-            },
-            label = { Text("Player", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-            colors = railColors,
-            modifier = Modifier.testTag("nav_tab_player")
-        )
-        NavigationRailItem(
-            selected = activePrimaryIndex == 3,
-            onClick = {
-                haptic.safePerform(HapticFeedbackType.TextHandleMove)
                 if (currentTab != AppTab.QUEUE) onSelectTab(AppTab.QUEUE)
             },
             icon = {
                 Icon(
-                    imageVector = if (activePrimaryIndex == 3) Icons.AutoMirrored.Filled.QueueMusic else Icons.AutoMirrored.Outlined.QueueMusic,
+                    imageVector = if (activePrimaryIndex == 2) Icons.AutoMirrored.Filled.QueueMusic else Icons.AutoMirrored.Outlined.QueueMusic,
                     contentDescription = "Queue"
                 )
             },
@@ -304,7 +278,6 @@ internal fun ObsidianPrimaryContentRow(
     bottomBarInset: Dp,
     maxWidthPx: Float,
     isExpandedLayout: Boolean,
-    isDualPaneLayout: Boolean = false,
     activePrimaryIndex: Int,
     currentTab: AppTab,
     viewModel: ObsidianViewModel,
@@ -409,23 +382,13 @@ internal fun ObsidianPrimaryContentRow(
                         )
                 }
             }
-            val isPlayerPageActive by remember(mainPagerState, isSecondaryTab) {
+            val isQueuePageActive by remember(mainPagerState, isSecondaryTab) {
                 derivedStateOf {
                     !isSecondaryTab && (
                         mainPagerState.currentPage == 2 ||
                             mainPagerState.targetPage == 2 ||
                             mainPagerState.settledPage == 2 ||
-                            (mainPagerState.isScrollInProgress && (mainPagerState.currentPage == 1 || mainPagerState.currentPage == 3))
-                        )
-                }
-            }
-            val isQueuePageActive by remember(mainPagerState, isSecondaryTab) {
-                derivedStateOf {
-                    !isSecondaryTab && (
-                        mainPagerState.currentPage == 3 ||
-                            mainPagerState.targetPage == 3 ||
-                            mainPagerState.settledPage == 3 ||
-                            (mainPagerState.isScrollInProgress && mainPagerState.currentPage == 2)
+                            (mainPagerState.isScrollInProgress && mainPagerState.currentPage == 1)
                         )
                 }
             }
@@ -567,47 +530,7 @@ internal fun ObsidianPrimaryContentRow(
                                 }
                             )
                         }
-                        2 -> ErrorBoundary(screenName = "Player") {
-                            if (isDualPaneLayout) {
-                                Row(modifier = Modifier.fillMaxSize()) {
-                                    PlayerScreen(
-                                        viewModel = viewModel,
-                                        isActivePage = isPlayerPageActive,
-                                        modifier = Modifier
-                                            .weight(1.15f)
-                                            .fillMaxHeight()
-                                            .padding(bottom = bottomBarInset)
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .width(1.dp)
-                                            .fillMaxHeight()
-                                            .background(appColors.surfaceBorder.copy(alpha = 0.45f))
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(0.85f)
-                                            .fillMaxHeight()
-                                            .padding(bottom = bottomBarInset)
-                                    ) {
-                                        QueueScreen(
-                                            viewModel = viewModel,
-                                            isActivePage = isPlayerPageActive,
-                                            onModalOrOverlayActiveChanged = { blocked ->
-                                                isQueueModalBlockingSwipe = blocked
-                                            }
-                                        )
-                                    }
-                                }
-                            } else {
-                                PlayerScreen(
-                                    viewModel = viewModel,
-                                    isActivePage = isPlayerPageActive,
-                                    modifier = Modifier.padding(bottom = bottomBarInset)
-                                )
-                            }
-                        }
-                        3 -> ErrorBoundary(screenName = "Queue") {
+                        2 -> ErrorBoundary(screenName = "Queue") {
                             Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomBarInset)) {
                                 QueueScreen(
                                     viewModel = viewModel,

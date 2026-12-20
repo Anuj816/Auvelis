@@ -83,7 +83,6 @@ object DeepLinkHandler {
                     if (action.showFullPlayer) {
                         viewModel.showFullPlayer(true)
                     }
-                    viewModel.setTab(AppTab.PLAYER)
                 } else {
                     Log.w(TAG, "Deep link: track id=${action.trackId} not in library")
                 }

@@ -77,9 +77,8 @@ internal object LyricsSheetRecompositionProbes {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LyricsSheet(
+fun LyricsPanel(
     track: DownloadedTrack?,
     lyricsOverride: String? = null,
     currentPositionFlow: StateFlow<Float>,
@@ -90,7 +89,9 @@ fun LyricsSheet(
     onFetchOnlineLyrics: () -> Unit = {},
     onSearchCustomLyrics: (String, String) -> Unit = { _, _ -> },
     onSeek: (Float, Boolean) -> Unit = { _, _ -> },
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    embedded: Boolean = false
 ) {
     if (track == null) return
     if (LyricsSheetRecompositionProbes.enabled) {
@@ -103,7 +104,6 @@ fun LyricsSheet(
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showRomanized by remember { mutableStateOf(true) }
     var showTranslation by remember { mutableStateOf(true) }
     var showCustomSearchDialog by remember { mutableStateOf(false) }
@@ -380,22 +380,20 @@ fun LyricsSheet(
         )
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Color.Black,
-        dragHandle = null,
-        modifier = Modifier.fillMaxSize()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .then(
+                if (embedded) {
+                    // Keep the player backdrop visible but guarantee lyric contrast over it.
+                    Modifier.background(Color.Black.copy(alpha = 0.38f))
+                } else {
+                    Modifier.background(Color.Black).background(sheetBackdropBrush)
+                }
+            )
+            .then(if (embedded) Modifier else Modifier.statusBarsPadding().navigationBarsPadding())
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .background(sheetBackdropBrush)
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 LyricsHeaderBar(
                     title = track.title,
@@ -548,6 +546,46 @@ fun LyricsSheet(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 48.dp)
             )
-        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LyricsSheet(
+    track: DownloadedTrack?,
+    lyricsOverride: String? = null,
+    currentPositionFlow: StateFlow<Float>,
+    isPlaying: Boolean = true,
+    playbackSpeed: Float = 1.0f,
+    isFetchingOnline: Boolean = false,
+    lyricsStatusHint: String? = null,
+    onFetchOnlineLyrics: () -> Unit = {},
+    onSearchCustomLyrics: (String, String) -> Unit = { _, _ -> },
+    onSeek: (Float, Boolean) -> Unit = { _, _ -> },
+    onDismiss: () -> Unit
+) {
+    if (track == null) return
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Color.Black,
+        dragHandle = null,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        LyricsPanel(
+            track = track,
+            lyricsOverride = lyricsOverride,
+            currentPositionFlow = currentPositionFlow,
+            isPlaying = isPlaying,
+            playbackSpeed = playbackSpeed,
+            isFetchingOnline = isFetchingOnline,
+            lyricsStatusHint = lyricsStatusHint,
+            onFetchOnlineLyrics = onFetchOnlineLyrics,
+            onSearchCustomLyrics = onSearchCustomLyrics,
+            onSeek = onSeek,
+            onDismiss = onDismiss,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }

@@ -1,5 +1,7 @@
 package com.anuj.obsidian.ui.components.mornye
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,9 +28,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.DpOffset
@@ -38,6 +42,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.MornyeTypography
+import com.anuj.obsidian.ui.animation.LocalReducedMotion
 
 /** One row in a [MornyeActionSheet] or [MornyeActionMenu]; [destructive] rows render in red (e.g. Delete). */
 data class MornyeSheetAction(
@@ -210,6 +215,18 @@ fun MornyeActionMenu(
     actions: List<MornyeSheetAction>
 ) {
     val tokens = LocalMornyeTokens.current
+    val isReducedMotion = LocalReducedMotion.current
+    val enterProgress = androidx.compose.runtime.remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (isReducedMotion) {
+            enterProgress.snapTo(1f)
+        } else {
+            enterProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f)
+            )
+        }
+    }
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
@@ -223,25 +240,33 @@ fun MornyeActionMenu(
         border = BorderStroke(0.5.dp, tokens.glassHairlineTop)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+            modifier = Modifier.graphicsLayer {
+                val progress = enterProgress.value
+                alpha = progress
+                translationY = (1f - progress) * 14.dp.toPx()
+            }
         ) {
-            MornyeActionHeader(
-                title = title,
-                subtitle = subtitle,
-                artworkModel = artworkModel,
-                onDismiss = onDismiss
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                MornyeActionHeader(
+                    title = title,
+                    subtitle = subtitle,
+                    artworkModel = artworkModel,
+                    onDismiss = onDismiss
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 340.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                MornyeActionRowItems(actions)
+            }
+            Spacer(modifier = Modifier.height(6.dp))
         }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 340.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            MornyeActionRowItems(actions)
-        }
-        Spacer(modifier = Modifier.height(6.dp))
     }
 }

@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -7,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -539,18 +541,42 @@ fun ArtworkCarousel(
                 },
             contentAlignment = Alignment.Center
         ) {
-            CarouselCenterArtworkLeaf(
-                track = track,
-                latestTrackProvider = { latestTrack },
-                centerArtSize = centerArtSize,
-                heroDecodeSizePx = heroDecodeSizePx,
-                peekDecodeSizePx = peekDecodeSizePx,
-                allowRgb565 = allowRgb565,
-                isReducedMotion = isReducedMotion,
-                playbackArtRevision = playbackArtRevision,
-                dynamicPrimaryColor = dynamicPrimaryColor,
-                imageLoader = imageLoader
-            )
+            AnimatedContent(
+                targetState = track,
+                contentKey = { it.id },
+                transitionSpec = {
+                    if (isReducedMotion) {
+                        fadeIn(androidx.compose.animation.core.snap()) togetherWith
+                            fadeOut(androidx.compose.animation.core.snap())
+                    } else {
+                        (fadeIn(MotionSpec.TweenTrackCrossfade) +
+                            scaleIn(initialScale = 0.94f, animationSpec = MotionSpec.SpringSmooth)) togetherWith
+                            (fadeOut(MotionSpec.tweenQuick(durationMillis = 140, easing = MotionSpec.EasingEmphasizedAccelerate)) +
+                                scaleOut(
+                                    targetScale = 1.03f,
+                                    animationSpec = MotionSpec.tweenQuick(
+                                        durationMillis = 140,
+                                        easing = MotionSpec.EasingEmphasizedAccelerate
+                                    )
+                                ))
+                    }
+                },
+                label = "carousel_center_art_swap",
+                modifier = Modifier.fillMaxSize()
+            ) { shownTrack ->
+                CarouselCenterArtworkLeaf(
+                    track = shownTrack,
+                    latestTrackProvider = { latestTrack },
+                    centerArtSize = centerArtSize,
+                    heroDecodeSizePx = heroDecodeSizePx,
+                    peekDecodeSizePx = peekDecodeSizePx,
+                    allowRgb565 = allowRgb565,
+                    isReducedMotion = isReducedMotion,
+                    playbackArtRevision = playbackArtRevision,
+                    dynamicPrimaryColor = dynamicPrimaryColor,
+                    imageLoader = imageLoader
+                )
+            }
 
             // Double-Tap Overlay Pulse Feedback (-10s | Favorite | +10s)
             val activeFeedback = feedbackKind

@@ -22,9 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.BluetoothAudio
-import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.ContentCut
-import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.GraphicEq
@@ -253,7 +251,7 @@ internal fun FullPlayerActionCapsule(
     dynamicPrimaryColor: Color,
     compactWidth: Boolean,
     onOpenLyrics: () -> Unit,
-    onOpenDlnaCast: () -> Unit,
+    onOpenDsp: () -> Unit,
     onToggleInlineQueue: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -289,12 +287,12 @@ internal fun FullPlayerActionCapsule(
             )
 
             FullPlayerCapsuleIconButton(
-                icon = Icons.Default.Cast,
-                contentDescription = "DLNA / UPnP Network Cast",
-                testTag = "full_player_cast_button",
+                icon = Icons.Default.Tune,
+                contentDescription = "DSP / Equalizer",
+                testTag = "full_player_dsp_capsule_button",
                 isActive = false,
                 dynamicPrimaryColor = dynamicPrimaryColor,
-                onClick = onOpenDlnaCast,
+                onClick = onOpenDsp,
                 modifier = Modifier.weight(1f)
             )
 
@@ -596,17 +594,6 @@ internal fun FullPlayerToolsStrip(
             iconTint = dynamicPrimaryColor,
             compact = isLandscape,
             onClick = onOpenMasteringStudio
-        )
-
-        FullPlayerToolPill(
-            icon = Icons.Default.DirectionsCar,
-            contentDescription = "Drive Mode",
-            label = "DRIVE",
-            accentColor = dynamicPrimaryColor,
-            testTag = if (isLandscape) "full_player_landscape_drive_mode_button" else "full_player_drive_mode_button",
-            iconTint = dynamicPrimaryColor,
-            compact = isLandscape,
-            onClick = onOpenDriveMode
         )
 
         val onShareClick = remember(context, track) {
