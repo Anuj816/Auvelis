@@ -871,26 +871,7 @@ internal fun FullPlayerPortraitDeck(
                                     .circularBounceClickable(onClick = onToggleMoreTools)
                                     .testTag("full_player_more_tools_button")
                             ) {
-                                AnimatedContent(
-                                    targetState = showMoreToolsState.value,
-                                    transitionSpec = {
-                                        (fadeIn(tween(140)) +
-                                            scaleIn(
-                                                initialScale = 0.72f,
-                                                animationSpec = ObsidianMotion.Micro.IconPop
-                                            )) togetherWith
-                                            (fadeOut(tween(90)) +
-                                                scaleOut(targetScale = 0.72f, animationSpec = tween(90)))
-                                    },
-                                    label = "more_tools_trigger_icon"
-                                ) { isToolsOpen ->
-                                    Icon(
-                                        imageVector = if (isToolsOpen) Icons.Default.Close else Icons.Default.MoreHoriz,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
+                                MoreToolsTriggerIcon(showMoreToolsState)
                             }
                             FullPlayerPortraitMoreToolsSheet(
                                 track = track,
@@ -1025,6 +1006,31 @@ internal fun FullPlayerPortraitDeck(
                 modifier = Modifier.padding(bottom = 4.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun MoreToolsTriggerIcon(showMoreToolsState: State<Boolean>) {
+    // Reads the menu state here so opening the popover recomposes only this icon, not the whole deck.
+    AnimatedContent(
+        targetState = showMoreToolsState.value,
+        transitionSpec = {
+            (fadeIn(tween(140)) +
+                scaleIn(
+                    initialScale = 0.72f,
+                    animationSpec = ObsidianMotion.Micro.IconPop
+                )) togetherWith
+                (fadeOut(tween(90)) +
+                    scaleOut(targetScale = 0.72f, animationSpec = tween(90)))
+        },
+        label = "more_tools_trigger_icon"
+    ) { isToolsOpen ->
+        Icon(
+            imageVector = if (isToolsOpen) Icons.Default.Close else Icons.Default.MoreHoriz,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(24.dp)
+        )
     }
 }
 
