@@ -3,6 +3,7 @@ package com.anuj.obsidian.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,10 +39,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -58,6 +61,7 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.animation.LocalSharedTransitionScope
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.bounceClickable
 import com.anuj.obsidian.ui.animation.circularBounceClickable
 import com.anuj.obsidian.ui.animation.sharedTrackArtist
@@ -473,12 +477,26 @@ internal fun FullPlayerAudioSpecPill(
     }
     val onSurface45 = remember(colorScheme.onSurface) { colorScheme.onSurface.copy(alpha = 0.45f) }
     val onSurface90 = remember(colorScheme.onSurface) { colorScheme.onSurface.copy(alpha = 0.90f) }
+    val isReducedMotion = isObsidianReducedMotion()
+    val specPopScale = remember { Animatable(1f) }
+    LaunchedEffect(track.id, isReducedMotion) {
+        if (isReducedMotion) {
+            specPopScale.snapTo(1f)
+        } else {
+            specPopScale.snapTo(0.94f)
+            specPopScale.animateTo(1f, animationSpec = MotionSpec.SpringPop)
+        }
+    }
 
     Surface(
         shape = CircleShape,
         color = colorScheme.surfaceContainerHigh,
         border = tonalBorder,
         modifier = modifier
+            .graphicsLayer {
+                scaleX = specPopScale.value
+                scaleY = specPopScale.value
+            }
             .defaultMinSize(minHeight = 48.dp)
             .semantics(mergeDescendants = false) {
                 role = Role.Button

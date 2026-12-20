@@ -566,7 +566,7 @@ fun WaveformSeekbar(
         playbackSpeed = playbackSpeed
     )
 
-    val resolvedActiveColor = if (activeColor == Color.White) colorScheme.primary else activeColor
+    val resolvedActiveColor = if (activeColor == Color.White) colorScheme.onSurface else activeColor
     val resolvedInactiveColor = if (inactiveColor.alpha < 0.35f) {
         colorScheme.onSurface.copy(alpha = 0.24f)
     } else {
