@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,9 +51,6 @@ import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
-import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,12 +100,10 @@ fun LibraryIntegrityDoctorSheet(
     }
     val auditReport = warmCachedReport ?: asyncAuditReport
 
-    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-            dragHandle = { MornyeDragHandle() },
-            
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
+        containerColor = colors.surfaceElevated,
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -155,7 +151,7 @@ fun LibraryIntegrityDoctorSheet(
                         )
                     }
                 }
-                MornyeIconButton(
+                IconButton(
                     onClick = onDismiss,
                     modifier = Modifier.testTag("close_library_doctor_button")
                 ) {

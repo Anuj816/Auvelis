@@ -30,10 +30,18 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,14 +54,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.components.mornye.MornyeAlertDialog
-import com.anuj.obsidian.ui.components.mornye.MornyeTextField
-import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
-import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
-import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.components.mornye.MornyeElevatedButton
 
 @Composable
 internal fun LyricsCustomSearchDialog(
@@ -65,7 +65,7 @@ internal fun LyricsCustomSearchDialog(
     onDismiss: () -> Unit
 ) {
     val appColors = ObsidianTheme.colors
-    MornyeAlertDialog(
+    AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -82,7 +82,7 @@ internal fun LyricsCustomSearchDialog(
                     color = appColors.textSecondary,
                     fontSize = 13.sp
                 )
-                MornyeTextField(
+                OutlinedTextField(
                     value = searchTitleInput,
                     onValueChange = onTitleChange,
                     label = { Text("Track Title") },
@@ -97,7 +97,7 @@ internal fun LyricsCustomSearchDialog(
                         .fillMaxWidth()
                         .testTag("lyrics_custom_title_input")
                 )
-                MornyeTextField(
+                OutlinedTextField(
                     value = searchArtistInput,
                     onValueChange = onArtistChange,
                     label = { Text("Artist Name") },
@@ -115,7 +115,7 @@ internal fun LyricsCustomSearchDialog(
             }
         },
         confirmButton = {
-            MornyeButton(
+            Button(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = appColors.primary,
@@ -127,7 +127,7 @@ internal fun LyricsCustomSearchDialog(
             }
         },
         dismissButton = {
-            MornyeTextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss) {
                 Text("Cancel", color = appColors.textSecondary)
             }
         },
@@ -265,7 +265,7 @@ internal fun LyricsSecondaryActionBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        MornyeSurface(
+        Surface(
             onClick = onOpenCustomSearch,
             shape = ObsidianShapes.Dp18,
             color = Color.White.copy(alpha = 0.08f),
@@ -325,7 +325,7 @@ internal fun LyricsSyncOffsetBar(
             letterSpacing = 0.5.sp
         )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            MornyeSurface(
+            Surface(
                 shape = ObsidianShapes.Dp14,
                 color = Color.White.copy(alpha = 0.09f),
                 border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
@@ -342,7 +342,7 @@ internal fun LyricsSyncOffsetBar(
                 )
             }
             if (trackLyricOffsetMs != 0L) {
-                MornyeSurface(
+                Surface(
                     shape = ObsidianShapes.Dp14,
                     color = appColors.primary.copy(alpha = 0.22f),
                     border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.55f)),
@@ -359,7 +359,7 @@ internal fun LyricsSyncOffsetBar(
                     )
                 }
             }
-            MornyeSurface(
+            Surface(
                 shape = ObsidianShapes.Dp14,
                 color = Color.White.copy(alpha = 0.09f),
                 border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
@@ -397,7 +397,7 @@ internal fun LyricsLanguageToggleBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (hasAnyRomanization) {
-            MornyeSurface(
+            Surface(
                 onClick = onToggleRomanized,
                 shape = ObsidianShapes.Dp18,
                 color = if (showRomanized) appColors.primary else Color.White.copy(alpha = 0.09f),
@@ -428,7 +428,7 @@ internal fun LyricsLanguageToggleBar(
             }
         }
         if (hasAnyTranslation) {
-            MornyeSurface(
+            Surface(
                 onClick = onToggleTranslation,
                 shape = ObsidianShapes.Dp18,
                 color = if (showTranslation) appColors.secondary else Color.White.copy(alpha = 0.09f),
@@ -511,7 +511,7 @@ internal fun LyricsEmptyState(
             Spacer(modifier = Modifier.height(6.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MornyeElevatedButton(
+                ElevatedButton(
                     onClick = onFetchOnlineLyrics,
                     enabled = !isFetchingOnline,
                     colors = ButtonDefaults.elevatedButtonColors(
@@ -522,7 +522,7 @@ internal fun LyricsEmptyState(
                     modifier = Modifier.testTag("fetch_online_lyrics_btn")
                 ) {
                     if (isFetchingOnline) {
-                        MornyeCircularProgress(
+                        CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             color = appColors.onPrimary,
                             strokeWidth = 2.dp
@@ -540,7 +540,7 @@ internal fun LyricsEmptyState(
                     }
                 }
 
-                MornyeOutlinedButton(
+                OutlinedButton(
                     onClick = onOpenCustomSearch,
                     shape = ObsidianShapes.Dp12,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = appColors.primary),
@@ -567,7 +567,7 @@ internal fun LyricsFooterBar(
     onToggleAutoScroll: () -> Unit
 ) {
     val appColors = ObsidianTheme.colors
-    MornyeSurface(
+    Surface(
         color = appColors.surfaceCard.copy(alpha = 0.85f),
         shape = ObsidianShapes.Dp10,
         modifier = Modifier
@@ -633,7 +633,7 @@ internal fun LyricsResumeSyncFab(
         },
         modifier = modifier
     ) {
-        MornyeSurface(
+        Surface(
             onClick = onResumeSync,
             shape = CircleShape,
             color = appColors.primary,

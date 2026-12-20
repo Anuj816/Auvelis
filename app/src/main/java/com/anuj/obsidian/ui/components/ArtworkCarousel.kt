@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,7 +39,9 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,8 +56,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -82,6 +87,8 @@ import com.anuj.obsidian.ui.animation.LocalSharedTransitionScope
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.SharedArtworkCacheRegistry
+import com.anuj.obsidian.ui.animation.inlineQueueFadeScale
+import com.anuj.obsidian.ui.animation.inlineQueueSharedArt
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.nonArtContentTransition
 import com.anuj.obsidian.ui.animation.pressSpring
@@ -93,17 +100,13 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
-import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
-import com.anuj.obsidian.ui.components.mornye.MornyeSquircleShape
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.components.rememberArtworkRetry
 
-private val PeekArtShape = MornyeSquircleShape(20.dp)
-private val CenterArtShape = MornyeSquircleShape(28.dp)
+private val PeekArtShape = ObsidianShapes.Dp20
+private val CenterArtShape = ObsidianShapes.Dp26
 private val NextPillShape = CircleShape
 private val NextPillThumbShape = CircleShape
-private val PagerArtShape = MornyeSquircleShape(24.dp)
-private val FeedbackPillShape = MornyeSquircleShape(24.dp)
+private val PagerArtShape = ObsidianShapes.Dp22
+private val FeedbackPillShape = ObsidianShapes.Dp24
 private val Black72 = Color.Black.copy(alpha = 0.72f)
 private val Black35 = Color.Black.copy(alpha = 0.35f)
 private val White94 = Color.White.copy(alpha = 0.94f)
@@ -545,7 +548,7 @@ fun ArtworkCarousel(
                     )
                     .padding(horizontal = 20.dp)
             ) {
-                MornyeSurface(
+                Surface(
                     shape = FeedbackPillShape,
                     color = Black72,
                     border = feedbackBorder
@@ -591,7 +594,7 @@ fun ArtworkCarousel(
                         .background(Black35),
                     contentAlignment = Alignment.Center
                 ) {
-                    MornyeCircularProgress(
+                    CircularProgressIndicator(
                         color = dynamicPrimaryColor,
                         strokeWidth = 3.dp,
                         modifier = Modifier.size(42.dp)
@@ -610,7 +613,7 @@ fun ArtworkCarousel(
                     "upnext_thumb_${nextTrack.id}_${nextTrack.albumArtUrl.hashCode()}_$upNextDecodePx"
                 }
             }
-            MornyeSurface(
+            Surface(
                 onClick = handleNextSkipClick,
                 shape = NextPillShape,
                 color = Black72,
@@ -793,8 +796,10 @@ private fun CarouselPeekArtworkLeaf(
     val hasArt = remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
         hasRealArtwork(track)
     }
-    val artRetry = rememberArtworkRetry(listOf(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision))
-    if (hasArt && !artRetry.failed) {
+    var artFailed by remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
+        mutableStateOf(false)
+    }
+    if (hasArt && !artFailed) {
         AsyncImage(
             model = remember(track.id, track.albumArtUrl, track.localFilePath, allowRgb565, cacheKey, decodeSizePx, playbackArtRevision) {
                 ImageRequest.Builder(context)
@@ -806,8 +811,8 @@ private fun CarouselPeekArtworkLeaf(
                     .crossfade(false)
                     .build()
             },
-            onSuccess = { artRetry.markLoaded() },
-            onError = { artRetry.markFailed() },
+            onSuccess = { artFailed = false },
+            onError = { artFailed = true },
             contentDescription = contentDescription,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
@@ -956,8 +961,10 @@ private fun CarouselUpNextThumbLeaf(
     val hasUpNextArt = remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
         hasRealArtwork(track)
     }
-    val upNextRetry = rememberArtworkRetry(listOf(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision))
-    if (hasUpNextArt && !upNextRetry.failed) {
+    var upNextFailed by remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
+        mutableStateOf(false)
+    }
+    if (hasUpNextArt && !upNextFailed) {
         AsyncImage(
             model = remember(track.id, track.albumArtUrl, track.localFilePath, allowRgb565, cacheKey, decodeSizePx, playbackArtRevision) {
                 ImageRequest.Builder(context)
@@ -969,8 +976,8 @@ private fun CarouselUpNextThumbLeaf(
                     .crossfade(false)
                     .build()
             },
-            onSuccess = { upNextRetry.markLoaded() },
-            onError = { upNextRetry.markFailed() },
+            onSuccess = { upNextFailed = false },
+            onError = { upNextFailed = true },
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,10 +44,6 @@ import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.util.formatMmSs
 import java.util.UUID
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val BookmarksSheetShape = ObsidianShapes.SheetTop24
 private val BookmarkActionShape = ObsidianShapes.Dp10
@@ -282,10 +279,9 @@ internal fun FullPlayerOverlaysHost(
     }
 
     if (showBookmarksDialog) {
-        MornyeModalBottomSheet(dragHandle = { MornyeDragHandle() },
-            
+        ModalBottomSheet(
             onDismissRequest = onDismissBookmarksDialog,
-            containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
+            containerColor = appColors.surfaceElevated,
             contentColor = appColors.textPrimary,
             shape = BookmarksSheetShape
         ) {
@@ -340,7 +336,7 @@ internal fun FullPlayerOverlaysHost(
                     trackBookmarks.forEach { bm ->
                         val sec = (bm.positionMs / 1000L).toInt().coerceAtLeast(0)
                         val formatted = formatMmSs(sec)
-                        MornyeSurface(
+                        Surface(
                             color = appColors.surfaceCard,
                             shape = BookmarkCardShape,
                             modifier = Modifier
@@ -372,7 +368,7 @@ internal fun FullPlayerOverlaysHost(
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
-                                MornyeIconButton(onClick = { onDeleteBookmark(bm) }) {
+                                IconButton(onClick = { onDeleteBookmark(bm) }) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = "Delete Checkpoint",

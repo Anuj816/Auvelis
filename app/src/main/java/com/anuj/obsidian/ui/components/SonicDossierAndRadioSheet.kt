@@ -23,9 +23,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,10 +60,6 @@ import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
-import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val SonicStudioTabLabels = listOf("Offline Sonic Radio", "Artist & Album Dossier")
 private val SonicCardShape = ObsidianShapes.Dp14
@@ -119,12 +117,10 @@ fun SonicDossierAndRadioSheet(
         )
     }
 
-    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-            dragHandle = { MornyeDragHandle() },
-            
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
+        containerColor = colors.surfaceElevated,
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -172,7 +168,7 @@ fun SonicDossierAndRadioSheet(
                         )
                     }
                 }
-                MornyeIconButton(
+                IconButton(
                     onClick = onDismiss,
                     modifier = Modifier.testTag("close_sonic_dossier_button")
                 ) {
@@ -223,7 +219,7 @@ fun SonicDossierAndRadioSheet(
             Spacer(modifier = Modifier.height(14.dp))
 
             if (activeTab == 0) {
-                MornyeButton(
+                Button(
                     onClick = {
                         val radioQueue = listOf(seedTrack) + radioCandidates.map { it.track }
                         onStartSonicRadio(radioQueue)

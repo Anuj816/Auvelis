@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
@@ -60,7 +61,6 @@ import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.MornyeMotion
 import com.anuj.obsidian.ui.theme.MornyeTypography
 import kotlin.math.abs
-import androidx.compose.runtime.LaunchedEffect
 
 /** Formats seconds as tabular `m:ss` for scrubber timestamps. */
 internal fun mornyeFormatTime(seconds: Float): String {
@@ -83,8 +83,9 @@ fun mornyeQualityLabel(track: DownloadedTrack, routeLabel: String? = null): Stri
 }
 
 /**
- * Frosted glass surface: Mornye liquid-glass material (blurred backdrop when
- * one is provided, tinted body, top-lit hairline rim and specular sheen).
+ * Frosted glass surface: translucent fill + 0.5dp top-lit hairline border.
+ * (Real background blur is skipped; the translucent fill over the ambient
+ * backdrop reads as frosted glass at a fraction of the GPU cost.)
  */
 @Composable
 fun MornyeGlassSurface(
@@ -96,12 +97,20 @@ fun MornyeGlassSurface(
     contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit
 ) {
-    MornyeGlass(
-        modifier = modifier,
-        shape = shape,
-        tint = color,
-        outlineColor = borderColor,
-        onClick = onClick,
+    val tokens = LocalMornyeTokens.current
+    val hairline = remember(tokens.glassHairlineTop, tokens.glassHairlineBottom, borderColor) {
+        if (borderColor != null) {
+            Brush.linearGradient(listOf(borderColor, borderColor))
+        } else {
+            Brush.verticalGradient(listOf(tokens.glassHairlineTop, tokens.glassHairlineBottom))
+        }
+    }
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(color)
+            .border(0.5.dp, hairline, shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = contentAlignment,
         content = content
     )
@@ -284,14 +293,6 @@ fun MornyeSquircleArtwork(
     val shape = remember(radius) { RoundedCornerShape(radius) }
     val context = LocalContext.current
     var failed by remember(model) { mutableStateOf(false) }
-    var attempt by remember(model) { mutableStateOf(0) }
-    LaunchedEffect(failed, attempt) {
-        if (failed && attempt < 2) {
-            kotlinx.coroutines.delay(250)
-            attempt += 1
-            failed = false
-        }
-    }
     Box(
         modifier = modifier
             .clip(shape)

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -34,8 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.R
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.theme.MornyeTypography
 
 /**
  * Material 3 tonal creator signature pill ("Made by Anuj").
@@ -48,13 +47,12 @@ fun MadeByAnujPill(
     modifier: Modifier = Modifier
 ) {
     val appColors = ObsidianTheme.colors
-    val mornye = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current
     val colorScheme = MaterialTheme.colorScheme
     val pillContainer = remember(colorScheme.surfaceContainerHigh, accentColor) {
         lerp(colorScheme.surfaceContainerHigh, accentColor, 0.14f)
     }
 
-    MornyeSurface(
+    Surface(
         shape = CircleShape,
         color = pillContainer,
         tonalElevation = 2.dp,
@@ -87,11 +85,11 @@ fun MadeByAnujPill(
             }
             Text(
                 text = stringResource(R.string.made_by_anuj),
-                color = if (compact) mornye.textPrimary.copy(alpha = 0.88f) else mornye.textPrimary,
-                style = MornyeTypography.tabularBadge.copy(
-                    fontSize = if (compact) 9.5.sp else 11.sp,
-                    letterSpacing = if (compact) 0.25.sp else 0.35.sp
-                ),
+                color = if (compact) appColors.textPrimary.copy(alpha = 0.88f) else appColors.textPrimary,
+                fontFamily = ObsidianTheme.bodyFont,
+                fontSize = if (compact) 9.5.sp else 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = if (compact) 0.25.sp else 0.35.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

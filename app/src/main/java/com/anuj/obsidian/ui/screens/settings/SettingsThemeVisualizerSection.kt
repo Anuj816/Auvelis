@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.data.model.AppSettings
 import com.anuj.obsidian.ui.ObsidianViewModel
@@ -56,9 +58,6 @@ import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.theme.getActiveThemePalette
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import com.anuj.obsidian.ui.visualizer.VisualizerFadeControls
-import com.anuj.obsidian.ui.components.mornye.MornyeSlider
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val VisualizerPerfModeOptions = listOf(
     "smooth_60" to "Smooth 60 FPS (Full OpenGL)",
@@ -359,7 +358,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                         } else {
                             settings.visualizerMasterEnabled && settings.visualizerPerformanceMode.equals(modeKey, ignoreCase = true)
                         }
-                        MornyeSurface(
+                        Surface(
                             shape = ObsidianShapes.Dp10,
                             color = if (isCurrent) activePalette.primary.copy(alpha = 0.16f) else colors.surfaceElevated,
                             modifier = Modifier
@@ -417,7 +416,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                 ) {
                     VisualizerFpsCapOptions.forEach { (fps, label) ->
                         val isSel = settings.visualizerFpsLimit == fps || (fps == 60 && settings.visualizerFpsLimit > 30)
-                        MornyeSurface(
+                        Surface(
                             shape = ObsidianShapes.Dp12,
                             color = if (isSel) activePalette.primary else colors.surfaceElevated,
                             modifier = Modifier
@@ -453,7 +452,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                 ) {
                     VisualizerAlphaOptions.forEach { (alphaVal, label) ->
                         val isSel = kotlin.math.abs(settings.visualizerAlpha - alphaVal) < 0.08f
-                        MornyeSurface(
+                        Surface(
                             shape = ObsidianShapes.Dp10,
                             color = if (isSel) activePalette.primary else colors.surfaceElevated,
                             modifier = Modifier
@@ -494,7 +493,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                 ) {
                     VisualizerColorModeOptions.forEach { (cKey, cLabel) ->
                         val isSel = settings.visualizerColorMode.equals(cKey, ignoreCase = true)
-                        MornyeSurface(
+                        Surface(
                             shape = ObsidianShapes.Dp10,
                             color = if (isSel) activePalette.primary else colors.surfaceElevated,
                             modifier = Modifier
@@ -528,7 +527,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                 ) {
                     VisualizerCycleModeOptions.forEach { (cycleKey, cycleLabel) ->
                         val isSel = settings.visualizerCycleMode == cycleKey
-                        MornyeSurface(
+                        Surface(
                             shape = ObsidianShapes.Dp10,
                             color = if (isSel) activePalette.primary else colors.surfaceElevated,
                             modifier = Modifier
@@ -559,7 +558,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                 accentColor = activePalette.primary
             ) {
                 // Interactive Mini Preview Surface showing Background + Card + Elevated + Primary/Secondary
-                MornyeSurface(
+                Surface(
                     shape = ObsidianShapes.Dp14,
                     color = activePalette.background,
                     tonalElevation = 1.dp,
@@ -609,7 +608,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            MornyeButton(
+                            Button(
                                 onClick = { onOpenColorWheel(ColorTarget.PRIMARY) },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = activePalette.primary,
@@ -623,7 +622,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                             ) {
                                 Text("Primary Accent", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
-                            MornyeButton(
+                            Button(
                                 onClick = { onOpenColorWheel(ColorTarget.SECONDARY) },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = activePalette.surfaceElevated,
@@ -648,7 +647,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                 ) {
                     AppThemeSurfaceModeOptions.forEach { (modeKey, modeLabel) ->
                         val isSel = settings.themeMode == modeKey || (modeKey == "tinted" && !isPitchBlack)
-                        MornyeSurface(
+                        Surface(
                             shape = ObsidianShapes.Dp12,
                             color = if (isSel) activePalette.primary else colors.surfaceElevated,
                             modifier = Modifier
@@ -800,7 +799,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                 icon = Icons.Default.Palette,
                 accentColor = activePalette.primary,
                 trailingHeaderContent = {
-                    MornyeSurface(
+                    Surface(
                         shape = ObsidianShapes.Dp10,
                         color = if (settings.themePreset == "custom") activePalette.primary else activePalette.surfaceElevated,
                         modifier = Modifier
@@ -1087,7 +1086,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        MornyeSlider(
+                        Slider(
                             value = settings.playerControlsFadeOpacity.coerceIn(0.10f, 0.70f),
                             onValueChange = { op ->
                                 viewModel.setPlayerControlsFade(true, op)
@@ -1127,7 +1126,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     InactivityTimeoutOptions.forEach { (mins, label) ->
                         val isCurrent = settings.inactivityTimeoutMinutes == mins
-                        MornyeSurface(
+                        Surface(
                             shape = ObsidianShapes.Dp10,
                             color = if (isCurrent) activePalette.primary.copy(alpha = 0.16f) else colors.surfaceElevated,
                             modifier = Modifier

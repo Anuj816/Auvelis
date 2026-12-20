@@ -29,15 +29,23 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,20 +62,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.launch
-import com.anuj.obsidian.ui.components.mornye.MornyeCard
-import com.anuj.obsidian.ui.components.mornye.MornyeAlertDialog
-import com.anuj.obsidian.ui.components.mornye.MornyeTextField
-import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
-import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
-import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.theme.MornyeTypography
-import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
 
 @Composable
 fun CustomMilkdropBrowserSheet(
@@ -214,7 +212,7 @@ fun CustomMilkdropBrowserSheet(
                 Column {
                     Text(
                         "Custom MilkDrop Presets",
-                        style = MornyeTypography.sectionHeader,
+                        style = MaterialTheme.typography.titleLarge,
                         color = appColors.textPrimary
                     )
                     Text(
@@ -224,7 +222,7 @@ fun CustomMilkdropBrowserSheet(
                     )
                 }
                 
-                MornyeIconButton(onClick = onDismiss) {
+                IconButton(onClick = onDismiss) {
                     Icon(Icons.Default.Close, contentDescription = "Close", tint = appColors.textPrimary)
                 }
             }
@@ -232,7 +230,7 @@ fun CustomMilkdropBrowserSheet(
 
         // MilkDrop 3 Studio Launch Banner
         item(key = "studio_banner") {
-            MornyeSurface(
+            Surface(
                 onClick = { showMixerStudio = true },
                 modifier = Modifier.fillMaxWidth(),
                 shape = ObsidianShapes.Dp12,
@@ -296,7 +294,7 @@ fun CustomMilkdropBrowserSheet(
         
         // Search bar
         item(key = "search_bar") {
-            MornyeTextField(
+            OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.fillMaxWidth(),
@@ -317,7 +315,7 @@ fun CustomMilkdropBrowserSheet(
 
         // F2b: Import Presets & Textures Card (Import files, Import ZIP pack, Sync a folder + Sync now)
         item(key = "import_card") {
-            MornyeSurface(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = appColors.primary.copy(alpha = 0.12f),
                 shape = ObsidianShapes.Dp12,
@@ -340,7 +338,7 @@ fun CustomMilkdropBrowserSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        MornyeButton(
+                        Button(
                             onClick = { multiFilesLauncher.launch(arrayOf("*/*")) },
                             enabled = !isImporting,
                             colors = ButtonDefaults.buttonColors(
@@ -353,7 +351,7 @@ fun CustomMilkdropBrowserSheet(
                         ) {
                             Text("Import files", fontSize = 11.sp, maxLines = 1)
                         }
-                        MornyeOutlinedButton(
+                        OutlinedButton(
                             onClick = {
                                 zipPackLauncher.launch(
                                     arrayOf(
@@ -378,7 +376,7 @@ fun CustomMilkdropBrowserSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        MornyeOutlinedButton(
+                        OutlinedButton(
                             onClick = { documentTreeLauncher.launch(savedSyncTreeUri) },
                             enabled = !isImporting,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = appColors.primary),
@@ -390,9 +388,9 @@ fun CustomMilkdropBrowserSheet(
                             Text("Sync a folder", fontSize = 11.sp, maxLines = 1)
                         }
                         if (savedSyncTreeUri != null) {
-                            MornyeButton(
+                            Button(
                                 onClick = {
-                                    val treeUri = savedSyncTreeUri ?: return@MornyeButton
+                                    val treeUri = savedSyncTreeUri ?: return@Button
                                     runImportTask("Syncing saved folder...") { onProgress ->
                                         MilkdropImporter.syncDocumentTree(context, treeUri, onProgress)
                                     }
@@ -427,7 +425,7 @@ fun CustomMilkdropBrowserSheet(
                                 fontSize = 11.sp,
                                 color = appColors.textPrimary
                             )
-                            MornyeTextButton(
+                            TextButton(
                                 onClick = { importJob?.cancel() },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                             ) {
@@ -435,14 +433,14 @@ fun CustomMilkdropBrowserSheet(
                             }
                         }
                         if (importTotal > 0) {
-                            MornyeLinearProgress(
+                            androidx.compose.material3.LinearProgressIndicator(
                                 progress = { (importDone.toFloat() / importTotal.toFloat()).coerceIn(0f, 1f) },
                                 modifier = Modifier.fillMaxWidth(),
                                 color = appColors.primary,
                                 trackColor = appColors.surfaceBorder
                             )
                         } else {
-                            MornyeLinearProgress(
+                            androidx.compose.material3.LinearProgressIndicator(
                                 modifier = Modifier.fillMaxWidth(),
                                 color = appColors.primary,
                                 trackColor = appColors.surfaceBorder
@@ -453,7 +451,7 @@ fun CustomMilkdropBrowserSheet(
                     val summary = lastImportResult
                     if (!isImporting && summary != null) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        MornyeSurface(
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable(enabled = summary.errors.isNotEmpty()) {
@@ -516,7 +514,7 @@ fun CustomMilkdropBrowserSheet(
         
         // Directory info toggle button
         item(key = "directory_toggle") {
-            MornyeOutlinedButton(
+            OutlinedButton(
                 onClick = { showDirectoryInfo = !showDirectoryInfo },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.outlinedButtonColors(
@@ -551,13 +549,13 @@ fun CustomMilkdropBrowserSheet(
                         modifier = Modifier.padding(24.dp)
                     ) {
                         if (discoveryProgress > 0f) {
-                            MornyeCircularProgress(
+                            CircularProgressIndicator(
                                 progress = { discoveryProgress },
                                 color = appColors.primary,
                                 modifier = Modifier.size(44.dp)
                             )
                         } else {
-                            MornyeCircularProgress(
+                            CircularProgressIndicator(
                                 color = appColors.primary,
                                 modifier = Modifier.size(44.dp)
                             )
@@ -569,12 +567,12 @@ fun CustomMilkdropBrowserSheet(
                             } else {
                                 "Scanning & parsing MilkDrop presets..."
                             },
-                            style = MornyeTypography.rowTitle,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = appColors.textPrimary
                         )
                         if (discoveryProgress > 0f) {
                             Spacer(modifier = Modifier.height(10.dp))
-                            MornyeLinearProgress(
+                            androidx.compose.material3.LinearProgressIndicator(
                                 progress = { discoveryProgress },
                                 modifier = Modifier.fillMaxWidth(0.7f),
                                 color = appColors.primary,
@@ -606,7 +604,7 @@ fun CustomMilkdropBrowserSheet(
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
                                 "No custom presets found",
-                                style = MornyeTypography.rowTitle,
+                                style = MaterialTheme.typography.titleMedium,
                                 color = appColors.textPrimary
                             )
                             Spacer(modifier = Modifier.height(6.dp))
@@ -614,7 +612,7 @@ fun CustomMilkdropBrowserSheet(
                                 "Use Import files, Import ZIP pack, or Sync a folder above to add MilkDrop presets and textures.",
                                 textAlign = TextAlign.Center,
                                 color = appColors.textSecondary,
-                                style = MornyeTypography.rowSubtitle
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
                     }
@@ -676,7 +674,7 @@ fun CustomMilkdropBrowserSheet(
         
         // Refresh button
         item(key = "refresh_button") {
-            MornyeButton(
+            Button(
                 onClick = {
                     scope.launch {
                         loaderService.forceRefresh()
@@ -714,21 +712,21 @@ fun CustomMilkdropBrowserSheet(
         val preset = debugPreset
         val debugInfo = loaderService.getPresetDebugInfo(preset)
         
-        MornyeAlertDialog(
+        AlertDialog(
             onDismissRequest = { showDebugDialog = false },
             title = { Text(preset.name, color = appColors.textPrimary) },
             text = {
                 Column {
                     Text(
                         debugInfo,
-                        style = MornyeTypography.rowSubtitle.copy(fontFamily = FontFamily.Monospace),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         fontSize = 11.sp,
                         color = appColors.textSecondary
                     )
                 }
             },
             confirmButton = {
-                MornyeTextButton(onClick = { showDebugDialog = false }) {
+                TextButton(onClick = { showDebugDialog = false }) {
                     Text("Close", color = appColors.primary)
                 }
             },
@@ -748,7 +746,7 @@ private fun PresetItemCard(
     onLongPress: () -> Unit = {}
 ) {
     val appColors = ObsidianTheme.colors
-    MornyeCard(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(
@@ -768,7 +766,7 @@ private fun PresetItemCard(
             ) {
                 Text(
                     preset.name,
-                    style = MornyeTypography.rowTitle,
+                    style = MaterialTheme.typography.titleMedium,
                     color = appColors.textPrimary,
                     modifier = Modifier.weight(1f)
                 )
@@ -806,7 +804,7 @@ private fun PresetItemCard(
             }
             Text(
                 "By ${preset.author}",
-                style = MornyeTypography.rowSubtitle,
+                style = MaterialTheme.typography.labelMedium,
                 color = if (preset.isDoublePreset) Color(0xFFFF2A85) else appColors.primary
             )
 
@@ -834,13 +832,13 @@ private fun PresetItemCard(
                         Text(
                             text = failureReason?.takeIf { it.isNotBlank() }?.let { "Incompatible on this GPU: $it" }
                                 ?: "Incompatible on this GPU",
-                            style = MornyeTypography.tabularBadge,
+                            style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFFFF8A80),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    MornyeTextButton(
+                    TextButton(
                         onClick = onRetry,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                     ) {
@@ -857,7 +855,7 @@ private fun PresetItemCard(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         "Partial support",
-                        style = MornyeTypography.tabularBadge,
+                        style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFFFFA726)
                     )
                 }
@@ -867,7 +865,7 @@ private fun PresetItemCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     preset.description,
-                    style = MornyeTypography.rowSubtitle,
+                    style = MaterialTheme.typography.bodySmall,
                     color = appColors.textSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -877,7 +875,7 @@ private fun PresetItemCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     "Textures: ${preset.referencedTextures.joinToString(", ")}",
-                    style = MornyeTypography.tabularBadge,
+                    style = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
                     color = appColors.textMuted,
                     maxLines = 1,
@@ -887,7 +885,7 @@ private fun PresetItemCard(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 "(Long-press for debug info)",
-                style = MornyeTypography.tabularBadge,
+                style = MaterialTheme.typography.labelSmall,
                 fontSize = 10.sp,
                 color = appColors.primary.copy(alpha = 0.7f)
             )
@@ -902,7 +900,7 @@ private fun DirectoryInfoPanel(
     val appColors = ObsidianTheme.colors
     val dirs = loaderService.getDirectoryPaths()
     
-    MornyeSurface(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 12.dp),
@@ -912,7 +910,7 @@ private fun DirectoryInfoPanel(
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
                 "MilkDrop Directory Paths",
-                style = MornyeTypography.rowTitle,
+                style = MaterialTheme.typography.titleSmall,
                 color = appColors.primary,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
@@ -921,13 +919,13 @@ private fun DirectoryInfoPanel(
                 Column(modifier = Modifier.padding(vertical = 4.dp)) {
                     Text(
                         label.uppercase(),
-                        style = MornyeTypography.tabularBadge,
+                        style = MaterialTheme.typography.labelSmall,
                         fontSize = 10.sp,
                         color = appColors.textPrimary
                     )
                     Text(
                         path,
-                        style = MornyeTypography.rowSubtitle,
+                        style = MaterialTheme.typography.bodySmall,
                         fontSize = 11.sp,
                         color = appColors.textSecondary,
                         modifier = Modifier

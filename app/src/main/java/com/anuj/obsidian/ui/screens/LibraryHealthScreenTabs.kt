@@ -30,13 +30,18 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,13 +74,6 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.WarningAmber
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
-import com.anuj.obsidian.ui.components.mornye.MornyeAlertDialog
-import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
-import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
-import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val HealthCardShape16 = ObsidianShapes.Dp16
 private val HealthCardShape14 = ObsidianShapes.Dp14
@@ -152,7 +150,7 @@ internal fun LibraryHealthOverviewTab(
                             )
                         }
                     }
-                    MornyeLinearProgress(
+                    LinearProgressIndicator(
                         progress = { (auditReport.healthScorePercent / 100f).coerceIn(0.03f, 1f) },
                         color = colors.primary,
                         trackColor = colors.surfaceElevated,
@@ -256,7 +254,7 @@ internal fun LibraryHealthOverviewTab(
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp
                     )
-                    MornyeButton(
+                    Button(
                         onClick = onBatchHealMissingTags,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.primary,
@@ -358,7 +356,7 @@ internal fun LibraryHealthUnavailableTab(
     if (showReviewDialog && selectedTracks.isNotEmpty()) {
         val preview = selectedTracks.take(6)
         val extraCount = (selectedTracks.size - preview.size).coerceAtLeast(0)
-        MornyeAlertDialog(
+        AlertDialog(
             onDismissRequest = { showReviewDialog = false },
             containerColor = colors.surfaceCard,
             title = {
@@ -395,7 +393,7 @@ internal fun LibraryHealthUnavailableTab(
                 }
             },
             confirmButton = {
-                MornyeButton(
+                Button(
                     onClick = {
                         showReviewDialog = false
                         onConfirmRemoveSelected(selectedTracks)
@@ -408,7 +406,7 @@ internal fun LibraryHealthUnavailableTab(
                 }
             },
             dismissButton = {
-                MornyeTextButton(onClick = { showReviewDialog = false }) {
+                TextButton(onClick = { showReviewDialog = false }) {
                     Text("Cancel", color = colors.textSecondary)
                 }
             }
@@ -432,7 +430,7 @@ internal fun LibraryHealthUnavailableTab(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MornyeOutlinedButton(
+            OutlinedButton(
                 onClick = {
                     selectedIds = if (selectedIds.size == unavailableTracks.size) emptySet()
                     else unavailableTracks.map { it.id }.toSet()
@@ -448,7 +446,7 @@ internal fun LibraryHealthUnavailableTab(
                     fontWeight = FontWeight.SemiBold
                 )
             }
-            MornyeOutlinedButton(
+            OutlinedButton(
                 onClick = onRescanFiles,
                 shape = ObsidianShapes.Dp10,
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
@@ -530,12 +528,12 @@ internal fun LibraryHealthUnavailableTab(
             }
         }
 
-        MornyeSurface(
+        Surface(
             color = colors.surfaceCard,
             border = BorderStroke(1.dp, colors.surfaceBorder),
             modifier = Modifier.fillMaxWidth()
         ) {
-            MornyeButton(
+            Button(
                 onClick = { showReviewDialog = true },
                 enabled = selectedTracks.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(
@@ -593,7 +591,7 @@ internal fun LibraryHealthArtAndTagsTab(
         ) {
             items(ArtTagFilter.entries, key = { it.name }, contentType = { "art_tag_filter" }) { item ->
                 val isSelected = filter == item
-                MornyeSurface(
+                Surface(
                     shape = ObsidianShapes.Dp12,
                     color = if (isSelected) colors.primary.copy(alpha = 0.2f) else colors.surfaceElevated,
                     border = BorderStroke(1.dp, if (isSelected) colors.primary else colors.surfaceBorder),
@@ -668,7 +666,7 @@ internal fun LibraryHealthArtAndTagsTab(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            MornyeIconButton(
+                            IconButton(
                                 onClick = { onPlayTrack(issue.track) },
                                 modifier = Modifier.size(48.dp)
                             ) {
@@ -678,7 +676,7 @@ internal fun LibraryHealthArtAndTagsTab(
                                     tint = colors.textSecondary
                                 )
                             }
-                            MornyeIconButton(
+                            IconButton(
                                 onClick = { onEditTags(issue.track) },
                                 modifier = Modifier.size(48.dp)
                             ) {
@@ -688,7 +686,7 @@ internal fun LibraryHealthArtAndTagsTab(
                                     tint = colors.primary
                                 )
                             }
-                            MornyeIconButton(
+                            IconButton(
                                 onClick = { onHealSingleTrack(issue.track, issue.missingLyrics) },
                                 modifier = Modifier.size(48.dp)
                             ) {
@@ -747,7 +745,7 @@ internal fun LibraryHealthDuplicatesTab(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MornyeOutlinedButton(
+            OutlinedButton(
                 onClick = {
                     selectedCopyIds = if (selectedCopyIds.size == allRedundantIds.size) emptySet() else allRedundantIds
                 },
@@ -860,12 +858,12 @@ internal fun LibraryHealthDuplicatesTab(
             }
         }
 
-        MornyeSurface(
+        Surface(
             color = colors.surfaceCard,
             border = BorderStroke(1.dp, colors.surfaceBorder),
             modifier = Modifier.fillMaxWidth()
         ) {
-            MornyeButton(
+            Button(
                 onClick = {
                     val plan = LibraryIntegrityDoctorEngine.buildSelectedDuplicatePurgePlan(clusters, selectedCopyIds)
                     if (plan.redundantTracksToDelete.isNotEmpty()) {

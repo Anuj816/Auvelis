@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -83,9 +84,6 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import com.anuj.obsidian.ui.components.mornye.MornyeGlass
-import com.anuj.obsidian.ui.components.mornye.MornyeGlassLevel
-import com.anuj.obsidian.ui.components.mornye.MornyeSquircleShape
 
 @Immutable
 internal data class NavDockEdgeZoom(
@@ -327,15 +325,20 @@ fun ObsidianSlidingBottomNavBar(
         }
     }
 
+    val activePillBg = remember(colorScheme.surfaceContainerHigh, appColors.primary) {
+        lerp(colorScheme.surfaceContainerHigh, appColors.primary, 0.24f)
+    }
+    val activePillBorderColor = remember(appColors.primary) {
+        appColors.primary.copy(alpha = 0.34f)
+    }
     val mornyeTokens = LocalMornyeTokens.current
-    val activePillBg = remember(mornyeTokens) {
-        mornyeTokens.accent.copy(alpha = 0.14f)
-    }
-    val activePillBorderColor = remember(mornyeTokens) {
-        mornyeTokens.accent.copy(alpha = 0.30f)
-    }
     val dockBorder = remember(mornyeTokens.glassHairlineTop) {
         BorderStroke(0.5.dp, mornyeTokens.glassHairlineTop)
+    }
+    // Same fix as the mini-player: tint an opaque palette surface so the dock stays
+    // dark glass instead of collapsing to near-white under the accent lerp.
+    val dockColor = remember(colorScheme.surfaceContainer, appColors.primary) {
+        lerp(colorScheme.surfaceContainer, appColors.primary, 0.10f).copy(alpha = 0.97f)
     }
     val activeSearchBorder = remember(appColors.primary) {
         BorderStroke(1.dp, appColors.primary.copy(alpha = 0.58f))
@@ -348,10 +351,13 @@ fun ObsidianSlidingBottomNavBar(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Mornye glass navigation capsule with one-finger horizontal drag support
-        MornyeGlass(
-            level = MornyeGlassLevel.Navigation,
-            shape = MornyeSquircleShape(28.dp),
+        // Primary Material 3 Navigation Pill Container with one-finger horizontal drag support
+        Surface(
+            shape = ObsidianShapes.Dp28,
+            color = dockColor,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            border = dockBorder,
             modifier = Modifier
                 .weight(1f)
                 .height(62.dp)
@@ -687,12 +693,13 @@ private fun ObsidianNavSearchOrb(
         }
     }
 
-    MornyeGlass(
+    Surface(
         onClick = handleClick,
         shape = CircleShape,
-        level = MornyeGlassLevel.Chrome,
-        tint = searchBg,
-        outlineBrush = (if (isSearchActive) activeBorder else inactiveBorder).brush,
+        color = searchBg,
+        tonalElevation = 4.dp,
+        shadowElevation = 2.dp,
+        border = if (isSearchActive) activeBorder else inactiveBorder,
         modifier = Modifier
             .size(56.dp)
             .testTag("nav_search_orb")

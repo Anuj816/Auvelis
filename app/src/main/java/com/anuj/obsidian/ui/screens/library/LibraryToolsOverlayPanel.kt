@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.screens
 
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloat
@@ -40,10 +41,12 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -68,9 +71,6 @@ import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
-import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
-import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 @Composable
 internal fun BoxScope.LibraryToolsOverlayPanel(
@@ -155,7 +155,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
             null
         }
 
-        MornyeSurface(
+        Surface(
             shape = ObsidianShapes.Bottom22,
             color = appColors.surfaceElevated,
             tonalElevation = 6.dp,
@@ -188,7 +188,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         letterSpacing = 1.sp
                     )
                     if (activeFilterCount > 0 || hiddenFoldersCount > 0) {
-                        MornyeTextButton(
+                        TextButton(
                             onClick = {
                                 haptic.safePerform(HapticFeedbackType.TextHandleMove)
                                 viewModel.setLibraryFolderFilter(null)
@@ -526,7 +526,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         )
                         folderDetails.forEach { folder ->
                             val isVisible = !folder.isHidden
-                            MornyeGlassFilterChip(
+                            FilterChip(
                                 selected = isVisible,
                                 onClick = {
                                     haptic.safePerform(HapticFeedbackType.TextHandleMove)
@@ -581,7 +581,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                     ) {
                         quickFilterOptions.forEach { (key, label) ->
                             val selected = quickFilter == key
-                            MornyeGlassFilterChip(
+                            FilterChip(
                                 selected = selected,
                                 onClick = {
                                     haptic.safePerform(HapticFeedbackType.TextHandleMove)

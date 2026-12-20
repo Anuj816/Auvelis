@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
@@ -46,8 +47,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -71,7 +74,6 @@ import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
 import com.anuj.obsidian.ui.theme.ObsidianShapes
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val CutterAccent = Color(0xFFFF8800)
 private val White74 = Color.White.copy(alpha = 0.74f)
@@ -257,7 +259,7 @@ internal fun FullPlayerActionCapsule(
     val capsuleBorder = remember(colorScheme.outlineVariant) {
         BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.55f))
     }
-    MornyeSurface(
+    Surface(
         shape = ObsidianShapes.Dp26,
         color = colorScheme.surfaceContainerHigh,
         tonalElevation = 2.dp,

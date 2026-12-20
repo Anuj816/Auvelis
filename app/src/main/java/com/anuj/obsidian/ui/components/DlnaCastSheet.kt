@@ -25,10 +25,14 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -54,12 +58,6 @@ import com.anuj.obsidian.ui.theme.ErrorRed
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlinx.coroutines.launch
-import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
-import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
-import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,11 +81,10 @@ fun DlnaCastSheet(
         }
     }
 
-    MornyeModalBottomSheet(dragHandle = { MornyeDragHandle() },
-            
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
+        containerColor = colors.surfaceElevated,
         contentColor = colors.textPrimary,
         shape = ObsidianShapes.SheetTop28
     ) {
@@ -139,7 +136,7 @@ fun DlnaCastSheet(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    MornyeIconButton(
+                    IconButton(
                         onClick = {
                             DlnaCastManager.discoverDevices(context)
                         },
@@ -147,7 +144,7 @@ fun DlnaCastSheet(
                         modifier = Modifier.testTag("dlna_scan_button")
                     ) {
                         if (isDiscovering) {
-                            MornyeCircularProgress(
+                            CircularProgressIndicator(
                                 modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
                                 color = colors.primary
@@ -160,7 +157,7 @@ fun DlnaCastSheet(
                             )
                         }
                     }
-                    MornyeIconButton(
+                    IconButton(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("dlna_close_button")
                     ) {
@@ -237,7 +234,7 @@ fun DlnaCastSheet(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        MornyeOutlinedButton(
+                        OutlinedButton(
                             onClick = {
                                 scope.launch {
                                     DlnaCastManager.stopCast()
@@ -294,7 +291,7 @@ fun DlnaCastSheet(
                             color = colors.textSecondary
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        MornyeButton(
+                        Button(
                             onClick = {
                                 DlnaCastManager.discoverDevices(context)
                             },
@@ -398,7 +395,7 @@ private fun DlnaRendererRow(
                 }
             }
 
-            MornyeButton(
+            Button(
                 onClick = onCast,
                 enabled = canCastTrack,
                 colors = ButtonDefaults.buttonColors(

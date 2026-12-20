@@ -4,8 +4,14 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,9 +32,11 @@ import androidx.compose.material.icons.filled.Hearing
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,9 +80,6 @@ import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,13 +127,12 @@ fun SongRecognitionModal(
         }
     }
 
-    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-            
+    ModalBottomSheet(
         onDismissRequest = {
             AudioFingerprintRecognizer.stopListening()
             onDismiss()
         },
-        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
+        containerColor = appColors.surface,
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -170,7 +174,7 @@ fun SongRecognitionModal(
                     )
                 }
 
-                MornyeIconButton(
+                IconButton(
                     onClick = {
                         AudioFingerprintRecognizer.stopListening()
                         onDismiss()
@@ -322,7 +326,7 @@ fun SongRecognitionModal(
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(14.dp))
-                MornyeButton(
+                Button(
                     onClick = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
                     colors = ButtonDefaults.buttonColors(containerColor = appColors.primary),
                     modifier = Modifier
@@ -347,7 +351,7 @@ fun SongRecognitionModal(
                 }
                 if (!recognitionState.isListening && !recognitionState.statusText.startsWith("Analyzing")) {
                     Spacer(modifier = Modifier.height(14.dp))
-                    MornyeButton(
+                    Button(
                         onClick = {
                             if (hasMicPermission) {
                                 coroutineScope.launch {
@@ -432,7 +436,7 @@ fun SongRecognitionModal(
                             )
                         }
 
-                        MornyeIconButton(
+                        IconButton(
                             onClick = {
                                 onPlayTrack(matched)
                                 onDismiss()
@@ -448,7 +452,7 @@ fun SongRecognitionModal(
 
                         Spacer(modifier = Modifier.width(6.dp))
 
-                        MornyeIconButton(
+                        IconButton(
                             onClick = {
                                 onDownloadTrack(matched)
                                 onDismiss()

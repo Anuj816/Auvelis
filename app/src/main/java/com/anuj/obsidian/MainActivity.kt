@@ -14,12 +14,19 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +44,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.anuj.obsidian.ui.AppTab
 import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.animation.LocalNavAnimatedVisibilityScope
+import com.anuj.obsidian.ui.animation.LocalSharedTransitionScope
 import com.anuj.obsidian.ui.animation.drawLayoutBounds
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.components.player.BackgroundVisualizerLayer
@@ -49,9 +58,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import com.anuj.obsidian.ui.components.mornye.MornyeAlertDialog
-import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
-import com.anuj.obsidian.ui.theme.MornyeTypography
 
 private val RecedeCornerShapes = Array(29) { RoundedCornerShape(it.dp) }
 private val DragCornerShapes = Array(20) { RoundedCornerShape((it * 2).dp) }
@@ -939,7 +945,7 @@ fun ObsidianApp(
             // GitHub auto-update popup ("Update now" opens the release download URL).
             val info = updateInfo
             if (showUpdateDialog && info != null) {
-                MornyeAlertDialog(
+                AlertDialog(
                     onDismissRequest = {
                         viewModel.dismissUpdate()
                         showUpdateDialog = false
@@ -948,11 +954,11 @@ fun ObsidianApp(
                     text = {
                         Text(
                             text = context.getString(R.string.update_body, info.versionName),
-                            style = MornyeTypography.rowTitle
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     },
                     confirmButton = {
-                        MornyeTextButton(
+                        TextButton(
                             onClick = {
                                 viewModel.dismissUpdate()
                                 showUpdateDialog = false
@@ -967,7 +973,7 @@ fun ObsidianApp(
                         }
                     },
                     dismissButton = {
-                        MornyeTextButton(
+                        TextButton(
                             onClick = {
                                 viewModel.dismissUpdate()
                                 showUpdateDialog = false

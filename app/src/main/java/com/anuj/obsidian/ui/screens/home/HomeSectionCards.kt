@@ -1,7 +1,12 @@
 package com.anuj.obsidian.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -40,12 +45,19 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +68,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -67,6 +84,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Precision
@@ -74,9 +92,11 @@ import com.anuj.obsidian.data.model.DownloadStatus
 import com.anuj.obsidian.data.model.DownloadTask
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.SearchResultItem
+import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
+import com.anuj.obsidian.ui.animation.staggeredListItemEnter
 import com.anuj.obsidian.ui.components.FormatChip
 import com.anuj.obsidian.ui.components.HomeChartSkeleton
 import com.anuj.obsidian.ui.components.TrackArtworkPlaceholder
@@ -86,14 +106,6 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlin.math.roundToInt
-import com.anuj.obsidian.ui.components.mornye.MornyeContextMenu
-import com.anuj.obsidian.ui.components.mornye.MornyeContextMenuItem
-import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
-import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.theme.MornyeTypography
-import com.anuj.obsidian.ui.components.rememberArtworkRetry
 
 internal val HomeGlassShape14 = ObsidianShapes.Dp14
 internal val HomeGlassShape16 = ObsidianShapes.Dp16
@@ -235,16 +247,16 @@ fun SearchResultCard(
             val initiallyCached = remember(memKey) {
                 coil.Coil.imageLoader(context).memoryCache?.get(coil.memory.MemoryCache.Key(memKey)) != null
             }
-            val artRetry = rememberArtworkRetry(listOf(memKey))
+            var artFailed by remember(memKey) { mutableStateOf(false) }
             var artLoaded by remember(memKey) { mutableStateOf(initiallyCached) }
-            if (!hasCandidateArt || artRetry.failed || !artLoaded) {
+            if (!hasCandidateArt || artFailed || !artLoaded) {
                 TrackArtworkPlaceholder(
                     modifier = Modifier.fillMaxSize(),
                     cornerRadius = 12.dp,
                     iconSize = 22.dp
                 )
             }
-            if (hasCandidateArt && !artRetry.failed) {
+            if (hasCandidateArt && !artFailed) {
                 AsyncImage(
                     model = remember(item.id, item.coverUrl, item.title, item.artist, memKey) {
                         ImageRequest.Builder(context)
@@ -258,10 +270,10 @@ fun SearchResultCard(
                     },
                     onSuccess = {
                         artLoaded = true
-                        artRetry.markLoaded()
+                        artFailed = false
                     },
                     onError = {
-                        artRetry.markFailed()
+                        artFailed = true
                         artLoaded = false
                     },
                     contentDescription = "Cover",
@@ -383,12 +395,12 @@ fun SearchResultCard(
                         circleColor = actionChipBg,
                         borderColor = actionChipBorder
                     )
-                    MornyeContextMenu(
+                    DropdownMenu(
                         expanded = showMoreActions,
                         onDismissRequest = { showMoreActions = false }
                     ) {
                         if (onAddToQueue != null) {
-                            MornyeContextMenuItem(
+                            DropdownMenuItem(
                                 text = { Text("Add to Queue", color = appColors.textPrimary) },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, tint = appColors.textPrimary) },
                                 onClick = {
@@ -399,7 +411,7 @@ fun SearchResultCard(
                             )
                         }
                         if (onStartArtistRadio != null) {
-                            MornyeContextMenuItem(
+                            DropdownMenuItem(
                                 text = { Text("Artist Radio", color = appColors.textPrimary) },
                                 leadingIcon = { Icon(Icons.Default.Radio, contentDescription = null, tint = appColors.primary) },
                                 onClick = {
@@ -410,7 +422,7 @@ fun SearchResultCard(
                             )
                         }
                         if (onAddToPlaylist != null) {
-                            MornyeContextMenuItem(
+                            DropdownMenuItem(
                                 text = { Text("Add to Playlist", color = appColors.textPrimary) },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = appColors.textPrimary) },
                                 onClick = {
@@ -567,7 +579,7 @@ fun DownloadTaskCard(
                         modifier = Modifier.size(22.dp)
                     )
                 } else {
-                    MornyeIconButton(
+                    IconButton(
                         onClick = onCancel,
                         modifier = Modifier.size(48.dp)
                     ) {
@@ -614,7 +626,7 @@ fun DownloadTaskCard(
                 task.status == DownloadStatus.FAILED -> StatusFailedCoral
                 else -> appColors.secondary
             }
-            MornyeLinearProgress(
+            LinearProgressIndicator(
                 progress = { smoothDownloadProgressState.value },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -789,7 +801,7 @@ fun ForYouSubsectionRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    MornyeTextButton(
+                    TextButton(
                         onClick = onActionClick,
                         modifier = if (!actionTestTag.isNullOrBlank()) {
                             Modifier.testTag(actionTestTag)
@@ -824,7 +836,7 @@ fun ForYouSubsectionRow(
         Spacer(modifier = Modifier.height(10.dp))
 
         if (tracks.isEmpty()) {
-            MornyeSurface(
+            Surface(
                 shape = SearchResultThumbShape,
                 color = appColors.surfaceCard,
                 tonalElevation = 1.dp,
@@ -977,12 +989,12 @@ fun ForYouSubsectionRow(
                                             )
                                         }
                                     }
-                                    MornyeContextMenu(
+                                    DropdownMenu(
                                         expanded = menuExpanded,
                                         onDismissRequest = { menuExpanded = false }
                                     ) {
                                         if (onStartRadio != null) {
-                                            MornyeContextMenuItem(
+                                            DropdownMenuItem(
                                                 text = { Text("Start Song Radio") },
                                                 leadingIcon = {
                                                     Icon(
@@ -998,7 +1010,7 @@ fun ForYouSubsectionRow(
                                             )
                                         }
                                         if (onNotInterested != null) {
-                                            MornyeContextMenuItem(
+                                            DropdownMenuItem(
                                                 text = { Text("Not interested") },
                                                 leadingIcon = {
                                                     Icon(
@@ -1073,7 +1085,10 @@ fun CategoryArtworkCarousel(
                 Text(
                     text = title,
                     color = appColors.textPrimary,
-                    style = MornyeTypography.sectionHeader,
+                    fontFamily = ObsidianTheme.displayFont,
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.4).sp,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
@@ -1196,16 +1211,16 @@ fun CategoryArtworkCard(
             val initiallyCached = remember(memKey) {
                 coil.Coil.imageLoader(context).memoryCache?.get(coil.memory.MemoryCache.Key(memKey)) != null
             }
-            val artRetry = rememberArtworkRetry(listOf(memKey))
+            var artFailed by remember(memKey) { mutableStateOf(false) }
             var artLoaded by remember(memKey) { mutableStateOf(initiallyCached) }
-            if (!hasCandidateArt || artRetry.failed || !artLoaded) {
+            if (!hasCandidateArt || artFailed || !artLoaded) {
                 TrackArtworkPlaceholder(
                     modifier = Modifier.fillMaxSize(),
                     cornerRadius = 14.dp,
                     iconSize = 36.dp
                 )
             }
-            if (hasCandidateArt && !artRetry.failed) {
+            if (hasCandidateArt && !artFailed) {
                 AsyncImage(
                     model = remember(item.id, item.coverUrl, item.title, item.artist, memKey) {
                         ImageRequest.Builder(context)
@@ -1219,10 +1234,10 @@ fun CategoryArtworkCard(
                     },
                     onSuccess = {
                         artLoaded = true
-                        artRetry.markLoaded()
+                        artFailed = false
                     },
                     onError = {
-                        artRetry.markFailed()
+                        artFailed = true
                         artLoaded = false
                     },
                     contentDescription = item.title,

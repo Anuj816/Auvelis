@@ -32,12 +32,17 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,12 +78,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
-import com.anuj.obsidian.ui.components.mornye.MornyeCard
-import com.anuj.obsidian.ui.components.mornye.MornyeAlertDialog
-import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
-import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val CRASH_LOG_DATE_FORMAT = object : ThreadLocal<SimpleDateFormat>() {
     override fun initialValue(): SimpleDateFormat = SimpleDateFormat("MMM dd HH:mm:ss", Locale.US)
@@ -204,7 +203,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                         color = activePalette.textSecondary,
                         fontSize = 11.5.sp
                     )
-                    MornyeOutlinedButton(
+                    OutlinedButton(
                         onClick = {
                             com.anuj.obsidian.util.OemBatteryOptimizationHelper.openBatteryOptimizationSettings(context)
                         },
@@ -233,7 +232,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
-                MornyeOutlinedButton(
+                OutlinedButton(
                     onClick = { showLicensesDialog = true },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -251,7 +250,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                 }
 
                 if (showLicensesDialog) {
-                    MornyeAlertDialog(
+                    AlertDialog(
                         onDismissRequest = { showLicensesDialog = false },
                         containerColor = activePalette.surfaceCard,
                         title = {
@@ -276,14 +275,14 @@ fun LazyListScope.settingsDiagnosticsSection(
                             }
                         },
                         confirmButton = {
-                            MornyeTextButton(onClick = { showLicensesDialog = false }) {
+                            TextButton(onClick = { showLicensesDialog = false }) {
                                 Text("Close", color = activePalette.primary, fontWeight = FontWeight.Bold)
                             }
                         }
                     )
                 }
                 // Upgrade-only database policy & optional OEM background battery optimization guidance
-                MornyeSurface(
+                Surface(
                     shape = ObsidianShapes.Dp12,
                     color = activePalette.surfaceElevated,
                     border = BorderStroke(1.dp, activePalette.surfaceBorder),
@@ -311,7 +310,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                             fontSize = 11.5.sp,
                             lineHeight = 16.sp
                         )
-                        MornyeOutlinedButton(
+                        OutlinedButton(
                             onClick = {
                                 val opened = runCatching {
                                     val batteryIntent = android.content.Intent(
@@ -373,7 +372,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                MornyeOutlinedButton(
+                OutlinedButton(
                     onClick = { viewModel.refreshCrashLogs() },
                     modifier = Modifier
                         .weight(0.95f)
@@ -387,7 +386,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                     Text("Refresh", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
 
-                MornyeOutlinedButton(
+                OutlinedButton(
                     onClick = {
                         runCatching {
                             val file = ObsidianCrashLogger.exportCrashReportFile(context)
@@ -429,7 +428,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                     Text("Share .txt", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
 
-                MornyeOutlinedButton(
+                OutlinedButton(
                     onClick = {
                         val report = ObsidianCrashLogger.generateFullDiagnosticReport(context)
                         clipboardManager.setText(AnnotatedString(report))
@@ -447,7 +446,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                     Text("Copy All", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
 
-                MornyeOutlinedButton(
+                OutlinedButton(
                     onClick = {
                         viewModel.clearCrashLogs()
                         Toast.makeText(context, "Crash logs cleared", Toast.LENGTH_SHORT).show()
@@ -482,7 +481,7 @@ fun LazyListScope.settingsDiagnosticsSection(
             key = { index, group -> "rec_${group.exceptionType}_${group.topStackFrame.hashCode()}_$index" },
             contentType = { _, _ -> "diag_recurring_card" }
         ) { _, group ->
-            MornyeCard(
+            Card(
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 shape = ObsidianShapes.Dp14,
                 modifier = Modifier
@@ -555,7 +554,7 @@ fun LazyListScope.settingsDiagnosticsSection(
 
     if (crashLogs.isEmpty()) {
         item(key = "diag_logs_empty", contentType = "diag_empty_state") {
-            MornyeCard(
+            Card(
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 shape = ObsidianShapes.Dp16,
                 modifier = Modifier
@@ -611,7 +610,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                             else -> activePalette.primary
                         }
 
-                        MornyeCard(
+                        Card(
                             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                             shape = ObsidianShapes.Dp14,
                             modifier = Modifier
@@ -679,7 +678,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                                 }
 
                                 if (!logItem.diagnosticAdvice.isNullOrBlank()) {
-                                    MornyeSurface(
+                                    Surface(
                                         shape = ObsidianShapes.Dp8,
                                         color = activePalette.secondary.copy(alpha = 0.1f),
                                         border = BorderStroke(1.dp, activePalette.secondary.copy(alpha = 0.3f)),
@@ -728,7 +727,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                                             fontWeight = FontWeight.Bold
                                         )
 
-                                        MornyeIconButton(
+                                        IconButton(
                                             onClick = {
                                                 clipboardManager.setText(AnnotatedString(
                                                     buildString {
@@ -754,7 +753,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                                     }
 
                                     if (isExpanded) {
-                                        MornyeSurface(
+                                        Surface(
                                             shape = ObsidianShapes.Dp8,
                                             color = activePalette.background,
                                             border = BorderStroke(1.dp, activePalette.surfaceBorder),
@@ -811,7 +810,7 @@ private fun LiveFrameJankProfilerCard(
         icon = Icons.Default.Speed,
         accentColor = statusColor,
         trailingHeaderContent = {
-            MornyeSurface(
+            Surface(
                 shape = ObsidianShapes.Dp8,
                 color = statusColor.copy(alpha = 0.16f),
                 border = BorderStroke(0.75.dp, statusColor.copy(alpha = 0.4f))
@@ -907,7 +906,7 @@ private fun LiveFrameJankProfilerCard(
         }
 
         if (throttleLevel > 0) {
-            MornyeOutlinedButton(
+            OutlinedButton(
                 onClick = { DevicePerformanceManager.resetRuntimeThrottle() },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -930,7 +929,7 @@ private fun FramePercentilePill(
     activePalette: AppThemePalette,
     modifier: Modifier = Modifier
 ) {
-    MornyeSurface(
+    Surface(
         shape = ObsidianShapes.Dp10,
         color = activePalette.surfaceElevated,
         border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.28f)),
@@ -963,7 +962,7 @@ fun RecurringCrashGroupsSection(
     activePalette: AppThemePalette
 ) {
     if (recurringCrashGroups.isNotEmpty()) {
-        MornyeCard(
+        Card(
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             shape = ObsidianShapes.Dp16,
             modifier = Modifier

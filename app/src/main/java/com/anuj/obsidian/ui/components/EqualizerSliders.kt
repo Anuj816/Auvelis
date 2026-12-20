@@ -3,6 +3,7 @@ package com.anuj.obsidian.ui.components
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,7 +23,6 @@ import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import com.anuj.obsidian.ui.components.mornye.MornyeSlider
 
 private fun formatEqSignedDb(gain: Float): String {
     val tenths = (gain * 10f).roundToInt()
@@ -77,7 +77,7 @@ fun EqualizerSliders(
                         .width(36.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    MornyeSlider(
+                    Slider(
                         value = gain.let { if (it.isFinite()) it.coerceIn(-12f, 12f) else 0f },
                         onValueChange = { onBandChange(index, it.coerceIn(-12f, 12f)) },
                         valueRange = -12f..12f,

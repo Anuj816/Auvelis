@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,12 +28,20 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -76,17 +85,14 @@ import com.anuj.obsidian.ui.components.formatSecToTime
 import com.anuj.obsidian.ui.components.hasRealArtwork
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
+import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSquircleShape
-import com.anuj.obsidian.ui.theme.LocalMornyeTokens
-import com.anuj.obsidian.ui.theme.MornyeTypography
-import androidx.compose.runtime.LaunchedEffect
-import com.anuj.obsidian.ui.components.rememberArtworkRetry
 
+private val SongCardShape = ObsidianShapes.Dp16
 private val SongCardArtShape = ObsidianShapes.Dp10
 private val SongCardSwipeBadgeShape = ObsidianShapes.Dp12
 private val BatchDockItemShape = ObsidianShapes.Dp14
@@ -115,18 +121,16 @@ fun ObsidianSongCard(
     modifier: Modifier = Modifier
 ) {
     val appColors = ObsidianTheme.colors
-    val tokens = LocalMornyeTokens.current
-    val cardShape = remember(tokens) { MornyeSquircleShape(tokens.radiusCard) }
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val swipeScope = rememberCoroutineScope()
     val isHighlighted = isPlaying || isSelected
-    val cardBase = remember(isHighlighted, tokens) {
-        if (isHighlighted) tokens.glassSurfaceHigh else tokens.glassSurfaceLow
+    val cardBase = remember(isHighlighted, appColors.primary, appColors.surfaceCard) {
+        if (isHighlighted) appColors.primary.copy(alpha = 0.22f) else appColors.surfaceCard
     }
-    val cardBorderColor = remember(isHighlighted, tokens) {
-        if (isHighlighted) tokens.accent.copy(alpha = 0.40f) else tokens.glassHairlineTop
+    val cardBorderColor = remember(isHighlighted, appColors.primary, appColors.surfaceBorder) {
+        if (isHighlighted) appColors.primary.copy(alpha = 0.45f) else appColors.surfaceBorder.copy(alpha = 0.55f)
     }
     val latestTrack by rememberUpdatedState(track)
     val latestOnSelectTrack by rememberUpdatedState(onSelectTrack)
@@ -173,7 +177,7 @@ fun ObsidianSongCard(
             .then(
                 if (isSwipeEngaged) {
                     Modifier.graphicsLayer {
-                        shape = cardShape
+                        shape = SongCardShape
                         clip = true
                     }
                 } else {
@@ -395,8 +399,8 @@ fun ObsidianSongCard(
                         Modifier
                     }
                 )
-                .background(cardBase, cardShape)
-                .border(0.85.dp, cardBorderColor, cardShape)
+                .background(cardBase, SongCardShape)
+                .border(0.85.dp, cardBorderColor, SongCardShape)
                 .then(clickModifier)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -407,8 +411,8 @@ fun ObsidianSongCard(
                         .padding(end = 8.dp)
                         .width(3.dp)
                         .height(34.dp)
-                        .clip(cardShape)
-                        .background(tokens.accent)
+                        .clip(ObsidianShapes.Dp4)
+                        .background(appColors.primary)
                 )
             }
 
@@ -452,8 +456,11 @@ fun ObsidianSongCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = track.title,
-                    color = if (isPlaying) tokens.accent else tokens.textPrimary,
-                    style = MornyeTypography.rowTitle,
+                    color = if (isPlaying) appColors.primary else appColors.textPrimary,
+                    fontFamily = ObsidianTheme.displayFont,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
@@ -461,8 +468,8 @@ fun ObsidianSongCard(
 
                 Text(
                     text = artistAlbumText,
-                    color = tokens.textSecondary,
-                    style = MornyeTypography.rowSubtitle,
+                    color = appColors.textSecondary,
+                    fontSize = 12.5.sp,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
@@ -474,15 +481,15 @@ fun ObsidianSongCard(
                     Icon(
                         imageVector = Icons.Default.MusicNote,
                         contentDescription = null,
-                        tint = tokens.accent,
+                        tint = appColors.primary,
                         modifier = Modifier.size(12.dp)
                     )
                     Spacer(modifier = Modifier.width(3.dp))
 
                     Text(
                         text = specText,
-                        color = tokens.textTertiary,
-                        style = MornyeTypography.tabularDuration,
+                        color = appColors.textMuted,
+                        fontSize = 11.5.sp,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
@@ -500,7 +507,7 @@ fun ObsidianSongCard(
                     Icon(
                         imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                         contentDescription = if (isSelected) "Selected" else "Select",
-                        tint = if (isSelected) tokens.accent else tokens.textTertiary,
+                        tint = if (isSelected) appColors.primary else appColors.textMuted,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -510,26 +517,26 @@ fun ObsidianSongCard(
                 val onFavoriteClick = remember(track.id) { { latestOnToggleFavorite(latestTrack) } }
                 val onMoreOptionsClick = remember(track.id) { { latestOnOptionsClicked(latestTrack) } }
 
-                MornyeIconButton(
+                IconButton(
                     onClick = onFavoriteClick,
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = if (track.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = "Favorite",
-                        tint = if (track.isFavorite) tokens.accent else tokens.textTertiary,
+                        tint = if (track.isFavorite) appColors.primary else appColors.textMuted,
                         modifier = Modifier.size(21.dp)
                     )
                 }
 
-                MornyeIconButton(
+                IconButton(
                     onClick = onMoreOptionsClick,
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = "Options",
-                        tint = tokens.textSecondary,
+                        tint = appColors.textSecondary,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -573,7 +580,9 @@ private fun SongCardArtworkThumbnail(
     var artLoaded by remember(memKey) {
         mutableStateOf(initiallyCached)
     }
-    val artRetry = rememberArtworkRetry(memKey)
+    var artFailed by remember(memKey) {
+        mutableStateOf(false)
+    }
     val loadNow by remember(memKey, isScrollingProvider) {
         androidx.compose.runtime.derivedStateOf {
             shouldLoadArtwork || !isScrollingProvider()
@@ -595,14 +604,14 @@ private fun SongCardArtworkThumbnail(
             .border(0.75.dp, rimBorderColor, SongCardArtShape),
         contentAlignment = Alignment.Center
     ) {
-        if (!loadNow || artRetry.failed || !artLoaded) {
+        if (!loadNow || artFailed || !artLoaded) {
             TrackArtworkPlaceholder(
                 modifier = Modifier.fillMaxSize(),
                 cornerRadius = 10.dp,
                 iconSize = 22.dp
             )
         }
-        if (loadNow && !artRetry.failed) {
+        if (loadNow && !artFailed) {
             val imageModel = remember(track.id, track.albumArtUrl, track.localFilePath, memKey, allowRgb565) {
                 ImageRequest.Builder(context)
                     .data(track)
@@ -619,10 +628,10 @@ private fun SongCardArtworkThumbnail(
                 model = imageModel,
                 onSuccess = {
                     artLoaded = true
-                    artRetry.markLoaded()
+                    artFailed = false
                 },
                 onError = {
-                    artRetry.markFailed()
+                    artFailed = true
                     artLoaded = false
                 },
                 contentDescription = track.title,

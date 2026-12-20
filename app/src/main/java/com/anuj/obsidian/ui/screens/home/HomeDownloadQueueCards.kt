@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,7 +56,6 @@ import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
-import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
 
 @Composable
 internal fun HomeDownloadQueueSection(
@@ -600,7 +600,7 @@ internal fun BatchDownloadNodeSyncIndicator(
                 )
             }
 
-            MornyeLinearProgress(
+            LinearProgressIndicator(
                 progress = { animatedBatchProgressState.value },
                 modifier = Modifier
                     .fillMaxWidth()

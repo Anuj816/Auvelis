@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -15,6 +16,7 @@ import com.anuj.obsidian.ui.animation.LocalReducedMotion
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.SharedArtworkCacheRegistry
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
 import androidx.compose.foundation.background
@@ -27,10 +29,16 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,13 +92,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import com.anuj.obsidian.ui.components.mornye.MornyeGlass
-import com.anuj.obsidian.ui.components.mornye.MornyeGlassLevel
-import com.anuj.obsidian.ui.theme.MornyeTypography
-import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.components.rememberArtworkRetry
 
 private val MiniPreviewShape = ObsidianShapes.Dp20
 private val MiniBarCardShape = ObsidianShapes.Dp16
@@ -121,7 +122,6 @@ fun MiniPlayerBar(
 ) {
     val currentTrack = track ?: return
     val colors = ObsidianTheme.colors
-    val mornye = LocalMornyeTokens.current
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -169,7 +169,7 @@ fun MiniPlayerBar(
         }
         // Left Edge Peeking Previous Song Preview (mounted strictly during active horizontal drag)
         if (isDraggingHorizontally && previousTrack != null) {
-            MornyeSurface(
+            Surface(
                 shape = MiniPreviewShape,
                 color = colorScheme.surfaceContainer,
                 border = m3Border,
@@ -203,8 +203,10 @@ fun MiniPlayerBar(
                         val hasPrevMiniArt = remember(previousTrack.id, previousTrack.albumArtUrl, previousTrack.localFilePath, playbackArtRevision) {
                             hasRealArtwork(previousTrack)
                         }
-                        val prevMiniRetry = rememberArtworkRetry(listOf(previousTrack.id, previousTrack.albumArtUrl, previousTrack.localFilePath, playbackArtRevision))
-                        if (hasPrevMiniArt && !prevMiniRetry.failed) {
+                        var prevMiniFailed by remember(previousTrack.id, previousTrack.albumArtUrl, previousTrack.localFilePath, playbackArtRevision) {
+                            mutableStateOf(false)
+                        }
+                        if (hasPrevMiniArt && !prevMiniFailed) {
                             AsyncImage(
                                 model = remember(previousTrack.id, previousTrack.albumArtUrl, previousTrack.localFilePath, allowRgb565, playbackArtRevision) {
                                     ImageRequest.Builder(context)
@@ -216,8 +218,8 @@ fun MiniPlayerBar(
                                         .crossfade(false)
                                         .build()
                                 },
-                                onSuccess = { prevMiniRetry.markLoaded() },
-                                onError = { prevMiniRetry.markFailed() },
+                                onSuccess = { prevMiniFailed = false },
+                                onError = { prevMiniFailed = true },
                                 contentDescription = previousTrack.title,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
@@ -257,7 +259,7 @@ fun MiniPlayerBar(
 
         // Right Edge Peeking Next Song Preview (mounted strictly during active horizontal drag)
         if (isDraggingHorizontally && nextTrack != null) {
-            MornyeSurface(
+            Surface(
                 onClick = {
                     ObsidianHapticService.onTrackTransition(isManual = true, view = view)
                     onPlayNext()
@@ -322,8 +324,10 @@ fun MiniPlayerBar(
                         val hasNextMiniArt = remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, playbackArtRevision) {
                             hasRealArtwork(nextTrack)
                         }
-                        val nextMiniRetry = rememberArtworkRetry(listOf(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, playbackArtRevision))
-                        if (hasNextMiniArt && !nextMiniRetry.failed) {
+                        var nextMiniFailed by remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, playbackArtRevision) {
+                            mutableStateOf(false)
+                        }
+                        if (hasNextMiniArt && !nextMiniFailed) {
                             AsyncImage(
                                 model = remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, allowRgb565, playbackArtRevision) {
                                     ImageRequest.Builder(context)
@@ -335,8 +339,8 @@ fun MiniPlayerBar(
                                         .crossfade(false)
                                         .build()
                                 },
-                                onSuccess = { nextMiniRetry.markLoaded() },
-                                onError = { nextMiniRetry.markFailed() },
+                                onSuccess = { nextMiniFailed = false },
+                                onError = { nextMiniFailed = true },
                                 contentDescription = "Next: ${nextTrack.title}",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
@@ -354,9 +358,7 @@ fun MiniPlayerBar(
         }
 
         // Main MiniPlayer Card with smooth horizontal drag offset (centered cleanly with zero overlap)
-        MornyeGlass(
-            level = MornyeGlassLevel.Chrome,
-            shape = MiniBarCardShape,
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer {
@@ -496,7 +498,12 @@ fun MiniPlayerBar(
                         }
                     }
                 }
-                .testTag("mini_player_bar")
+                .testTag("mini_player_bar"),
+            shape = MiniBarCardShape,
+            color = miniBarContainerColor,
+            border = m3Border,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -622,8 +629,11 @@ fun MiniPlayerBar(
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 text = animTrack.title,
-                                color = mornye.textPrimary,
-                                style = MornyeTypography.rowTitle,
+                                color = colors.textPrimary,
+                                fontFamily = ObsidianTheme.displayFont,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.25).sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
@@ -634,8 +644,9 @@ fun MiniPlayerBar(
                             Spacer(modifier = Modifier.height(1.dp))
                             Text(
                                 text = animTrack.artist.ifBlank { "Unknown Artist" },
-                                color = mornye.textSecondary,
-                                style = MornyeTypography.rowSubtitle,
+                                color = colors.textSecondary,
+                                fontFamily = ObsidianTheme.bodyFont,
+                                fontSize = 12.5.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
@@ -655,7 +666,7 @@ fun MiniPlayerBar(
                             isPlaying -> "Pause ${currentTrack.title}"
                             else -> "Play ${currentTrack.title}"
                         }
-                        MornyeIconButton(
+                        IconButton(
                             onClick = {
                                 ObsidianHapticService.onPlayPause(isPlayingAfterToggle = !isPlaying, view = view)
                                 onTogglePlayPause()
@@ -675,7 +686,7 @@ fun MiniPlayerBar(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     if (loadingType != PlaybackLoadingType.NONE) {
-                                        MornyeCircularProgress(
+                                        CircularProgressIndicator(
                                             modifier = Modifier.size(17.dp),
                                             color = colors.onPrimary,
                                             strokeWidth = 2.dp
@@ -691,7 +702,7 @@ fun MiniPlayerBar(
                             }
                         }
 
-                        MornyeIconButton(
+                        IconButton(
                             onClick = {
                                 ObsidianHapticService.onTrackTransition(isManual = true, view = view)
                                 onPlayNext()

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -28,13 +27,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,16 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import com.anuj.obsidian.ui.components.mornye.MornyeListeningStats
-import com.anuj.obsidian.ui.components.mornye.MornyeRewind
-import com.anuj.obsidian.ui.components.mornye.MornyeRewindStory
-import com.anuj.obsidian.ui.components.mornye.MornyeStatsEntry
-import com.anuj.obsidian.ui.components.mornye.RewindAlbumTotal
-import com.anuj.obsidian.ui.components.mornye.RewindArtistTotal
-import com.anuj.obsidian.ui.components.mornye.RewindTrack
-import com.anuj.obsidian.ui.components.mornye.RewindTrackTotal
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -80,10 +70,6 @@ import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
-import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val RewindBarCornerRadius = CornerRadius(4f, 4f)
 
@@ -126,86 +112,10 @@ fun ObsidianRewindSheet(
     }
     val report = syncReport ?: asyncReport
 
-    var showStory by remember { mutableStateOf(false) }
-    var showStats by remember { mutableStateOf(false) }
-    val storyRewind = remember(report) { report.toMornyeRewind() }
-    if (showStory) {
-        Dialog(
-            onDismissRequest = { showStory = false },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
-            )
-        ) {
-            MornyeRewindStory(
-                rewind = storyRewind,
-                onClose = { showStory = false },
-                onShare = {
-                    val text = ListeningAnalyticsAndFolderManager.buildShareableWrappedText(
-                        periodLabel = "All Time",
-                        totalMinutes = report.totalListeningMinutes,
-                        totalPlays = report.totalPlaysRecorded,
-                        topArtist = report.topArtists.firstOrNull()?.first,
-                        topTracks = report.topTracks.take(5).map { "${it.title} — ${it.artist}" to it.playCount }
-                    )
-                    val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(android.content.Intent.EXTRA_SUBJECT, "My Auvelis Wrapped")
-                        putExtra(android.content.Intent.EXTRA_TEXT, text)
-                    }
-                    runCatching {
-                        context.startActivity(android.content.Intent.createChooser(sendIntent, "Share Auvelis Wrapped"))
-                    }
-                }
-            )
-        }
-    }
-    if (showStats) {
-        Dialog(
-            onDismissRequest = { showStats = false },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
-            )
-        ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
-            ) {
-                MornyeListeningStats(
-                    minutes = report.totalListeningMinutes.toInt(),
-                    plays = report.totalPlaysRecorded,
-                    modifier = Modifier.statusBarsPadding(),
-                    onClose = { showStats = false },
-                    uniqueTracks = report.uniqueTracksCount,
-                    uniqueArtists = report.uniqueArtistsCount,
-                    losslessPercent = report.losslessPurityPercent,
-                    hourly = report.hourlyDistribution,
-                    peakHourLabel = report.peakHourLabel,
-                    topArtists = report.topArtists.map { (name, plays) ->
-                        MornyeStatsEntry(name, value = "$plays plays")
-                    },
-                    topTracks = report.topTracks.map { track ->
-                        MornyeStatsEntry(track.title, track.artist, value = "${track.playCount} plays")
-                    },
-                    topAlbums = report.topAlbums.map { (album, plays) ->
-                        MornyeStatsEntry(album, value = "$plays plays")
-                    },
-                    topGenres = report.topGenres.map { (genre, plays) ->
-                        MornyeStatsEntry(genre, value = "$plays plays")
-                    }
-                )
-            }
-        }
-    }
-
-    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-            dragHandle = { MornyeDragHandle() },
-            
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
+        containerColor = colors.surfaceElevated,
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -253,27 +163,7 @@ fun ObsidianRewindSheet(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (report.hasListeningData) {
-                        MornyeIconButton(
-                            onClick = { showStats = true },
-                            modifier = Modifier.testTag("rewind_stats_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.BarChart,
-                                contentDescription = "Auvelis listening statistics",
-                                tint = colors.primary
-                            )
-                        }
-                        MornyeIconButton(
-                            onClick = { showStory = true },
-                            modifier = Modifier.testTag("rewind_story_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = "Play Auvelis Rewind story",
-                                tint = colors.primary
-                            )
-                        }
-                        MornyeIconButton(
+                        IconButton(
                             onClick = {
                                 val text = ListeningAnalyticsAndFolderManager.buildShareableWrappedText(
                                     periodLabel = "All Time",
@@ -300,7 +190,7 @@ fun ObsidianRewindSheet(
                             )
                         }
                     }
-                    MornyeIconButton(
+                    IconButton(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("close_rewind_sheet_button")
                     ) {
@@ -650,6 +540,7 @@ private fun RewindMetricTile(
             countUp.animateTo(1f, animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing))
         }
     }
+    val displayValue = if (target == null) value else formatter((target * countUp.value).toLong())
     Column {
         Text(
             text = label,
@@ -658,33 +549,14 @@ private fun RewindMetricTile(
             color = colors.textMuted
         )
         Spacer(modifier = Modifier.height(2.dp))
-        // The animated read lives in the leaf so per-frame count-up updates never
-        // recompose the label or the surrounding card.
-        RewindMetricValue(
-            countUp = if (target == null) null else countUp,
-            target = target ?: 0L,
-            value = value,
-            formatter = formatter,
+        Text(
+            text = displayValue,
+            fontSize = 12.sp,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
             color = colors.textPrimary
         )
     }
-}
-
-@Composable
-private fun RewindMetricValue(
-    countUp: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>?,
-    target: Long,
-    value: String,
-    formatter: (Long) -> String,
-    color: Color
-) {
-    Text(
-        text = if (countUp == null) value else formatter((target * countUp.value).toLong()),
-        fontSize = 12.sp,
-        fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Bold,
-        color = color
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -713,12 +585,10 @@ fun DirectoryFolderBrowserSheet(
 
     var selectedFolder by remember { mutableStateOf<MusicDirectoryFolder?>(null) }
 
-    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-            dragHandle = { MornyeDragHandle() },
-            
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
+        containerColor = colors.surfaceElevated,
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -734,7 +604,7 @@ fun DirectoryFolderBrowserSheet(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (selectedFolder != null) {
-                        MornyeIconButton(
+                        IconButton(
                             onClick = { selectedFolder = null },
                             modifier = Modifier.testTag("folder_back_button")
                         ) {
@@ -781,7 +651,7 @@ fun DirectoryFolderBrowserSheet(
                         )
                     }
                 }
-                MornyeIconButton(
+                IconButton(
                     onClick = onDismiss,
                     modifier = Modifier.testTag("close_folder_browser_button")
                 ) {
@@ -872,7 +742,7 @@ fun DirectoryFolderBrowserSheet(
                                         )
                                     }
                                 }
-                                MornyeIconButton(
+                                IconButton(
                                     onClick = {
                                         onPlayFolderQueue(folder.tracks, 0)
                                         onDismiss()
@@ -899,7 +769,7 @@ fun DirectoryFolderBrowserSheet(
                     )
                 }
             } else {
-                MornyeButton(
+                Button(
                     onClick = {
                         onPlayFolderQueue(activeFolder.tracks, 0)
                         onDismiss()
@@ -1006,24 +876,3 @@ fun DirectoryFolderBrowserSheet(
         }
     }
 }
-
-/** Auvelis's analytics as the data a Mornye-style Rewind story needs. */
-private fun RewindAnalyticsReport.toMornyeRewind(): MornyeRewind = MornyeRewind(
-    year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR),
-    minutes = totalListeningMinutes.toInt(),
-    plays = totalPlaysRecorded,
-    tracks = topTracks.map { stat ->
-        RewindTrackTotal(
-            track = RewindTrack(stat.title, stat.artist),
-            plays = stat.playCount,
-            milliseconds = stat.totalListeningMinutes * 60_000L
-        )
-    },
-    artists = topArtists.map { (name, plays) ->
-        RewindArtistTotal(name = name, milliseconds = 0L, plays = plays)
-    },
-    albums = topAlbums.map { (album, plays) ->
-        RewindAlbumTotal(album = album, artist = "", artwork = null, milliseconds = 0L, plays = plays)
-    },
-    peakHourLabel = peakHourLabel
-)

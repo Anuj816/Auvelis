@@ -32,9 +32,11 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,8 +60,6 @@ import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 @Composable
 internal fun HomeOfflineBannerSlot(
@@ -71,7 +71,7 @@ internal fun HomeOfflineBannerSlot(
     }.collectAsStateWithLifecycle(initialValue = viewModel.settings.value.offlineMode)
     if (!isOfflineMode) return
     Spacer(modifier = Modifier.height(10.dp))
-    MornyeSurface(
+    Surface(
         shape = ObsidianShapes.Dp12,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.40f)),
@@ -110,7 +110,7 @@ internal fun HomeOfflineBannerSlot(
                     )
                 }
             }
-            MornyeButton(
+            Button(
                 onClick = { viewModel.setOfflineMode(false) },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = appColors.primary,
@@ -153,7 +153,7 @@ internal fun HomeAutocompleteSuggestionsSlot(
                     key = { index, _ -> suggestionKeys.getOrElse(index) { "sug_fallback_$index" } },
                     contentType = { _, _ -> "online_search_suggestion" }
                 ) { index, suggestion ->
-                    MornyeSurface(
+                    Surface(
                         shape = HomeGlassShape14,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         border = obsidianOutlineBorder(),
@@ -245,7 +245,7 @@ internal fun HomeSearchScopeChipsSlot(
                         HomeSearchScope.ARTIST -> Icons.Default.Person
                         HomeSearchScope.DOWNLOADED -> Icons.Default.Download
                     }
-                    MornyeSurface(
+                    Surface(
                         onClick = { onSelectScope(scope) },
                         modifier = Modifier.staggeredListItemEnter(index = scope.ordinal),
                         shape = ObsidianShapes.Dp20,
@@ -333,7 +333,7 @@ internal fun HomeRecentSearchesSlot(
                 key = { index, _ -> historyKeys.getOrElse(index) { "hist_fallback_$index" } },
                 contentType = { _, _ -> "recent_search_chip" }
             ) { index, historyItem ->
-                MornyeSurface(
+                Surface(
                     shape = HomeGlassShape16,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = obsidianOutlineBorder(),
@@ -417,7 +417,7 @@ internal fun HomePopularSearchQueriesSlot(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             onlineSearchSuggestions.forEach { suggestion ->
-                MornyeSurface(
+                Surface(
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = obsidianOutlineBorder(),
                     shape = HomeGlassShape14,

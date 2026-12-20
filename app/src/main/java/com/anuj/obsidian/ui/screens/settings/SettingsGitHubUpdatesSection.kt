@@ -5,6 +5,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,10 +23,15 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,12 +59,6 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
-import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.components.mornye.MornyeHorizontalDivider
-import com.anuj.obsidian.ui.components.ObsidianSwitch
 
 fun LazyListScope.settingsGitHubUpdatesSection(
     settings: AppSettings,
@@ -123,7 +123,7 @@ private fun SettingsAppUpdatesPanel(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // 1. Installed Version & One-Tap Update Check Card
-        MornyeSurface(
+        Surface(
             shape = ObsidianShapes.Dp20,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.28f)),
@@ -175,7 +175,7 @@ private fun SettingsAppUpdatesPanel(
                     }
                 }
 
-                MornyeHorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -215,7 +215,7 @@ private fun SettingsAppUpdatesPanel(
                             fontSize = 11.5.sp
                         )
                     }
-                    ObsidianSwitch(
+                    Switch(
                         checked = includePreReleases,
                         onCheckedChange = { enabled ->
                             includePreReleases = enabled
@@ -225,7 +225,7 @@ private fun SettingsAppUpdatesPanel(
                     )
                 }
 
-                MornyeButton(
+                Button(
                     onClick = ::triggerUpdateCheck,
                     enabled = !isChecking,
                     shape = ObsidianShapes.Dp14,
@@ -239,7 +239,7 @@ private fun SettingsAppUpdatesPanel(
                         .testTag("github_check_updates_btn")
                 ) {
                     if (isChecking) {
-                        MornyeCircularProgress(
+                        CircularProgressIndicator(
                             strokeWidth = 2.dp,
                             color = computeContrastOnColor(appColors.primary),
                             modifier = Modifier.size(18.dp)
@@ -278,7 +278,7 @@ private fun SettingsAppUpdatesPanel(
                 )
             }
             is GitHubUpdateCheckResult.Error -> {
-                MornyeSurface(
+                Surface(
                     shape = ObsidianShapes.Dp18,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
@@ -321,7 +321,7 @@ private fun AppUpdateResultCard(
     val appColors = ObsidianTheme.colors
     val accent = if (isUpdateAvailable) appColors.goldAccent else appColors.primary
 
-    MornyeSurface(
+    Surface(
         shape = ObsidianShapes.Dp20,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
@@ -389,7 +389,7 @@ private fun AppUpdateResultCard(
             )
 
             if (release.body.isNotBlank()) {
-                MornyeHorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 Text(
                     text = "WHAT'S NEW",
                     color = appColors.textMuted,
@@ -407,7 +407,7 @@ private fun AppUpdateResultCard(
             }
 
             release.matchedApkAsset?.let { asset ->
-                MornyeSurface(
+                Surface(
                     shape = ObsidianShapes.Dp12,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     border = obsidianOutlineBorder(),
@@ -447,7 +447,7 @@ private fun AppUpdateResultCard(
                 }
 
                 if (isUpdateAvailable) {
-                    MornyeButton(
+                    Button(
                         onClick = {
                             if (!GitHubUpdateManager.openTrustedUrlInBrowser(context, asset.downloadUrl)) {
                                 Toast.makeText(context, "Unable to open browser", Toast.LENGTH_SHORT).show()
@@ -474,7 +474,7 @@ private fun AppUpdateResultCard(
                 }
             }
 
-            MornyeOutlinedButton(
+            OutlinedButton(
                 onClick = {
                     if (!GitHubUpdateManager.openTrustedUrlInBrowser(context, release.htmlUrl)) {
                         Toast.makeText(context, "Unable to open browser", Toast.LENGTH_SHORT).show()

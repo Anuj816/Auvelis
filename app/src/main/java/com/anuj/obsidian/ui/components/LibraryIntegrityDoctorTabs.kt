@@ -20,10 +20,15 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,11 +60,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
-import com.anuj.obsidian.ui.components.mornye.MornyeAlertDialog
-import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
-import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
 
 private val ProgressClipShape = ObsidianShapes.Dp4
 private val DoctorCardShape16 = ObsidianShapes.Dp16
@@ -179,7 +179,7 @@ internal fun LibraryDoctorHealthTab(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    MornyeLinearProgress(
+                    LinearProgressIndicator(
                         progress = { (auditReport.healthScorePercent / 100f).coerceIn(0.05f, 1f) },
                         color = colors.primary,
                         trackColor = colors.background,
@@ -247,7 +247,7 @@ internal fun LibraryDoctorHealthTab(
                         color = colors.textSecondary
                     )
 
-                    MornyeButton(
+                    Button(
                         onClick = {
                             scope.launch {
                                 val tracksToHeal = withContext(Dispatchers.Default) {
@@ -287,7 +287,7 @@ internal fun LibraryDoctorHealthTab(
                     }
 
                     if (auditReport.duplicateClusters.isNotEmpty()) {
-                        MornyeButton(
+                        Button(
                             onClick = {
                                 if (auditReport.duplicateClusters.size <= 150) {
                                     pendingOverviewPurgePlan = LibraryIntegrityDoctorEngine.buildDuplicatePurgePlan(
@@ -403,7 +403,7 @@ internal fun LibraryDoctorDuplicatesTab(
                 }
             }
         } else {
-            MornyeButton(
+            Button(
                 onClick = {
                     if (auditReport.duplicateClusters.size <= 150) {
                         pendingDuplicatePurgePlan = LibraryIntegrityDoctorEngine.buildDuplicatePurgePlan(
@@ -675,7 +675,7 @@ internal fun LibraryDoctorTagsTab(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                MornyeIconButton(
+                                IconButton(
                                     onClick = { onPlayTrack(issue.track) },
                                     modifier = Modifier.size(48.dp)
                                 ) {
@@ -793,7 +793,7 @@ internal fun LibraryDoctorAuthenticityTab(
                         color = colors.textSecondary
                     )
                 }
-                MornyeButton(
+                Button(
                     onClick = {
                         val report = buildString {
                             appendLine("Auvelis Audio Authenticity Report (${libraryTracks.size} tracks)")
@@ -940,7 +940,7 @@ internal fun DuplicatePurgeReviewDialog(
     val colors = ObsidianTheme.colors
     val previewTracks = remember(plan) { plan.redundantTracksToDelete.take(6) }
     val remainingCount = (plan.redundantTracksToDelete.size - previewTracks.size).coerceAtLeast(0)
-    MornyeAlertDialog(
+    AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surfaceCard,
         title = {
@@ -977,7 +977,7 @@ internal fun DuplicatePurgeReviewDialog(
             }
         },
         confirmButton = {
-            MornyeButton(
+            Button(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.primary,
@@ -989,7 +989,7 @@ internal fun DuplicatePurgeReviewDialog(
             }
         },
         dismissButton = {
-            MornyeTextButton(
+            TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.testTag("cancel_duplicate_purge_btn")
             ) {

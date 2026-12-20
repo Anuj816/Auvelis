@@ -30,11 +30,16 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,12 +68,6 @@ import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.util.formatFixed
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import com.anuj.obsidian.ui.components.mornye.MornyeAlertDialog
-import com.anuj.obsidian.ui.components.mornye.MornyeSlider
-import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
-import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val QueueInactivityOptions = listOf(0 to "Off", 30 to "30m", 60 to "60m", 120 to "2h")
 private val QueueSmartShuffleOptions = listOf(
@@ -179,7 +178,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 )
 
                 if (settings.gaplessPlayback) {
-                    MornyeSurface(
+                    Surface(
                         shape = QueueCardShape14,
                         color = colors.surfaceElevated,
                         border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -210,7 +209,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                     fontWeight = FontWeight.Bold
                                 )
                             }
-                            MornyeSlider(
+                            Slider(
                                 value = settings.crossfadeDurationSec.coerceIn(0f, 12f),
                                 onValueChange = { viewModel.setCrossfadeDuration(it) },
                                 valueRange = 0f..12f,
@@ -273,7 +272,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     ) {
                         AutoplayMode.entries.forEach { mode ->
                             val isSel = activeAutoplayMode == mode
-                            MornyeSurface(
+                            Surface(
                                 shape = ObsidianShapes.Dp12,
                                 color = if (isSel) colors.primary else colors.surfaceElevated,
                                 border = BorderStroke(1.dp, if (isSel) colors.primary else colors.surfaceBorder),
@@ -326,7 +325,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     ) {
                         QueueInactivityOptions.forEach { (mins, label) ->
                             val isSel = settings.inactivityTimeoutMinutes == mins
-                            MornyeSurface(
+                            Surface(
                                 shape = QueueChipShape12,
                                 color = if (isSel) colors.primary else colors.surfaceElevated,
                                 border = BorderStroke(1.dp, if (isSel) colors.primary else colors.surfaceBorder),
@@ -358,7 +357,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 icon = Icons.Default.Shuffle,
                 accentColor = colors.secondary,
                 trailingHeaderContent = {
-                    MornyeOutlinedButton(
+                    OutlinedButton(
                         onClick = {
                             viewModel.reshuffle()
                             Toast.makeText(context, "Active list reshuffled", Toast.LENGTH_SHORT).show()
@@ -390,7 +389,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     ) {
                         QueueSmartShuffleOptions.forEach { (algo, label) ->
                             val isSel = curSmartShuffle == algo
-                            MornyeSurface(
+                            Surface(
                                 shape = QueueChipShape12,
                                 color = if (isSel) colors.primary else colors.surfaceElevated,
                                 border = BorderStroke(1.dp, if (isSel) colors.primary else colors.surfaceBorder),
@@ -427,7 +426,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AdvancedShuffleMode.entries.forEach { mode ->
                             val isSelected = curAdvancedShuffle == mode
-                            MornyeSurface(
+                            Surface(
                                 shape = QueueCardShape13,
                                 color = if (isSelected) colors.primary.copy(alpha = 0.14f) else colors.surfaceElevated,
                                 border = BorderStroke(
@@ -497,7 +496,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 }
             ) {
                 // Live Queue Control Strip
-                MornyeSurface(
+                Surface(
                     shape = ObsidianShapes.Dp14,
                     color = colors.surfaceElevated,
                     border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -527,7 +526,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            MornyeButton(
+                            Button(
                                 onClick = { viewModel.setTab(AppTab.QUEUE) },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.primary,
@@ -544,7 +543,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                 Spacer(Modifier.width(5.dp))
                                 Text("Open Queue", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
-                            MornyeOutlinedButton(
+                            OutlinedButton(
                                 onClick = {
                                     viewModel.shuffleExplicitQueue()
                                     Toast.makeText(context, "Explicit queue shuffled", Toast.LENGTH_SHORT).show()
@@ -561,7 +560,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                 Spacer(Modifier.width(4.dp))
                                 Text("Shuffle", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
-                            MornyeOutlinedButton(
+                            OutlinedButton(
                                 onClick = {
                                     viewModel.clearQueue()
                                     Toast.makeText(context, "Queue cleared", Toast.LENGTH_SHORT).show()
@@ -577,7 +576,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                             }
                         }
                         if (explicitQueueCount > 1) {
-                            MornyeOutlinedButton(
+                            OutlinedButton(
                                 onClick = {
                                     val removed = viewModel.removeDuplicateQueueTracks()
                                     val msg = if (removed > 0) "Removed $removed duplicate track${if (removed == 1) "" else "s"}" else "No duplicate tracks in queue"
@@ -607,7 +606,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     QueueReturnMode.entries.forEach { qMode ->
                         val isSelected = curQueueReturn == qMode
-                        MornyeSurface(
+                        Surface(
                             shape = ObsidianShapes.Dp13,
                             color = if (isSelected) colors.primary.copy(alpha = 0.14f) else colors.surfaceElevated,
                             border = BorderStroke(
@@ -687,7 +686,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 )
 
                 if (settings.headsetFadeOutOnDisconnect) {
-                    MornyeSurface(
+                    Surface(
                         shape = ObsidianShapes.Dp14,
                         color = colors.surfaceElevated,
                         border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -711,7 +710,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                     fontWeight = FontWeight.Bold
                                 )
                             }
-                            MornyeSlider(
+                            Slider(
                                 value = settings.headsetFadeOutDurationSec.let {
                                     if (it.isFinite()) it.coerceIn(0.5f, 5.0f) else 1.5f
                                 },
@@ -748,7 +747,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 accentColor = if (isSleepActive) colors.goldAccent else colors.primary,
                 trailingHeaderContent = if (isSleepActive) {
                     {
-                        MornyeButton(
+                        Button(
                             onClick = { viewModel.cancelSleepTimer() },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.surfaceElevated,
@@ -769,7 +768,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 ) {
                     QueueSleepMinuteOptions.forEach { mins ->
                         val isSel = sleepTimerMinutes == mins
-                        MornyeSurface(
+                        Surface(
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
@@ -808,7 +807,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     color = colors.textSecondary,
                     fontSize = 12.sp
                 )
-                MornyeOutlinedButton(
+                OutlinedButton(
                     onClick = { showResetPersonalizationDialog = true },
                     shape = ObsidianShapes.Dp12,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -832,7 +831,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
             }
 
             if (showResetPersonalizationDialog) {
-                MornyeAlertDialog(
+                AlertDialog(
                     onDismissRequest = { showResetPersonalizationDialog = false },
                     title = { Text("Reset Personalisation?") },
                     text = {
@@ -841,7 +840,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         )
                     },
                     confirmButton = {
-                        MornyeTextButton(
+                        TextButton(
                             onClick = {
                                 showResetPersonalizationDialog = false
                                 viewModel.resetPersonalization()
@@ -852,7 +851,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         }
                     },
                     dismissButton = {
-                        MornyeTextButton(onClick = { showResetPersonalizationDialog = false }) {
+                        TextButton(onClick = { showResetPersonalizationDialog = false }) {
                             Text("Cancel")
                         }
                     }

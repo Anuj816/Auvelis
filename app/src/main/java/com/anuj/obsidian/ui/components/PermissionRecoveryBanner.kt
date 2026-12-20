@@ -22,8 +22,11 @@ import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,9 +60,6 @@ import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.MusicAccessStatus
 import com.anuj.obsidian.util.ObsidianPermissionHelper
-import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
-import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
 
 /**
  * Self-healing music access & permission recovery banner.
@@ -250,7 +250,7 @@ private fun PermissionRecoveryBannerBody(
             if (extractionStatus.isExtracting) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (extractionStatus.totalCount > 0) {
-                        MornyeLinearProgress(
+                        LinearProgressIndicator(
                             progress = {
                                 (extractionStatus.processedCount.toFloat() / extractionStatus.totalCount.toFloat())
                                     .coerceIn(0f, 1f)
@@ -263,7 +263,7 @@ private fun PermissionRecoveryBannerBody(
                                 .clip(ObsidianShapes.Dp4)
                         )
                     } else {
-                        MornyeLinearProgress(
+                        LinearProgressIndicator(
                             color = accent,
                             trackColor = colors.surfaceElevated,
                             modifier = Modifier
@@ -286,7 +286,7 @@ private fun PermissionRecoveryBannerBody(
             ) {
                 when (accessReport.status) {
                     MusicAccessStatus.SAF_FOLDER_ACCESS_REVOKED -> {
-                        MornyeButton(
+                        Button(
                             onClick = { folderPickerLauncher.launch(null) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = accent,
@@ -305,7 +305,7 @@ private fun PermissionRecoveryBannerBody(
                     }
 
                     MusicAccessStatus.NO_LIBRARY_SCANNED -> {
-                        MornyeButton(
+                        Button(
                             onClick = { viewModel.rescanLibrary(context) },
                             enabled = !extractionStatus.isExtracting,
                             colors = ButtonDefaults.buttonColors(
@@ -322,7 +322,7 @@ private fun PermissionRecoveryBannerBody(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Scan Device", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                         }
-                        MornyeOutlinedButton(
+                        OutlinedButton(
                             onClick = { folderPickerLauncher.launch(null) },
                             enabled = !extractionStatus.isExtracting,
                             border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -339,7 +339,7 @@ private fun PermissionRecoveryBannerBody(
                     }
 
                     else -> {
-                        MornyeButton(
+                        Button(
                             onClick = {
                                 if (deniedInSession) {
                                     runCatching {
@@ -375,7 +375,7 @@ private fun PermissionRecoveryBannerBody(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        MornyeOutlinedButton(
+                        OutlinedButton(
                             onClick = { folderPickerLauncher.launch(null) },
                             border = BorderStroke(1.dp, colors.surfaceBorder),
                             shape = ObsidianShapes.Dp12,
@@ -393,7 +393,7 @@ private fun PermissionRecoveryBannerBody(
             }
 
             if (isRevokedWarning && accessReport.status == MusicAccessStatus.MEDIA_PERMISSION_REVOKED && !deniedInSession) {
-                MornyeOutlinedButton(
+                OutlinedButton(
                     onClick = {
                         runCatching {
                             context.startActivity(ObsidianPermissionHelper.createAppSettingsIntent(context))

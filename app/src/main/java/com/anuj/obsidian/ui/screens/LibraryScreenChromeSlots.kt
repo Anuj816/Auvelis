@@ -25,8 +25,13 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -56,11 +61,6 @@ import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import com.anuj.obsidian.ui.components.mornye.MornyeContextMenu
-import com.anuj.obsidian.ui.components.mornye.MornyeContextMenuItem
-import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val LibraryCategoryChipShape = ObsidianShapes.Dp22
 
@@ -144,7 +144,7 @@ internal fun LibraryCategoryStripSlot(
                 },
                 label = "lib_cat_alpha_${cat.name}"
             )
-            MornyeSurface(
+            Surface(
                 onClick = { onSelectCategory(cat) },
                 shape = LibraryCategoryChipShape,
                 color = colorScheme.surfaceContainer,
@@ -275,7 +275,7 @@ internal fun LibraryStatusAndSortBarSlot(
             )
         } else {
             // Anchored Collapsible Tools & Filters Trigger Pill
-            MornyeSurface(
+            Surface(
                 onClick = {
                     haptic.safePerform(HapticFeedbackType.TextHandleMove)
                     overlayState.toggle()
@@ -369,7 +369,7 @@ internal fun LibraryStatusAndSortBarSlot(
                     )
 
                     if (filtered.isNotEmpty()) {
-                        MornyeIconButton(
+                        IconButton(
                             onClick = {
                                 haptic.safePerform(HapticFeedbackType.TextHandleMove)
                                 overlayState.collapse()
@@ -388,7 +388,7 @@ internal fun LibraryStatusAndSortBarSlot(
                         }
                     }
 
-                    MornyeIconButton(
+                    IconButton(
                         onClick = {
                             overlayState.collapse()
                             onToggleSearch()
@@ -410,7 +410,7 @@ internal fun LibraryStatusAndSortBarSlot(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Box {
-                            MornyeSurface(
+                            Surface(
                                 onClick = {
                                     haptic.safePerform(HapticFeedbackType.TextHandleMove)
                                     overlayState.collapse()
@@ -437,10 +437,10 @@ internal fun LibraryStatusAndSortBarSlot(
                                 }
                             }
 
-                            MornyeContextMenu(
+                            DropdownMenu(
                                 expanded = showSortMenu,
                                 onDismissRequest = { onShowSortMenuChanged(false) },
-                                modifier = Modifier
+                                modifier = Modifier.background(appColors.surfaceElevated)
                             ) {
                                 val directionMenuLabel = when (currentSortMode) {
                                     SortMode.DATE_ADDED -> if (isDescending) {
@@ -459,7 +459,7 @@ internal fun LibraryStatusAndSortBarSlot(
                                         "Order: Ascending (A → Z) • Switch to Z → A"
                                     }
                                 }
-                                MornyeContextMenuItem(
+                                DropdownMenuItem(
                                     text = {
                                         Text(
                                             text = directionMenuLabel,
@@ -476,7 +476,7 @@ internal fun LibraryStatusAndSortBarSlot(
                                 )
                                 SortMode.entries.forEach { mode ->
                                     val selectedMode = mode == currentSortMode
-                                    MornyeContextMenuItem(
+                                    DropdownMenuItem(
                                         text = {
                                             Text(
                                                 text = if (selectedMode) "✓ ${mode.label}" else mode.label,
@@ -504,7 +504,7 @@ internal fun LibraryStatusAndSortBarSlot(
                             SortMode.DURATION -> if (isDescending) "↓ LONG" else "↑ SHORT"
                             else -> if (isDescending) "↓ Z-A" else "↑ A-Z"
                         }
-                        MornyeSurface(
+                        Surface(
                             onClick = {
                                 haptic.safePerform(HapticFeedbackType.TextHandleMove)
                                 overlayState.collapse()
@@ -559,7 +559,7 @@ internal fun LibraryExtractionBannerSlot(
             animationSpec = MotionSpec.SpringProgress,
             label = "library_extraction_progress"
         )
-        MornyeSurface(
+        Surface(
             shape = ObsidianShapes.Dp14,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.35f)),
@@ -613,7 +613,7 @@ internal fun LibraryExtractionBannerSlot(
                     )
                 }
                 if (extractionStatus.totalCount > 0) {
-                    MornyeLinearProgress(
+                    LinearProgressIndicator(
                         progress = { smoothProgressState.value },
                         color = appColors.primary,
                         trackColor = appColors.primary.copy(alpha = 0.18f),
@@ -626,7 +626,7 @@ internal fun LibraryExtractionBannerSlot(
                             }
                     )
                 } else {
-                    MornyeLinearProgress(
+                    LinearProgressIndicator(
                         color = appColors.primary,
                         trackColor = appColors.primary.copy(alpha = 0.18f),
                         modifier = Modifier

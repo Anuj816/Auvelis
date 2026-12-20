@@ -26,9 +26,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,9 +61,6 @@ import com.anuj.obsidian.ui.components.MadeByAnujPill
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.CancellationException
-import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 @Composable
 fun ObsidianHeader(
@@ -156,7 +155,7 @@ fun ObsidianHeader(
                         exit = ObsidianMotion.Component.BadgeExit
                     ) {
                         if (statusPillText != null) {
-                            MornyeSurface(
+                            Surface(
                                 shape = CircleShape,
                                 color = appColors.primary.copy(alpha = 0.14f),
                                 border = statusPillBorder
@@ -212,7 +211,7 @@ fun ObsidianHeader(
                         .testTag("header_song_recognition_btn"),
                     contentAlignment = Alignment.Center
                 ) {
-                    MornyeSurface(
+                    Surface(
                         onClick = onOpenRecognition,
                         shape = CircleShape,
                         color = colorScheme.surfaceContainerHigh,
@@ -238,7 +237,7 @@ fun ObsidianHeader(
                         .testTag("header_dsp_settings_btn"),
                     contentAlignment = Alignment.Center
                 ) {
-                    MornyeSurface(
+                    Surface(
                         onClick = onOpenSettings,
                         shape = CircleShape,
                         color = if (currentTab == AppTab.SETTINGS) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
@@ -355,7 +354,7 @@ fun ErrorBoundary(
                     lineHeight = 20.sp
                 )
                 Spacer(modifier = Modifier.height(24.dp))
-                MornyeButton(
+                Button(
                     onClick = { error = null },
                     shape = ObsidianShapes.Dp14,
                     colors = ButtonDefaults.buttonColors(
@@ -472,7 +471,7 @@ fun CrashLoopScreen(
             }
             Spacer(modifier = Modifier.height(24.dp))
             if (onRestartWithoutWiping != null) {
-                MornyeButton(
+                Button(
                     onClick = onRestartWithoutWiping,
                     enabled = !isResetInProgress,
                     shape = ObsidianShapes.Dp14,
@@ -489,7 +488,7 @@ fun CrashLoopScreen(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             }
-            MornyeOutlinedButton(
+            OutlinedButton(
                 onClick = onReset,
                 enabled = !isResetInProgress,
                 shape = ObsidianShapes.Dp14,

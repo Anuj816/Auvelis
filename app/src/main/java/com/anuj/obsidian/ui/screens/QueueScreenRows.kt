@@ -24,7 +24,10 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,10 +59,6 @@ import com.anuj.obsidian.ui.player.PrefetchStatus
 import com.anuj.obsidian.ui.player.PrefetchTrackState
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
-import com.anuj.obsidian.ui.components.mornye.MornyeContextMenu
-import com.anuj.obsidian.ui.components.mornye.MornyeContextMenuItem
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val NowPlayingCardShape = ObsidianShapes.Dp18
 private val NowPlayingArtShape = ObsidianShapes.Dp10
@@ -81,7 +80,7 @@ fun NowPlayingQueueCard(
     val appColors = ObsidianTheme.colors
     val context = LocalContext.current
 
-    MornyeSurface(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onCardClick),
@@ -205,7 +204,7 @@ fun NowPlayingQueueCard(
             }
 
             // Play / Pause Action Button
-            MornyeIconButton(
+            IconButton(
                 onClick = onPlayPauseToggle,
                 modifier = Modifier
                     .size(48.dp)
@@ -342,7 +341,7 @@ fun ClassicQueueTrackRow(
 
         // Row Action Menu
         Box {
-            MornyeIconButton(
+            IconButton(
                 onClick = { showTrackMenu = true },
                 modifier = Modifier.size(width = 40.dp, height = 48.dp)
             ) {
@@ -355,12 +354,12 @@ fun ClassicQueueTrackRow(
             }
 
             if (showTrackMenu) {
-                MornyeContextMenu(
+                DropdownMenu(
                     expanded = true,
                     onDismissRequest = { showTrackMenu = false },
-                    modifier = Modifier
+                    modifier = Modifier.background(appColors.surfaceCard)
                 ) {
-                    MornyeContextMenuItem(
+                    DropdownMenuItem(
                         text = { Text("Play Now", color = appColors.textPrimary) },
                         leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null, tint = appColors.primary) },
                         onClick = {
@@ -368,7 +367,7 @@ fun ClassicQueueTrackRow(
                             onClick()
                         }
                     )
-                    MornyeContextMenuItem(
+                    DropdownMenuItem(
                         text = { Text("Move to Top (Play Next)", color = appColors.textPrimary) },
                         leadingIcon = { Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = appColors.primary) },
                         onClick = {
@@ -376,7 +375,7 @@ fun ClassicQueueTrackRow(
                             onPlayNext()
                         }
                     )
-                    MornyeContextMenuItem(
+                    DropdownMenuItem(
                         text = { Text("Add to End", color = appColors.textPrimary) },
                         leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.textSecondary) },
                         onClick = {
@@ -384,7 +383,7 @@ fun ClassicQueueTrackRow(
                             onAddToEnd()
                         }
                     )
-                    MornyeContextMenuItem(
+                    DropdownMenuItem(
                         text = { Text("Remove from Queue", color = QueueRemoveRed) },
                         leadingIcon = { Icon(Icons.Default.Close, contentDescription = null, tint = QueueRemoveRed) },
                         onClick = {
@@ -397,7 +396,7 @@ fun ClassicQueueTrackRow(
         }
 
         // Quick Remove Button
-        MornyeIconButton(
+        IconButton(
             onClick = onRemove,
             modifier = Modifier.size(width = 40.dp, height = 48.dp)
         ) {
@@ -529,7 +528,7 @@ fun UpcomingTrackRow(
         Spacer(modifier = Modifier.width(4.dp))
 
         // Quick "Play Next" Button
-        MornyeIconButton(
+        IconButton(
             onClick = onPlayNext,
             modifier = Modifier.size(width = 40.dp, height = 48.dp)
         ) {
@@ -543,7 +542,7 @@ fun UpcomingTrackRow(
 
         // More Options Menu
         Box {
-            MornyeIconButton(
+            IconButton(
                 onClick = { showTrackMenu = true },
                 modifier = Modifier.size(width = 40.dp, height = 48.dp)
             ) {
@@ -556,12 +555,12 @@ fun UpcomingTrackRow(
             }
 
             if (showTrackMenu) {
-                MornyeContextMenu(
+                DropdownMenu(
                     expanded = true,
                     onDismissRequest = { showTrackMenu = false },
-                    modifier = Modifier
+                    modifier = Modifier.background(appColors.surfaceCard)
                 ) {
-                    MornyeContextMenuItem(
+                    DropdownMenuItem(
                         text = { Text("Play Now", color = appColors.textPrimary) },
                         leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null, tint = appColors.primary) },
                         onClick = {
@@ -569,7 +568,7 @@ fun UpcomingTrackRow(
                             onClick()
                         }
                     )
-                    MornyeContextMenuItem(
+                    DropdownMenuItem(
                         text = { Text("Play Next (Move to Queue)", color = appColors.textPrimary) },
                         leadingIcon = { Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = appColors.primary) },
                         onClick = {
@@ -577,7 +576,7 @@ fun UpcomingTrackRow(
                             onPlayNext()
                         }
                     )
-                    MornyeContextMenuItem(
+                    DropdownMenuItem(
                         text = { Text("Add to End of Queue", color = appColors.textPrimary) },
                         leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.textSecondary) },
                         onClick = {

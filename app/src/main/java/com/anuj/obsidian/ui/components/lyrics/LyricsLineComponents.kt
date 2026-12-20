@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -57,7 +58,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.audio.lyrics.SyncedLyricLine
 import com.anuj.obsidian.audio.lyrics.SyncedLyricsParser
 import com.anuj.obsidian.audio.lyrics.SyncedWordToken
-import com.anuj.obsidian.ui.theme.MornyeTypography
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -65,7 +65,6 @@ import kotlinx.coroutines.flow.map
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val LYRIC_GLIDE_EASING = com.anuj.obsidian.ui.animation.ObsidianMotion.Lyrics.GlideEasing
 private val LYRIC_ROW_SPRING = com.anuj.obsidian.ui.animation.ObsidianMotion.Lyrics.RowSpring
@@ -281,7 +280,7 @@ fun SyncSpinButton(
             null
         }
 
-        MornyeSurface(
+        Surface(
             onClick = {},
             enabled = false,
             shape = ObsidianShapes.Dp18,
@@ -314,7 +313,7 @@ fun SyncSpinButton(
             }
         }
     } else {
-        MornyeSurface(
+        Surface(
             onClick = onClick,
             shape = ObsidianShapes.Dp18,
             color = appColors.secondary.copy(alpha = 0.12f),
@@ -586,7 +585,6 @@ private fun LyricLineItem(
                 Text(
                     text = line.text,
                     color = if (isActive) primaryColor else inactiveTextColor,
-                    style = MornyeTypography.playerTrackTitle,
                     fontSize = if (isActive) 26.sp else 22.sp,
                     fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
                     lineHeight = if (isActive) 34.sp else 30.sp
@@ -599,7 +597,6 @@ private fun LyricLineItem(
                 Text(
                     text = line.romanized,
                     color = if (isActive) romanizedActiveColor else unplayedWordColor,
-                    style = MornyeTypography.playerArtistTitle,
                     fontSize = 13.sp,
                     fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
                     lineHeight = 18.sp
@@ -612,7 +609,6 @@ private fun LyricLineItem(
                 Text(
                     text = line.translation,
                     color = if (isActive) secondaryColor else translationInactiveColor,
-                    style = MornyeTypography.playerArtistTitle,
                     fontSize = 14.sp,
                     fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
                     lineHeight = 19.sp

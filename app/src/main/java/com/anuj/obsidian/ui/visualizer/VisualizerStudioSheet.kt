@@ -2,6 +2,7 @@ package com.anuj.obsidian.ui.visualizer
 
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,13 +26,22 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -58,14 +68,6 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import com.anuj.obsidian.ui.components.mornye.MornyeTextField
-import com.anuj.obsidian.ui.components.mornye.MornyeSlider
-import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
-import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 @OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
@@ -114,11 +116,10 @@ fun VisualizerStudioSheet(
             }
     }
 
-    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-            
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
+        containerColor = appColors.background,
         dragHandle = null,
         modifier = Modifier
             .fillMaxSize()
@@ -160,7 +161,7 @@ fun VisualizerStudioSheet(
                     }
                 }
                 Row {
-                    MornyeIconButton(
+                    IconButton(
                         onClick = {
                             params = MilkDropPresetSynthesizer.defaultParamsForArchetype(
                                 archetype = params.archetype,
@@ -173,7 +174,7 @@ fun VisualizerStudioSheet(
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = "Reset Preset", tint = appColors.textPrimary)
                     }
-                    MornyeIconButton(
+                    IconButton(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("studio_close_button")
                     ) {
@@ -218,7 +219,7 @@ fun VisualizerStudioSheet(
                 contentPadding = PaddingValues(bottom = 12.dp)
             ) {
                 item(key = "preset_name") {
-                    MornyeTextField(
+                    OutlinedTextField(
                         value = params.presetName,
                         onValueChange = { params = params.copy(presetName = it) },
                         label = { Text("Preset Name") },
@@ -245,7 +246,7 @@ fun VisualizerStudioSheet(
                                 contentType = { "milkdrop_archetype_chip" }
                             ) { arch ->
                                 val selected = params.archetype == arch
-                                MornyeGlassFilterChip(
+                                FilterChip(
                                     selected = selected,
                                     onClick = {
                                         params = MilkDropPresetSynthesizer.defaultParamsForArchetype(
@@ -281,7 +282,7 @@ fun VisualizerStudioSheet(
                                 contentType = { "milkdrop_shader_chip" }
                             ) { shader ->
                                 val selected = params.shaderTemplate == shader
-                                MornyeGlassFilterChip(
+                                FilterChip(
                                     selected = selected,
                                     onClick = { params = params.copy(shaderTemplate = shader) },
                                     label = { Text(shader.displayName, fontSize = 12.sp) },
@@ -298,7 +299,7 @@ fun VisualizerStudioSheet(
                 }
 
                 item(key = "album_palette_toggle") {
-                    MornyeSurface(
+                    Surface(
                         color = appColors.surfaceCard,
                         shape = ObsidianShapes.Dp12,
                         tonalElevation = 2.dp
@@ -324,7 +325,7 @@ fun VisualizerStudioSheet(
                 }
 
                 item(key = "equation_sliders") {
-                    MornyeSurface(
+                    Surface(
                         color = appColors.surfaceCard,
                         shape = ObsidianShapes.Dp12,
                         tonalElevation = 2.dp
@@ -350,7 +351,7 @@ fun VisualizerStudioSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                MornyeOutlinedButton(
+                OutlinedButton(
                     onClick = {
                         coroutineScope.launch {
                             val data = MilkDropPresetSynthesizer.toCustomPresetData(effectiveParams, -1)
@@ -383,7 +384,7 @@ fun VisualizerStudioSheet(
                     Text("Share .milk", fontWeight = FontWeight.Bold)
                 }
 
-                MornyeButton(
+                Button(
                     onClick = {
                         coroutineScope.launch {
                             val saved = CustomMilkdropManager.saveSynthesizedPreset(context, effectiveParams)
@@ -433,7 +434,7 @@ private fun StudioSliderRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(label, color = appColors.textPrimary.copy(alpha = 0.88f), fontSize = 11.5.sp, modifier = Modifier.width(86.dp))
-        MornyeSlider(
+        Slider(
             value = value.coerceIn(range.start, range.endInclusive),
             onValueChange = onChange,
             valueRange = range,

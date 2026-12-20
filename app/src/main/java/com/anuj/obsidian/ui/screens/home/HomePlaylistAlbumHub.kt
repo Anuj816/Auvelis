@@ -1,11 +1,5 @@
 package com.anuj.obsidian.ui.screens
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,15 +48,10 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.anuj.obsidian.data.remote.OnlinePlaylistCatalog
 import com.anuj.obsidian.ui.ObsidianViewModel
-import com.anuj.obsidian.ui.animation.MotionSpec
-import com.anuj.obsidian.ui.animation.ObsidianMotion
-import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.theme.MornyeTypography
 
 private val HubShelfTabs = listOf("Top", "Mine", "Albums")
 
@@ -95,7 +85,10 @@ internal fun HomePlaylistAlbumHub(
             Text(
                 text = "Playlists & Albums",
                 color = appColors.textPrimary,
-                style = MornyeTypography.sectionHeader
+                fontFamily = ObsidianTheme.displayFont,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.55).sp
             )
         }
 
@@ -104,7 +97,7 @@ internal fun HomePlaylistAlbumHub(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HubShelfTabs.forEachIndexed { index, label ->
                 val selected = shelfTab == index
-                MornyeSurface(
+                Surface(
                     shape = CircleShape,
                     color = if (selected) appColors.primary.copy(alpha = 0.20f) else appColors.surfaceCard,
                     border = BorderStroke(
@@ -128,25 +121,7 @@ internal fun HomePlaylistAlbumHub(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        val isReducedMotion = isObsidianReducedMotion()
-        AnimatedContent(
-            targetState = shelfTab,
-            transitionSpec = {
-                if (isReducedMotion) {
-                    ObsidianMotion.Sheets.ReducedFadeIn togetherWith ObsidianMotion.Sheets.ReducedFadeOut
-                } else {
-                    val direction = if (targetState >= initialState) 1 else -1
-                    (fadeIn(ObsidianMotion.PlayerFadeEnterSpring) +
-                        slideInHorizontally(MotionSpec.SpringSmoothIntOffset) { direction * it / 6 })
-                        .togetherWith(
-                            fadeOut(ObsidianMotion.PlayerFadeExitSpring) +
-                                slideOutHorizontally(MotionSpec.SpringSmoothIntOffset) { -direction * it / 8 }
-                        )
-                }
-            },
-            label = "home_hub_shelf_switch"
-        ) { tab ->
-        when (tab) {
+        when (shelfTab) {
             0 -> HubShelfRow {
                 items(OnlinePlaylistCatalog.featured, key = { "top_${it.id}" }) { playlist ->
                     HubEntryCard(
@@ -206,7 +181,6 @@ internal fun HomePlaylistAlbumHub(
                 }
             }
         }
-        }
     }
 }
 
@@ -241,7 +215,7 @@ private fun HubEntryCard(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
-    MornyeSurface(
+    Surface(
         shape = ObsidianShapes.Dp16,
         color = appColors.surfaceCard,
         border = BorderStroke(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.55f)),

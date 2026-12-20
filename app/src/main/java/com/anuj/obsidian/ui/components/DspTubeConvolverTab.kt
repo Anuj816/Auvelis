@@ -30,8 +30,11 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,11 +63,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import com.anuj.obsidian.ui.components.mornye.MornyeCard
-import com.anuj.obsidian.ui.components.mornye.MornyeSlider
-import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.components.mornye.MornyeElevatedButton
 
 private val SAFE_IR_FILENAME_REGEX = Regex("[^a-zA-Z0-9._-]")
 private val TUBE_MODEL_OPTIONS = listOf("6SN7 Triode Master", "12AX7 Vintage Warmth", "300B Audiophile Pure")
@@ -129,7 +127,7 @@ internal fun TubeAndReverbTab(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Tube Saturation & Analog Warmth Card
-        MornyeCard(
+        Card(
             colors = CardDefaults.cardColors(
                 containerColor = if (dspState.isTubeEnabled) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
             ),
@@ -193,7 +191,7 @@ internal fun TubeAndReverbTab(
                         ) {
                             TUBE_MODEL_OPTIONS.forEach { tube ->
                                 val isSelected = dspState.tubeType == tube
-                                MornyeGlassFilterChip(
+                                FilterChip(
                                     selected = isSelected,
                                     onClick = {
                                         ObsidianDspEngine.updateState { it.copy(tubeType = tube) }
@@ -217,7 +215,7 @@ internal fun TubeAndReverbTab(
                             Text("SATURATION DRIVE", color = appColors.textSecondary, fontSize = 12.sp)
                             Text("${formatFixed(dspState.tubeDrivePercent, 0)} % Drive", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
-                        MornyeSlider(
+                        Slider(
                             value = dspState.tubeDrivePercent.let { if (it.isFinite()) it.coerceIn(0f, 100f) else 0f },
                             onValueChange = { drive ->
                                 ObsidianDspEngine.updateState { it.copy(tubeDrivePercent = drive) }
@@ -235,7 +233,7 @@ internal fun TubeAndReverbTab(
         }
 
         // Convolver Impulse Response Reverb Card
-        MornyeCard(
+        Card(
             colors = CardDefaults.cardColors(
                 containerColor = if (dspState.isConvolverEnabled) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
             ),
@@ -295,7 +293,7 @@ internal fun TubeAndReverbTab(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("IMPULSE RESPONSE PRESETS", color = appColors.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            MornyeElevatedButton(
+                            ElevatedButton(
                                 onClick = { customIrLauncher.launch(arrayOf("audio/wav", "audio/x-wav", "application/octet-stream", "*/*")) },
                                 colors = ButtonDefaults.elevatedButtonColors(
                                     containerColor = appColors.primary,
@@ -309,7 +307,7 @@ internal fun TubeAndReverbTab(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         if (dspState.customImpulseFileName.isNotBlank()) {
-                            MornyeSurface(
+                            Surface(
                                 color = appColors.primary.copy(alpha = 0.2f),
                                 shape = DspTubeItemShape,
                                 border = BorderStroke(1.dp, appColors.primary),
@@ -333,7 +331,7 @@ internal fun TubeAndReverbTab(
 
                         OBSIDIAN_IMPULSE_RESPONSES.forEach { ir ->
                             val isSelected = dspState.selectedImpulseId == ir.id && dspState.customImpulseFileName.isBlank()
-                            MornyeSurface(
+                            Surface(
                                 color = if (isSelected) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
                                 border = if (isSelected) BorderStroke(1.dp, appColors.primary.copy(alpha = 0.5f)) else obsidianOutlineBorder(),
                                 shape = DspTubeItemShape,
@@ -373,7 +371,7 @@ internal fun TubeAndReverbTab(
                             Text("WET / DRY REVERB MIX", color = appColors.textSecondary, fontSize = 12.sp)
                             Text("${formatFixed(dspState.convolverWetPercent, 0)} % Wet", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
-                        MornyeSlider(
+                        Slider(
                             value = dspState.convolverWetPercent.let { if (it.isFinite()) it.coerceIn(0f, 100f) else 0f },
                             onValueChange = { wet ->
                                 ObsidianDspEngine.updateState { it.copy(convolverWetPercent = wet) }
@@ -394,7 +392,7 @@ internal fun TubeAndReverbTab(
         OemAudioEffectLauncherCard(appColors = appColors)
 
         // Obsidian-DDC Headphone Acoustic Correction Card
-        MornyeCard(
+        Card(
             colors = CardDefaults.cardColors(
                 containerColor = if (dspState.isDdcEnabled) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
             ),
@@ -450,7 +448,7 @@ internal fun TubeAndReverbTab(
                         Spacer(modifier = Modifier.height(10.dp))
                         OBSIDIAN_DDC_PROFILES.forEach { ddc ->
                             val isSelected = dspState.selectedDdcId == ddc.id
-                            MornyeSurface(
+                            Surface(
                                 color = if (isSelected) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
                                 border = if (isSelected) BorderStroke(1.dp, appColors.secondary.copy(alpha = 0.5f)) else obsidianOutlineBorder(),
                                 shape = DspTubeItemShape,
@@ -530,7 +528,7 @@ private fun OemAudioEffectLauncherCard(appColors: AppThemePalette) {
     val (launchIntent, titleAndBadge, subtitle) = oemPanelInfo
     val (title, badge) = titleAndBadge
 
-    MornyeCard(
+    Card(
         colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh),
         border = obsidianOutlineBorder(),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),

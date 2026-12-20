@@ -57,6 +57,7 @@ import com.anuj.obsidian.util.GitHubUpdateChecker
 import com.anuj.obsidian.util.resolveDiscordLyricSnapshot
 import com.anuj.obsidian.util.StorageCleanupStats
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,8 +65,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.stateIn
@@ -519,9 +523,7 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
                     state.currentTrack?.albumArtUrl,
                     state.isPlaying,
                     state.durationSeconds,
-                    // Per-second position bucket so lyric lines reach Discord as soon as the
-                    // rate limiter allows; Discord's 5/20s cap is the real throttle.
-                    pos.coerceAtLeast(0f).toInt(),
+                    (pos.coerceAtLeast(0f) / 5f).toInt(),
                     lyricSnapshot.currentLyric,
                     lyricSnapshot.nextLyric
                 )

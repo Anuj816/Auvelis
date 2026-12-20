@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import com.anuj.obsidian.ui.theme.ObsidianShapes
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,14 +48,10 @@ import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.pressScale
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.components.ObsidianSwitch
-import com.anuj.obsidian.ui.components.mornye.MornyeGlass
-import com.anuj.obsidian.ui.components.mornye.MornyeGlassLevel
-import com.anuj.obsidian.ui.components.mornye.MornyeSquircleShape
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
+import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.components.mornye.MornyeHorizontalDivider
 
 private val StudioSectionBannerShape = ObsidianShapes.Dp22
 private val StudioSectionIconShape = ObsidianShapes.Dp14
@@ -137,7 +136,11 @@ fun SettingsQuickTile(
         label = "quick_tile_dot_$title"
     )
 
-    MornyeGlass(
+    Surface(
+        shape = StudioQuickTileShape,
+        color = containerColor,
+        tonalElevation = if (active) 2.dp else 0.dp,
+        border = BorderStroke(1.dp, borderColor),
         modifier = modifier
             .defaultMinSize(minHeight = 82.dp)
             .pressSpring(scaleDown = 0.96f, shape = StudioQuickTileShape)
@@ -146,11 +149,7 @@ fun SettingsQuickTile(
                 stateDescription = if (active) "On, $statusText" else "Off, $statusText"
             }
             .clickable(role = Role.Switch, onClick = onClick)
-            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
-        level = MornyeGlassLevel.Navigation,
-        shape = MornyeSquircleShape(18.dp),
-        tint = containerColor,
-        outlineColor = borderColor
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
     ) {
         Column(
             modifier = Modifier
@@ -163,7 +162,7 @@ fun SettingsQuickTile(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MornyeSurface(
+                Surface(
                     shape = ObsidianShapes.Dp11,
                     color = if (active) accentColor.copy(alpha = 0.20f) else colorScheme.surfaceContainerHighest,
                     border = BorderStroke(
@@ -228,12 +227,12 @@ fun SettingsStudioSectionHeader(
         lerp(colorScheme.surfaceContainerHigh, accentColor, 0.08f)
     }
 
-    MornyeGlass(
-        modifier = modifier.fillMaxWidth(),
-        level = MornyeGlassLevel.Chrome,
-        shape = MornyeSquircleShape(22.dp),
-        tint = bannerSurface,
-        outlineColor = accentColor.copy(alpha = 0.28f)
+    Surface(
+        shape = StudioSectionBannerShape,
+        color = bannerSurface,
+        tonalElevation = 2.dp,
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
@@ -242,7 +241,7 @@ fun SettingsStudioSectionHeader(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MornyeSurface(
+            Surface(
                 shape = StudioSectionIconShape,
                 color = accentColor.copy(alpha = 0.16f),
                 border = BorderStroke(1.dp, accentColor.copy(alpha = 0.36f)),
@@ -278,7 +277,7 @@ fun SettingsStudioSectionHeader(
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     if (!badgeText.isNullOrBlank()) {
-                        MornyeSurface(
+                        Surface(
                             shape = StudioHeaderBadgeShape,
                             color = accentColor.copy(alpha = 0.18f),
                             border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.34f))
@@ -343,10 +342,14 @@ fun SettingsStudioCard(
     val colors = ObsidianTheme.colors
     val colorScheme = MaterialTheme.colorScheme
 
-    MornyeGlass(
+    Card(
         modifier = modifier.fillMaxWidth(),
-        level = MornyeGlassLevel.Panel,
-        shape = MornyeSquircleShape(20.dp)
+        colors = CardDefaults.cardColors(
+            containerColor = colorScheme.surfaceContainer
+        ),
+        border = obsidianOutlineBorder(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = StudioCardShape
     ) {
         Column(
             modifier = Modifier
@@ -366,7 +369,7 @@ fun SettingsStudioCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (icon != null) {
-                            MornyeSurface(
+                            Surface(
                                 shape = StudioCardIconShape,
                                 color = accentColor.copy(alpha = 0.15f),
                                 border = BorderStroke(1.dp, accentColor.copy(alpha = 0.30f)),
@@ -408,7 +411,7 @@ fun SettingsStudioCard(
                         trailingHeaderContent()
                     }
                 }
-                MornyeHorizontalDivider(
+                HorizontalDivider(
                     thickness = 0.75.dp,
                     color = colorScheme.outlineVariant.copy(alpha = 0.55f)
                 )
@@ -446,7 +449,7 @@ fun SettingsStudioToggleRow(
         animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
         label = "studio_toggle_row_border"
     )
-    MornyeSurface(
+    Surface(
         shape = StudioToggleRowShape,
         color = rowBgColor,
         border = BorderStroke(0.75.dp, rowBorderColor),

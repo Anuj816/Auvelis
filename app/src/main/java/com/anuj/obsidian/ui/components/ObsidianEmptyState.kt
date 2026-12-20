@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -43,10 +44,6 @@ import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.theme.LocalMornyeTokens
-import com.anuj.obsidian.ui.theme.MornyeTypography
 
 /**
  * Tasteful empty state with refined surface depth and gentle entrance motion.
@@ -126,7 +123,9 @@ fun ObsidianEmptyState(
         BorderStroke(1.dp, appColors.primary.copy(alpha = 0.34f))
     }
 
-    Box(
+    Surface(
+        shape = ObsidianShapes.Dp24,
+        color = Color.Transparent,
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
@@ -170,7 +169,7 @@ fun ObsidianEmptyState(
                     )
                 }
 
-                MornyeSurface(
+                Surface(
                     shape = CircleShape,
                     color = appColors.primary.copy(alpha = 0.14f),
                     border = iconPlateBorder,
@@ -191,24 +190,28 @@ fun ObsidianEmptyState(
 
             Text(
                 text = title,
-                color = LocalMornyeTokens.current.textPrimary,
-                style = MornyeTypography.sectionHeader,
-                textAlign = TextAlign.Center
+                color = appColors.textPrimary,
+                fontFamily = ObsidianTheme.displayFont,
+                fontSize = 17.5.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                letterSpacing = (-0.25).sp
             )
 
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
                 text = subtitle,
-                color = LocalMornyeTokens.current.textSecondary,
-                style = MornyeTypography.rowSubtitle,
+                color = appColors.textSecondary,
+                fontSize = 13.5.sp,
+                lineHeight = 19.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
 
             if (actionLabel != null && onActionClick != null) {
                 Spacer(modifier = Modifier.height(20.dp))
-                MornyeButton(
+                Button(
                     onClick = onActionClick,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = appColors.primary,

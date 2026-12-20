@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import com.anuj.obsidian.ui.components.mornye.MornyeActionPillButton
 import com.anuj.obsidian.ui.components.mornye.MornyePillStyle
 import com.anuj.obsidian.ui.theme.ObsidianShapes
@@ -24,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -36,7 +38,9 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.anuj.obsidian.data.model.AlbumInfo
+import com.anuj.obsidian.data.model.ArtistInfo
 import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.data.model.GenreInfo
 import com.anuj.obsidian.data.model.Playlist
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.pressSpring
@@ -50,11 +54,9 @@ import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
 
 private val PLAYLIST_DATE_FORMAT = object : ThreadLocal<java.text.SimpleDateFormat>() {
     override fun initialValue(): java.text.SimpleDateFormat =
@@ -391,7 +393,7 @@ fun AlbumDetailView(
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MornyeIconButton(onClick = onBack, modifier = Modifier.pressSpring()) {
+            IconButton(onClick = onBack, modifier = Modifier.pressSpring()) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back to Albums",
@@ -526,25 +528,6 @@ fun AlbumDetailView(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                val onPlayAlbumWithGenre = remember(viewModel, album, sortedAlbumTracks) {
-                    {
-                        val merged = com.anuj.obsidian.ui.viewmodel.ViewModelLibraryFlows
-                            .buildAlbumGenreQueue(
-                                albumTracks = sortedAlbumTracks,
-                                libraryTracks = viewModel.tracks.value
-                            )
-                        val firstT = merged.firstOrNull()
-                        if (firstT != null) {
-                            viewModel.playTrackFromList(
-                                firstT,
-                                merged,
-                                sourceType = com.anuj.obsidian.data.model.PlaybackSourceType.ALBUM,
-                                sourceId = album.title,
-                                sourceTitle = album.title
-                            )
-                        }
-                    }
-                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -586,7 +569,7 @@ fun AlbumDetailView(
                         modifier = Modifier.weight(1f)
                     )
 
-                    MornyeIconButton(
+                    IconButton(
                         onClick = {
                             if (sortedAlbumTracks.isNotEmpty()) {
                                 viewModel.addTracksToQueue(sortedAlbumTracks)
@@ -600,17 +583,6 @@ fun AlbumDetailView(
                             .background(appColors.surfaceCard)
                     ) {
                         Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queue All", tint = appColors.primary)
-                    }
-
-                    MornyeIconButton(
-                        onClick = onPlayAlbumWithGenre,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .pressSpring(scaleDown = 0.92f, shape = ObsidianShapes.Dp12)
-                            .clip(ObsidianShapes.Dp12)
-                            .background(appColors.surfaceCard)
-                    ) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = "Play Album With Same Genre", tint = appColors.secondary)
                     }
                 }
 
@@ -732,7 +704,7 @@ fun AlbumDetailView(
                             )
                         }
 
-                        MornyeIconButton(onClick = onToggleFav) {
+                        IconButton(onClick = onToggleFav) {
                             Icon(
                                 imageVector = if (track.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 contentDescription = "Favorite",
@@ -741,7 +713,7 @@ fun AlbumDetailView(
                             )
                         }
 
-                        MornyeIconButton(onClick = onAddToQueue) {
+                        IconButton(onClick = onAddToQueue) {
                             Icon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = "Add to Queue",
@@ -888,7 +860,7 @@ fun PlaylistDetailView(
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MornyeIconButton(onClick = onBack, modifier = Modifier.pressSpring()) {
+            IconButton(onClick = onBack, modifier = Modifier.pressSpring()) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back to Playlists",
@@ -905,7 +877,7 @@ fun PlaylistDetailView(
                 modifier = Modifier.weight(1f)
             )
 
-            MornyeTextButton(
+            TextButton(
                 onClick = { showAddSongsSheet = true },
                 modifier = Modifier.padding(end = 4.dp)
             ) {
@@ -1048,7 +1020,7 @@ fun PlaylistDetailView(
                         modifier = Modifier.weight(1f)
                     )
 
-                    MornyeIconButton(
+                    IconButton(
                         onClick = {
                             viewModel.deletePlaylist(playlist)
                             Toast.makeText(context, "Playlist deleted", Toast.LENGTH_SHORT).show()
@@ -1084,7 +1056,7 @@ fun PlaylistDetailView(
                                 fontWeight = FontWeight.Medium
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                            MornyeButton(
+                            Button(
                                 onClick = { showAddSongsSheet = true },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = appColors.primary,
@@ -1169,7 +1141,7 @@ fun PlaylistDetailView(
                                 horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 if (index > 0) {
-                                    MornyeIconButton(
+                                    IconButton(
                                         onClick = { viewModel.reorderPlaylistTrack(playlist.id, index, index - 1) },
                                         modifier = Modifier.size(width = 40.dp, height = 48.dp)
                                     ) {
@@ -1182,7 +1154,7 @@ fun PlaylistDetailView(
                                     }
                                 }
                                 if (index < playlistTracks.size - 1) {
-                                    MornyeIconButton(
+                                    IconButton(
                                         onClick = { viewModel.reorderPlaylistTrack(playlist.id, index, index + 1) },
                                         modifier = Modifier.size(width = 40.dp, height = 48.dp)
                                     ) {
@@ -1194,7 +1166,7 @@ fun PlaylistDetailView(
                                         )
                                     }
                                 }
-                                MornyeIconButton(
+                                IconButton(
                                     onClick = {
                                         viewModel.removeTrackFromPlaylist(playlist.id, track.id)
                                     },

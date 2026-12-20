@@ -32,7 +32,6 @@ import androidx.compose.runtime.remember
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 
 /**
  * High-performance hardware-accelerated loading spinner powered by [rememberInfiniteTransition].
@@ -42,7 +41,7 @@ import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 @Composable
 fun ObsidianLoadingSpinner(
     modifier: Modifier = Modifier,
-    color: Color = LocalMornyeTokens.current.accent,
+    color: Color = ObsidianTheme.colors.primary,
     strokeWidth: Dp = 2.5.dp,
     trackColor: Color = color.copy(alpha = 0.18f),
     size: Dp = 24.dp

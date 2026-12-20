@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableFloatState
@@ -74,6 +75,7 @@ import com.anuj.obsidian.ui.animation.computePagerEdgeOverscrollZoom
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.components.ObsidianNavItem
 import com.anuj.obsidian.ui.components.ObsidianSlidingBottomNavBar
+import com.anuj.obsidian.ui.components.player.BackgroundVisualizerLayer
 import com.anuj.obsidian.ui.screens.FolderHierarchyScreen
 import com.anuj.obsidian.ui.screens.FolderSelectionScreen
 import com.anuj.obsidian.ui.screens.HomeScreen
@@ -87,7 +89,6 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -626,7 +627,7 @@ internal fun ObsidianPrimaryContentRow(
                 enter = MotionSpec.NavEnterSlide,
                 exit = MotionSpec.NavExitSlide
             ) {
-                MornyeSurface(
+                Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = ObsidianTheme.colors.background
                 ) {

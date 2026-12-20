@@ -34,11 +34,7 @@ fun Modifier.obsidianMaterialSurface(
     accentBlend: Float = 0.08f
 ): Modifier {
     val colorScheme = MaterialTheme.colorScheme
-    val mornye = LocalMornyeTokens.current
-    val mornyeEnabled = LocalMornyeSurfacesEnabled.current
-    val baseFill = containerColor ?: if (mornyeEnabled) {
-        mornye.panelTint
-    } else if (elevated) {
+    val baseFill = containerColor ?: if (elevated) {
         colorScheme.surfaceContainerHigh
     } else {
         colorScheme.surfaceContainer
@@ -74,23 +70,15 @@ fun Modifier.obsidianMaterialSurface(
         .clip(shape)
         .drawWithCache {
             val outline = shape.createOutline(size, layoutDirection, this)
-            val sheenBrush = if (mornyeEnabled) {
-                Brush.linearGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
-                    start = Offset.Zero,
-                    end = Offset(size.width, size.height)
-                )
-            } else {
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0f to topSheenColor,
-                        0.45f to Color.Transparent,
-                        1f to bottomDepthColor
-                    ),
-                    startY = 0f,
-                    endY = size.height.coerceAtLeast(1f)
-                )
-            }
+            val sheenBrush = Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0f to topSheenColor,
+                    0.45f to Color.Transparent,
+                    1f to bottomDepthColor
+                ),
+                startY = 0f,
+                endY = size.height.coerceAtLeast(1f)
+            )
             val strokePx = if (borderWidth > 0.dp && resolvedBorder.alpha > 0f) {
                 borderWidth.toPx()
             } else {
@@ -100,17 +88,7 @@ fun Modifier.obsidianMaterialSurface(
             onDrawBehind {
                 drawOutline(outline = outline, color = resolvedFill)
                 drawOutline(outline = outline, brush = sheenBrush)
-                if (mornyeEnabled && strokePx > 0f) {
-                    drawOutline(
-                        outline = outline,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(mornye.glassHairlineTop, mornye.glassHairlineBottom),
-                            startY = 0f,
-                            endY = size.height.coerceAtLeast(1f)
-                        ),
-                        style = Stroke(width = strokePx)
-                    )
-                } else if (borderStroke != null) {
+                if (borderStroke != null) {
                     drawOutline(
                         outline = outline,
                         color = resolvedBorder,

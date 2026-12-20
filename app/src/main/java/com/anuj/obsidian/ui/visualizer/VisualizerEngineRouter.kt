@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 /**
  * Authoritative routing decision for OBSIDIAN_MILKDROP presets so labels and
@@ -91,7 +91,7 @@ fun ProjectMUnavailablePlaceholder(
             .testTag("projectm_unavailable_placeholder"),
         contentAlignment = Alignment.Center
     ) {
-        MornyeSurface(
+        Surface(
             shape = ObsidianShapes.Dp16,
             color = Color.Black.copy(alpha = 0.56f),
             border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.28f)),
@@ -133,7 +133,7 @@ fun ProjectMUnavailablePlaceholder(
 fun BuiltinDemoEngineBadge(
     modifier: Modifier = Modifier
 ) {
-    MornyeSurface(
+    Surface(
         shape = ObsidianShapes.Dp8,
         color = Color.Black.copy(alpha = 0.44f),
         border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.16f)),

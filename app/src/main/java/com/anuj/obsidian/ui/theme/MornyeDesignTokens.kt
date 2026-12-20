@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -27,31 +26,7 @@ data class MornyeDesignTokens(
     val textSecondary: Color = Color.White.copy(alpha = 0.68f),
     val textTertiary: Color = Color.White.copy(alpha = 0.42f),
     val dividerHairline: Color = Color.White.copy(alpha = 0.08f),
-    val accent: Color = Color(0xFF64D2FF),
-    val panelTint: Color = Color(0xFF1C1C1E),
-    // Glass system, ported from Mornye's theme (clarity 0.75 is its default).
-    val glassClarity: Float = 0.75f,
-    val glassOutlines: Boolean = true,
-    val chromeOpacity: Float = 0.60f,
-    val navigationOpacity: Float = 0.36f,
-    val controlFill: Color = Color.White.copy(alpha = 0.10f),
-    val metadataDivider: Color = Color.White.copy(alpha = 0.14f),
-    // Mornye's radius scale (lib/theme/app_tokens.dart AppTokens.standard):
-    // badge, thumbnail, cover, control, card, sheet, mini cover.
-    val radiusBadge: Dp = 6.dp,
-    val radiusThumb: Dp = 8.dp,
-    val radiusCover: Dp = 12.dp,
-    val radiusControl: Dp = 16.dp,
-    val radiusCard: Dp = 20.dp,
-    val radiusSheet: Dp = 28.dp,
-    val coverMini: Dp = 44.dp,
-    // Mornye's spacing scale and the 48dp minimum touch target.
-    val gapXs: Dp = 4.dp,
-    val gapSm: Dp = 8.dp,
-    val gapMd: Dp = 12.dp,
-    val gapLg: Dp = 16.dp,
-    val gapXl: Dp = 24.dp,
-    val minTouchTarget: Dp = 48.dp
+    val accent: Color = Color(0xFF64D2FF)
 )
 
 val LocalMornyeTokens = staticCompositionLocalOf { MornyeDesignTokens() }
@@ -71,14 +46,7 @@ fun mornyeTokensFrom(palette: AppThemePalette): MornyeDesignTokens {
         textSecondary = palette.textSecondary,
         textTertiary = palette.textMuted,
         dividerHairline = tint.copy(alpha = 0.08f),
-        accent = palette.primary,
-        panelTint = palette.surfaceElevated,
-        glassClarity = 0.75f,
-        glassOutlines = true,
-        chromeOpacity = if (isLight) 0.70f else 0.60f,
-        navigationOpacity = if (isLight) 0.49f else 0.36f,
-        controlFill = tint.copy(alpha = if (isLight) 0.07f else 0.10f),
-        metadataDivider = tint.copy(alpha = if (isLight) 0.17f else 0.14f)
+        accent = palette.primary
     )
 }
 
@@ -161,8 +129,4 @@ object MornyeMotion {
     val artworkPlayingScale = 1.0f
     val miniPlayerHeight = 60.dp
     val bottomNavContentHeight = 56.dp
-    // Mornye's motion ladder: fast 180, medium 220, slow 380.
-    const val fastMs = 180
-    const val mediumMs = 220
-    const val slowMs = 380
 }

@@ -22,12 +22,6 @@ import com.anuj.obsidian.ui.components.SleepTimerClockHelper
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlin.math.roundToInt
-import com.anuj.obsidian.ui.components.mornye.MornyeSlider
-import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
-import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val PlayerSleepExtendMinutes = listOf(5, 10, 15)
 private val PlayerSleepTimerOptions = listOf(5, 10, 15, 30, 45, 60, 90, 120)
@@ -55,10 +49,9 @@ fun PlayerSleepTimerModal(
         )
     }
 
-    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-            
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
+        containerColor = appColors.surfaceElevated,
         dragHandle = {
             BottomSheetDefaults.DragHandle(
                 color = appColors.surfaceBorder
@@ -84,7 +77,7 @@ fun PlayerSleepTimerModal(
                     letterSpacing = 1.2.sp
                 )
                 if (isTimerActive) {
-                    MornyeSurface(
+                    Surface(
                         shape = ObsidianShapes.Dp8,
                         color = appColors.primary.copy(alpha = 0.15f),
                         border = BorderStroke(1.dp, appColors.primary)
@@ -166,7 +159,7 @@ fun PlayerSleepTimerModal(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PlayerSleepExtendMinutes.forEach { addMins ->
-                        MornyeOutlinedButton(
+                        OutlinedButton(
                             onClick = {
                                 haptic.safePerform(HapticFeedbackType.TextHandleMove)
                                 val nextVal = (sleepTimerMinutes + addMins).coerceAtMost(180)
@@ -221,7 +214,7 @@ fun PlayerSleepTimerModal(
                         )
                     }
                     Spacer(modifier = Modifier.height(6.dp))
-                    MornyeSlider(
+                    Slider(
                         value = customTimerMinutes.toFloat().coerceIn(1f, 180f),
                         onValueChange = { customTimerMinutes = it.roundToInt().coerceIn(1, 180) },
                         valueRange = 1f..180f,
@@ -263,7 +256,7 @@ fun PlayerSleepTimerModal(
                     key = { it },
                     contentType = { "sleep_timer_chip" }
                 ) { min ->
-                    MornyeGlassFilterChip(
+                    FilterChip(
                         selected = sleepTimerMinutes != -1 && customTimerMinutes == min,
                         onClick = {
                             customTimerMinutes = min
@@ -289,7 +282,7 @@ fun PlayerSleepTimerModal(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (isTimerActive) {
-                    MornyeOutlinedButton(
+                    OutlinedButton(
                         onClick = {
                             haptic.safePerform(HapticFeedbackType.LongPress)
                             onCancelSleepTimer()
@@ -309,7 +302,7 @@ fun PlayerSleepTimerModal(
                     }
                 }
 
-                MornyeButton(
+                Button(
                     onClick = {
                         haptic.safePerform(HapticFeedbackType.TextHandleMove)
                         onSetSleepTimer(customTimerMinutes)

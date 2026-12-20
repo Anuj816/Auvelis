@@ -2,15 +2,18 @@ package com.anuj.obsidian.ui.screens
 
 import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -43,10 +46,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
@@ -55,9 +61,13 @@ import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,6 +82,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -82,6 +95,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -109,13 +123,9 @@ import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.theme.getActiveThemePalette
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
-import com.anuj.obsidian.ui.components.mornye.MornyeGlass
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import com.anuj.obsidian.ui.components.mornye.MornyeTextField
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 enum class SettingsCategoryTab(
     val title: String,
@@ -319,8 +329,10 @@ fun SettingsScreen(
             }
     ) {
         // Unified Obsidian Material 3 Studio Header
-        MornyeGlass(
-            level = com.anuj.obsidian.ui.components.mornye.MornyeGlassLevel.Chrome,
+        Surface(
+            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = 2.dp,
+            border = obsidianOutlineBorder(),
             shape = SettingsHeaderShape,
             modifier = Modifier
                 .fillMaxWidth()
@@ -343,7 +355,7 @@ fun SettingsScreen(
                                 elevated = true
                             )
                     ) {
-                        MornyeIconButton(
+                        IconButton(
                             onClick = {
                                 haptic.safePerform(HapticFeedbackType.TextHandleMove)
                                 if (openedSection != null) {
@@ -399,7 +411,7 @@ fun SettingsScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
-                                MornyeSurface(
+                                Surface(
                                     shape = ObsidianShapes.Dp8,
                                     color = appColors.primary.copy(alpha = 0.16f),
                                     border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.34f))
@@ -456,7 +468,7 @@ fun SettingsScreen(
                     exit = if (isReducedMotion) ObsidianMotion.Sheets.ReducedFadeOut else MotionSpec.ExpandPanelExit
                 ) {
                     Column(modifier = Modifier.padding(bottom = 10.dp)) {
-                        MornyeTextField(
+                        OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
                             placeholder = {
@@ -479,7 +491,7 @@ fun SettingsScreen(
                             },
                             trailingIcon = {
                                 if (searchQuery.isNotEmpty()) {
-                                    MornyeIconButton(
+                                    IconButton(
                                         onClick = { searchQuery = "" },
                                         modifier = Modifier.size(48.dp)
                                     ) {
@@ -527,7 +539,7 @@ fun SettingsScreen(
                                     )
                                 } else {
                                     matchingSearchResults.take(5).forEach { entry ->
-                                        MornyeSurface(
+                                        Surface(
                                             shape = ObsidianShapes.Dp14,
                                             color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
                                             border = obsidianOutlineBorder(),
@@ -601,7 +613,7 @@ fun SettingsScreen(
                             contentType = { "settings_rail_tab" }
                         ) { railTab ->
                             val isSelected = openedSection == railTab
-                            MornyeSurface(
+                            Surface(
                                 shape = ObsidianShapes.Dp14,
                                 color = if (isSelected) appColors.primary else appColors.surfaceCard.copy(alpha = 0.72f),
                                 border = BorderStroke(
@@ -727,7 +739,7 @@ fun SettingsScreen(
                 ) {
                     // 1. Live Audiophile Signal Path Hero Console
                     item(key = "settings_hero_console") {
-                        MornyeSurface(
+                        Surface(
                             shape = SettingsHeroCardShape,
                             color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
                             tonalElevation = 2.dp,
@@ -757,7 +769,7 @@ fun SettingsScreen(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        MornyeSurface(
+                                        Surface(
                                             shape = ObsidianShapes.Dp13,
                                             color = appColors.primary.copy(alpha = 0.18f),
                                             border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.36f)),

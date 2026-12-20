@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,13 +17,17 @@ import androidx.compose.foundation.rememberScrollState
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,10 +45,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.audio.dac.UsbDacManager
+import com.anuj.obsidian.audio.dualdeck.PlaybackEngineCore
 import com.anuj.obsidian.audio.usb.UsbDacOutputManager
+import com.anuj.obsidian.data.model.AdvancedShuffleMode
 import com.anuj.obsidian.data.model.AppSettings
 import com.anuj.obsidian.data.model.DspState
+import com.anuj.obsidian.data.model.QueueReturnMode
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.components.AudioLatencyDiagnosticSheet
 import com.anuj.obsidian.ui.components.UsbDacInspectorDialog
@@ -51,10 +60,6 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.util.formatFixed
 import com.anuj.obsidian.util.formatSignedFixed
-import com.anuj.obsidian.ui.components.mornye.MornyeTextField
-import com.anuj.obsidian.ui.components.mornye.MornyeSlider
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val DacReplayGainModes = listOf(
     "SMART_AUTO" to "Smart Auto",
@@ -139,7 +144,7 @@ fun LazyListScope.settingsDacEngineSection(
                 }
             ) {
                 // Live Engine Telemetry Strip
-                MornyeSurface(
+                Surface(
                     shape = ObsidianShapes.Dp12,
                     color = colors.surfaceElevated,
                     border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -222,7 +227,7 @@ fun LazyListScope.settingsDacEngineSection(
                                 fontFamily = FontFamily.Monospace
                             )
                         }
-                        MornyeSlider(
+                        Slider(
                             value = settings.dualDeckAutoMixDurationSec.coerceIn(1f, 12f),
                             onValueChange = { viewModel.setDualDeckAutoMixConfig(true, it) },
                             valueRange = 1f..12f,
@@ -259,7 +264,7 @@ fun LazyListScope.settingsDacEngineSection(
                     ) {
                         DacReplayGainModes.forEach { (rgKey, rgLabel) ->
                             val isSelected = settings.dualDeckReplayGainMode.equals(rgKey, ignoreCase = true)
-                            MornyeSurface(
+                            Surface(
                                 shape = DacShape10,
                                 color = if (isSelected) colors.primary else colors.surfaceElevated,
                                 border = BorderStroke(1.dp, if (isSelected) colors.primary else colors.surfaceBorder),
@@ -288,7 +293,7 @@ fun LazyListScope.settingsDacEngineSection(
                 subtitle = "Configure USB DAC bypass, harmonic coloration & target sample rate",
                 icon = Icons.Default.Headphones
             ) {
-                MornyeSurface(
+                Surface(
                     shape = ObsidianShapes.Dp14,
                     color = if (dacInfo.isConnected || dacStatus.isUsbDacConnected) colors.primary.copy(alpha = 0.12f) else colors.surfaceElevated,
                     border = BorderStroke(
@@ -312,7 +317,7 @@ fun LazyListScope.settingsDacEngineSection(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f)
                         ) {
-                            MornyeSurface(
+                            Surface(
                                 shape = ObsidianShapes.Dp10,
                                 color = if (dacInfo.isConnected) colors.primary.copy(alpha = 0.2f) else colors.surfaceCard,
                                 border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -343,7 +348,7 @@ fun LazyListScope.settingsDacEngineSection(
                         }
 
                         val isDirectActive = (dacInfo.isConnected || dacStatus.isUsbDacConnected) && dspState.isBitPerfectDac
-                        MornyeSurface(
+                        Surface(
                             shape = ObsidianShapes.Dp6,
                             color = if (isDirectActive) colors.goldAccent else colors.surfaceCard,
                             border = BorderStroke(1.dp, if (isDirectActive) colors.goldAccent else colors.surfaceBorder)
@@ -401,7 +406,7 @@ fun LazyListScope.settingsDacEngineSection(
                     ) {
                         DacTargetRates.forEach { rate ->
                             val isSel = dspState.resamplingRate == rate
-                            MornyeSurface(
+                            Surface(
                                 modifier = Modifier
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 48.dp)
@@ -429,7 +434,7 @@ fun LazyListScope.settingsDacEngineSection(
                     }
                 }
 
-                MornyeButton(
+                Button(
                     onClick = { showLatencyDiagnostic = true },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.surfaceElevated,
@@ -481,7 +486,7 @@ fun LazyListScope.settingsDacEngineSection(
                     ) {
                         DacCanvasPresets.forEach { (id, label) ->
                             val isSelected = settings.dynamicCanvasPreset == id
-                            MornyeSurface(
+                            Surface(
                                 shape = DacShape10,
                                 color = if (isSelected) colors.primary else colors.surfaceElevated,
                                 border = BorderStroke(
@@ -506,7 +511,7 @@ fun LazyListScope.settingsDacEngineSection(
                     }
                 }
 
-                MornyeSurface(
+                Surface(
                     shape = ObsidianShapes.Dp12,
                     color = colors.surfaceElevated,
                     border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -536,7 +541,7 @@ fun LazyListScope.settingsDacEngineSection(
                                 fontSize = 11.5.sp
                             )
                         }
-                        MornyeButton(
+                        Button(
                             onClick = onManageFolders,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.primary,
@@ -570,7 +575,7 @@ fun LazyListScope.settingsDacEngineSection(
                     switchTestTag = "switch_per_device_dsp_auto"
                 )
 
-                MornyeSurface(
+                Surface(
                     shape = ObsidianShapes.Dp12,
                     color = colors.surfaceElevated,
                     border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -596,7 +601,7 @@ fun LazyListScope.settingsDacEngineSection(
                                 fontSize = 11.5.sp
                             )
                         }
-                        MornyeButton(
+                        Button(
                             onClick = {
                                 viewModel.triggerAudioLibraryAnalysis()
                             },
@@ -647,14 +652,14 @@ fun LazyListScope.settingsDacEngineSection(
                     switchTestTag = "switch_lastfm_enabled"
                 )
 
-                MornyeTextField(
+                androidx.compose.material3.OutlinedTextField(
                     value = lfmApiKey,
                     onValueChange = { nextKey: String -> lfmApiKey = nextKey },
                     label = { Text("Last.fm API Key", fontSize = 11.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                MornyeTextField(
+                androidx.compose.material3.OutlinedTextField(
                     value = lfmSecret,
                     onValueChange = { nextSec: String -> lfmSecret = nextSec },
                     label = { Text("Last.fm Shared Secret", fontSize = 11.sp) },
@@ -665,14 +670,14 @@ fun LazyListScope.settingsDacEngineSection(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    MornyeTextField(
+                    androidx.compose.material3.OutlinedTextField(
                         value = lfmUsername,
                         onValueChange = { nextUser: String -> lfmUsername = nextUser },
                         label = { Text("Last.fm Username", fontSize = 11.sp) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                    MornyeTextField(
+                    androidx.compose.material3.OutlinedTextField(
                         value = lfmPassword,
                         onValueChange = { nextPass: String -> lfmPassword = nextPass },
                         label = { Text("Password (for Session)", fontSize = 11.sp) },
@@ -685,7 +690,7 @@ fun LazyListScope.settingsDacEngineSection(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    MornyeButton(
+                    Button(
                         onClick = {
                             if (lfmPassword.isNotBlank() && lfmUsername.isNotBlank() && lfmApiKey.isNotBlank() && lfmSecret.isNotBlank()) {
                                 viewModel.authenticateLastFmSession(
@@ -734,7 +739,7 @@ fun LazyListScope.settingsDacEngineSection(
                     switchTestTag = "switch_listenbrainz_enabled"
                 )
 
-                MornyeTextField(
+                androidx.compose.material3.OutlinedTextField(
                     value = lbToken,
                     onValueChange = { nextTok: String ->
                         lbToken = nextTok
@@ -801,7 +806,7 @@ fun LazyListScope.settingsDacEngineSection(
                 }
 
                 if (pendingScrobbles > 0) {
-                    MornyeButton(
+                    Button(
                         onClick = {
                             viewModel.flushPendingScrobblesNow()
                         },

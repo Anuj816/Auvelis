@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import com.anuj.obsidian.ui.components.ObsidianSwitch
@@ -32,9 +35,6 @@ import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
-import com.anuj.obsidian.ui.components.mornye.MornyeSlider
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.theme.MornyeTypography
 
 private val VISUALIZER_FADE_OPACITY_PRESETS = listOf(
     "Off" to 0f,
@@ -82,7 +82,7 @@ fun VisualizerFadeControls(
             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
                     text = "Visualization Fade",
-                    style = MornyeTypography.rowTitle,
+                    style = MaterialTheme.typography.titleMedium,
                     color = appColors.textPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp
@@ -93,7 +93,7 @@ fun VisualizerFadeControls(
                     } else {
                         "Off by default — visualizer stays at steady full brightness"
                     },
-                    style = MornyeTypography.rowSubtitle,
+                    style = MaterialTheme.typography.bodySmall,
                     color = appColors.textSecondary,
                     fontSize = 11.5.sp
                 )
@@ -180,7 +180,7 @@ fun VisualizerFadeControls(
 
         Text(
             text = "Visualizer Master Opacity",
-            style = MornyeTypography.tabularBadge,
+            style = MaterialTheme.typography.labelSmall,
             color = appColors.textSecondary,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold
@@ -193,7 +193,7 @@ fun VisualizerFadeControls(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            MornyeSlider(
+            Slider(
                 value = currentFadeOpacity.let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0.5f },
                 onValueChange = onFadeOpacityChanged,
                 modifier = Modifier
@@ -210,7 +210,7 @@ fun VisualizerFadeControls(
 
             Text(
                 text = "${(currentFadeOpacity * 100).toInt()}%",
-                style = MornyeTypography.tabularBadge,
+                style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.width(44.dp),
                 textAlign = TextAlign.End,
                 color = appColors.textPrimary,
@@ -227,7 +227,7 @@ fun VisualizerFadeControls(
         ) {
             VISUALIZER_FADE_OPACITY_PRESETS.forEach { (label, opacity) ->
                 val isSelected = kotlin.math.abs(currentFadeOpacity - opacity) < 0.05f
-                MornyeButton(
+                Button(
                     onClick = { onFadeOpacityChanged(opacity) },
                     modifier = Modifier
                         .weight(1f)
@@ -261,7 +261,7 @@ private fun FadeModeButton(
     appColors: AppThemePalette,
     onPrimary: androidx.compose.ui.graphics.Color
 ) {
-    MornyeButton(
+    Button(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
@@ -274,7 +274,7 @@ private fun FadeModeButton(
     ) {
         Text(
             text = label,
-            style = MornyeTypography.rowSubtitle,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
             color = if (isSelected) onPrimary else appColors.textPrimary
         )

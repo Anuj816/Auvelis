@@ -1,6 +1,7 @@
 package com.anuj.obsidian.ui.components
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -55,8 +56,10 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -85,7 +89,9 @@ import android.content.Intent
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.DisposableEffect
+import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -100,11 +106,6 @@ import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.CreatorDonationHelper
-import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
-import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
-import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val OnboardingCardShape = ObsidianShapes.Dp28
 private val OnboardingTabPillShape = ObsidianShapes.Dp14
@@ -347,7 +348,7 @@ fun OnboardingDialog(
                         }
                     }
 
-                    MornyeTextButton(
+                    TextButton(
                         onClick = { onComplete(selectedBrowseMode) },
                         modifier = Modifier
                             .defaultMinSize(minHeight = 48.dp)
@@ -365,7 +366,7 @@ fun OnboardingDialog(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 // Interactive Top Tab Strip (makes Donate to Creator immediately visible & tappable)
-                MornyeSurface(
+                Surface(
                     shape = ObsidianShapes.Dp16,
                     color = appColors.surfaceElevated.copy(alpha = 0.72f),
                     border = BorderStroke(1.dp, appColors.surfaceBorder.copy(alpha = 0.65f)),
@@ -406,7 +407,7 @@ fun OnboardingDialog(
                                     label = "onboarding_tab_fg"
                                 )
                             }
-                            MornyeSurface(
+                            Surface(
                                 shape = OnboardingTabPillShape,
                                 color = bgColor,
                                 border = if (isSelected) {
@@ -553,7 +554,7 @@ fun OnboardingDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (currentStep > 0) {
-                        MornyeTextButton(
+                        TextButton(
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 currentStep -= 1
@@ -569,7 +570,7 @@ fun OnboardingDialog(
                             )
                         }
                     } else {
-                        MornyeTextButton(
+                        TextButton(
                             onClick = {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 currentStep = lastStep
@@ -594,7 +595,7 @@ fun OnboardingDialog(
                         }
                     }
 
-                    MornyeButton(
+                    Button(
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             if (currentStep < lastStep) {
@@ -642,7 +643,7 @@ private fun OnboardingHeroIcon(
     scaleBoost: Float = 1f
 ) {
     val appColors = ObsidianTheme.colors
-    MornyeSurface(
+    Surface(
         shape = CircleShape,
         color = appColors.primary.copy(alpha = 0.16f),
         border = BorderStroke(1.5.dp, appColors.primary.copy(alpha = 0.50f)),
@@ -694,7 +695,7 @@ private fun WelcomeStepContent() {
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        MornyeSurface(
+        Surface(
             shape = CircleShape,
             color = Color(0xFF080B10),
             border = BorderStroke(1.5.dp, appColors.primary.copy(alpha = 0.55f)),
@@ -746,7 +747,7 @@ private fun WelcomeStepContent() {
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             highlights.forEachIndexed { idx, item ->
-                MornyeSurface(
+                Surface(
                     shape = OnboardingInnerCardShape,
                     color = appColors.surfaceElevated.copy(alpha = 0.72f),
                     border = BorderStroke(1.dp, appColors.surfaceBorder.copy(alpha = 0.6f)),
@@ -865,7 +866,7 @@ private fun PermissionStepContent(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        MornyeOutlinedButton(
+        OutlinedButton(
             onClick = onRequestPermission,
             shape = OnboardingCtaShape,
             border = BorderStroke(
@@ -900,7 +901,7 @@ private fun PermissionStepContent(
 
         if (permissionDeniedOnce && !hasPermission) {
             Spacer(modifier = Modifier.height(8.dp))
-            MornyeOutlinedButton(
+            OutlinedButton(
                 onClick = onOpenAppSettings,
                 shape = OnboardingCtaShape,
                 border = BorderStroke(1.dp, appColors.secondary.copy(alpha = 0.6f)),
@@ -922,7 +923,7 @@ private fun PermissionStepContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            MornyeOutlinedButton(
+            OutlinedButton(
                 onClick = onScanDeviceLibrary,
                 enabled = hasPermission && !extractionStatus.isExtracting,
                 shape = OnboardingCtaShape,
@@ -937,7 +938,7 @@ private fun PermissionStepContent(
                 Spacer(modifier = Modifier.width(5.dp))
                 Text("Scan Device", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
-            MornyeOutlinedButton(
+            OutlinedButton(
                 onClick = onPickFolder,
                 enabled = !extractionStatus.isExtracting,
                 shape = OnboardingCtaShape,
@@ -968,7 +969,7 @@ private fun PermissionStepContent(
         if (extractionStatus.isExtracting) {
             Spacer(modifier = Modifier.height(10.dp))
             if (extractionStatus.totalCount > 0) {
-                MornyeLinearProgress(
+                LinearProgressIndicator(
                     progress = {
                         (extractionStatus.processedCount.toFloat() / extractionStatus.totalCount.toFloat())
                             .coerceIn(0f, 1f)
@@ -981,7 +982,7 @@ private fun PermissionStepContent(
                         .clip(ObsidianShapes.Dp4)
                 )
             } else {
-                MornyeLinearProgress(
+                LinearProgressIndicator(
                     color = appColors.primary,
                     trackColor = appColors.surfaceElevated,
                     modifier = Modifier
@@ -1104,7 +1105,7 @@ private fun BrowseLayoutStepContent(
                     )
                 }
 
-                MornyeSurface(
+                Surface(
                     shape = OnboardingInnerCardShape,
                     color = cardBg,
                     border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, borderColor),
@@ -1209,7 +1210,7 @@ private fun DonateCreatorStepContent(
         Spacer(modifier = Modifier.height(14.dp))
 
         // Copyable UPI Pill
-        MornyeSurface(
+        Surface(
             shape = OnboardingInnerCardShape,
             color = appColors.surfaceElevated.copy(alpha = 0.85f),
             border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.36f)),
@@ -1293,7 +1294,7 @@ private fun DonateCreatorStepContent(
                         label = "donate_chip_bg"
                     )
                 }
-                MornyeSurface(
+                Surface(
                     shape = OnboardingChipShape,
                     color = chipBg,
                     border = BorderStroke(
@@ -1325,7 +1326,7 @@ private fun DonateCreatorStepContent(
         Spacer(modifier = Modifier.height(12.dp))
 
         // Direct UPI Donate Button
-        MornyeSurface(
+        Surface(
             shape = OnboardingCtaShape,
             color = appColors.primary.copy(alpha = 0.18f),
             border = BorderStroke(1.2.dp, appColors.primary.copy(alpha = 0.65f)),

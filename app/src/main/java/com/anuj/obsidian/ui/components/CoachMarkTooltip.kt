@@ -1,8 +1,13 @@
 package com.anuj.obsidian.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -10,10 +15,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -23,8 +31,6 @@ import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressScale
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 @Composable
 fun CoachMarkTooltip(
@@ -42,7 +48,7 @@ fun CoachMarkTooltip(
         exit = if (isReducedMotion) ObsidianMotion.Sheets.ReducedFadeOut else ObsidianMotion.Sheets.PopupTooltipExit,
         modifier = modifier
     ) {
-        MornyeSurface(
+        Surface(
             shape = ObsidianShapes.Dp12,
             color = appColors.surfaceElevated,
             border = BorderStroke(1.dp, appColors.primary),
@@ -71,7 +77,7 @@ fun CoachMarkTooltip(
                     modifier = Modifier.weight(1f, fill = false)
                 )
 
-                MornyeIconButton(
+                IconButton(
                     onClick = { onDismiss() },
                     modifier = Modifier.size(48.dp)
                 ) {

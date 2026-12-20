@@ -41,15 +41,9 @@ import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
+import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.viewmodel.AnalyticsViewModel
 import java.util.Locale
-import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
-import com.anuj.obsidian.ui.components.mornye.MornyeLinearProgress
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.components.mornye.MornyeHorizontalDivider
-import com.anuj.obsidian.ui.components.mornye.MornyeTopAppBar
 
 private val AnalyticsPillShape14 = ObsidianShapes.Dp14
 private val AnalyticsHeroShape22 = ObsidianShapes.Dp22
@@ -110,7 +104,7 @@ fun AnalyticsScreen(
 
     Scaffold(
         topBar = {
-            MornyeTopAppBar(
+            TopAppBar(
                 title = {
                     Column {
                         Text(
@@ -131,7 +125,7 @@ fun AnalyticsScreen(
                     }
                 },
                 navigationIcon = {
-                    MornyeIconButton(
+                    IconButton(
                         onClick = onBack,
                         modifier = Modifier
                             .size(48.dp)
@@ -146,7 +140,7 @@ fun AnalyticsScreen(
                 },
                 actions = {
                     if (analytics.hasEnoughData) {
-                        MornyeIconButton(
+                        IconButton(
                             onClick = shareWrappedSummary,
                             modifier = Modifier
                                 .size(48.dp)
@@ -179,7 +173,7 @@ fun AnalyticsScreen(
             ) {
                 WrappedPeriod.entries.forEach { period ->
                     val isSelected = selectedPeriod == period
-                    MornyeSurface(
+                    Surface(
                         shape = AnalyticsPillShape14,
                         color = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainer,
                         border = BorderStroke(
@@ -341,7 +335,7 @@ fun AnalyticsScreen(
                                     }
                                 }
 
-                                MornyeHorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -432,7 +426,7 @@ fun AnalyticsScreen(
                                     letterSpacing = 0.6.sp
                                 )
                                 if (analytics.topTracks.size > 5) {
-                                    MornyeTextButton(
+                                    TextButton(
                                         onClick = { showAllTopTracks = !showAllTopTracks },
                                         modifier = Modifier.testTag("wrapped_toggle_all_tracks_btn")
                                     ) {
@@ -577,7 +571,7 @@ fun AnalyticsScreen(
 
                     // 9. Share Wrapped CTA
                     item(key = "wrapped_share_cta", contentType = "wrapped_share_cta") {
-                        MornyeButton(
+                        Button(
                             onClick = shareWrappedSummary,
                             shape = AnalyticsCardShape16,
                             colors = ButtonDefaults.buttonColors(
@@ -908,7 +902,7 @@ private fun WrappedRankedBarCard(
                         animationSpec = com.anuj.obsidian.ui.animation.MotionSpec.SpringProgress,
                         label = "wrapped_bar_${header}_$idx"
                     )
-                    MornyeLinearProgress(
+                    LinearProgressIndicator(
                         progress = { animatedProgress },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -949,7 +943,7 @@ private fun TrackStatItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            MornyeSurface(
+            Surface(
                 color = if (rank == 1) appColors.goldAccent.copy(alpha = 0.2f) else appColors.surfaceElevated,
                 shape = CircleShape,
                 modifier = Modifier.size(30.dp)

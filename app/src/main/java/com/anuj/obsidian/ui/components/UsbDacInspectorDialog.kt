@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -35,9 +36,6 @@ import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import java.util.Locale
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val UsbBannerShape = ObsidianShapes.Dp14
 private val UsbActionShape = ObsidianShapes.Dp12
@@ -61,10 +59,9 @@ fun UsbDacInspectorDialog(
     val clipboardManager = LocalClipboardManager.current
     var showLatencyProfiler by remember { mutableStateOf(false) }
 
-    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-            
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
+        containerColor = appColors.surface,
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -91,7 +88,7 @@ fun UsbDacInspectorDialog(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (showLatencyProfiler) {
-                        MornyeIconButton(
+                        IconButton(
                             onClick = { showLatencyProfiler = false },
                             modifier = Modifier
                                 .size(48.dp)
@@ -121,7 +118,7 @@ fun UsbDacInspectorDialog(
                     )
                 }
 
-                MornyeIconButton(
+                IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
                         .size(48.dp)
@@ -337,7 +334,7 @@ fun UsbDacInspectorDialog(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            MornyeButton(
+            Button(
                 onClick = { showLatencyProfiler = true },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = appColors.primary,

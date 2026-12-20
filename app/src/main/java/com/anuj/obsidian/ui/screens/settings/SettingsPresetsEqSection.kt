@@ -1,8 +1,11 @@
 package com.anuj.obsidian.ui.screens.settings
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,10 +25,12 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.SpatialAudioOff
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -42,6 +48,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,10 +61,6 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import com.anuj.obsidian.util.formatSignedFixed
-import com.anuj.obsidian.ui.components.mornye.MornyeCard
-import com.anuj.obsidian.ui.components.mornye.MornyeSlider
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val EqCurveAxisLabels = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
 private val EqPresetShape14 = ObsidianShapes.Dp14
@@ -88,7 +91,7 @@ fun LazyListScope.settingsPresetsEqSection(
                 subtitle = "31 Hz – 16 kHz real-time parametric acoustic contour",
                 icon = Icons.Default.GraphicEq,
                 trailingHeaderContent = {
-                    MornyeButton(
+                    Button(
                         onClick = {
                             PREMADE_DSP_PRESETS.firstOrNull { it.id == "flat" }?.let {
                                 viewModel.applyDspPreset(it)
@@ -185,7 +188,7 @@ fun LazyListScope.settingsPresetsEqSection(
                             modifier = Modifier.width(48.dp)
                         )
 
-                        MornyeSlider(
+                        Slider(
                             value = currentGain.let { if (it.isFinite()) it.coerceIn(-12f, 12f) else 0f },
                             onValueChange = { viewModel.setEqGain(bandIndex, it) },
                             valueRange = -12f..12f,
@@ -199,7 +202,7 @@ fun LazyListScope.settingsPresetsEqSection(
                             )
                         )
 
-                        MornyeSurface(
+                        Surface(
                             shape = EqPresetShape6,
                             color = colors.surfaceElevated,
                             border = BorderStroke(1.dp, colors.surfaceBorder),
@@ -233,7 +236,7 @@ fun LazyListScope.settingsPresetsEqSection(
                     ) {
                         rowPresets.forEach { preset ->
                             val isSelected = dspState.activePresetId == preset.id
-                            MornyeCard(
+                            Card(
                                 modifier = Modifier
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 96.dp)
@@ -354,7 +357,7 @@ private fun ToneSliderSurface(
                     )
                 }
             }
-            MornyeSlider(
+            Slider(
                 value = value.coerceIn(range.start, range.endInclusive),
                 onValueChange = onValueChange,
                 valueRange = range,
@@ -377,7 +380,7 @@ private fun FrequencyResponseCurveCanvas(
     backgroundColor: Color
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        MornyeSurface(
+        Surface(
             shape = EqPresetShape14,
             color = backgroundColor,
             border = BorderStroke(1.dp, gridColor),

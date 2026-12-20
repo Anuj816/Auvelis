@@ -25,11 +25,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -67,8 +71,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import com.anuj.obsidian.ui.components.mornye.MornyeGlass
-import com.anuj.obsidian.ui.components.mornye.MornyeGlassLevel
 
 @Composable
 internal fun FullPlayerTopHeaderSlot(
@@ -413,38 +415,40 @@ internal fun FullPlayerLandscapeDeck(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    MornyeGlass(
+                    Surface(
                         shape = CircleShape,
-                        level = MornyeGlassLevel.Chrome,
-                        tint = if (track.isFavorite) dynamicPrimaryColor.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f),
+                        color = if (track.isFavorite) dynamicPrimaryColor.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f),
                         modifier = Modifier
                             .size(48.dp)
                             .circularBounceClickable(onClick = toggleFavMemo)
                             .testTag("land_player_favorite")
                     ) {
-                        AnimatedFavoriteIcon(
-                            isFavorite = track.isFavorite,
-                            activeTint = dynamicPrimaryColor,
-                            inactiveTint = Color.White.copy(alpha = 0.88f),
-                            size = 19.dp
-                        )
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            AnimatedFavoriteIcon(
+                                isFavorite = track.isFavorite,
+                                activeTint = dynamicPrimaryColor,
+                                inactiveTint = Color.White.copy(alpha = 0.88f),
+                                size = 19.dp
+                            )
+                        }
                     }
 
-                    MornyeGlass(
+                    Surface(
                         shape = CircleShape,
-                        level = MornyeGlassLevel.Chrome,
-                        tint = Color.White.copy(alpha = 0.08f),
+                        color = Color.White.copy(alpha = 0.08f),
                         modifier = Modifier
                             .size(48.dp)
                             .circularBounceClickable(onClick = onOpenQueue)
                             .testTag("land_player_open_queue")
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                            contentDescription = "Open Queue",
-                            tint = Color.White.copy(alpha = 0.88f),
-                            modifier = Modifier.size(19.dp)
-                        )
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                                contentDescription = "Open Queue",
+                                tint = Color.White.copy(alpha = 0.88f),
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
                     }
                 }
             }

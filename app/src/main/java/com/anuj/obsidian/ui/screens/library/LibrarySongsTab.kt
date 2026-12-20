@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.screens
 
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
@@ -36,10 +37,13 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -80,13 +84,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSquircleShape
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.components.mornye.mornyeHideOnScroll
-import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 
 internal fun trackSelectionKey(track: DownloadedTrack): String =
     if (track.id > 0L) "id:${track.id}" else "path:${track.localFilePath}:${track.title}"
@@ -109,7 +106,7 @@ internal fun RowScope.LibrarySelectionStatusActions(
         fontWeight = FontWeight.Bold,
         modifier = Modifier.weight(1f)
     )
-    MornyeTextButton(
+    TextButton(
         onClick = {
             haptic.safePerform(HapticFeedbackType.TextHandleMove)
             onUpdateSelectedKeys(
@@ -131,7 +128,7 @@ internal fun RowScope.LibrarySelectionStatusActions(
             fontWeight = FontWeight.Bold
         )
     }
-    MornyeIconButton(
+    IconButton(
         onClick = onExitSelection,
         modifier = Modifier
             .size(48.dp)
@@ -214,7 +211,7 @@ internal fun LibrarySongsTab(
                         fontSize = 14.sp
                     )
                     if (quickFilter != "ALL" || searchFilter.isNotBlank() || selectedFolderFilter != null || hiddenFoldersCount > 0) {
-                        MornyeTextButton(
+                        TextButton(
                             onClick = {
                                 viewModel.setLibraryQuickFilter("ALL")
                                 viewModel.setLibrarySearchFilter("")
@@ -429,11 +426,10 @@ internal fun LibrarySongsTab(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 4.dp)
-                                    .mornyeHideOnScroll(songListState),
+                                    .padding(bottom = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                MornyeButton(
+                                Button(
                                     onClick = onPlayAllClick,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = appColors.primary,
@@ -586,13 +582,17 @@ internal fun LibrarySongsTab(
                     val hasSelected by remember(selectedKeysProvider) {
                         derivedStateOf { selectedKeysProvider().isNotEmpty() }
                     }
-                    val dockTokens = LocalMornyeTokens.current
-                    MornyeSurface(
-                        shape = MornyeSquircleShape(32.dp),
-                        color = dockTokens.panelTint,
-                        border = androidx.compose.foundation.BorderStroke(0.5.dp, dockTokens.glassHairlineTop),
+                    Surface(
+                        shape = ObsidianShapes.Dp22,
+                        color = Color.Transparent,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .obsidianMaterialSurface(
+                                shape = ObsidianShapes.Dp22,
+                                containerColor = appColors.surfaceElevated,
+                                elevated = true,
+                                borderColor = appColors.primary.copy(alpha = 0.35f)
+                            )
                             .testTag("library_batch_action_dock")
                     ) {
                         Row(
@@ -830,7 +830,7 @@ internal fun LibraryJumpToPlayingButton(
         enter = fadeIn(ObsidianMotion.PlayerFadeEnterSpring) + expandHorizontally(),
         exit = fadeOut(ObsidianMotion.PlayerFadeExitSpring) + shrinkHorizontally()
     ) {
-        MornyeIconButton(
+        IconButton(
             onClick = onJump,
             modifier = Modifier
                 .size(48.dp)

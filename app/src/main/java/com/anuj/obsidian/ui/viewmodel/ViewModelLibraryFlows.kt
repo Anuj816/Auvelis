@@ -495,34 +495,6 @@ internal object ViewModelLibraryFlows {
         return result
     }
 
-    /**
-     * Album tracks first, then every library track sharing one of the album's genres.
-     * Used by "Play Album + Genre"; duplicates are dropped by track id.
-     */
-    fun buildAlbumGenreQueue(
-        albumTracks: List<DownloadedTrack>,
-        libraryTracks: List<DownloadedTrack>
-    ): List<DownloadedTrack> {
-        if (albumTracks.isEmpty()) return emptyList()
-        val genres = HashSet<String>()
-        for (track in albumTracks) {
-            val genre = track.genre.trim().lowercase(Locale.ROOT)
-            if (genre.isNotEmpty()) genres.add(genre)
-        }
-        if (genres.isEmpty()) return albumTracks
-        val seenIds = HashSet<Long>(albumTracks.size + 32)
-        val merged = ArrayList<DownloadedTrack>(albumTracks.size + 32)
-        for (track in albumTracks) {
-            if (track.id == 0L || seenIds.add(track.id)) merged.add(track)
-        }
-        for (track in libraryTracks) {
-            if (track.id == 0L || track.id in seenIds) continue
-            val genre = track.genre.trim().lowercase(Locale.ROOT)
-            if (genre in genres && seenIds.add(track.id)) merged.add(track)
-        }
-        return merged
-    }
-
     fun buildTrackRadioList(
         seedTrack: DownloadedTrack,
         libraryTracks: List<DownloadedTrack>,

@@ -25,10 +25,13 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Waves
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -70,12 +73,6 @@ import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.anuj.obsidian.ui.components.mornye.MornyeSlider
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeDragHandle
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 private val MasteringTabLabels = listOf("True-Lossless & DR", "Neural Focus Synth", "Setlist Arc DJ")
 private val MasteringCardShape16 = ObsidianShapes.Dp16
@@ -152,12 +149,10 @@ fun MasteringAndFocusStudioSheet(
     }
     val arcResult = syncArcResult ?: asyncArcResult
 
-    MornyeModalBottomSheet(shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-            dragHandle = { MornyeDragHandle() },
-            
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
+        containerColor = colors.surfaceElevated,
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -209,7 +204,7 @@ fun MasteringAndFocusStudioSheet(
                         )
                     }
                 }
-                MornyeIconButton(
+                IconButton(
                     onClick = onDismiss,
                     modifier = Modifier.testTag("close_mastering_lab_button")
                 ) {
@@ -424,7 +419,7 @@ fun MasteringAndFocusStudioSheet(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         item(key = "focus_toggle_button", contentType = "focus_toggle_button") {
-                            MornyeButton(
+                            Button(
                                 onClick = { NeuralFocusSynthController.toggle() },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (isFocusRunning) colors.secondary else colors.primary,
@@ -531,7 +526,7 @@ fun MasteringAndFocusStudioSheet(
                                         Text("Overlay Master Gain", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
                                         Text("${(focusMasterLevel * 100).toInt()}%", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = colors.primary)
                                     }
-                                    MornyeSlider(
+                                    Slider(
                                         value = focusMasterLevel,
                                         onValueChange = { NeuralFocusSynthController.setMasterLevel(it) },
                                         valueRange = 0.02f..0.75f,
@@ -547,7 +542,7 @@ fun MasteringAndFocusStudioSheet(
                                         Text("Acoustic Noise Bed Blend", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
                                         Text("${(focusNoiseBlend * 100).toInt()}%", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = colors.primary)
                                     }
-                                    MornyeSlider(
+                                    Slider(
                                         value = focusNoiseBlend,
                                         onValueChange = { NeuralFocusSynthController.setNoiseBlend(it) },
                                         valueRange = 0f..1f,
@@ -574,7 +569,7 @@ fun MasteringAndFocusStudioSheet(
                         ) {
                             SetlistArcMode.entries.forEachIndexed { idx, mode ->
                                 val selected = selectedArcMode == mode
-                                MornyeSurface(
+                                Surface(
                                     color = if (selected) colors.primary else colors.surfaceCard,
                                     shape = MasteringItemShape10,
                                     modifier = Modifier
@@ -635,7 +630,7 @@ fun MasteringAndFocusStudioSheet(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        MornyeButton(
+                        Button(
                             onClick = {
                                 val entries = MasteringAndAcousticIntelligenceEngine.toQueueEntries(
                                     arcResult.orderedTracks.drop(1)

@@ -1,7 +1,5 @@
 package com.anuj.obsidian.ui.components.mornye
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,18 +18,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.MornyeTypography
 
@@ -60,25 +54,13 @@ fun MornyeActionSheet(
 ) {
     if (!visible) return
     val tokens = LocalMornyeTokens.current
-    val isReducedMotion = isObsidianReducedMotion()
-    // Sheet reveal: scrim and glass fade in while the sheet springs up from the bottom edge.
-    val reveal = remember { Animatable(if (isReducedMotion) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        if (!isReducedMotion && reveal.value < 1f) {
-            reveal.animateTo(1f, animationSpec = spring(dampingRatio = 0.86f, stiffness = 420f))
-        }
-    }
     // Own window: an inline sheet is drawn in composition order and gets buried under
     // screen content (e.g. the library list), so host it in a Dialog layer.
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = reveal.value }
-        ) {
+        Box(modifier = modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -86,13 +68,12 @@ fun MornyeActionSheet(
                     .clickable(onClick = onDismiss)
             )
             MornyeGlassSurface(
-                shape = RoundedCornerShape(topStart = tokens.radiusSheet, topEnd = tokens.radiusSheet),
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                 color = tokens.glassSurfaceHigh,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .graphicsLayer { translationY = (1f - reveal.value) * size.height }
             ) {
                 Column(
                     modifier = Modifier

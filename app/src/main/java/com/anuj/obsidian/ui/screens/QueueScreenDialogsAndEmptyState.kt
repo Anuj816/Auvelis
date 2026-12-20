@@ -27,12 +27,18 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,13 +66,6 @@ import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import com.anuj.obsidian.ui.components.mornye.MornyeAlertDialog
-import com.anuj.obsidian.ui.components.mornye.MornyeTextField
-import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
-import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val QUEUE_MIX_DATE_FORMAT = object : ThreadLocal<SimpleDateFormat>() {
     override fun initialValue(): SimpleDateFormat = SimpleDateFormat("MMM d", Locale.getDefault())
@@ -80,7 +79,7 @@ internal fun QueueImportPlaylistDialog(
     onDismiss: () -> Unit
 ) {
     var playlistUrlInput by remember { mutableStateOf("") }
-    MornyeAlertDialog(
+    AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -96,13 +95,13 @@ internal fun QueueImportPlaylistDialog(
                     color = appColors.textSecondary,
                     fontSize = 13.sp
                 )
-                MornyeTextField(
+                OutlinedTextField(
                     value = playlistUrlInput,
                     onValueChange = { playlistUrlInput = it },
                     placeholder = { Text("https://...", fontSize = 12.sp, color = appColors.textMuted) },
                     singleLine = true,
                     trailingIcon = {
-                        MornyeIconButton(
+                        IconButton(
                             onClick = {
                                 val clip = runCatching {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -130,7 +129,7 @@ internal fun QueueImportPlaylistDialog(
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MornyeButton(
+                Button(
                     onClick = {
                         if (playlistUrlInput.isNotBlank()) {
                             viewModel.importAndPlayPlaylistUrl(playlistUrlInput.trim(), shuffle = true)
@@ -148,7 +147,7 @@ internal fun QueueImportPlaylistDialog(
                     Text("Shuffle", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
 
-                MornyeButton(
+                Button(
                     onClick = {
                         if (playlistUrlInput.isNotBlank()) {
                             viewModel.importAndPlayPlaylistUrl(playlistUrlInput.trim(), shuffle = false)
@@ -168,7 +167,7 @@ internal fun QueueImportPlaylistDialog(
             }
         },
         dismissButton = {
-            MornyeTextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss) {
                 Text("Cancel", color = appColors.textSecondary)
             }
         },
@@ -196,7 +195,7 @@ internal fun QueueSaveAsPlaylistDialog(
     val queueOnlyCount = queueTracks.size + if (currentTrack != null) 1 else 0
     val allSessionCount = queueOnlyCount + upcomingTracks.size
 
-    MornyeAlertDialog(
+    AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -212,7 +211,7 @@ internal fun QueueSaveAsPlaylistDialog(
                     color = appColors.textSecondary,
                     fontSize = 13.sp
                 )
-                MornyeTextField(
+                OutlinedTextField(
                     value = playlistNameInput,
                     onValueChange = { playlistNameInput = it },
                     label = { Text("Playlist Name", fontSize = 12.sp) },
@@ -261,7 +260,7 @@ internal fun QueueSaveAsPlaylistDialog(
             }
         },
         confirmButton = {
-            MornyeButton(
+            Button(
                 onClick = {
                     if (playlistNameInput.isNotBlank()) {
                         viewModel.saveCurrentQueueAsPlaylist(playlistNameInput.trim(), includeUpcoming)
@@ -278,7 +277,7 @@ internal fun QueueSaveAsPlaylistDialog(
             }
         },
         dismissButton = {
-            MornyeTextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss) {
                 Text("Cancel", color = appColors.textSecondary)
             }
         },
@@ -340,7 +339,7 @@ internal fun QueueEmptyStateView(
             Spacer(modifier = Modifier.height(24.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MornyeButton(
+                Button(
                     onClick = onAddSongsClick,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = appColors.primary,
@@ -356,7 +355,7 @@ internal fun QueueEmptyStateView(
 
                 val libraryTracks by viewModel.tracks.collectAsStateWithLifecycle()
                 if (libraryTracks.isNotEmpty()) {
-                    MornyeOutlinedButton(
+                    OutlinedButton(
                         onClick = {
                             val first = libraryTracks.firstOrNull()
                             if (first != null) {
@@ -406,7 +405,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.QueueUndoBannerAndJumpF
             .padding(start = 16.dp, end = if (showJumpToTopButton) 78.dp else 16.dp, bottom = 104.dp)
     ) {
         val activeUndo = queueUndoBanner
-        MornyeSurface(
+        Surface(
             shape = ObsidianShapes.Dp20,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 4.dp,
@@ -437,7 +436,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.QueueUndoBannerAndJumpF
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                MornyeTextButton(
+                TextButton(
                     onClick = {
                         haptic.safePerform(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                         onUndo()

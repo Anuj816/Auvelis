@@ -29,11 +29,15 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -60,10 +65,6 @@ import com.anuj.obsidian.ui.visualizer.VisualizerFadeControls
 import com.anuj.obsidian.ui.visualizer.VisualizerLibrary
 import com.anuj.obsidian.ui.visualizer.VisualizerPreset
 import com.anuj.obsidian.util.formatFixed
-import com.anuj.obsidian.ui.components.mornye.MornyeSlider
-import com.anuj.obsidian.ui.components.mornye.MornyeGlassFilterChip
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
 
 private val VisualizerCycleOptions = listOf(
     "off" to "Off",
@@ -153,7 +154,7 @@ internal fun VisualizerSettingsTab(
     ) {
         if (onOpenFullscreenVisualizer != null) {
             item(key = "viz_settings_fullscreen_btn", contentType = "action_button") {
-                MornyeButton(
+                Button(
                     onClick = {
                         onDismiss()
                         onOpenFullscreenVisualizer()
@@ -207,7 +208,7 @@ internal fun VisualizerSettingsTab(
         }
 
         item(key = "viz_settings_autocycle", contentType = "autocycle_card") {
-            MornyeSurface(
+            Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 border = obsidianOutlineBorder(),
                 shape = ObsidianShapes.Dp16,
@@ -232,7 +233,7 @@ internal fun VisualizerSettingsTab(
                             contentType = { "visualizer_cycle_option" }
                         ) { (key, label) ->
                             val isSelected = visualizerCycleMode == key
-                            MornyeGlassFilterChip(
+                            FilterChip(
                                 selected = isSelected,
                                 onClick = {
                                     onCycleModeChanged(key)
@@ -262,7 +263,7 @@ internal fun VisualizerSettingsTab(
         }
 
         item(key = "viz_settings_colors", contentType = "colors_card") {
-            MornyeSurface(
+            Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 border = obsidianOutlineBorder(),
                 shape = ObsidianShapes.Dp16,
@@ -283,7 +284,7 @@ internal fun VisualizerSettingsTab(
                     ) {
                         VisualizerColorOptions.forEach { (key, label) ->
                             val isSelected = visualizerColorMode.equals(key, ignoreCase = true)
-                            MornyeGlassFilterChip(
+                            FilterChip(
                                 selected = isSelected,
                                 onClick = { onColorModeChanged(key) },
                                 label = { Text(label, fontSize = 11.5.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
@@ -301,7 +302,7 @@ internal fun VisualizerSettingsTab(
         }
 
         item(key = "viz_settings_bg_toggle", contentType = "bg_visualizer_card") {
-            MornyeSurface(
+            Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 border = obsidianOutlineBorder(),
                 shape = ObsidianShapes.Dp16,
@@ -328,7 +329,7 @@ internal fun VisualizerSettingsTab(
                             )
                         }
 
-                        MornyeButton(
+                        Button(
                             onClick = { onToggleBackgroundVisualizer(!isBackgroundVisualizerEnabled) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (isBackgroundVisualizerEnabled) appColors.primary else appColors.surface,
@@ -352,7 +353,7 @@ internal fun VisualizerSettingsTab(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text("Intensity:", color = appColors.textSecondary, fontSize = 11.5.sp)
-                            MornyeSlider(
+                            Slider(
                                 value = visualizerAlpha.coerceIn(0f, 1f),
                                 onValueChange = onAlphaChanged,
                                 valueRange = 0f..1.0f,
@@ -409,7 +410,7 @@ internal fun VisualizerSettingsTab(
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Sensitivity", fontSize = 11.sp, color = appColors.textSecondary, modifier = Modifier.width(75.dp))
-                                MornyeSlider(
+                                Slider(
                                     value = customSensitivity.let { if (it.isFinite()) it.coerceIn(0.5f, 2.0f) else 1.0f },
                                     onValueChange = {
                                         onCustomSensitivityChange(it)
@@ -423,7 +424,7 @@ internal fun VisualizerSettingsTab(
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Dynamics", fontSize = 11.sp, color = appColors.textSecondary, modifier = Modifier.width(75.dp))
-                                MornyeSlider(
+                                Slider(
                                     value = customSpeed.let { if (it.isFinite()) it.coerceIn(0.4f, 2.5f) else 1.0f },
                                     onValueChange = {
                                         onCustomSpeedChange(it)
@@ -437,7 +438,7 @@ internal fun VisualizerSettingsTab(
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Bass Beat", fontSize = 11.sp, color = appColors.textSecondary, modifier = Modifier.width(75.dp))
-                                MornyeSlider(
+                                Slider(
                                     value = customBeatResponse.let { if (it.isFinite()) it.coerceIn(0.5f, 2.5f) else 1.0f },
                                     onValueChange = {
                                         onCustomBeatResponseChange(it)

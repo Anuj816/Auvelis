@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,14 +33,6 @@ import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import com.anuj.obsidian.ui.components.mornye.MornyeTextField
-import com.anuj.obsidian.ui.components.mornye.MornyeOutlinedButton
-import com.anuj.obsidian.ui.components.mornye.MornyeTextButton
-import com.anuj.obsidian.ui.components.mornye.MornyeCircularProgress
-import com.anuj.obsidian.ui.components.mornye.MornyeIconButton
-import com.anuj.obsidian.ui.components.mornye.MornyeButton
-import com.anuj.obsidian.ui.components.mornye.MornyeSurface
-import com.anuj.obsidian.ui.components.mornye.MornyeModalBottomSheet
 
 internal fun formatFolderSyncSummary(result: FolderSyncResult): String {
     if (!result.isComplete) {
@@ -163,11 +156,11 @@ fun ChooseFolderSheet(
         }
     }
 
-    MornyeModalBottomSheet(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = com.anuj.obsidian.ui.theme.LocalMornyeTokens.current.panelTint,
+        containerColor = appColors.surfaceCard,
         dragHandle = {
-            MornyeSurface(
+            Surface(
                 modifier = Modifier
                     .padding(vertical = 10.dp)
                     .size(width = 38.dp, height = 4.dp),
@@ -206,7 +199,7 @@ fun ChooseFolderSheet(
                     )
                 }
 
-                MornyeIconButton(
+                IconButton(
                     onClick = {
                         isLoading = true
                         scope.launch {
@@ -219,7 +212,7 @@ fun ChooseFolderSheet(
                     Icon(Icons.Default.Refresh, contentDescription = "Refresh Folder List", tint = appColors.primary)
                 }
 
-                MornyeIconButton(
+                IconButton(
                     onClick = onDismiss,
                     modifier = Modifier.size(48.dp).testTag("choose_folder_close_button")
                 ) {
@@ -239,7 +232,7 @@ fun ChooseFolderSheet(
             )
 
             if (hiddenLibraryFolders.isNotEmpty()) {
-                MornyeSurface(
+                Surface(
                     shape = ObsidianShapes.Dp10,
                     color = appColors.surfaceElevated,
                     border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.35f)),
@@ -266,7 +259,7 @@ fun ChooseFolderSheet(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
                         )
-                        MornyeTextButton(
+                        TextButton(
                             onClick = { viewModel.showAllHiddenFolders() },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                             modifier = Modifier.defaultMinSize(minHeight = 36.dp)
@@ -278,7 +271,7 @@ fun ChooseFolderSheet(
             }
 
             if (!lastSyncBanner.isNullOrBlank()) {
-                MornyeSurface(
+                Surface(
                     shape = ObsidianShapes.Dp10,
                     color = appColors.primary.copy(alpha = 0.14f),
                     border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.4f)),
@@ -318,7 +311,7 @@ fun ChooseFolderSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                MornyeButton(
+                Button(
                     onClick = { folderPickerLauncher.launch(null) },
                     modifier = Modifier
                         .weight(1f)
@@ -344,7 +337,7 @@ fun ChooseFolderSheet(
                     )
                 }
 
-                MornyeOutlinedButton(
+                OutlinedButton(
                     onClick = {
                         onDismiss()
                         onOpenFolderExplorer()
@@ -378,7 +371,7 @@ fun ChooseFolderSheet(
             Spacer(modifier = Modifier.height(10.dp))
 
             // Quick Search Filter
-            MornyeTextField(
+            OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 placeholder = { Text("Search folders...", fontSize = 12.5.sp, color = appColors.textMuted) },
@@ -387,7 +380,7 @@ fun ChooseFolderSheet(
                 },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
-                        MornyeIconButton(onClick = { searchQuery = "" }) {
+                        IconButton(onClick = { searchQuery = "" }) {
                             Icon(Icons.Default.Close, contentDescription = "Clear Search", tint = appColors.textMuted, modifier = Modifier.size(16.dp))
                         }
                     }
@@ -463,7 +456,7 @@ fun ChooseFolderSheet(
                         .height(180.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    MornyeCircularProgress(color = appColors.primary, modifier = Modifier.size(32.dp))
+                    CircularProgressIndicator(color = appColors.primary, modifier = Modifier.size(32.dp))
                 }
             } else if (filteredAvailableFolders.isEmpty() && customOrExternalLinked.isEmpty()) {
                 Box(
@@ -479,7 +472,7 @@ fun ChooseFolderSheet(
                             fontSize = 13.sp
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                        MornyeTextButton(onClick = { folderPickerLauncher.launch(null) }) {
+                        TextButton(onClick = { folderPickerLauncher.launch(null) }) {
                             Text("Pick folder from Storage", color = appColors.primary, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -553,7 +546,7 @@ fun ChooseFolderSheet(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    MornyeIconButton(
+                                    IconButton(
                                         onClick = { viewModel.toggleFolderVisibility(normUri) },
                                         modifier = Modifier
                                             .size(48.dp)
@@ -566,7 +559,7 @@ fun ChooseFolderSheet(
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
-                                    MornyeIconButton(
+                                    IconButton(
                                         onClick = {
                                             viewModel.syncSpecificFolder(
                                                 folderUriOrPath = normUri,
@@ -584,7 +577,7 @@ fun ChooseFolderSheet(
                                         modifier = Modifier.size(48.dp)
                                     ) {
                                         if (isSyncingThis) {
-                                            MornyeCircularProgress(
+                                            CircularProgressIndicator(
                                                 color = appColors.primary,
                                                 strokeWidth = 2.dp,
                                                 modifier = Modifier.size(18.dp)
@@ -598,7 +591,7 @@ fun ChooseFolderSheet(
                                             )
                                         }
                                     }
-                                    MornyeIconButton(
+                                    IconButton(
                                         onClick = {
                                             draftSelection = draftSelection.filterNot {
                                                 LibraryScannerRepository.normalizeFolderIdentifier(it.first) == normUri
@@ -688,7 +681,7 @@ fun ChooseFolderSheet(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                MornyeIconButton(
+                                IconButton(
                                     onClick = { viewModel.toggleFolderVisibility(normPath) },
                                     modifier = Modifier
                                         .size(48.dp)
@@ -701,7 +694,7 @@ fun ChooseFolderSheet(
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
-                                MornyeIconButton(
+                                IconButton(
                                     onClick = {
                                         viewModel.syncSpecificFolder(
                                             folderUriOrPath = normPath,
@@ -724,7 +717,7 @@ fun ChooseFolderSheet(
                                         .testTag("choose_folder_sync_btn_$displayName")
                                 ) {
                                     if (isSyncingThis) {
-                                        MornyeCircularProgress(
+                                        CircularProgressIndicator(
                                             color = appColors.primary,
                                             strokeWidth = 2.dp,
                                             modifier = Modifier.size(18.dp)
@@ -756,7 +749,7 @@ fun ChooseFolderSheet(
             Spacer(modifier = Modifier.height(12.dp))
 
             // Done / Apply & Sync Selected Button
-            MornyeButton(
+            Button(
                 onClick = {
                     isApplyingSelection = true
                     val targetSelection = draftSelection
@@ -798,7 +791,7 @@ fun ChooseFolderSheet(
                 )
             ) {
                 if (isApplyingSelection) {
-                    MornyeCircularProgress(
+                    CircularProgressIndicator(
                         color = appColors.onPrimary,
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(18.dp)
