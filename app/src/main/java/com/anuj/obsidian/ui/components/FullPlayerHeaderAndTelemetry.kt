@@ -3,6 +3,7 @@ package com.anuj.obsidian.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -312,7 +313,7 @@ internal fun FullPlayerTrackMetadataText(
             if (isReducedMotion) {
                 (fadeIn(animationSpec = MotionSpec.TweenQuick) togetherWith
                     fadeOut(animationSpec = MotionSpec.TweenQuick))
-                    .using(SizeTransform(clip = false))
+                    .using(SizeTransform(clip = false) { _, _ -> snap() })
             } else {
                 (slideInVertically(
                     animationSpec = MotionSpec.SpringSmoothIntOffset,
@@ -322,7 +323,7 @@ internal fun FullPlayerTrackMetadataText(
                         animationSpec = MotionSpec.SpringSmoothIntOffset,
                         targetOffsetY = { -it / 5 }
                     ) + fadeOut(animationSpec = ObsidianMotion.PlayerFadeExitSpring))
-                    .using(SizeTransform(clip = false))
+                    .using(SizeTransform(clip = false) { _, _ -> snap() })
             }
         },
         label = if (centered) "land_track_transition" else "port_track_transition"

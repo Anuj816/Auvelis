@@ -487,7 +487,7 @@ internal fun FullPlayerAmbientBackdrop(
                 .size(56)
                 .allowRgb565(true)
                 .precision(coil.size.Precision.INEXACT)
-                .crossfade(false)
+                .crossfade(240)
                 .build()
         }
     }

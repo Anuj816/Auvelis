@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -621,7 +622,7 @@ fun MiniPlayerBar(
                                             slideOutVertically(MotionSpec.SpringSmoothIntOffset) { -it / 3 }
                                     )
                             }
-                            spec.using(SizeTransform(clip = false))
+                            spec.using(SizeTransform(clip = false) { _, _ -> snap() })
                         },
                         label = "mini_player_track_text",
                         modifier = Modifier.weight(1f)
