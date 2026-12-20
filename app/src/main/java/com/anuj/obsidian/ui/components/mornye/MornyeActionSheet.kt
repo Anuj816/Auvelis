@@ -45,6 +45,7 @@ import com.anuj.obsidian.ui.theme.MornyeTypography
 import com.anuj.obsidian.ui.animation.LocalReducedMotion
 
 /** One row in a [MornyeActionSheet] or [MornyeActionMenu]; [destructive] rows render in red (e.g. Delete). */
+@androidx.compose.runtime.Immutable
 data class MornyeSheetAction(
     val label: String,
     val icon: ImageVector,
