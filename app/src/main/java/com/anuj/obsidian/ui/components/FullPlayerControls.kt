@@ -399,7 +399,7 @@ internal fun InlineSyncedLyricTicker(
                 .semantics(mergeDescendants = true) { role = Role.Button }
                 .bounceClickable(
                     scaleDown = 0.98f,
-                    shape = androidx.compose.foundation.shape.RectangleShape,
+                    shape = androidx.compose.ui.graphics.RectangleShape,
                     onClick = onClick
                 )
                 .padding(horizontal = 12.dp, vertical = 4.dp),
