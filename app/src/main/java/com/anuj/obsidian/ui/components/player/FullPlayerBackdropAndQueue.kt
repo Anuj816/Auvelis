@@ -509,8 +509,9 @@ internal fun FullPlayerAmbientBackdrop(
 
                         // Soft album glow behind the artwork so the tint reads as light, not a flat wash.
                         val glowColor = topColor.copy(alpha = 0.38f)
-                        val glowBrush = if (cachedGlowBrush != null && glowColor == cachedGlowColor) {
-                            cachedGlowBrush!!
+                        val cachedGlow = cachedGlowBrush
+                        val glowBrush = if (cachedGlow != null && glowColor == cachedGlowColor) {
+                            cachedGlow
                         } else {
                             Brush.radialGradient(
                                 0f to glowColor,

@@ -322,7 +322,7 @@ fun FullPlayerSheet(
     LaunchedEffect(nextTrack?.id, settings.visualizerBackgroundMode) {
         val upcoming = nextTrack ?: return@LaunchedEffect
         if (settings.visualizerBackgroundMode == "fixed") return@LaunchedEffect
-        runCatching {
+        try {
             ArtworkPaletteCache.extractColors(
                 context = context,
                 track = upcoming,
@@ -330,6 +330,10 @@ fun FullPlayerSheet(
                 fallbackSecondary = appColors.secondary,
                 fallbackBackground = Color.Black
             )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            ObsidianCrashLogger.logException(e, "FullPlayerSheet.prewarmPalette")
         }
     }
 
