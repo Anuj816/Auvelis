@@ -851,15 +851,11 @@ internal fun FullPlayerPortraitDeck(
                                 .circularBounceClickable(onClick = toggleFavoriteMemo)
                                 .testTag("full_player_favorite_button")
                         ) {
-                            Icon(
-                                imageVector = if (track.isFavorite) {
-                                    Icons.Default.Favorite
-                                } else {
-                                    Icons.Default.FavoriteBorder
-                                },
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
+                            AnimatedFavoriteIcon(
+                                isFavorite = track.isFavorite,
+                                activeTint = Color.White,
+                                inactiveTint = Color.White,
+                                size = 22.dp
                             )
                         }
 

@@ -422,6 +422,15 @@ internal fun FullPlayerInlineQueueStage(
     )
 }
 
+private val TopChromeScrim = Brush.verticalGradient(
+    0.0f to Color.Black.copy(alpha = 0.30f),
+    0.22f to Color.Transparent
+)
+private val BottomChromeScrim = Brush.verticalGradient(
+    0.58f to Color.Transparent,
+    1.0f to Color.Black.copy(alpha = 0.42f)
+)
+
 @Composable
 internal fun FullPlayerAmbientBackdrop(
     isFixedMode: Boolean,
@@ -514,6 +523,8 @@ internal fun FullPlayerAmbientBackdrop(
                             }
                         }
                         drawRect(brush = glowBrush, size = size)
+                        drawRect(brush = TopChromeScrim, size = size)
+                        drawRect(brush = BottomChromeScrim, size = size)
                     }
                 }
             }

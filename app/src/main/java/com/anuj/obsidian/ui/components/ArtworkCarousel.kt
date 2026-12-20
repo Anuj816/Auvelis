@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -487,6 +488,7 @@ fun ArtworkCarousel(
                 }
                 .size(centerArtSize)
                 .sharedAlbumArt(track.id, CenterArtShape)
+                .shadow(elevation = 18.dp, shape = CenterArtShape)
                 .background(colorScheme.surfaceContainerHigh)
                 .border(
                     width = 1.dp,
