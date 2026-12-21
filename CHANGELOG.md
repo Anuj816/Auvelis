@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.13.0] - 2026-12-21
+
+### Added
+- Full V4A-style DSP suite in a new FX tab: Playback Gain Control (AGC), FET Compressor, Spectrum Extension, Field Surround, Differential Surround, Headphone Surround+, algorithmic Reverb, Dynamic System+ (XBass / XClarity), Analog-X, Auditory System Protection, Speaker Optimization, and Master Output Gain / Channel Pan — all precompiled into lock-free snapshots, processed in real time on the PCM pipeline, and persisted per audio route.
+- Dedicated Online playlists tab in Library with featured charts, live public-playlist search and a paste-a-link field that streams straight into the in-app player.
+
+### Changed
+- Library search now opens global online search, with a separate local-filter button kept beside it for inline filtering.
+- Full player portrait controls sit about an inch lower, with the artwork stage absorbing the space below the Now Playing header; landscape is unchanged.
+- The mini player can be dragged upward continuously into the full player while the screen behind recedes with the drag.
+- Library song, album, artist and playlist artwork now loads immediately while scrolling instead of waiting for scroll to settle.
+
+### Fixed
+- FET compressor transfer curve is now indexed by linear signal level so gain reduction tracks the input envelope correctly.
+
 ## [2.12.5] - 2026-12-21
 
 ### Changed
