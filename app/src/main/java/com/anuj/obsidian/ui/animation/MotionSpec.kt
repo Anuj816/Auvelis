@@ -388,9 +388,26 @@ object ObsidianMotion {
         )
         // MiniPlayer yields upward as the full sheet opens; on collapse it rises back into the dock
         // while the sheet settles down, so both layers share one vertical gesture language.
-        // The mini bar holds its place and fades under the rising sheet; it never pulls up.
-        val MiniBarEnter: EnterTransition = fadeIn(animationSpec = MotionSpec.TweenQuick)
-        val MiniBarExit: ExitTransition = fadeOut(animationSpec = MotionSpec.TweenQuick)
+        // The mini bar grows upward into the rising sheet (and settles back into the dock on
+        // collapse), so the two layers read as one surface turning into the full player.
+        val MiniBarEnter: EnterTransition = fadeIn(animationSpec = MotionSpec.TweenQuick) +
+            slideInVertically(
+                animationSpec = spring(
+                    dampingRatio = 0.90f,
+                    stiffness = 420f,
+                    visibilityThreshold = IntOffset(1, 1)
+                ),
+                initialOffsetY = { miniHeight -> (miniHeight * 0.45f).toInt() }
+            )
+        val MiniBarExit: ExitTransition = fadeOut(animationSpec = MotionSpec.TweenQuick) +
+            slideOutVertically(
+                animationSpec = spring(
+                    dampingRatio = 0.90f,
+                    stiffness = 460f,
+                    visibilityThreshold = IntOffset(1, 1)
+                ),
+                targetOffsetY = { miniHeight -> -(miniHeight * 0.4f).toInt() }
+            )
         // The full sheet rides up from the mini-player dock to the top in one spring, like the
         // reference recording: no crossfade, the handle leads and the home stays visible above.
         // Snappier stiffness keeps the travel under ~0.6s so fewer full-sheet frames are drawn.
@@ -409,6 +426,12 @@ object ObsidianMotion {
                 visibilityThreshold = IntOffset(1, 1)
             ),
             targetOffsetY = { fullHeight -> fullHeight }
+        ) + scaleOut(
+            // Shrinks toward the dock while sliding away, so a back/dismiss tap reads as
+            // the sheet folding back into the mini player.
+            targetScale = 0.97f,
+            animationSpec = spring(dampingRatio = 0.95f, stiffness = 420f),
+            transformOrigin = TransformOrigin(0.5f, 1f)
         )
         val AmbientBackdropTween: TweenSpec<Float> = tween(
             durationMillis = 190,

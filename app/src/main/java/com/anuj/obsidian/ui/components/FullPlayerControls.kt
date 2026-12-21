@@ -54,12 +54,14 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -460,6 +462,7 @@ internal fun InlineSyncedLyricTicker(
                 currentPositionFlow = currentPositionFlow,
                 isPlaying = isPlaying,
                 isReducedMotion = isReducedMotion,
+                accentColor = accentColor,
                 plain = true,
                 modifier = Modifier.weight(1f)
             )
@@ -514,7 +517,8 @@ internal fun InlineSyncedLyricTicker(
                 offsetMsState = offsetMsState,
                 currentPositionFlow = currentPositionFlow,
                 isPlaying = isPlaying,
-                isReducedMotion = isReducedMotion
+                isReducedMotion = isReducedMotion,
+                accentColor = accentColor
             )
         }
     }
@@ -535,6 +539,7 @@ private fun InlineSyncedLyricTextLeaf(
     currentPositionFlow: StateFlow<Float>,
     isPlaying: Boolean,
     isReducedMotion: Boolean,
+    accentColor: Color,
     plain: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -550,21 +555,31 @@ private fun InlineSyncedLyricTextLeaf(
         mutableIntStateOf(initialIdx)
     }
 
-    if (parsedData.lines.size > 1) {
-        LaunchedEffect(parsedData, currentPositionFlow, offsetMsState, lifecycleOwner) {
-            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(
-                    currentPositionFlow,
-                    snapshotFlow { offsetMsState.value }
-                ) { posSec, offsetMs ->
+    val lineProgressState = remember(parsedData) { mutableFloatStateOf(0f) }
+    LaunchedEffect(parsedData, currentPositionFlow, offsetMsState, lifecycleOwner) {
+        if (parsedData.lines.isEmpty()) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            combine(
+                currentPositionFlow,
+                snapshotFlow { offsetMsState.value }
+            ) { posSec, offsetMs -> posSec to offsetMs }
+                .collect { (posSec, offsetMs) ->
                     val shiftedMs = ((posSec * 1000f).toLong() + offsetMs).coerceAtLeast(0L)
-                    SyncedLyricsParser.findActiveLineIndex(parsedData.lines, shiftedMs)
-                }.collect { idx ->
-                    if (idx != activeIndexState.intValue) {
-                        activeIndexState.intValue = idx
+                    if (parsedData.lines.size > 1) {
+                        val idx = SyncedLyricsParser.findActiveLineIndex(parsedData.lines, shiftedMs)
+                        if (idx != activeIndexState.intValue) {
+                            activeIndexState.intValue = idx
+                        }
+                    }
+                    // Draw-phase progress for the karaoke sweep: only invalidates drawing, never composition.
+                    val line = parsedData.lines.getOrNull(activeIndexState.intValue)
+                    lineProgressState.floatValue = if (line != null && line.endMs > line.startMs) {
+                        ((shiftedMs - line.startMs).toFloat() / (line.endMs - line.startMs).toFloat())
+                            .coerceIn(0f, 1f)
+                    } else {
+                        0f
                     }
                 }
-            }
         }
     }
 
@@ -610,28 +625,49 @@ private fun InlineSyncedLyricTextLeaf(
             }
         }
     ) { line ->
-        Text(
-            text = line,
-            color = if (isFallbackHint) White64 else White96,
+        val marqueeEnabled = !isReducedMotion && isPlaying
+        val fontWeight = if (isFallbackHint || plain) FontWeight.Medium else FontWeight.SemiBold
+        val textStyle = LocalTextStyle.current.copy(
             fontSize = if (plain) 15.sp else 13.sp,
-            fontWeight = if (isFallbackHint) {
-                FontWeight.Medium
-            } else if (plain) {
-                FontWeight.Medium
-            } else {
-                FontWeight.SemiBold
-            },
+            fontWeight = fontWeight,
             letterSpacing = (-0.15).sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = LocalTextStyle.current.copy(
-                shadow = if (isFallbackHint) {
-                    null
-                } else {
-                    Shadow(color = Color.White.copy(alpha = 0.45f), blurRadius = 10f)
-                }
-            ),
-            modifier = if (isReducedMotion || !isPlaying) Modifier else Modifier.basicMarquee(initialDelayMillis = 1600, repeatDelayMillis = 3000)
+            shadow = if (isFallbackHint) {
+                null
+            } else {
+                Shadow(color = Color.White.copy(alpha = 0.45f), blurRadius = 10f)
+            }
         )
+        // Karaoke preview: the active line is drawn twice - a muted base and an accent layer
+        // clipped by the line's playback progress read in the draw phase.
+        Box(
+            modifier = if (marqueeEnabled) {
+                Modifier.basicMarquee(initialDelayMillis = 1600, repeatDelayMillis = 3000)
+            } else {
+                Modifier
+            }
+        ) {
+            Text(
+                text = line,
+                color = if (isFallbackHint) White64 else White96,
+                style = textStyle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!isFallbackHint && parsedData.lines.isNotEmpty()) {
+                Text(
+                    text = line,
+                    color = accentColor,
+                    style = textStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.drawWithContent {
+                        val progress = lineProgressState.floatValue.coerceIn(0f, 1f)
+                        clipRect(right = size.width * progress) {
+                            this@drawWithContent.drawContent()
+                        }
+                    }
+                )
+            }
+        }
     }
 }

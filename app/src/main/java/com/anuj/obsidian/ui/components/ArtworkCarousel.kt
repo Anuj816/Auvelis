@@ -397,8 +397,19 @@ fun ArtworkCarousel(
         val heightRatio = if (isCompactStage) 0.96f else 0.98f
         val centerArtSize = minOf(maxWidth * widthRatio, maxHeight * heightRatio)
             .coerceIn(112.dp, 440.dp)
-        val heroDecodeSizePx = if (isWideStage) 640 else 512
-        val peekDecodeSizePx = if (isWideStage) 384 else 320
+        // Low-RAM devices decode smaller covers and drop the heavy artwork shadow; the layout
+        // is unchanged, only the GPU/bitmap cost scales to the device.
+        val heroDecodeSizePx = when {
+            allowRgb565 -> 384
+            isWideStage -> 640
+            else -> 512
+        }
+        val peekDecodeSizePx = when {
+            allowRgb565 -> 192
+            isWideStage -> 384
+            else -> 320
+        }
+        val artShadowElevation = if (allowRgb565) 4.dp else 18.dp
         val centerArtSizePx = with(LocalDensity.current) { centerArtSize.toPx() }
         val neighborGapPx = with(LocalDensity.current) { 14.dp.toPx() }
         val pagePx = centerArtSizePx + neighborGapPx
@@ -456,7 +467,7 @@ fun ArtworkCarousel(
                         translationX = d - pagePx
                     }
                     .size(centerArtSize)
-                    .shadow(elevation = 18.dp, shape = CenterArtShape)
+                    .shadow(elevation = artShadowElevation, shape = CenterArtShape)
                     .clip(CenterArtShape)
                     .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                     .border(1.dp, restBorderColor, CenterArtShape)
@@ -493,7 +504,7 @@ fun ArtworkCarousel(
                         translationX = d + pagePx
                     }
                     .size(centerArtSize)
-                    .shadow(elevation = 18.dp, shape = CenterArtShape)
+                    .shadow(elevation = artShadowElevation, shape = CenterArtShape)
                     .clip(CenterArtShape)
                     .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                     .border(1.dp, restBorderColor, CenterArtShape)
@@ -536,7 +547,7 @@ fun ArtworkCarousel(
                 }
                 .size(centerArtSize)
                 .sharedAlbumArt(track.id, CenterArtShape)
-                .shadow(elevation = 18.dp, shape = CenterArtShape)
+                .shadow(elevation = artShadowElevation, shape = CenterArtShape)
                 .clip(CenterArtShape)
                 .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                 .border(
@@ -902,7 +913,9 @@ private fun CarouselCenterArtworkLeaf(
     } else {
         warmSharedPlaceholder ?: previousHeroKey
     }
-    val skipCrossfade = isReducedMotion || isSameDisplayedArt || warmSharedPlaceholder != null
+    // Keep the crossfade whenever a warm placeholder (often the previous track's cover) backs
+    // the new image: snapping it off is what made song changes flash the old artwork.
+    val skipCrossfade = isReducedMotion || isSameDisplayedArt
     val hasCenterArt = remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
         hasRealArtwork(track)
     }

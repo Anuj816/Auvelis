@@ -24,6 +24,7 @@ internal data class OnlinePlaylist(
 internal object OnlinePlaylistCatalog {
 
     private const val DEEZER_SEARCH_URL = "https://api.deezer.com/search/playlist"
+    private const val DEEZER_CHART_PLAYLISTS_URL = "https://api.deezer.com/chart/0/playlists"
 
     val featured: List<OnlinePlaylist> = listOf(
         OnlinePlaylist(
@@ -56,13 +57,57 @@ internal object OnlinePlaylistCatalog {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<OnlinePlaylist>>?): Boolean = size > 16
     }
 
+    private val inFlightSearches = HashMap<String, kotlinx.coroutines.CompletableDeferred<List<OnlinePlaylist>>>()
+
     suspend fun search(query: String): List<OnlinePlaylist> {
         val clean = query.trim()
         if (clean.length < 2) return emptyList()
         val cacheKey = clean.lowercase()
         synchronized(searchCache) { searchCache[cacheKey] }?.let { return it }
+        // Coalesce identical searches: every caller waits on the first in-flight request
+        // instead of opening duplicate sockets and decoding the same response twice.
+        var owner: kotlinx.coroutines.CompletableDeferred<List<OnlinePlaylist>>? = null
+        val deferred = synchronized(inFlightSearches) {
+            inFlightSearches[cacheKey] ?: kotlinx.coroutines.CompletableDeferred<List<OnlinePlaylist>>()
+                .also {
+                    inFlightSearches[cacheKey] = it
+                    owner = it
+                }
+        }
+        if (owner == null) return deferred.await()
+        var parsed: List<OnlinePlaylist> = emptyList()
+        try {
+            val request = okhttp3.Request.Builder()
+                .url("$DEEZER_SEARCH_URL?q=${Uri.encode(clean)}&limit=30")
+                .header("User-Agent", MusicApiService.BROWSER_USER_AGENT)
+                .build()
+            parsed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    MusicApiService.apiClient.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) return@runCatching emptyList()
+                        parseDeezerPlaylistSearch(response.body?.string().orEmpty())
+                    }
+                }.getOrDefault(emptyList())
+            }
+            // Only cache real hits: an empty list may just be a failed request and must stay retryable.
+            if (parsed.isNotEmpty()) {
+                synchronized(searchCache) { searchCache[cacheKey] = parsed }
+            }
+            return parsed
+        } finally {
+            synchronized(inFlightSearches) { inFlightSearches.remove(cacheKey) }
+            deferred.complete(parsed)
+        }
+    }
+
+    @Volatile
+    private var cachedCharts: List<OnlinePlaylist>? = null
+
+    /** Public Deezer chart playlists for browsing, fetched once per process. */
+    suspend fun browseCharts(): List<OnlinePlaylist> {
+        cachedCharts?.let { return it }
         val request = okhttp3.Request.Builder()
-            .url("$DEEZER_SEARCH_URL?q=${Uri.encode(clean)}&limit=30")
+            .url("$DEEZER_CHART_PLAYLISTS_URL?limit=20")
             .header("User-Agent", MusicApiService.BROWSER_USER_AGENT)
             .build()
         val parsed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -73,10 +118,7 @@ internal object OnlinePlaylistCatalog {
                 }
             }.getOrDefault(emptyList())
         }
-        // Only cache real hits: an empty list may just be a failed request and must stay retryable.
-        if (parsed.isNotEmpty()) {
-            synchronized(searchCache) { searchCache[cacheKey] = parsed }
-        }
+        if (parsed.isNotEmpty()) cachedCharts = parsed
         return parsed
     }
 }

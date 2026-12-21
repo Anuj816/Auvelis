@@ -174,7 +174,11 @@ class MediaNotificationManager(
                 return cachedParsedLyrics
             }
         }
+        // Plain (untimed) lyrics are dead weight in the notification: only keep lines that are
+        // actually time-synced, so unsynced lyrics never render as a static wall of text.
         val parsed = SyncedLyricsParser.parse(track.lyrics)
+            .takeIf { lines -> lines.any { it.startMs >= 0L } }
+            ?: emptyList()
         synchronized(lyricsLock) {
             cachedLyricsKey = key
             cachedLyricsHash = hash

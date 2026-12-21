@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -32,6 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
@@ -67,14 +70,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -1081,6 +1092,72 @@ internal fun FullPlayerPortraitDeck(
 }
 
 @Composable
+private fun SleekVolumeSlider(
+    fraction: Float,
+    onFractionChange: (Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // Glide the fill between values so even a one-step volume key press looks smooth.
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 500f),
+        label = "volume_fill"
+    )
+    Box(
+        modifier = modifier
+            .height(28.dp)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { offset ->
+                        onFractionChange((offset.x / size.width.toFloat()).coerceIn(0f, 1f))
+                    },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        onFractionChange((change.position.x / size.width.toFloat()).coerceIn(0f, 1f))
+                    }
+                )
+            }
+            .semantics {
+                contentDescription = "Media volume"
+                progressBarRangeInfo = ProgressBarRangeInfo(animatedFraction, 0f..1f)
+                setProgress { target ->
+                    onFractionChange(target.coerceIn(0f, 1f))
+                    true
+                }
+            }
+            .drawBehind {
+                val trackHeight = 5.dp.toPx()
+                val centerY = size.height / 2f
+                val radius = trackHeight / 2f
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.16f),
+                    topLeft = Offset(0f, centerY - radius),
+                    size = Size(size.width, trackHeight),
+                    cornerRadius = CornerRadius(radius, radius)
+                )
+                val filled = (size.width * animatedFraction).coerceIn(0f, size.width)
+                if (filled > 0f) {
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.88f),
+                        topLeft = Offset(0f, centerY - radius),
+                        size = Size(filled, trackHeight),
+                        cornerRadius = CornerRadius(radius, radius)
+                    )
+                }
+                val thumbRadius = 6.5.dp.toPx()
+                drawCircle(
+                    color = Color.White,
+                    radius = thumbRadius,
+                    center = Offset(
+                        x = filled.coerceIn(thumbRadius, (size.width - thumbRadius).coerceAtLeast(thumbRadius)),
+                        y = centerY
+                    )
+                )
+            }
+    )
+}
+
+@Composable
 private fun FullPlayerVolumeRow(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val audioManager = remember(context) {
@@ -1141,18 +1218,11 @@ private fun FullPlayerVolumeRow(modifier: Modifier = Modifier) {
                 .size(16.dp)
                 .clickable { applyVolume(volumeLevel - 1f) }
         )
-        Slider(
-            value = volumeLevel,
-            onValueChange = applyVolume,
-            valueRange = 0f..maxVolume.toFloat(),
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = Color.White.copy(alpha = 0.85f),
-                inactiveTrackColor = Color.White.copy(alpha = 0.25f)
-            ),
+        SleekVolumeSlider(
+            fraction = volumeLevel / maxVolume.toFloat(),
+            onFractionChange = { fraction -> applyVolume(fraction * maxVolume) },
             modifier = Modifier
                 .weight(1f)
-                .height(32.dp)
                 .padding(horizontal = 8.dp)
                 .testTag("full_player_volume_slider")
         )

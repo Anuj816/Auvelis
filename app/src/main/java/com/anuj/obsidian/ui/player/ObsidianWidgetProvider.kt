@@ -328,7 +328,10 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                     return cachedParsedLines
                 }
             }
+            // Only time-synced lyrics belong on the widget; plain lyrics are dead weight.
             val parsed = com.anuj.obsidian.audio.lyrics.SyncedLyricsParser.parse(track.lyrics)
+                .takeIf { lines -> lines.any { it.startMs >= 0L } }
+                ?: emptyList()
             synchronized(lyricsCacheLock) {
                 cachedLyricsTrackId = track.id
                 cachedLyricsHash = hash

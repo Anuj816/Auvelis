@@ -70,6 +70,11 @@ internal fun LibraryOnlinePlaylistsTab(
     var results by remember { mutableStateOf<List<OnlinePlaylist>>(emptyList()) }
     var isSearchingPlaylists by remember { mutableStateOf(false) }
     var linkInput by remember { mutableStateOf("") }
+    var chartPlaylists by remember { mutableStateOf<List<OnlinePlaylist>>(emptyList()) }
+
+    LaunchedEffect(Unit) {
+        chartPlaylists = OnlinePlaylistCatalog.browseCharts()
+    }
 
     LaunchedEffect(query) {
         val clean = query.trim()
@@ -304,6 +309,31 @@ internal fun LibraryOnlinePlaylistsTab(
                         }
                     )
                 }
+            }
+        }
+
+        if (!showingSearch && chartPlaylists.isNotEmpty()) {
+            item(key = "online_playlists_chart_header") {
+                Text(
+                    text = "Top Playlists",
+                    color = appColors.textSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                )
+            }
+            items(
+                items = chartPlaylists,
+                key = { playlist -> "chart_${playlist.id}" }
+            ) { playlist ->
+                OnlinePlaylistCard(
+                    playlist = playlist,
+                    appColors = appColors,
+                    enabled = !isResolvingLink,
+                    onClick = {
+                        viewModel.importAndPlayPlaylistUrl(playlist.playUrl, shuffle = false)
+                    }
+                )
             }
         }
 
