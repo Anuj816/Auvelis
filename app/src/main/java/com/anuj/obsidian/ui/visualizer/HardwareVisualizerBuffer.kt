@@ -69,7 +69,9 @@ object HardwareVisualizerBuffer {
     private const val TAG = "HardwareVisBuffer"
     private const val BANDS_COUNT = 64
     private const val WAVEFORM_COUNT = 128
-    private const val RING_SLOTS = 4
+    // 8 slots instead of 4: the writer reuses a slot much later, so a slow reader is far less
+    // likely to overlap an in-progress publish and fall back to its previous frame.
+    private const val RING_SLOTS = 8
     private const val RING_MASK = RING_SLOTS - 1
 
     // Pre-allocated 4-slot ring buffer for lock-free, seqlock-verified bridging
@@ -98,7 +100,7 @@ object HardwareVisualizerBuffer {
     fun readSnapshotInto(dest: VisualizerSnapshot): Boolean {
         val holder = readerStage.get() ?: ReaderStageHolder()
         val stage = holder.snapshot
-        repeat(8) {
+        repeat(16) {
             val src = _snapshot.get()
             val s0 = src.versionSeq.get()
             if ((s0 and 1L) != 0L) return@repeat

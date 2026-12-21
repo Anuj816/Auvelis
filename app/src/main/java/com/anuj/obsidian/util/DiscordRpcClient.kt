@@ -70,7 +70,12 @@ class DiscordRpcClient(
                 if (!bound && !ready) _state.value = DiscordRpcState.DISCONNECTED
                 return@post
             }
-            if (retry == null) connect()
+            if (retry != null) {
+                // Discord may be back (reopened/updated): retry now instead of waiting out the backoff.
+                cancelRetry()
+                failures = 0
+            }
+            connect()
             sendFrame(activity)
         }
     }
@@ -346,7 +351,7 @@ class DiscordRpcClient(
         private const val CONNECT_TIMEOUT_MS = 20_000L
         private const val RETRY_MS = 15_000L
         private const val PERSISTENT_RETRY_MS = 60_000L
-        private const val MAX_RETRY_MS = 15 * 60_000L
+        private const val MAX_RETRY_MS = 2 * 60_000L
     }
 }
 

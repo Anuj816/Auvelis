@@ -230,6 +230,7 @@ internal fun FullPlayerDominantPlayButton(
     playBtnSize: Dp,
     playIconSize: Dp,
     onTogglePlayPause: () -> Unit,
+    flatStyle: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val view = LocalView.current
@@ -249,7 +250,7 @@ internal fun FullPlayerDominantPlayButton(
         isPlaying -> "Pause playback"
         else -> "Start playback"
     }
-    val resolvedIconSize = (playBtnSize * 0.72f).coerceAtLeast(playIconSize)
+    val resolvedIconSize = (playBtnSize * 0.78f).coerceAtLeast(playIconSize)
 
     Box(
         contentAlignment = Alignment.Center,
@@ -320,6 +321,8 @@ internal fun FullPlayerDominantPlayButton(
                     val rimStroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.25.dp.toPx())
                     val innerRingStroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.75.dp.toPx())
                     onDrawBehind {
+                        // Flat style: bare white glyph like the reference player, no glass disc.
+                        if (flatStyle) return@onDrawBehind
                         drawCircle(brush = haloBrush, radius = haloRadius, center = center)
                         drawCircle(brush = shadowBrush, radius = shadowRadius, center = shadowCenter)
                         drawCircle(color = Color.Black.copy(alpha = 0.22f), radius = discRadius, center = center)

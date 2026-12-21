@@ -386,36 +386,30 @@ object ObsidianMotion {
             durationMillis = 95,
             easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
         )
-        // Anchored MiniPlayer transitions: no counter-directional slide fighting shared artwork/title flight
-        val MiniBarEnter: EnterTransition = fadeIn(
-            animationSpec = tween(durationMillis = 175, easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f))
+        // MiniPlayer yields upward as the full sheet opens; on collapse it rises back into the dock
+        // while the sheet settles down, so both layers share one vertical gesture language.
+        // The mini bar holds its place and fades under the rising sheet; it never pulls up.
+        val MiniBarEnter: EnterTransition = fadeIn(animationSpec = MotionSpec.TweenQuick)
+        val MiniBarExit: ExitTransition = fadeOut(animationSpec = MotionSpec.TweenQuick)
+        // The full sheet rides up from the mini-player dock to the top in one spring, like the
+        // reference recording: no crossfade, the handle leads and the home stays visible above.
+        // Snappier stiffness keeps the travel under ~0.6s so fewer full-sheet frames are drawn.
+        val FullSheetEnter: EnterTransition = slideInVertically(
+            animationSpec = spring(
+                dampingRatio = 0.90f,
+                stiffness = 340f,
+                visibilityThreshold = IntOffset(1, 1)
+            ),
+            initialOffsetY = { fullHeight -> (fullHeight * 0.90f).toInt() }
         )
-        val MiniBarExit: ExitTransition = fadeOut(
-            animationSpec = tween(durationMillis = 115, easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f))
+        val FullSheetExit: ExitTransition = slideOutVertically(
+            animationSpec = spring(
+                dampingRatio = 0.98f,
+                stiffness = 420f,
+                visibilityThreshold = IntOffset(1, 1)
+            ),
+            targetOffsetY = { fullHeight -> fullHeight }
         )
-        // Coordinated FullPlayer container bloom: subtle 5-6% vertical lift complements shared-element flight
-        val FullSheetEnter: EnterTransition =
-            fadeIn(
-                animationSpec = tween(durationMillis = 195, easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f))
-            ) + slideInVertically(
-                animationSpec = spring(
-                    dampingRatio = 0.88f,
-                    stiffness = 410f,
-                    visibilityThreshold = IntOffset(1, 1)
-                ),
-                initialOffsetY = { fullHeight -> (fullHeight * 0.06f).toInt() }
-            )
-        val FullSheetExit: ExitTransition =
-            fadeOut(
-                animationSpec = tween(durationMillis = 150, easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f))
-            ) + slideOutVertically(
-                animationSpec = spring(
-                    dampingRatio = 0.92f,
-                    stiffness = 460f,
-                    visibilityThreshold = IntOffset(1, 1)
-                ),
-                targetOffsetY = { fullHeight -> (fullHeight * 0.05f).toInt() }
-            )
         val AmbientBackdropTween: TweenSpec<Float> = tween(
             durationMillis = 190,
             easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)

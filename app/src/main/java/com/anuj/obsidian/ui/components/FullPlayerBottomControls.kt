@@ -116,7 +116,7 @@ internal fun FullPlayerTransportBar(
     val view = LocalView.current
     val isReducedMotion = isObsidianReducedMotion()
     val resolvedSideBtn = sideBtnSize.coerceAtLeast(48.dp)
-    val resolvedSideIcon = (sideIconSize + 4.dp).coerceAtLeast(30.dp)
+    val resolvedSideIcon = (sideIconSize + 6.dp).coerceAtLeast(32.dp)
     val latestAutoplayMode by rememberUpdatedState(autoplayMode)
     val handleToggleShuffle = remember(haptic, onToggleShuffle) {
         {
@@ -233,8 +233,9 @@ internal fun FullPlayerTransportBar(
         horizontalArrangement = if (isLandscape) {
             Arrangement.SpaceEvenly
         } else {
-            // Apple-style tight cluster: prev / play / next grouped around the center.
-            Arrangement.spacedBy(30.dp, Alignment.CenterHorizontally)
+            // Apple-style transport cluster spread to the screenshot positions: prev/next sit
+            // near the 22%/78% marks around the centered play button on a 390dp-wide screen.
+            Arrangement.spacedBy(48.dp, Alignment.CenterHorizontally)
         },
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -287,7 +288,8 @@ internal fun FullPlayerTransportBar(
             loadingType = loadingType,
             playBtnSize = playBtnSize,
             playIconSize = playIconSize,
-            onTogglePlayPause = onTogglePlayPause
+            onTogglePlayPause = onTogglePlayPause,
+            flatStyle = !isLandscape
         )
 
         Box(
@@ -396,27 +398,6 @@ private fun FullPlayerCapsuleIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isReducedMotion = isObsidianReducedMotion()
-    val activeOrbProgress by animateFloatAsState(
-        targetValue = if (isActive) 1f else 0f,
-        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringSmooth,
-        label = "capsule_active_orb"
-    )
-    val iconPopProgress by animateFloatAsState(
-        targetValue = if (isActive) 1f else 0f,
-        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringPop,
-        label = "capsule_icon_pop"
-    )
-    val orbColor by animateColorAsState(
-        targetValue = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.08f),
-        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
-        label = "capsule_orb_color"
-    )
-    val orbBorder by animateColorAsState(
-        targetValue = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.12f),
-        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
-        label = "capsule_orb_border"
-    )
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -429,32 +410,11 @@ private fun FullPlayerCapsuleIconButton(
             .circularBounceClickable(onClick = onClick)
             .testTag(testTag)
     ) {
-        Box(
-            modifier = Modifier
-                .size(42.dp)
-                .graphicsLayer {
-                    val progress = activeOrbProgress
-                    // Keep the action row chrome-free at rest; the orb only fades in when active.
-                    alpha = progress
-                    val orbScale = 0.76f + 0.24f * progress
-                    scaleX = orbScale
-                    scaleY = orbScale
-                }
-                .clip(CircleShape)
-                .background(orbColor)
-                .border(BorderStroke(1.dp, orbBorder), CircleShape)
-        )
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier
-                .size(24.dp)
-                .graphicsLayer {
-                    val iconScale = 1f + 0.08f * iconPopProgress
-                    scaleX = iconScale
-                    scaleY = iconScale
-                }
+            tint = if (isActive) MaterialTheme.colorScheme.primary else Color.White,
+            modifier = Modifier.size(26.dp)
         )
     }
 }

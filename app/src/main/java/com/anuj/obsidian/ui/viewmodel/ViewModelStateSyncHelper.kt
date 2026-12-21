@@ -851,12 +851,15 @@ internal class ViewModelStateSyncHelper(
             if (curTrack != null && trackIdentityChanged) {
                 loadLyricsForTrack(curTrack)
             }
-            if ((curChanged || prevChanged || nextChanged) && (curTrack != null || prev != null || next != null)) {
+            val queueChanged = auth.queueRevision != lastSyncQueueRevision
+            if ((curChanged || prevChanged || nextChanged || queueChanged) && (curTrack != null || prev != null || next != null)) {
                 FastAlbumArtHelper.preloadPlaybackWindowArtwork(
                     context = application,
                     currentTrack = curTrack,
                     previousTrack = prev,
-                    nextTrack = next
+                    nextTrack = next,
+                    // Warm the next few queued covers too, so rapid skips don't reload art.
+                    surroundingTracks = upcomingEntries.take(3).map { it.track }
                 )
             }
 

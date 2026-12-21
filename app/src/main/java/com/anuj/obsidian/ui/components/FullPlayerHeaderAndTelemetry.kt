@@ -124,6 +124,66 @@ internal fun FullPlayerTopHeaderBar(
         { onOpenTagInspector(track) }
     }
 
+    if (!isLandscape) {
+        // Sleek portrait chrome: only the centered grab handle is visible. The dismiss/queue,
+        // output-status and tag-inspector targets stay as transparent 48dp hit areas so they
+        // remain reachable (and testable) without cluttering the Now Playing surface.
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp, bottom = 2.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .size(48.dp)
+                    .semantics(mergeDescendants = true) {
+                        role = Role.Button
+                        contentDescription = when {
+                            isSheet -> "Collapse full player"
+                            showInlineQueue -> "Close queue"
+                            else -> "Open queue"
+                        }
+                    }
+                    .circularBounceClickable(onClick = if (isSheet) onDismiss else handleQueueClick)
+                    .testTag(if (isSheet) "full_player_dismiss" else "full_player_queue_btn")
+            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .semantics(mergeDescendants = true) {
+                        role = Role.Button
+                        contentDescription = "Audio output status: $headerBadgeLabel. Tap for USB DAC inspector."
+                    }
+                    .clickable(onClick = onOpenUsbDacDialog)
+                    .testTag("full_player_made_by_anuj_logo")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(38.dp)
+                        .height(3.5.dp)
+                        .background(handleColor, CircleShape)
+                )
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .size(48.dp)
+                    .semantics(mergeDescendants = true) {
+                        role = Role.Button
+                        contentDescription = "Open track tag inspector"
+                    }
+                    .circularBounceClickable(onClick = handleTagInspectorClick)
+                    .testTag("full_player_tag_inspector")
+            )
+        }
+        return
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -382,6 +442,7 @@ internal fun FullPlayerAudioSpecPill(
     dynamicPrimaryColor: Color,
     onOpenTagInspector: (DownloadedTrack) -> Unit,
     onOpenUsbDacDialog: () -> Unit,
+    compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -456,24 +517,11 @@ internal fun FullPlayerAudioSpecPill(
     }
 
     val isReducedMotion = isObsidianReducedMotion()
-    val specPopScale = remember { Animatable(1f) }
-    LaunchedEffect(track.id, isReducedMotion) {
-        if (isReducedMotion) {
-            specPopScale.snapTo(1f)
-        } else {
-            specPopScale.snapTo(0.94f)
-            specPopScale.animateTo(1f, animationSpec = MotionSpec.SpringSmooth)
-        }
-    }
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .graphicsLayer {
-                scaleX = specPopScale.value
-                scaleY = specPopScale.value
-            }
-            .defaultMinSize(minHeight = 48.dp)
+            .then(if (compact) Modifier else Modifier.defaultMinSize(minHeight = 48.dp))
             .semantics(mergeDescendants = false) {
                 role = Role.Button
                 contentDescription = accessibilitySummary
@@ -485,7 +533,7 @@ internal fun FullPlayerAudioSpecPill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (showUsbChip) {
+            if (showUsbChip && !compact) {
                 Surface(
                     shape = CircleShape,
                     color = if (isDirectBitPerfect) {

@@ -1,5 +1,10 @@
 package com.anuj.obsidian.ui.components.player
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.snap
@@ -26,8 +31,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bedtime
@@ -47,11 +54,17 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,7 +75,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.audio.usb.UsbDacOutputManager
 import com.anuj.obsidian.data.model.AdvancedShuffleMode
@@ -87,7 +104,7 @@ import com.anuj.obsidian.ui.components.FullPlayerTrackMetadataText
 import com.anuj.obsidian.ui.components.FullPlayerTransportBar
 import com.anuj.obsidian.ui.components.InlineSyncedLyricTicker
 import com.anuj.obsidian.ui.components.LyricsPanel
-import com.anuj.obsidian.ui.components.MadeByAnujPill
+import com.anuj.obsidian.ui.components.TimelineDisplayMode
 import com.anuj.obsidian.ui.components.WaveformSeekbar
 import com.anuj.obsidian.ui.components.launchShareTrackIntent
 import com.anuj.obsidian.ui.components.mornye.MornyeActionMenu
@@ -100,6 +117,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlin.math.roundToInt
 
 @Composable
 internal fun FullPlayerTopHeaderSlot(
@@ -176,7 +194,8 @@ internal fun FullPlayerAudioSpecSlot(
     track: DownloadedTrack,
     dynamicPrimaryColor: Color,
     onOpenTagInspector: (DownloadedTrack) -> Unit,
-    onOpenUsbDacDialog: () -> Unit
+    onOpenUsbDacDialog: () -> Unit,
+    compact: Boolean = false
 ) {
     val usbHardwareStatus by UsbDacOutputManager.hardwareStatus.collectAsStateWithLifecycle()
     val btAudioInfo by BluetoothAudioCodecManager.bluetoothAudioInfo.collectAsStateWithLifecycle()
@@ -186,7 +205,8 @@ internal fun FullPlayerAudioSpecSlot(
         btAudioInfo = btAudioInfo,
         dynamicPrimaryColor = dynamicPrimaryColor,
         onOpenTagInspector = onOpenTagInspector,
-        onOpenUsbDacDialog = onOpenUsbDacDialog
+        onOpenUsbDacDialog = onOpenUsbDacDialog,
+        compact = compact
     )
 }
 
@@ -695,22 +715,16 @@ internal fun FullPlayerPortraitDeck(
     val toggleFavoriteMemo = remember(track, onToggleFavorite) { { onToggleFavorite(track) } }
     val artworkSkipController = remember { ArtworkSkipController() }
     val currentPositionSecondsProvider = remember(currentPositionFlow) { { currentPositionFlow.value } }
-    // Lift seekbar/transport/capsule about an inch on regular portrait screens while the
-    // weighted artwork stage absorbs the space under the NOW PLAYING header.
-    val bottomLift = when {
-        layoutMetrics.needsVerticalScrollFallback -> 24.dp
-        layoutMetrics.isUltraCompactHeight -> 40.dp
-        layoutMetrics.isCompactHeight -> 68.dp
-        else -> 96.dp
-    }
-    // Drop only the action row; keep a consistent clearance above the nav inset on every height.
-    val actionRowDrop = (bottomLift - 38.dp).coerceAtLeast(0.dp)
+    // The output footer anchors the bottom edge like the reference screenshot, so the bottom
+    // stack needs no artificial lift; keep a small cushion above the nav inset.
+    val showBottomExtras = !layoutMetrics.isUltraCompactHeight &&
+        !layoutMetrics.needsVerticalScrollFallback
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .widthIn(max = layoutMetrics.contentMaxWidth)
-            .padding(start = layoutMetrics.horizontalPadding, end = layoutMetrics.horizontalPadding, bottom = bottomLift)
+            .padding(start = layoutMetrics.horizontalPadding, end = layoutMetrics.horizontalPadding, bottom = 8.dp)
             .then(portraitScrollModifier),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -897,7 +911,7 @@ internal fun FullPlayerPortraitDeck(
                                 isFavorite = track.isFavorite,
                                 activeTint = Color.White,
                                 inactiveTint = Color.White,
-                                size = 22.dp
+                                size = 24.dp
                             )
                         }
 
@@ -950,15 +964,6 @@ internal fun FullPlayerPortraitDeck(
                         }
                     }
 
-                    MadeByAnujPill(
-                        compact = true,
-                        accentColor = dynamicPrimaryColor,
-                        modifier = Modifier
-                            .padding(top = 2.dp)
-                            .graphicsLayer { alpha = controlsAlphaProvider() }
-                            .nonArtContentTransition()
-                    )
-
                     if (layoutMetrics.showInlineLyricTicker) {
                         FullPlayerInlineLyricTickerSlot(
                             trackId = track.id,
@@ -1001,23 +1006,27 @@ internal fun FullPlayerPortraitDeck(
                 playbackSpeed = speed,
                 abLoopStartMs = abLoopStartMs,
                 abLoopEndMs = abLoopEndMs,
+                thinLine = true,
+                displayMode = TimelineDisplayMode.REMAINING_TOTAL,
+                centerContent = if (layoutMetrics.isUltraCompactHeight) {
+                    null
+                } else {
+                    {
+                        FullPlayerAudioSpecSlot(
+                            track = track,
+                            dynamicPrimaryColor = dynamicPrimaryColor,
+                            onOpenTagInspector = onOpenTagInspector,
+                            onOpenUsbDacDialog = onOpenUsbDacDialog,
+                            compact = true
+                        )
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp)
             )
 
-            Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 3.dp else 5.dp))
-
-            if (!layoutMetrics.isUltraCompactHeight) {
-                FullPlayerAudioSpecSlot(
-                    track = track,
-                    dynamicPrimaryColor = dynamicPrimaryColor,
-                    onOpenTagInspector = onOpenTagInspector,
-                    onOpenUsbDacDialog = onOpenUsbDacDialog
-                )
-
-                Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 5.dp else 8.dp))
-            }
+            Spacer(modifier = Modifier.height(4.dp))
 
             FullPlayerTransportBar(
                 isPlaying = isPlaying,
@@ -1046,7 +1055,11 @@ internal fun FullPlayerPortraitDeck(
                 currentPositionSecondsProvider = currentPositionSecondsProvider
             )
 
-            Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 16.dp else 24.dp))
+            if (showBottomExtras) {
+                FullPlayerVolumeRow(modifier = Modifier.padding(top = 10.dp))
+            }
+
+            Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 10.dp else 14.dp))
 
             FullPlayerActionCapsule(
                 isSheet = isSheet,
@@ -1055,37 +1068,144 @@ internal fun FullPlayerPortraitDeck(
                 compactWidth = layoutMetrics.isNarrowWidth,
                 onOpenLyrics = onToggleInlineLyrics,
                 onOpenDsp = onOpenDsp,
-                onToggleInlineQueue = onToggleInlineQueue,
-                // Drop just this row toward the bottom edge; the transport above stays put.
-                modifier = Modifier.offset(y = actionRowDrop)
+                onToggleInlineQueue = onToggleInlineQueue
             )
+
+            if (showBottomExtras) {
+                Spacer(modifier = Modifier.height(8.dp))
+                FullPlayerOutputFooter()
+            }
         }
+    }
+}
+
+@Composable
+private fun FullPlayerVolumeRow(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val audioManager = remember(context) {
+        context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
+    val maxVolume = remember(audioManager) {
+        runCatching { audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }
+            .getOrNull()?.coerceAtLeast(1) ?: 15
+    }
+    var volumeLevel by remember(audioManager, maxVolume) {
+        mutableFloatStateOf(
+            (runCatching { audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) }.getOrNull() ?: 0)
+                .toFloat()
+                .coerceIn(0f, maxVolume.toFloat())
+        )
+    }
+    DisposableEffect(context, audioManager, maxVolume) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: Context?, intent: Intent?) {
+                if (intent?.action == "android.media.VOLUME_CHANGED_ACTION") {
+                    volumeLevel = (runCatching {
+                        audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC)
+                    }.getOrNull() ?: 0).toFloat().coerceIn(0f, maxVolume.toFloat())
+                }
+            }
+        }
+        val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION")
+        val registered = runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+            } else {
+                context.registerReceiver(receiver, filter)
+            }
+        }.isSuccess
+        onDispose {
+            if (registered) runCatching { context.unregisterReceiver(receiver) }
+        }
+    }
+    val applyVolume: (Float) -> Unit = { requested ->
+        val clamped = requested.coerceIn(0f, maxVolume.toFloat())
+        volumeLevel = clamped
+        runCatching {
+            audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, clamped.roundToInt(), 0)
+        }
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.VolumeDown,
+            contentDescription = "Lower volume",
+            tint = Color.White.copy(alpha = 0.6f),
+            modifier = Modifier
+                .size(16.dp)
+                .clickable { applyVolume(volumeLevel - 1f) }
+        )
+        Slider(
+            value = volumeLevel,
+            onValueChange = applyVolume,
+            valueRange = 0f..maxVolume.toFloat(),
+            colors = SliderDefaults.colors(
+                thumbColor = Color.White,
+                activeTrackColor = Color.White.copy(alpha = 0.85f),
+                inactiveTrackColor = Color.White.copy(alpha = 0.25f)
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .height(32.dp)
+                .padding(horizontal = 8.dp)
+                .testTag("full_player_volume_slider")
+        )
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+            contentDescription = "Raise volume",
+            tint = Color.White.copy(alpha = 0.6f),
+            modifier = Modifier
+                .size(16.dp)
+                .clickable { applyVolume(volumeLevel + 1f) }
+        )
+    }
+}
+
+@Composable
+private fun FullPlayerOutputFooter(modifier: Modifier = Modifier) {
+    val usbStatus by UsbDacOutputManager.hardwareStatus.collectAsStateWithLifecycle()
+    val btAudioInfo by BluetoothAudioCodecManager.bluetoothAudioInfo.collectAsStateWithLifecycle()
+    val outputName = when {
+        btAudioInfo.isConnected -> btAudioInfo.deviceName?.takeIf { it.isNotBlank() } ?: "Bluetooth audio"
+        usbStatus.isUsbDacConnected -> usbStatus.dacName
+        else -> "this device"
+    }
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.Cast,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.55f),
+            modifier = Modifier.size(13.dp)
+        )
+        Text(
+            text = "Playing on $outputName",
+            color = Color.White.copy(alpha = 0.6f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
 @Composable
 private fun MoreToolsTriggerIcon(showMoreToolsState: State<Boolean>) {
     // Reads the menu state here so opening the popover recomposes only this icon, not the whole deck.
-    AnimatedContent(
-        targetState = showMoreToolsState.value,
-        transitionSpec = {
-            (fadeIn(tween(140)) +
-                scaleIn(
-                    initialScale = 0.72f,
-                    animationSpec = ObsidianMotion.Micro.IconPop
-                )) togetherWith
-                (fadeOut(tween(90)) +
-                    scaleOut(targetScale = 0.72f, animationSpec = tween(90)))
-        },
-        label = "more_tools_trigger_icon"
-    ) { isToolsOpen ->
-        Icon(
-            imageVector = if (isToolsOpen) Icons.Default.Close else Icons.Default.MoreHoriz,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(24.dp)
-        )
-    }
+    Icon(
+        imageVector = if (showMoreToolsState.value) Icons.Default.Close else Icons.Default.MoreHoriz,
+        contentDescription = null,
+        tint = Color.White,
+        modifier = Modifier.size(24.dp)
+    )
 }
 
 @Composable

@@ -40,6 +40,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -498,7 +499,9 @@ fun WaveformSeekbar(
     isPlaying: Boolean = true,
     playbackSpeed: Float = 1.0f,
     abLoopStartMs: Long? = null,
-    abLoopEndMs: Long? = null
+    abLoopEndMs: Long? = null,
+    thinLine: Boolean = false,
+    centerContent: @Composable (() -> Unit)? = null
 ) {
     WaveformRecompositionProbes.onSeekbarOuterRecompose?.invoke()
     val context = LocalContext.current
@@ -512,22 +515,25 @@ fun WaveformSeekbar(
     }
     val stableTrackKey = remember(trackIdentityKey) { trackIdentityKey }
 
-    val initialAmplitudes = remember(stableTrackKey, safeBarCount) {
-        if (downloadedTrack != null) {
-            AudioWaveformExtractor.getCachedAmplitudes(
-                trackId = downloadedTrack.id,
-                localFilePath = downloadedTrack.localFilePath,
-                barCount = safeBarCount
-            ) ?: AudioWaveformExtractor.generateSeedAmplitudes(stableTrackKey, safeBarCount)
-        } else {
-            AudioWaveformExtractor.generateSeedAmplitudes(stableTrackKey, safeBarCount)
-        }
-    }
-    val amplitudesState = remember(stableTrackKey, safeBarCount) {
-        mutableStateOf(initialAmplitudes)
+    val amplitudesState = remember(stableTrackKey, safeBarCount, thinLine) {
+        // The sleek line style never draws bars, so skip seed generation and extraction entirely.
+        mutableStateOf(
+            if (thinLine) {
+                FloatArray(0)
+            } else if (downloadedTrack != null) {
+                AudioWaveformExtractor.getCachedAmplitudes(
+                    trackId = downloadedTrack.id,
+                    localFilePath = downloadedTrack.localFilePath,
+                    barCount = safeBarCount
+                ) ?: AudioWaveformExtractor.generateSeedAmplitudes(stableTrackKey, safeBarCount)
+            } else {
+                AudioWaveformExtractor.generateSeedAmplitudes(stableTrackKey, safeBarCount)
+            }
+        )
     }
 
-    LaunchedEffect(stableTrackKey, safeBarCount) {
+    LaunchedEffect(stableTrackKey, safeBarCount, thinLine) {
+        if (thinLine) return@LaunchedEffect
         val track = downloadedTrack ?: return@LaunchedEffect
         val cached = AudioWaveformExtractor.getCachedAmplitudes(
             trackId = track.id,
@@ -572,7 +578,7 @@ fun WaveformSeekbar(
     } else {
         inactiveColor
     }
-    val resolvedTrackHeight = waveformHeight.coerceIn(48.dp, 56.dp)
+    val resolvedTrackHeight = if (thinLine) 36.dp else waveformHeight.coerceIn(48.dp, 56.dp)
 
     Column(
         modifier = modifier
@@ -591,6 +597,7 @@ fun WaveformSeekbar(
             resolvedInactiveColor = resolvedInactiveColor,
             abLoopStartMs = abLoopStartMs,
             abLoopEndMs = abLoopEndMs,
+            thinLine = thinLine,
             onSeek = onSeek
         )
 
@@ -601,7 +608,8 @@ fun WaveformSeekbar(
             duration = duration,
             displayMode = displayMode,
             resolvedActiveColor = resolvedActiveColor,
-            onToggleDisplayMode = onToggleDisplayMode
+            onToggleDisplayMode = onToggleDisplayMode,
+            centerContent = centerContent
         )
     }
 }
@@ -624,6 +632,7 @@ private fun WaveformSliderRegion(
     resolvedInactiveColor: Color,
     abLoopStartMs: Long?,
     abLoopEndMs: Long?,
+    thinLine: Boolean,
     onSeek: (Float, Boolean) -> Unit
 ) {
     WaveformRecompositionProbes.onSliderRegionRecompose?.invoke()
@@ -703,20 +712,31 @@ private fun WaveformSliderRegion(
         resolvedInactiveColor,
         disabledThumbColor,
         abLoopStartMs,
-        abLoopEndMs
+        abLoopEndMs,
+        thinLine
     ) {
         {
-            WaveformBarsTrackCanvas(
-                scrubState = scrubState,
-                amplitudesState = amplitudesState,
-                hasVerifiedDuration = hasVerifiedDuration,
-                duration = duration,
-                resolvedActiveColor = resolvedActiveColor,
-                resolvedInactiveColor = resolvedInactiveColor,
-                disabledThumbColor = disabledThumbColor,
-                abLoopStartMs = abLoopStartMs,
-                abLoopEndMs = abLoopEndMs
-            )
+            if (thinLine) {
+                WaveformThinLineTrack(
+                    scrubState = scrubState,
+                    hasVerifiedDuration = hasVerifiedDuration,
+                    duration = duration,
+                    activeColor = resolvedActiveColor,
+                    inactiveColor = resolvedInactiveColor
+                )
+            } else {
+                WaveformBarsTrackCanvas(
+                    scrubState = scrubState,
+                    amplitudesState = amplitudesState,
+                    hasVerifiedDuration = hasVerifiedDuration,
+                    duration = duration,
+                    resolvedActiveColor = resolvedActiveColor,
+                    resolvedInactiveColor = resolvedInactiveColor,
+                    disabledThumbColor = disabledThumbColor,
+                    abLoopStartMs = abLoopStartMs,
+                    abLoopEndMs = abLoopEndMs
+                )
+            }
         }
     }
 
@@ -815,6 +835,38 @@ private fun WaveformPlayheadThumb(
             width = if (isDragging) 4.dp else 3.dp,
             height = if (isDragging) 30.dp else 24.dp
         )
+    )
+}
+
+/**
+ * Sleek single-line progress track: rounded inactive rail with the played portion filled.
+ * Reads playback progress strictly inside [drawBehind], so playback ticks never recompose it.
+ */
+@Composable
+private fun WaveformThinLineTrack(
+    scrubState: WaveformScrubState,
+    hasVerifiedDuration: Boolean,
+    duration: Float,
+    activeColor: Color,
+    inactiveColor: Color
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(4.dp)
+            .drawBehind {
+                val radius = size.height / 2f
+                val corner = CornerRadius(radius, radius)
+                drawRoundRect(color = inactiveColor, cornerRadius = corner)
+                if (hasVerifiedDuration && duration > 0f) {
+                    val frac = scrubState.smoothProgressFraction(true, duration).coerceIn(0f, 1f)
+                    if (frac > 0f) {
+                        clipRect(right = size.width * frac) {
+                            drawRoundRect(color = activeColor, cornerRadius = corner)
+                        }
+                    }
+                }
+            }
     )
 }
 
@@ -941,7 +993,8 @@ private fun WaveformTimestampRow(
     duration: Float,
     displayMode: TimelineDisplayMode,
     resolvedActiveColor: Color,
-    onToggleDisplayMode: (() -> Unit)?
+    onToggleDisplayMode: (() -> Unit)?,
+    centerContent: @Composable (() -> Unit)? = null
 ) {
     WaveformRecompositionProbes.onTimestampRowRecompose?.invoke()
     var localDisplayMode by remember(displayMode) { mutableStateOf(displayMode) }
@@ -984,12 +1037,18 @@ private fun WaveformTimestampRow(
             resolvedActiveColor = resolvedActiveColor
         )
 
-        WaveformDragBadgeLeaf(
-            scrubState = scrubState,
-            hasVerifiedDuration = hasVerifiedDuration,
-            duration = duration,
-            resolvedActiveColor = resolvedActiveColor
-        )
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.Center
+        ) {
+            centerContent?.invoke()
+            WaveformDragBadgeLeaf(
+                scrubState = scrubState,
+                hasVerifiedDuration = hasVerifiedDuration,
+                duration = duration,
+                resolvedActiveColor = resolvedActiveColor
+            )
+        }
 
         WaveformTotalOrRemainingTimeLeaf(
             scrubState = scrubState,

@@ -129,7 +129,8 @@ internal fun ObsidianMiniPlayerSlot(
     onVerticalDragEnd: (Float) -> Unit,
     onClosePlayer: () -> Unit,
     dockCollapseProgressProvider: () -> Float = { 0f },
-    bottomNavOffsetPxProvider: () -> Float = { 0f }
+    bottomNavOffsetPxProvider: () -> Float = { 0f },
+    expandProgressProvider: () -> Float = { 0f }
 ) {
     val miniSlice by remember(viewModel) {
         viewModel.playerState
@@ -195,15 +196,16 @@ internal fun ObsidianMiniPlayerSlot(
                 IntOffset(0, round(dy).toInt())
             }
             .graphicsLayer {
-                val dy = miniDragOffsetProvider()
-                if (dy < -1f && !isReducedMotion) {
-                    val lift = ((-dy) / 148f).coerceIn(0f, 1f)
-                    val s = 1f + lift * 0.03f
-                    scaleX = s
-                    scaleY = s
-                    // Anchor lift at the dock edge so the bar grows upward, not over the nav bar.
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                }
+                // Draw-phase read: the bar grows upward and dims slightly as the drag approaches
+                // the hand-off threshold, then the sheet inherits the release height via SharedTransition.
+                val rawExpand = expandProgressProvider()
+                val expand = if (isReducedMotion || !rawExpand.isFinite()) 0f else rawExpand.coerceIn(0f, 1f)
+                val s = 1f + expand * 0.05f
+                scaleX = s
+                scaleY = s
+                alpha = 1f - expand * 0.24f
+                // Anchor lift at the dock edge so the bar grows upward, not over the nav bar.
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
             },
         track = miniSlice.currentTrack,
         isPlaying = miniSlice.isPlaying,

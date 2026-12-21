@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.13.3] - 2026-12-21
+
+### Changed
+- Portrait full player follows the reference layout: the header is only the centered grab handle (dismiss, output status and tag inspector stay as transparent 48dp hit targets), the transport and action icons are flat white, the artwork is larger with tighter corners, and the waveform is replaced by a sleek single-line progress bar with the Lossless quality pill centered between elapsed and remaining time.
+- Added a system volume row and a "Playing on <device>" output footer to the portrait player, and spread the transport controls to the reference positions.
+- Mini player to full player now opens and closes as one spring slide from the dock instead of a short bloom plus crossfade; the mini bar holds its place.
+- Playback artwork preloading warms five tracks (current, next, three upcoming, previous) so rapid skips don't reload covers.
+- Removed the action-row active orb, icon pop, spec-pill pop and More-tools icon animations; the line seekbar skips waveform extraction entirely.
+- Discord Rich Presence caps reconnect backoff at two minutes and retries immediately on a new activity.
+
+### Fixed
+- Visualizer snapshot ring widened to 8 slots with more reader retries, reducing stale-frame fallbacks under concurrent reads.
+
 ## [2.13.2] - 2026-12-21
 
 ### Changed

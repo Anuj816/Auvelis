@@ -160,6 +160,9 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
                             ?: { fallbackDockCollapseState.value },
                         bottomNavOffsetPxProvider = { bottomNavOffsetPx },
                         miniDragOffsetProvider = { miniDragOffsetState.floatValue },
+                        expandProgressProvider = {
+                            miniPlayerExpandProgress(miniDragOffsetState.floatValue, maxPx)
+                        },
                         onVerticalDrag = { deltaY ->
                             miniSnapJobProvider()?.cancel()
                             onUpdateMiniSnapJob(null)

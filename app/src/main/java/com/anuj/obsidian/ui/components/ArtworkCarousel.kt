@@ -98,7 +98,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
-private val CenterArtShape = ObsidianShapes.Dp26
+private val CenterArtShape = ObsidianShapes.Dp18
 private val PagerArtShape = ObsidianShapes.Dp22
 private val FeedbackPillShape = ObsidianShapes.Dp24
 private val Black72 = Color.Black.copy(alpha = 0.72f)
@@ -392,12 +392,9 @@ fun ArtworkCarousel(
         // never clips, never stretches awkwardly on tablets, and never shifts during image loads.
         val isCompactStage = maxHeight < 220.dp || maxWidth < 330.dp
         val isWideStage = maxWidth >= 500.dp
-        val widthRatio = when {
-            isWideStage -> 0.86f
-            maxWidth < 360.dp -> 0.90f
-            else -> 0.92f
-        }
-        val heightRatio = if (isCompactStage) 0.94f else 0.96f
+        // Apple Music-style hero: the artwork claims nearly the whole stage width.
+        val widthRatio = if (isWideStage) 0.86f else 0.98f
+        val heightRatio = if (isCompactStage) 0.96f else 0.98f
         val centerArtSize = minOf(maxWidth * widthRatio, maxHeight * heightRatio)
             .coerceIn(112.dp, 440.dp)
         val heroDecodeSizePx = if (isWideStage) 640 else 512

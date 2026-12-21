@@ -288,6 +288,7 @@ object FastAlbumArtHelper {
         currentTrack: DownloadedTrack?,
         previousTrack: DownloadedTrack?,
         nextTrack: DownloadedTrack?,
+        surroundingTracks: List<DownloadedTrack> = emptyList(),
         heroDecodeSizePx: Int = 512,
         peekDecodeSizePx: Int = 192,
         miniDecodeSizePx: Int = 160,
@@ -296,8 +297,11 @@ object FastAlbumArtHelper {
         val curId = currentTrack?.let { "${it.id}:${it.localFilePath.hashCode()}:${it.albumArtUrl.hashCode()}" } ?: "none"
         val prevId = previousTrack?.let { "${it.id}:${it.localFilePath.hashCode()}:${it.albumArtUrl.hashCode()}" } ?: "none"
         val nextId = nextTrack?.let { "${it.id}:${it.localFilePath.hashCode()}:${it.albumArtUrl.hashCode()}" } ?: "none"
-        val signature = "$curId|$prevId|$nextId|$heroDecodeSizePx|$peekDecodeSizePx"
-        if (currentTrack == null && previousTrack == null && nextTrack == null) return
+        val surroundingIds = surroundingTracks.joinToString(",") {
+            "${it.id}:${it.localFilePath.hashCode()}:${it.albumArtUrl.hashCode()}"
+        }
+        val signature = "$curId|$prevId|$nextId|$surroundingIds|$heroDecodeSizePx|$peekDecodeSizePx"
+        if (currentTrack == null && previousTrack == null && nextTrack == null && surroundingTracks.isEmpty()) return
 
         val appCtx = context.applicationContext
         synchronized(playbackWindowLock) {
@@ -307,11 +311,17 @@ object FastAlbumArtHelper {
             lastPlaybackWindowSignature = signature
             playbackWindowPreloadJob?.cancel()
             playbackWindowPreloadJob = com.anuj.obsidian.ObsidianApplication.applicationScope.launch(Dispatchers.IO) {
-                // Priority order: current track first, then next track, then previous track.
-                val ordered = ArrayList<Pair<DownloadedTrack, Boolean>>(3)
+                // Priority order: current track first, then next, then the upcoming window
+                // (so rapid skips land on warm art), then previous.
+                val ordered = ArrayList<Pair<DownloadedTrack, Boolean>>(8)
                 if (currentTrack != null) ordered.add(currentTrack to true)
                 if (nextTrack != null && (currentTrack == null || nextTrack.id != currentTrack.id || nextTrack.localFilePath != currentTrack.localFilePath)) {
                     ordered.add(nextTrack to false)
+                }
+                for (track in surroundingTracks) {
+                    if (ordered.none { it.first.id == track.id && it.first.localFilePath == track.localFilePath }) {
+                        ordered.add(track to false)
+                    }
                 }
                 if (previousTrack != null &&
                     (currentTrack == null || previousTrack.id != currentTrack.id || previousTrack.localFilePath != currentTrack.localFilePath) &&
