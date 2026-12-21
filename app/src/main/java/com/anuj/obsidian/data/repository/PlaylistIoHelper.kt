@@ -144,7 +144,10 @@ object PlaylistIoHelper {
         tracks.forEach { t ->
             val label = if (t.artist.isNotBlank()) "${t.artist} - ${t.title}" else t.title
             appendLine("#EXTINF:${t.durationSeconds},$label")
-            appendLine(t.localFilePath.ifBlank { "${t.artist} - ${t.title}.${t.format.lowercase()}" })
+            appendLine(
+                ObsidianBackupManager.sanitizePathOrUrlForBackup(t.localFilePath)
+                    .ifBlank { "${t.artist} - ${t.title}.${t.format.lowercase()}" }
+            )
         }
     }
 
@@ -154,7 +157,7 @@ object PlaylistIoHelper {
         tracks.forEachIndexed { idx, t ->
             val n = idx + 1
             val label = if (t.artist.isNotBlank()) "${t.artist} - ${t.title}" else t.title
-            appendLine("File$n=${t.localFilePath.ifBlank { "${t.artist} - ${t.title}.${t.format.lowercase()}" }}")
+            appendLine("File$n=${ObsidianBackupManager.sanitizePathOrUrlForBackup(t.localFilePath).ifBlank { "${t.artist} - ${t.title}.${t.format.lowercase()}" }}")
             appendLine("Title$n=$label")
             appendLine("Length$n=${t.durationSeconds}")
         }

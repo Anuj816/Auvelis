@@ -1043,7 +1043,7 @@ internal fun FullPlayerPortraitDeck(
                 currentPositionSecondsProvider = currentPositionSecondsProvider
             )
 
-            Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 8.dp else 12.dp))
+            Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 16.dp else 24.dp))
 
             FullPlayerActionCapsule(
                 isSheet = isSheet,
@@ -1052,8 +1052,7 @@ internal fun FullPlayerPortraitDeck(
                 compactWidth = layoutMetrics.isNarrowWidth,
                 onOpenLyrics = onToggleInlineLyrics,
                 onOpenDsp = onOpenDsp,
-                onToggleInlineQueue = onToggleInlineQueue,
-                modifier = Modifier.padding(bottom = 4.dp)
+                onToggleInlineQueue = onToggleInlineQueue
             )
         }
     }

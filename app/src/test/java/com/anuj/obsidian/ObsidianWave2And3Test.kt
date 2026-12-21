@@ -454,12 +454,11 @@ class ObsidianWave2And3Test {
         assertEquals(1, purgePlan.redundantTracksToDelete.size)
         assertEquals(902L, purgePlan.redundantTracksToDelete.first().id)
 
-        // Verify acoustic & identity tag healing fills LUFS, True-Peak, BPM, Camelot key, and Album
+        // Verify identity healing; acoustic fields must stay unknown when not measured
         val healed = engine.healTrackAcousticAndIdentityTags(mp3DuplicateWithLyrics)
-        assertNotNull(healed.loudnessLufs)
-        assertNotNull(healed.truePeakDb)
-        assertNotNull(healed.bpm)
-        assertTrue(healed.musicalKey.isNotBlank())
+        assertEquals(mp3DuplicateWithLyrics.loudnessLufs, healed.loudnessLufs)
+        assertEquals(mp3DuplicateWithLyrics.truePeakDb, healed.truePeakDb)
+        assertEquals(mp3DuplicateWithLyrics.musicalKey.trim(), healed.musicalKey)
         assertTrue(healed.album != "Unknown Album")
     }
 }

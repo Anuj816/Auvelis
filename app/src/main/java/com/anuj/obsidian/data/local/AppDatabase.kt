@@ -391,22 +391,31 @@ abstract class AppDatabase : RoomDatabase() {
                 val quarantineDir = java.io.File(
                     appCtx.filesDir,
                     "recovery_backups/corrupt_db_${System.currentTimeMillis()}"
-                ).apply { mkdirs() }
-                val dbFile = appCtx.getDatabasePath(dbName)
-                for (suffix in listOf("", "-wal", "-shm", "-journal")) {
-                    val f = java.io.File("${dbFile.absolutePath}$suffix")
-                    if (f.exists() && f.isFile) {
-                        runCatching { f.copyTo(java.io.File(quarantineDir, f.name), overwrite = true) }
-                    }
+                )
+                if (!quarantineDir.mkdirs() && !quarantineDir.isDirectory) return null
+                // A copy that silently failed (e.g. disk full - the usual cause of corruption)
+                // must not count as a preserved backup, or the caller deletes the only copy.
+                fun copyVerified(src: java.io.File): Boolean {
+                    val dst = java.io.File(quarantineDir, src.name)
+                    val copied = runCatching { src.copyTo(dst, overwrite = true) }.getOrNull()
+                    return copied != null && copied.length() == src.length()
                 }
-                // Also snapshot critical playback session & settings files before rebuilding
+                val dbFile = appCtx.getDatabasePath(dbName)
+                val dbArtifacts = listOf("", "-wal", "-shm", "-journal")
+                    .map { java.io.File("${dbFile.absolutePath}$it") }
+                    .filter { it.exists() && it.isFile }
+                if (dbArtifacts.any { !copyVerified(it) }) {
+                    android.util.Log.e("AppDatabase", "Quarantine copy failed; not reporting a valid snapshot")
+                    return null
+                }
+                // Also snapshot critical playback session & settings files before rebuilding (best effort)
                 val snapshotFile = java.io.File(appCtx.filesDir, com.anuj.obsidian.data.repository.SettingsRepository.SNAPSHOT_FILE_NAME)
                 if (snapshotFile.exists() && snapshotFile.isFile) {
-                    runCatching { snapshotFile.copyTo(java.io.File(quarantineDir, snapshotFile.name), overwrite = true) }
+                    copyVerified(snapshotFile)
                 }
                 val prefsFile = java.io.File(appCtx.dataDir, "shared_prefs/obsidian_audio_prefs.xml")
                 if (prefsFile.exists() && prefsFile.isFile) {
-                    runCatching { prefsFile.copyTo(java.io.File(quarantineDir, prefsFile.name), overwrite = true) }
+                    copyVerified(prefsFile)
                 }
                 quarantineDir
             } catch (e: Exception) {

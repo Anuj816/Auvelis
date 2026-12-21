@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.13.1] - 2026-12-21
+
+### Changed
+- Portrait full player: the lyrics / DSP / queue row sits lower, with more breathing room under the transport controls.
+
+### Fixed
+- Ambient backdrop drift now respects reduced motion and the device performance budget instead of animating forever.
+- Corrupt-database recovery no longer deletes the database when the quarantine copy failed; it preserves the original files instead.
+- Exported M3U/PLS playlists no longer contain NAS / Subsonic stream credentials.
+- A download whose final destination path is unresolved is rejected instead of saving an unplayable library row.
+- The library integrity doctor no longer fabricates loudness, true-peak, BPM or key values; unmeasured fields stay unknown.
+
 ## [2.13.0] - 2026-12-21
 
 ### Added

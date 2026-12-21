@@ -14,11 +14,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
+import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
+import com.anuj.obsidian.ui.visualizer.DevicePerformanceTier
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * Live dynamic ambient mesh backdrop: three slow-drifting radial orbs tinted by the
@@ -60,20 +67,38 @@ fun AmbientBackdropCanvas(
     )
 
     val isReducedMotion = isObsidianReducedMotion()
-    val driftTransition = rememberInfiniteTransition(label = "mornye_ambient_drift")
-    val drift by driftTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "mornye_ambient_drift_value"
+    val budgetCanAnimate by remember {
+        DevicePerformanceManager.budgetFlow
+            .map {
+                !it.isReducedMotion &&
+                    it.tier != DevicePerformanceTier.POTATO &&
+                    it.effectivePerformanceMode != "disabled"
+            }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = DevicePerformanceManager.currentBudget.let {
+            !it.isReducedMotion &&
+                it.tier != DevicePerformanceTier.POTATO &&
+                it.effectivePerformanceMode != "disabled"
+        }
     )
-    val driftAmount = if (isReducedMotion) 0.5f else drift
+    val driftState = if (!isReducedMotion && budgetCanAnimate) {
+        rememberInfiniteTransition(label = "mornye_ambient_drift").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 14000, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "mornye_ambient_drift_value"
+        )
+    } else {
+        rememberUpdatedState(0.5f)
+    }
 
     Box(modifier = modifier.background(canvasBase)) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val driftAmount = driftState.value
             val w = size.width
             val h = size.height
             val maxDim = maxOf(w, h)

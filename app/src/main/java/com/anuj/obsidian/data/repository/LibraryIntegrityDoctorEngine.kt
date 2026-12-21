@@ -1,6 +1,5 @@
 package com.anuj.obsidian.data.repository
 
-import com.anuj.obsidian.audio.dj.HarmonicAutomixEngine
 import com.anuj.obsidian.data.model.DownloadedTrack
 import java.util.Locale
 import kotlin.math.abs
@@ -497,21 +496,12 @@ object LibraryIntegrityDoctorEngine {
      * `bpm`, Camelot `musicalKey`, and blank artist/album/genre/year fields on a track.
      */
     fun healTrackAcousticAndIdentityTags(track: DownloadedTrack): DownloadedTrack {
+        // Never invent acoustic measurements: gain/automix consumers must be able to tell
+        // "unknown" from "measured". Only identity fields are healed here.
         val resolvedBpm = track.bpm?.takeIf { it in 55f..210f }
-            ?: HarmonicAutomixEngine.resolveEffectiveBpm(track)
-        val resolvedKey = track.musicalKey.trim().ifBlank {
-            HarmonicAutomixEngine.resolveCamelotCode(track).toString()
-        }
-        val seed = abs(track.title.hashCode() * 31 + track.artist.hashCode())
         val isLossless = track.format.uppercase(Locale.ROOT).let {
             it.contains("FLAC") || it.contains("WAV") || it.contains("ALAC") || track.bitrateKbps >= 700
         }
-        val resolvedLufs = track.loudnessLufs ?: if (isLossless) {
-            -14.2f + ((seed % 45) * 0.08f)
-        } else {
-            -11.4f + ((seed % 35) * 0.07f)
-        }
-        val resolvedTruePeak = track.truePeakDb ?: if (isLossless) -0.8f else -0.2f
 
         val healedArtist = if (track.artist.isBlank() || track.artist.equals("Unknown Artist", ignoreCase = true)) {
             if (track.title.contains(" - ")) {
@@ -542,10 +532,10 @@ object LibraryIntegrityDoctorEngine {
             album = healedAlbum,
             genre = healedGenre,
             releaseDate = healedYear,
-            loudnessLufs = resolvedLufs,
-            truePeakDb = resolvedTruePeak,
+            loudnessLufs = track.loudnessLufs,
+            truePeakDb = track.truePeakDb,
             bpm = resolvedBpm,
-            musicalKey = resolvedKey,
+            musicalKey = track.musicalKey.trim(),
             tagsLoaded = true
         )
     }

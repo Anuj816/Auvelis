@@ -1256,7 +1256,8 @@ class DownloadRepository(
                         val hasCompletePublishedFile = (publishedFile != null &&
                             publishedFile.exists() &&
                             publishedFile.length() == expectedPublishedBytes) ||
-                            (publishedViaMediaStore && mediaStorePublishedSize == expectedPublishedBytes)
+                            (publishedViaMediaStore && mediaStorePublishedSize == expectedPublishedBytes &&
+                                finalDestinationPath.isNotBlank())
                         if (!hasCompletePublishedFile) {
                             throw java.io.IOException("ENOSPC: Published destination file is incomplete or missing ($finalDestinationPath)")
                         }
