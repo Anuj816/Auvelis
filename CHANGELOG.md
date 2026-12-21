@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.12.5] - 2026-12-21
+
+### Changed
+- Bottom navigation and the mini player now share one hoisted dock-collapse animation with critically damped collapse/reveal springs, read only in layout and graphics phases so scrolling never triggers recomposition; the mini player gains a soft glass gradient, a 10dp shadow lift and a 38dp artwork thumb.
+- Previous and Next taps in the transport bar now animate through the artwork carousel handoff instead of crossfading, and rapid taps queue behind an in-flight slide instead of dropping; Previous still restarts the current track past 3 seconds when it has not restarted in the last 2 seconds.
+- Added a shared `ObsidianChoiceChip` with a frosted neutral idle state, accent-tinted selected state, animated colours that snap under reduced motion, press spring and `selected` semantics, and moved the sleep timer, speed control, folder, library tools, search, visualizer, DSP and Settings chips onto it.
+- Queue search, lock and shuffle chips animate between neutral and active states with `selected` semantics, queue rows animate their highlight, border and title colours, and the fast-scroller thumb animates its width on the GPU layer instead of relaying out.
+- More animated colour and motion polish across DSP and EQ cards, Home chart pills and discovery cards, search scope chips, the Settings rail, the quick volume button, switches, visualizer sheets and folder hierarchy.
+- Panels and sheets share expand/exit spring tokens, the three-dot action menu is height-bounded and scrollable, and all new motion honours reduced motion while keeping 48dp touch targets.
+
+### Fixed
+- Artwork no longer flashes the previous cover when the carousel crossfades during a skip handoff.
+- Queue pop-up, inline queue undo and library panels now use consistent enter/exit transitions and respect reduced motion.
+
 ## [2.12.4] - 2026-12-21
 
 ### Changed
