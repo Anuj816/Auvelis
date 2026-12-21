@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -46,7 +47,6 @@ import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.WarningAmber
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.BluetoothAudioCodecManager
 import com.anuj.obsidian.data.model.AppSettings
 import com.anuj.obsidian.util.formatFixed
@@ -178,16 +178,11 @@ fun AudioTroubleshootingContent(
     val statusAccent = if (snapshot.isStandardPlayback) colors.primary else WarningAmber
 
     Surface(
-        color = Color.Transparent,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         shape = TroubleshootCardShape16,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier
             .fillMaxWidth()
-            .obsidianMaterialSurface(
-                shape = TroubleshootCardShape16,
-                containerColor = colors.surfaceCard,
-                borderColor = statusAccent.copy(alpha = 0.42f),
-                elevated = true
-            )
             .testTag("audio_troubleshooting_card")
     ) {
         Column(
@@ -228,7 +223,7 @@ fun AudioTroubleshootingContent(
                 Surface(
                     shape = TroubleshootBadgeShape8,
                     color = statusAccent.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, statusAccent.copy(alpha = 0.4f))
+                    border = BorderStroke(0.75.dp, statusAccent.copy(alpha = 0.30f))
                 ) {
                     Text(
                         text = if (snapshot.isStandardPlayback) "STANDARD" else "${snapshot.activeEffects.size} ACTIVE",
@@ -244,8 +239,8 @@ fun AudioTroubleshootingContent(
             // Route & Sample Rate Telemetry Rows
             Surface(
                 shape = TroubleshootBoxShape12,
-                color = colors.surfaceElevated,
-                border = BorderStroke(1.dp, colors.surfaceBorder),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -311,8 +306,8 @@ fun AudioTroubleshootingContent(
                         snapshot.activeEffects.forEach { effect ->
                             Surface(
                                 shape = TroubleshootChipShape10,
-                                color = colors.surfaceElevated,
-                                border = BorderStroke(1.dp, colors.surfaceBorder)
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                             ) {
                                 Text(
                                     text = "${effect.name}: ${effect.detail}",
@@ -334,7 +329,7 @@ fun AudioTroubleshootingContent(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.primary,
                     contentColor = colors.onPrimary,
-                    disabledContainerColor = colors.surfaceElevated,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     disabledContentColor = colors.textSecondary
                 ),
                 shape = TroubleshootBoxShape12,

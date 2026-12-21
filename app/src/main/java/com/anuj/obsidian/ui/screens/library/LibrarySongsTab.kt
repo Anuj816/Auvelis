@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,7 +79,6 @@ import com.anuj.obsidian.ui.components.formatSecToTime
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.util.TrackShareHelper
 import kotlinx.coroutines.Dispatchers
@@ -402,7 +403,6 @@ internal fun LibrarySongsTab(
                 ) {
                     if (!isSelectionMode && filtered.isNotEmpty()) {
                         item(key = "library_editorial_play_shuffle_bar", contentType = "library_action_bar") {
-                            val shuffleBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.24f) }
                             val onPlayAllClick = remember(viewModel, haptic) {
                                 {
                                     haptic.safePerform(HapticFeedbackType.LongPress)
@@ -459,19 +459,12 @@ internal fun LibrarySongsTab(
                                 Surface(
                                     onClick = onShuffleAllClick,
                                     shape = ObsidianShapes.Dp16,
-                                    color = Color.Transparent,
+                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
                                         .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp16)
-                                        .obsidianMaterialSurface(
-                                            shape = ObsidianShapes.Dp16,
-                                            containerColor = appColors.surfaceCard,
-                                            elevated = true,
-                                            accentTint = appColors.primary,
-                                            accentBlend = 0.06f,
-                                            borderColor = shuffleBorderColor
-                                        )
                                         .testTag("library_shuffle_all_btn")
                                 ) {
                                     Row(
@@ -584,15 +577,10 @@ internal fun LibrarySongsTab(
                     }
                     Surface(
                         shape = ObsidianShapes.Dp22,
-                        color = Color.Transparent,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .obsidianMaterialSurface(
-                                shape = ObsidianShapes.Dp22,
-                                containerColor = appColors.surfaceElevated,
-                                elevated = true,
-                                borderColor = appColors.primary.copy(alpha = 0.35f)
-                            )
                             .testTag("library_batch_action_dock")
                     ) {
                         Row(

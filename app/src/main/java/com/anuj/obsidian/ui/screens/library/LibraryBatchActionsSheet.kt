@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,7 +55,6 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.screens.formatQueueDuration
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 
 private val BatchActionIconShape = ObsidianShapes.Dp10
 private val BatchActionRowShape = ObsidianShapes.Dp14
@@ -96,7 +96,7 @@ internal fun LibraryBatchActionsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = appColors.surfaceCard,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         contentColor = appColors.textPrimary
     ) {
         Column(
@@ -204,7 +204,7 @@ internal fun LibraryBatchActionsSheet(
                     Text("Keep", color = appColors.textSecondary)
                 }
             },
-            containerColor = appColors.surfaceCard
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
         )
     }
 }
@@ -240,8 +240,8 @@ private fun SelectionArtCollage(tracks: List<DownloadedTrack>) {
                     .padding(start = step * index.toFloat())
                     .size(48.dp)
                     .clip(BatchArtShape)
-                    .background(appColors.surfaceElevated)
-                    .border(2.dp, appColors.surfaceCard, BatchArtShape),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .border(2.dp, MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), BatchArtShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -264,8 +264,8 @@ private fun SelectionArtCollage(tracks: List<DownloadedTrack>) {
                     .padding(start = step * shown.size.toFloat())
                     .size(48.dp)
                     .clip(BatchArtShape)
-                    .background(appColors.surfaceElevated)
-                    .border(2.dp, appColors.surfaceCard, BatchArtShape),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .border(2.dp, MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), BatchArtShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -294,12 +294,9 @@ private fun BatchActionRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp)
-            .obsidianMaterialSurface(
-                shape = BatchActionRowShape,
-                containerColor = appColors.surfaceElevated,
-                borderColor = appColors.surfaceBorder
-            )
+            .padding(vertical = 3.dp).clip(BatchActionRowShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), BatchActionRowShape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 9.dp)
     ) {
@@ -308,7 +305,7 @@ private fun BatchActionRow(
                 .size(36.dp)
                 .background(
                     if (enabled) accent.copy(alpha = if (danger) 0.18f else 0.12f)
-                    else appColors.surfaceCard,
+                    else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     BatchActionIconShape
                 ),
             contentAlignment = Alignment.Center

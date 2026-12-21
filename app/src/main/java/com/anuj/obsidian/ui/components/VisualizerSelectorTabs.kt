@@ -134,9 +134,9 @@ internal fun VisualizerShadersTab(
                 shape = TabSearchFieldShape,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = appColors.primary,
-                    unfocusedBorderColor = appColors.surfaceBorder,
-                    focusedContainerColor = appColors.surfaceCard,
-                    unfocusedContainerColor = appColors.surfaceCard,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     focusedTextColor = appColors.textPrimary,
                     unfocusedTextColor = appColors.textPrimary
                 ),
@@ -162,7 +162,7 @@ internal fun VisualizerShadersTab(
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = appColors.primary,
                             selectedLabelColor = appColors.onPrimary,
-                            containerColor = appColors.surfaceCard,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             labelColor = appColors.textSecondary
                         )
                     )
@@ -192,7 +192,7 @@ internal fun VisualizerShadersTab(
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = appColors.primary,
                             selectedLabelColor = appColors.onPrimary,
-                            containerColor = appColors.surfaceCard,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             labelColor = appColors.textSecondary
                         )
                     )
@@ -216,10 +216,12 @@ internal fun VisualizerShadersTab(
                     .clickable { onSelectPreset(preset) },
                 shape = TabPresetCardShape,
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isSelected) appColors.primary.copy(alpha = 0.15f) else appColors.surfaceCard
+                    containerColor = if (isSelected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                 ),
-                elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 2.dp else 1.dp),
-                border = if (isSelected) BorderStroke(1.5.dp, appColors.primary) else null
+                border = BorderStroke(
+                    0.75.dp,
+                    if (isSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                )
             ) {
                 Row(
                     modifier = Modifier
@@ -263,7 +265,7 @@ internal fun VisualizerShadersTab(
 
                     Surface(
                         shape = TabPresetCategoryPillShape,
-                        color = appColors.surfaceElevated
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                     ) {
                         Text(
                             text = preset.category.displayName,
@@ -306,10 +308,12 @@ internal fun VisualizerFreeTab(
                     .clickable { onSelectPreset(preset) },
                 shape = TabPresetCardShape,
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isSelected) appColors.primary.copy(alpha = 0.15f) else appColors.surfaceCard
+                    containerColor = if (isSelected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                 ),
-                elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 2.dp else 1.dp),
-                border = if (isSelected) BorderStroke(1.5.dp, appColors.primary) else null
+                border = BorderStroke(
+                    0.75.dp,
+                    if (isSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                )
             ) {
                 Row(
                     modifier = Modifier
@@ -349,7 +353,7 @@ internal fun VisualizerFreeTab(
 
                     Surface(
                         shape = TabPresetCategoryPillShape,
-                        color = appColors.primary.copy(alpha = 0.2f)
+                        color = appColors.primary.copy(alpha = 0.16f)
                     ) {
                         Text(
                             text = "FREE",
@@ -391,9 +395,9 @@ internal fun VisualizerMilkdropTab(
     ) {
         item(key = "milkdrop_header_card", contentType = "milkdrop_header") {
             Surface(
-                color = appColors.surfaceCard,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                 shape = TabMilkdropHeaderShape,
-                tonalElevation = 2.dp,
+                tonalElevation = 0.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -419,7 +423,7 @@ internal fun VisualizerMilkdropTab(
                     }
 
                     Surface(
-                        color = appColors.surfaceElevated,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         shape = TabSearchFieldShape,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -507,10 +511,10 @@ internal fun VisualizerMilkdropTab(
                             },
                             shape = TabSearchFieldShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = appColors.surfaceElevated,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                 contentColor = appColors.primary
                             ),
-                            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.55f)),
+                            border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                             modifier = Modifier.weight(1.1f).height(36.dp),
                             contentPadding = PaddingValues(horizontal = 8.dp)
                         ) {
@@ -532,10 +536,10 @@ internal fun VisualizerMilkdropTab(
                             },
                             shape = TabSearchFieldShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isWildActive) appColors.primary else appColors.surfaceElevated,
+                                containerColor = if (isWildActive) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                 contentColor = if (isWildActive) appColors.onPrimary else appColors.textPrimary
                             ),
-                            border = BorderStroke(1.dp, if (isWildActive) appColors.primary else appColors.surfaceBorder),
+                            border = BorderStroke(0.75.dp, if (isWildActive) appColors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier.weight(1f).height(36.dp),
                             contentPadding = PaddingValues(horizontal = 8.dp)
                         ) {
@@ -612,10 +616,12 @@ internal fun VisualizerMilkdropTab(
                         },
                     shape = TabPresetCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isSelected) appColors.primary.copy(alpha = 0.15f) else appColors.surfaceCard
+                        containerColor = if (isSelected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                     ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 2.dp else 1.dp),
-                    border = if (isSelected) BorderStroke(1.5.dp, appColors.primary) else null
+                    border = BorderStroke(
+                        0.75.dp,
+                        if (isSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    )
                 ) {
                     Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -674,7 +680,7 @@ internal fun VisualizerMilkdropTab(
                         }
                         if (isSelected) {
                             Surface(
-                                color = appColors.primary.copy(alpha = 0.2f),
+                                color = appColors.primary.copy(alpha = 0.16f),
                                 shape = TabPresetCategoryPillShape
                             ) {
                                 Text(
@@ -772,10 +778,12 @@ internal fun VisualizerMilkdropTab(
                         .clickable { onSelectPreset(preset) },
                     shape = TabPresetCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isSelected) appColors.primary.copy(alpha = 0.15f) else appColors.surfaceCard
+                        containerColor = if (isSelected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                     ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = if (isSelected) 2.dp else 1.dp),
-                    border = if (isSelected) BorderStroke(1.5.dp, appColors.primary) else null
+                    border = BorderStroke(
+                        0.75.dp,
+                        if (isSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    )
                 ) {
                     Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -798,7 +806,7 @@ internal fun VisualizerMilkdropTab(
                         }
                         if (isSelected) {
                             Surface(
-                                color = appColors.primary.copy(alpha = 0.2f),
+                                color = appColors.primary.copy(alpha = 0.16f),
                                 shape = TabPresetCategoryPillShape
                             ) {
                                 Text(

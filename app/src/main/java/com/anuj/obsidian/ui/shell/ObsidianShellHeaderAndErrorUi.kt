@@ -81,10 +81,10 @@ fun ObsidianHeader(
     }
 
     val activeSettingsBorder = remember(appColors.primary) {
-        BorderStroke(1.dp, appColors.primary.copy(alpha = 0.48f))
+        BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f))
     }
     val statusPillBorder = remember(appColors.primary) {
-        BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.36f))
+        BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f))
     }
 
     val sectionTitle = remember(currentTab) {
@@ -441,7 +441,7 @@ fun CrashLoopScreen(
                         shape = ObsidianShapes.Dp14
                         clip = true
                     }
-                    .background(errColors.surfaceCard)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                     .padding(16.dp)
             ) {
                 Text(
@@ -460,7 +460,7 @@ fun CrashLoopScreen(
                             shape = ObsidianShapes.Dp14
                             clip = true
                         }
-                        .background(if (isResetError) errScheme.errorContainer else errColors.surfaceCard)
+                        .background(if (isResetError) errScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                         .padding(14.dp)
                         .testTag("crash_loop_reset_feedback")
                 ) {

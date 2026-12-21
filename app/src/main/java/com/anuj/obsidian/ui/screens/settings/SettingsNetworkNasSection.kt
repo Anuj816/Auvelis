@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.screens.settings
 
+import androidx.compose.material3.MaterialTheme
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -100,7 +101,7 @@ fun NetworkNasContent() {
                         testResult = null
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (showAddDialog) colors.surfaceElevated else colors.primary,
+                        containerColor = if (showAddDialog) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) else colors.primary,
                         contentColor = if (showAddDialog) colors.textPrimary else colors.onPrimary
                     ),
                     shape = ObsidianShapes.Dp10,
@@ -120,8 +121,8 @@ fun NetworkNasContent() {
             if (showAddDialog) {
                 Surface(
                     shape = ObsidianShapes.Dp14,
-                    color = colors.surfaceElevated,
-                    border = BorderStroke(1.dp, colors.surfaceBorder),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -148,10 +149,10 @@ fun NetworkNasContent() {
                                         .clip(ObsidianShapes.Dp8)
                                         .clickable { selectedType = st },
                                     shape = ObsidianShapes.Dp8,
-                                    color = if (isSel) colors.primary.copy(alpha = 0.2f) else colors.surfaceCard,
+                                    color = if (isSel) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                     border = BorderStroke(
-                                        1.dp,
-                                        if (isSel) colors.primary else colors.surfaceBorder
+                                        0.75.dp,
+                                        if (isSel) colors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                                     )
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp)) {
@@ -179,7 +180,7 @@ fun NetworkNasContent() {
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = colors.primary,
-                                unfocusedBorderColor = colors.surfaceBorder,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                                 focusedTextColor = colors.textPrimary,
                                 unfocusedTextColor = colors.textPrimary
                             )
@@ -193,7 +194,7 @@ fun NetworkNasContent() {
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = colors.primary,
-                                unfocusedBorderColor = colors.surfaceBorder,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                                 focusedTextColor = colors.textPrimary,
                                 unfocusedTextColor = colors.textPrimary
                             )
@@ -212,7 +213,7 @@ fun NetworkNasContent() {
                                     modifier = Modifier.weight(1f),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedBorderColor = colors.primary,
-                                        unfocusedBorderColor = colors.surfaceBorder,
+                                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                                         focusedTextColor = colors.textPrimary,
                                         unfocusedTextColor = colors.textPrimary
                                     )
@@ -226,7 +227,7 @@ fun NetworkNasContent() {
                                     modifier = Modifier.weight(1f),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedBorderColor = colors.primary,
-                                        unfocusedBorderColor = colors.surfaceBorder,
+                                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                                         focusedTextColor = colors.textPrimary,
                                         unfocusedTextColor = colors.textPrimary
                                     )
@@ -283,7 +284,7 @@ fun NetworkNasContent() {
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = colors.surfaceCard,
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                     contentColor = colors.textPrimary
                                 ),
                                 shape = ObsidianShapes.Dp10,
@@ -339,8 +340,8 @@ fun NetworkNasContent() {
             if (servers.isEmpty()) {
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = colors.surfaceElevated,
-                    border = BorderStroke(1.dp, colors.surfaceBorder),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -355,8 +356,8 @@ fun NetworkNasContent() {
                     servers.forEach { s ->
                         Surface(
                             shape = ObsidianShapes.Dp12,
-                            color = colors.surfaceElevated,
-                            border = BorderStroke(1.dp, colors.surfaceBorder),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -412,11 +413,12 @@ fun NetworkNasContent() {
                                             }
                                         },
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = colors.primary.copy(alpha = 0.18f),
+                                            containerColor = colors.primary.copy(alpha = 0.16f),
                                             contentColor = colors.primary
                                         ),
+                                        border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.30f)),
                                         shape = ObsidianShapes.Dp8,
-                                        modifier = Modifier.defaultMinSize(minHeight = 38.dp)
+                                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                     ) {
                                         Text("Sync", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
@@ -449,8 +451,8 @@ fun NetworkNasContent() {
 
             Surface(
                 shape = ObsidianShapes.Dp12,
-                color = colors.surfaceElevated,
-                border = BorderStroke(1.dp, colors.surfaceBorder),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(

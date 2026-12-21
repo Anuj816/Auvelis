@@ -37,6 +37,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -76,7 +77,6 @@ import com.anuj.obsidian.audio.recognition.AudioFingerprintRecognizer
 import com.anuj.obsidian.data.model.SearchResultItem
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -132,7 +132,7 @@ fun SongRecognitionModal(
             AudioFingerprintRecognizer.stopListening()
             onDismiss()
         },
-        containerColor = appColors.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -140,7 +140,7 @@ fun SongRecognitionModal(
                     .width(40.dp)
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(appColors.textMuted.copy(alpha = 0.45f))
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
             )
         }
     ) {
@@ -377,17 +377,10 @@ fun SongRecognitionModal(
                 Spacer(modifier = Modifier.height(20.dp))
                 Surface(
                     shape = ObsidianShapes.Dp16,
-                    color = Color.Transparent,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .obsidianMaterialSurface(
-                            shape = ObsidianShapes.Dp16,
-                            containerColor = appColors.surfaceCard,
-                            borderColor = appColors.primary.copy(alpha = 0.4f),
-                            elevated = true,
-                            accentTint = appColors.primary,
-                            accentBlend = 0.08f
-                        )
                 ) {
                     Row(
                         modifier = Modifier
@@ -413,7 +406,7 @@ fun SongRecognitionModal(
                                     shape = ObsidianShapes.Dp8
                                     clip = true
                                 }
-                                .background(appColors.surfaceElevated)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                         )
 
                         Spacer(modifier = Modifier.width(12.dp))
@@ -460,7 +453,7 @@ fun SongRecognitionModal(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .background(appColors.surfaceElevated)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                                 .testTag("download_recognized_track_btn")
                         ) {
                             Icon(Icons.Default.Download, contentDescription = "Download identified track", tint = appColors.secondary)

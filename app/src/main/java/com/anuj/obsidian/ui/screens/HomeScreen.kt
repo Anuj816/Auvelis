@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.screens
 
+import androidx.compose.material3.MaterialTheme
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
@@ -80,8 +81,6 @@ import com.anuj.obsidian.ui.components.hasRealArtwork
 import com.anuj.obsidian.data.model.DownloadedTrack
 import androidx.compose.ui.graphics.Brush
 import com.anuj.obsidian.ui.theme.AppThemePalette
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -324,7 +323,7 @@ fun HomeScreen(
                 onlineTrackToAddToPlaylist = null
             },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = appColors.surfaceElevated
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
         ) {
             Column(
                 modifier = Modifier
@@ -539,8 +538,8 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(ObsidianShapes.Dp28)
-                        .background(appColors.surfaceElevated)
-                        .border(1.dp, appColors.surfaceBorder.copy(alpha = 0.5f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                        .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                         .pressSpring(scaleDown = 0.98f, shape = ObsidianShapes.Dp28)
                 ) {
                     OutlinedTextField(
@@ -1150,11 +1149,11 @@ fun HomeScreen(
                     if (currentChart != null) {
                         Surface(
                             shape = HomeGlassShape14,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f),
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             tonalElevation = 0.dp,
                             border = BorderStroke(
                                 0.75.dp,
-                                androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
+                                androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {

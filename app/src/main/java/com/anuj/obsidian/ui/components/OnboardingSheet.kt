@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -104,7 +105,6 @@ import com.anuj.obsidian.ui.animation.pressScale
 import com.anuj.obsidian.ui.animation.staggeredListItemEnter
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.CreatorDonationHelper
 
 private val OnboardingCardShape = ObsidianShapes.Dp28
@@ -275,7 +275,8 @@ fun OnboardingDialog(
     ) {
         Surface(
             shape = OnboardingCardShape,
-            color = Color.Transparent,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 520.dp)
@@ -287,12 +288,6 @@ fun OnboardingDialog(
                     translationY = (1f - p) * 20.dp.toPx()
                     alpha = p
                 }
-                .obsidianMaterialSurface(
-                    shape = OnboardingCardShape,
-                    containerColor = appColors.surfaceCard,
-                    borderColor = appColors.surfaceBorder,
-                    elevated = true
-                )
         ) {
             Column(
                 modifier = Modifier
@@ -327,7 +322,7 @@ fun OnboardingDialog(
                             val dotColorTarget = when {
                                 isActive -> appColors.primary
                                 isCompleted -> appColors.primary.copy(alpha = 0.50f)
-                                else -> appColors.surfaceBorder
+                                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             }
                             val dotColor by if (isReducedMotion) {
                                 remember(dotColorTarget) { mutableStateOf(dotColorTarget) }
@@ -368,8 +363,8 @@ fun OnboardingDialog(
                 // Interactive Top Tab Strip (makes Donate to Creator immediately visible & tappable)
                 Surface(
                     shape = ObsidianShapes.Dp16,
-                    color = appColors.surfaceElevated.copy(alpha = 0.72f),
-                    border = BorderStroke(1.dp, appColors.surfaceBorder.copy(alpha = 0.65f)),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("onboarding_tab_strip")
@@ -384,7 +379,7 @@ fun OnboardingDialog(
                         tabs.forEach { tab ->
                             val isSelected = currentStep == tab.index
                             val bgTarget = if (isSelected) {
-                                appColors.primary.copy(alpha = 0.22f)
+                                appColors.primary.copy(alpha = 0.16f)
                             } else {
                                 Color.Transparent
                             }
@@ -411,7 +406,7 @@ fun OnboardingDialog(
                                 shape = OnboardingTabPillShape,
                                 color = bgColor,
                                 border = if (isSelected) {
-                                    BorderStroke(1.dp, appColors.primary.copy(alpha = 0.45f))
+                                    BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f))
                                 } else {
                                     null
                                 },
@@ -646,7 +641,7 @@ private fun OnboardingHeroIcon(
     Surface(
         shape = CircleShape,
         color = appColors.primary.copy(alpha = 0.16f),
-        border = BorderStroke(1.5.dp, appColors.primary.copy(alpha = 0.50f)),
+        border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
         modifier = Modifier
             .size(68.dp)
             .graphicsLayer {
@@ -749,8 +744,8 @@ private fun WelcomeStepContent() {
             highlights.forEachIndexed { idx, item ->
                 Surface(
                     shape = OnboardingInnerCardShape,
-                    color = appColors.surfaceElevated.copy(alpha = 0.72f),
-                    border = BorderStroke(1.dp, appColors.surfaceBorder.copy(alpha = 0.6f)),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .staggeredListItemEnter(
@@ -870,8 +865,8 @@ private fun PermissionStepContent(
             onClick = onRequestPermission,
             shape = OnboardingCtaShape,
             border = BorderStroke(
-                width = 1.2.dp,
-                color = if (hasPermission) appColors.primary else appColors.surfaceBorder
+                width = 0.75.dp,
+                color = if (hasPermission) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
             ),
             colors = ButtonDefaults.outlinedButtonColors(
                 containerColor = if (hasPermission) appColors.primary.copy(alpha = 0.14f) else Color.Transparent,
@@ -904,8 +899,11 @@ private fun PermissionStepContent(
             OutlinedButton(
                 onClick = onOpenAppSettings,
                 shape = OnboardingCtaShape,
-                border = BorderStroke(1.dp, appColors.secondary.copy(alpha = 0.6f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = appColors.secondary),
+                border = BorderStroke(0.75.dp, appColors.secondary.copy(alpha = 0.30f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = appColors.secondary.copy(alpha = 0.16f),
+                    contentColor = appColors.secondary
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
@@ -927,7 +925,7 @@ private fun PermissionStepContent(
                 onClick = onScanDeviceLibrary,
                 enabled = hasPermission && !extractionStatus.isExtracting,
                 shape = OnboardingCtaShape,
-                border = BorderStroke(1.dp, appColors.surfaceBorder),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = appColors.textPrimary),
                 modifier = Modifier
                     .weight(1f)
@@ -943,8 +941,8 @@ private fun PermissionStepContent(
                 enabled = !extractionStatus.isExtracting,
                 shape = OnboardingCtaShape,
                 border = BorderStroke(
-                    1.dp,
-                    if (linkedFolderName != null) appColors.primary else appColors.surfaceBorder
+                    0.75.dp,
+                    if (linkedFolderName != null) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                 ),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = if (linkedFolderName != null) appColors.primary else appColors.textPrimary
@@ -975,7 +973,7 @@ private fun PermissionStepContent(
                             .coerceIn(0f, 1f)
                     },
                     color = appColors.primary,
-                    trackColor = appColors.surfaceElevated,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)
@@ -984,7 +982,7 @@ private fun PermissionStepContent(
             } else {
                 LinearProgressIndicator(
                     color = appColors.primary,
-                    trackColor = appColors.surfaceElevated,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)
@@ -1083,7 +1081,7 @@ private fun BrowseLayoutStepContent(
                 val cardBgTarget = if (isSelected) {
                     appColors.primary.copy(alpha = 0.16f)
                 } else {
-                    appColors.surfaceElevated.copy(alpha = 0.72f)
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                 }
                 val cardBg by if (isReducedMotion) {
                     remember(cardBgTarget) { mutableStateOf(cardBgTarget) }
@@ -1094,7 +1092,7 @@ private fun BrowseLayoutStepContent(
                         label = "browse_option_bg"
                     )
                 }
-                val borderTarget = if (isSelected) appColors.primary else appColors.surfaceBorder.copy(alpha = 0.65f)
+                val borderTarget = if (isSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                 val borderColor by if (isReducedMotion) {
                     remember(borderTarget) { mutableStateOf(borderTarget) }
                 } else {
@@ -1108,7 +1106,7 @@ private fun BrowseLayoutStepContent(
                 Surface(
                     shape = OnboardingInnerCardShape,
                     color = cardBg,
-                    border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, borderColor),
+                    border = BorderStroke(0.75.dp, borderColor),
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 56.dp)
@@ -1212,8 +1210,8 @@ private fun DonateCreatorStepContent(
         // Copyable UPI Pill
         Surface(
             shape = OnboardingInnerCardShape,
-            color = appColors.surfaceElevated.copy(alpha = 0.85f),
-            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.36f)),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(OnboardingInnerCardShape)
@@ -1281,9 +1279,9 @@ private fun DonateCreatorStepContent(
             presetAmounts.forEach { amt ->
                 val isSelected = selectedAmount == amt
                 val chipBgTarget = if (isSelected) {
-                    appColors.primary.copy(alpha = 0.24f)
+                    appColors.primary.copy(alpha = 0.16f)
                 } else {
-                    appColors.surfaceElevated.copy(alpha = 0.78f)
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                 }
                 val chipBg by if (isReducedMotion) {
                     remember(chipBgTarget) { mutableStateOf(chipBgTarget) }
@@ -1298,8 +1296,8 @@ private fun DonateCreatorStepContent(
                     shape = OnboardingChipShape,
                     color = chipBg,
                     border = BorderStroke(
-                        1.dp,
-                        if (isSelected) appColors.primary else appColors.surfaceBorder
+                        0.75.dp,
+                        if (isSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -1328,8 +1326,8 @@ private fun DonateCreatorStepContent(
         // Direct UPI Donate Button
         Surface(
             shape = OnboardingCtaShape,
-            color = appColors.primary.copy(alpha = 0.18f),
-            border = BorderStroke(1.2.dp, appColors.primary.copy(alpha = 0.65f)),
+            color = appColors.primary.copy(alpha = 0.16f),
+            border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 48.dp)

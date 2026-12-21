@@ -54,7 +54,6 @@ import com.anuj.obsidian.data.remote.github.GitHubUpdateCheckResult
 import com.anuj.obsidian.data.remote.github.GitHubUpdateManager
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -125,8 +124,8 @@ private fun SettingsAppUpdatesPanel(
         // 1. Installed Version & One-Tap Update Check Card
         Surface(
             shape = ObsidianShapes.Dp20,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.28f)),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -175,7 +174,7 @@ private fun SettingsAppUpdatesPanel(
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -280,8 +279,8 @@ private fun SettingsAppUpdatesPanel(
             is GitHubUpdateCheckResult.Error -> {
                 Surface(
                     shape = ObsidianShapes.Dp18,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.30f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("github_update_error_card")
@@ -323,8 +322,8 @@ private fun AppUpdateResultCard(
 
     Surface(
         shape = ObsidianShapes.Dp20,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        border = BorderStroke(0.75.dp, accent.copy(alpha = 0.30f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag(if (isUpdateAvailable) "github_update_available_card" else "github_up_to_date_card")
@@ -389,7 +388,7 @@ private fun AppUpdateResultCard(
             )
 
             if (release.body.isNotBlank()) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                 Text(
                     text = "WHAT'S NEW",
                     color = appColors.textMuted,
@@ -409,8 +408,8 @@ private fun AppUpdateResultCard(
             release.matchedApkAsset?.let { asset ->
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = obsidianOutlineBorder(),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(

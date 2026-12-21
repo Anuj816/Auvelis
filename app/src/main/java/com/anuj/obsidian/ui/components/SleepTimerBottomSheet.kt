@@ -89,7 +89,7 @@ fun SleepTimerBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         dragHandle = {
             androidx.compose.material3.BottomSheetDefaults.DragHandle(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)

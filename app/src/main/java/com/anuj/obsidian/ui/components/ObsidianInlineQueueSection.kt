@@ -78,8 +78,6 @@ import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import com.anuj.obsidian.util.TrackShareHelper
 import kotlinx.coroutines.Dispatchers
@@ -1335,18 +1333,10 @@ fun ObsidianInlineQueueView(
 
             Surface(
                 shape = ObsidianShapes.Dp22,
-                color = Color.Transparent,
-                border = obsidianOutlineBorder(color = accentColor.copy(alpha = 0.40f), width = 1.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.30f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = ObsidianShapes.Dp22,
-                        containerColor = appColors.surfaceElevated,
-                        borderColor = appColors.surfaceBorder,
-                        elevated = true,
-                        accentTint = accentColor,
-                        accentBlend = 0.12f
-                    )
                     .testTag("obsidian_queue_selection_bar")
             ) {
                 Row(

@@ -75,7 +75,6 @@ import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.AppThemePalette
-import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.launch
@@ -326,22 +325,21 @@ fun ObsidianSlidingBottomNavBar(
     }
 
     val activePillBg = remember(colorScheme.surfaceContainerHigh, appColors.primary) {
-        lerp(colorScheme.surfaceContainerHigh, appColors.primary, 0.20f)
+        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), appColors.primary, 0.16f)
     }
     val activePillBorderColor = remember(appColors.primary) {
-        appColors.primary.copy(alpha = 0.28f)
+        appColors.primary.copy(alpha = 0.30f)
     }
-    val mornyeTokens = LocalMornyeTokens.current
-    val dockBorder = remember(mornyeTokens.glassHairlineTop) {
-        BorderStroke(0.5.dp, mornyeTokens.glassHairlineTop)
+    val dockBorder = remember(colorScheme.outlineVariant) {
+        BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f))
     }
     // Same fix as the mini-player: tint an opaque palette surface so the dock stays
     // dark glass instead of collapsing to near-white under the accent lerp.
-    val dockColor = remember(colorScheme.surfaceContainer, appColors.primary) {
-        lerp(colorScheme.surfaceContainer, appColors.primary, 0.10f).copy(alpha = 0.97f)
+    val dockColor = remember(colorScheme.surfaceContainerHigh, appColors.primary) {
+        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), appColors.primary, 0.10f).copy(alpha = 0.97f)
     }
     val activeSearchBorder = remember(appColors.primary) {
-        BorderStroke(1.dp, appColors.primary.copy(alpha = 0.58f))
+        BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f))
     }
 
     Row(
@@ -559,7 +557,7 @@ fun ObsidianSlidingBottomNavBar(
             ObsidianNavSearchOrb(
                 isSearchActive = isSearchActive,
                 activeBgColor = colorScheme.primaryContainer,
-                inactiveBgColor = colorScheme.surfaceContainer,
+                inactiveBgColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                 activeTintColor = appColors.primary,
                 inactiveTintColor = colorScheme.onSurface,
                 activeBorder = activeSearchBorder,

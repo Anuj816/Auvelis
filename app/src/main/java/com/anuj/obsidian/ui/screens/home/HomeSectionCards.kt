@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -104,7 +106,6 @@ import com.anuj.obsidian.ui.components.TrackArtworkPlaceholder
 import com.anuj.obsidian.ui.components.hasRealArtwork
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlin.math.roundToInt
 
@@ -146,8 +147,8 @@ fun SearchResultCard(
     onAddToPlaylist: (() -> Unit)? = null
 ) {
     val appColors = ObsidianTheme.colors
-    val actionChipBg = remember(appColors.surfaceElevated) { appColors.surfaceElevated.copy(alpha = 0.65f) }
-    val actionChipBorder = remember(appColors.surfaceBorder) { appColors.surfaceBorder.copy(alpha = 0.35f) }
+    val actionChipBg = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+    val actionChipBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
     val downloadedChipBg = remember(appColors.secondary) { appColors.secondary.copy(alpha = 0.20f) }
     val subtitleText = remember(item.artist, item.album) {
         val cleanArtist = item.artist.trim()
@@ -213,7 +214,7 @@ fun SearchResultCard(
                     shape = SearchResultThumbShape
                     clip = true
                 }
-                .background(appColors.surfaceElevated),
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
             contentAlignment = Alignment.Center
         ) {
             val hasCandidateArt = hasRealArtwork(item.coverUrl) || item.title.isNotBlank()
@@ -467,15 +468,10 @@ fun DownloadTaskCard(
 
     Surface(
         shape = HomeGlassShape14,
-        color = Color.Transparent,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         modifier = modifier
             .fillMaxWidth()
-            .obsidianMaterialSurface(
-                shape = HomeGlassShape14,
-                containerColor = appColors.surfaceCard,
-                accentTint = if (isWithoutTags) StatusWarningAmber else null,
-                accentBlend = if (isWithoutTags) 0.14f else 0f
-            )
     ) {
         Column(
             modifier = Modifier
@@ -614,7 +610,7 @@ fun DownloadTaskCard(
                         progressProvider = { smoothDownloadProgressState.value }
                     ),
                 color = progressBarColor,
-                trackColor = appColors.surfaceBorder
+                trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -776,7 +772,7 @@ fun ForYouSubsectionRow(
                     modifier = Modifier
                         .padding(start = 8.dp)
                         .clip(CircleShape)
-                        .background(appColors.primary.copy(alpha = 0.18f), CircleShape)
+                        .background(appColors.primary.copy(alpha = 0.14f), CircleShape)
                         .pressSpring(scaleDown = 0.94f, shape = CircleShape)
                         .clickable(onClick = onActionClick)
                         .padding(horizontal = 11.dp, vertical = 6.dp)
@@ -814,8 +810,8 @@ fun ForYouSubsectionRow(
         if (tracks.isEmpty()) {
             Surface(
                 shape = SearchResultThumbShape,
-                color = appColors.surfaceCard,
-                tonalElevation = 1.dp,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                tonalElevation = 0.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -888,7 +884,7 @@ fun ForYouSubsectionRow(
                                     shape = ForYouArtShape
                                     clip = true
                                 }
-                                .background(appColors.surfaceElevated)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                         ) {
                             val hasForYouArt = remember(track.id, track.albumArtUrl, track.localFilePath) {
                                 hasRealArtwork(track)
@@ -1168,7 +1164,7 @@ fun CategoryArtworkCard(
                     shape = CategoryArtShape
                     clip = true
                 }
-                .background(appColors.surfaceElevated)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
         ) {
             val hasCandidateArt = hasRealArtwork(item.coverUrl) || item.title.isNotBlank()
             val memKey = remember(item.id, item.coverUrl) {
@@ -1232,7 +1228,7 @@ fun CategoryArtworkCard(
                         .padding(8.dp)
                         .size(34.dp)
                         .clip(CircleShape)
-                        .background(appColors.surfaceElevated.copy(alpha = 0.86f), CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), CircleShape)
                         .padding(4.dp),
                     contentAlignment = Alignment.Center
                 ) {

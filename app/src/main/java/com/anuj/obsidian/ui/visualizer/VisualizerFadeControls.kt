@@ -1,5 +1,7 @@
 package com.anuj.obsidian.ui.visualizer
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
 import com.anuj.obsidian.ui.components.ObsidianSwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,7 +37,6 @@ import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 
 private val VISUALIZER_FADE_OPACITY_PRESETS = listOf(
     "Off" to 0f,
@@ -70,8 +72,9 @@ fun VisualizerFadeControls(
 
     Column(
         modifier = modifier
-            .fillMaxWidth()
-            .obsidianMaterialSurface(shape = ObsidianShapes.Dp18)
+            .fillMaxWidth().clip(ObsidianShapes.Dp18)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp18)
             .padding(16.dp)
     ) {
         Row(
@@ -204,7 +207,7 @@ fun VisualizerFadeControls(
                 colors = SliderDefaults.colors(
                     thumbColor = appColors.primary,
                     activeTrackColor = appColors.primary.copy(alpha = 0.85f),
-                    inactiveTrackColor = appColors.surfaceElevated
+                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                 )
             )
 
@@ -236,7 +239,7 @@ fun VisualizerFadeControls(
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
                     shape = ObsidianShapes.Dp10,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isSelected) appColors.primary else appColors.surfaceElevated
+                        containerColor = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                     )
                 ) {
                     Text(
@@ -269,7 +272,7 @@ private fun FadeModeButton(
             .testTag("visualizer_fade_mode_${mode.name.lowercase()}"),
         shape = ObsidianShapes.Dp12,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (isSelected) appColors.primary else appColors.surfaceElevated
+            containerColor = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
         )
     ) {
         Text(

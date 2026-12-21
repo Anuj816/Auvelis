@@ -85,7 +85,6 @@ import com.anuj.obsidian.ui.components.formatSecToTime
 import com.anuj.obsidian.ui.components.hasRealArtwork
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -216,7 +215,7 @@ fun ObsidianSongCard(
                             shape = SongCardSwipeBadgeShape
                             clip = true
                         }
-                        .background(appColors.primary.copy(alpha = 0.24f))
+                        .background(appColors.primary.copy(alpha = 0.16f))
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Icon(
@@ -416,14 +415,12 @@ fun ObsidianSongCard(
                 )
             }
 
-            val rimBorderColor = remember(appColors.surfaceBorder) {
-                appColors.surfaceBorder.copy(alpha = 0.42f)
-            }
+            val rimBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
             SongCardArtworkThumbnail(
                 track = track,
                 hasArtwork = hasArtwork,
                 allowRgb565 = allowRgb565,
-                surfaceElevated = appColors.surfaceElevated,
+                artworkBgColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                 rimBorderColor = rimBorderColor,
                 isScrollingProvider = isScrollingProvider
             )
@@ -554,7 +551,7 @@ private fun SongCardArtworkThumbnail(
     track: DownloadedTrack,
     hasArtwork: Boolean,
     allowRgb565: Boolean,
-    surfaceElevated: Color,
+    artworkBgColor: Color,
     rimBorderColor: Color,
     isScrollingProvider: () -> Boolean
 ) {
@@ -600,7 +597,7 @@ private fun SongCardArtworkThumbnail(
                 shape = SongCardArtShape
                 clip = true
             }
-            .background(surfaceElevated)
+            .background(artworkBgColor)
             .border(0.75.dp, rimBorderColor, SongCardArtShape),
         contentAlignment = Alignment.Center
     ) {

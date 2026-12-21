@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import androidx.compose.animation.core.LinearEasing
@@ -57,7 +58,7 @@ fun BoxScope.ObsidianPullToRefreshIndicator(
         state = state,
         isRefreshing = isRefreshing,
         modifier = modifier.align(Alignment.TopCenter),
-        containerColor = appColors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         color = appColors.primary
     )
 }

@@ -345,7 +345,7 @@ fun SettingsScreen(
                 ) {
                     Surface(
                         shape = ObsidianShapes.Dp15,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         border = BorderStroke(
                             0.75.dp,
                             androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -506,10 +506,10 @@ fun SettingsScreen(
                             shape = ObsidianShapes.Dp18,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = appColors.primary,
-                                unfocusedBorderColor = androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                unfocusedBorderColor = androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                                 focusedTextColor = appColors.textPrimary,
                                 unfocusedTextColor = appColors.textPrimary,
-                                focusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                focusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
                                 unfocusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                             ),
                             modifier = Modifier
@@ -540,7 +540,7 @@ fun SettingsScreen(
                                     matchingSearchResults.take(5).forEach { entry ->
                                         Surface(
                                             shape = ObsidianShapes.Dp14,
-                                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                             border = BorderStroke(
                                                 0.75.dp,
                                                 androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)

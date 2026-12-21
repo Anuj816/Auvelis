@@ -536,7 +536,7 @@ fun QueueScreen(
                             DropdownMenu(
                                 expanded = true,
                                 onDismissRequest = { showOptionsMenu = false },
-                                modifier = Modifier.background(appColors.surfaceCard)
+                                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                             ) {
                             if (currentTrack != null) {
                                 DropdownMenuItem(
@@ -861,7 +861,7 @@ fun QueueScreen(
     if (showRemoveQueueCompletelyDialog) {
         AlertDialog(
             onDismissRequest = { showRemoveQueueCompletelyDialog = false },
-            containerColor = appColors.surfaceCard,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
             shape = ObsidianShapes.Dp22,
             title = {
                 Text(

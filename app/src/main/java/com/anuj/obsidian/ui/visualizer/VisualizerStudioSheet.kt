@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.visualizer
 
+import androidx.compose.material3.MaterialTheme
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -226,7 +227,7 @@ fun VisualizerStudioSheet(
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = appColors.primary,
-                            unfocusedBorderColor = appColors.surfaceBorder,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                             focusedTextColor = appColors.textPrimary,
                             unfocusedTextColor = appColors.textPrimary
                         ),
@@ -263,7 +264,7 @@ fun VisualizerStudioSheet(
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = appColors.primary,
                                         selectedLabelColor = appColors.onPrimary,
-                                        containerColor = appColors.surfaceCard,
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                         labelColor = appColors.textSecondary
                                     )
                                 )
@@ -289,7 +290,7 @@ fun VisualizerStudioSheet(
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = appColors.secondary,
                                         selectedLabelColor = appColors.onSecondary,
-                                        containerColor = appColors.surfaceCard,
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                         labelColor = appColors.textSecondary
                                     )
                                 )
@@ -300,9 +301,9 @@ fun VisualizerStudioSheet(
 
                 item(key = "album_palette_toggle") {
                     Surface(
-                        color = appColors.surfaceCard,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         shape = ObsidianShapes.Dp12,
-                        tonalElevation = 2.dp
+                        tonalElevation = 0.dp
                     ) {
                         Row(
                             modifier = Modifier
@@ -326,9 +327,9 @@ fun VisualizerStudioSheet(
 
                 item(key = "equation_sliders") {
                     Surface(
-                        color = appColors.surfaceCard,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         shape = ObsidianShapes.Dp12,
-                        tonalElevation = 2.dp
+                        tonalElevation = 0.dp
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -441,7 +442,7 @@ private fun StudioSliderRow(
             colors = SliderDefaults.colors(
                 thumbColor = appColors.primary,
                 activeTrackColor = appColors.primary,
-                inactiveTrackColor = appColors.surfaceElevated
+                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
             ),
             modifier = Modifier.weight(1f)
         )

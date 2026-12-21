@@ -1,5 +1,8 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +23,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -28,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -40,7 +45,6 @@ import com.anuj.obsidian.data.model.ObsidianDspState
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatSignedFixed
 
 private val FREQ_LABELS = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
@@ -134,14 +138,14 @@ internal fun EqualizerAndPresetsTab(
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = appColors.primary,
                         selectedLabelColor = onPrimaryColor,
-                        containerColor = appColors.surfaceCard,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         labelColor = appColors.textPrimary
                     ),
                     border = FilterChipDefaults.filterChipBorder(
                         enabled = true,
                         selected = isSelected,
-                        borderColor = if (isSelected) appColors.primary else appColors.surfaceBorder,
-                        borderWidth = 1.dp
+                        borderColor = if (isSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                        borderWidth = 0.75.dp
                     )
                 )
             }
@@ -151,15 +155,12 @@ internal fun EqualizerAndPresetsTab(
 
         // Preamp Gain Slider
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = ObsidianShapes.Dp14,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier
                 .fillMaxWidth()
-                .obsidianMaterialSurface(
-                    shape = ObsidianShapes.Dp14,
-                    containerColor = appColors.surfaceCard
-                )
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 Row(
@@ -185,7 +186,7 @@ internal fun EqualizerAndPresetsTab(
                     colors = SliderDefaults.colors(
                         thumbColor = appColors.primary,
                         activeTrackColor = appColors.primary,
-                        inactiveTrackColor = appColors.surfaceBorder.copy(alpha = 0.7f)
+                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     )
                 )
             }
@@ -195,16 +196,12 @@ internal fun EqualizerAndPresetsTab(
 
         // Multi-Band Graphic Equalizer Sliders
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            colors = CardDefaults.cardColors(containerColor = if (dspState.isMasterEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = ObsidianShapes.Dp14,
+            border = BorderStroke(0.75.dp, if (dspState.isMasterEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier
                 .fillMaxWidth()
-                .obsidianMaterialSurface(
-                    shape = ObsidianShapes.Dp14,
-                    containerColor = appColors.surfaceCard,
-                    elevated = dspState.isMasterEnabled
-                )
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
                 Row(
@@ -241,10 +238,10 @@ internal fun EqualizerAndPresetsTab(
                                     .defaultMinSize(minWidth = 36.dp, minHeight = 32.dp)
                                     .then(
                                         if (isSelected) Modifier
-                                        else Modifier.obsidianMaterialSurface(
-                                            shape = ObsidianShapes.Dp8,
-                                            containerColor = appColors.surfaceElevated
-                                        )
+                                        else Modifier
+                                            .clip(ObsidianShapes.Dp8)
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp8)
                                     )
                                     .testTag("dsp_band_mode_$count")
                             ) {
@@ -306,7 +303,7 @@ internal fun EqualizerAndPresetsTab(
                             colors = SliderDefaults.colors(
                                 thumbColor = if (gain > 0f) appColors.primary else if (gain < 0f) appColors.secondary else appColors.textMuted,
                                 activeTrackColor = if (gain >= 0f) appColors.primary else appColors.secondary,
-                                inactiveTrackColor = appColors.surfaceBorder.copy(alpha = 0.7f)
+                                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             ),
                             modifier = Modifier.weight(1f)
                         )

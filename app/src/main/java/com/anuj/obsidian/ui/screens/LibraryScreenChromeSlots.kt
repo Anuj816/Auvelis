@@ -435,7 +435,7 @@ internal fun LibraryStatusAndSortBarSlot(
                             DropdownMenu(
                                 expanded = showSortMenu,
                                 onDismissRequest = { onShowSortMenuChanged(false) },
-                                modifier = Modifier.background(appColors.surfaceElevated)
+                                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                             ) {
                                 val directionMenuLabel = when (currentSortMode) {
                                     SortMode.DATE_ADDED -> if (isDescending) {
@@ -612,7 +612,7 @@ internal fun LibraryExtractionBannerSlot(
                     LinearProgressIndicator(
                         progress = { smoothProgressState.value },
                         color = appColors.primary,
-                        trackColor = appColors.primary.copy(alpha = 0.18f),
+                        trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(3.dp)
@@ -624,7 +624,7 @@ internal fun LibraryExtractionBannerSlot(
                 } else {
                     LinearProgressIndicator(
                         color = appColors.primary,
-                        trackColor = appColors.primary.copy(alpha = 0.18f),
+                        trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(3.dp)

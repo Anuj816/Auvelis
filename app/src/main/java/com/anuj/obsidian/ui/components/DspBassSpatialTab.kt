@@ -1,5 +1,7 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,7 +36,6 @@ import com.anuj.obsidian.data.model.ObsidianDspState
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import com.anuj.obsidian.util.formatFixed
 
@@ -56,9 +57,9 @@ internal fun BassAndSpatialTab(
         // Dynamic Bass Exciter Card
         Card(
             colors = CardDefaults.cardColors(
-                containerColor = if (dspState.isBassEnabled) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
+                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
             ),
-            border = if (dspState.isBassEnabled) androidx.compose.foundation.BorderStroke(1.dp, appColors.primary.copy(alpha = 0.35f)) else obsidianOutlineBorder(),
+            border = if (dspState.isBassEnabled) androidx.compose.foundation.BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)) else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             elevation = CardDefaults.cardElevation(defaultElevation = if (dspState.isBassEnabled) 1.dp else 0.dp),
             shape = ObsidianShapes.Dp14,
             modifier = Modifier.fillMaxWidth()
@@ -124,7 +125,7 @@ internal fun BassAndSpatialTab(
                             colors = SliderDefaults.colors(
                                 thumbColor = appColors.primary,
                                 activeTrackColor = appColors.primary,
-                                inactiveTrackColor = appColors.surfaceBorder.copy(alpha = 0.7f)
+                                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
                         )
 
@@ -146,7 +147,7 @@ internal fun BassAndSpatialTab(
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = appColors.primary,
                                         selectedLabelColor = onPrimaryColor,
-                                        containerColor = appColors.surfaceElevated,
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                         labelColor = appColors.textSecondary
                                     )
                                 )
@@ -160,9 +161,9 @@ internal fun BassAndSpatialTab(
         // Virtualizer & Haas Stereo Expander Card
         Card(
             colors = CardDefaults.cardColors(
-                containerColor = if (dspState.isFieldSurroundEnabled) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
+                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
             ),
-            border = if (dspState.isFieldSurroundEnabled) androidx.compose.foundation.BorderStroke(1.dp, appColors.secondary.copy(alpha = 0.35f)) else obsidianOutlineBorder(),
+            border = if (dspState.isFieldSurroundEnabled) androidx.compose.foundation.BorderStroke(0.75.dp, appColors.secondary.copy(alpha = 0.30f)) else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             elevation = CardDefaults.cardElevation(defaultElevation = if (dspState.isFieldSurroundEnabled) 1.dp else 0.dp),
             shape = ObsidianShapes.Dp14,
             modifier = Modifier.fillMaxWidth()
@@ -228,7 +229,7 @@ internal fun BassAndSpatialTab(
                             colors = SliderDefaults.colors(
                                 thumbColor = appColors.secondary,
                                 activeTrackColor = appColors.secondary,
-                                inactiveTrackColor = appColors.surfaceBorder.copy(alpha = 0.7f)
+                                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
                         )
 
@@ -249,7 +250,7 @@ internal fun BassAndSpatialTab(
                             colors = SliderDefaults.colors(
                                 thumbColor = appColors.secondary,
                                 activeTrackColor = appColors.secondary,
-                                inactiveTrackColor = appColors.surfaceBorder.copy(alpha = 0.7f)
+                                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
                         )
                     }
@@ -260,9 +261,9 @@ internal fun BassAndSpatialTab(
         // Clarity Transient Enhancer Card
         Card(
             colors = CardDefaults.cardColors(
-                containerColor = if (dspState.isClarityEnabled) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
+                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
             ),
-            border = if (dspState.isClarityEnabled) androidx.compose.foundation.BorderStroke(1.dp, appColors.primary.copy(alpha = 0.35f)) else obsidianOutlineBorder(),
+            border = if (dspState.isClarityEnabled) androidx.compose.foundation.BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)) else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             elevation = CardDefaults.cardElevation(defaultElevation = if (dspState.isClarityEnabled) 1.dp else 0.dp),
             shape = ObsidianShapes.Dp14,
             modifier = Modifier.fillMaxWidth()
@@ -316,7 +317,7 @@ internal fun BassAndSpatialTab(
                             colors = SliderDefaults.colors(
                                 thumbColor = appColors.primary,
                                 activeTrackColor = appColors.primary,
-                                inactiveTrackColor = appColors.surfaceBorder.copy(alpha = 0.7f)
+                                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
                         )
                     }

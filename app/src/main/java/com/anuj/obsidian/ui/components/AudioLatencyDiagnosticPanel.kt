@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -108,7 +109,7 @@ fun AudioLatencyDiagnosticSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -116,7 +117,7 @@ fun AudioLatencyDiagnosticSheet(
                     .width(40.dp)
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(colors.textMuted.copy(alpha = 0.4f))
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
             )
         }
     ) {
@@ -226,8 +227,8 @@ fun AudioLatencyDiagnosticPanel(
                     val tagSuffix = frames?.toString() ?: "all"
                     Surface(
                         shape = LatencyTileShape,
-                        color = if (isSelected) colors.primary else colors.surfaceElevated,
-                        border = BorderStroke(1.dp, if (isSelected) colors.primary else colors.surfaceBorder),
+                        color = if (isSelected) colors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        border = BorderStroke(0.75.dp, if (isSelected) colors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 48.dp)
                             .clip(LatencyTileShape)
@@ -343,8 +344,8 @@ fun AudioLatencyDiagnosticPanel(
         AnimatedVisibility(visible = diagnosticState.isRunning) {
             Surface(
                 shape = LatencyPanelShape,
-                color = colors.surfaceElevated,
-                border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.35f)),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.30f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -375,7 +376,7 @@ fun AudioLatencyDiagnosticPanel(
                     LinearProgressIndicator(
                         progress = { diagnosticState.progressFraction.coerceIn(0f, 1f) },
                         color = colors.primary,
-                        trackColor = colors.surfaceCard,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
@@ -441,8 +442,8 @@ private fun LatencyTelemetrySummaryCard(snapshot: AudioLatencySnapshot) {
     val colors = ObsidianTheme.colors
     Surface(
         shape = LatencyCardShape,
-        color = colors.surfaceElevated,
-        border = BorderStroke(1.dp, colors.surfaceBorder),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -527,8 +528,8 @@ private fun LatencyMetricTile(
     val colors = ObsidianTheme.colors
     Surface(
         shape = LatencyTileShape,
-        color = colors.surfaceCard,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.30f)),
         modifier = modifier
     ) {
         Column(
@@ -575,8 +576,8 @@ private fun BufferBenchmarkResultRow(
 
     Surface(
         shape = LatencyPanelShape,
-        color = colors.surfaceElevated,
-        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.35f)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        border = BorderStroke(0.75.dp, statusColor.copy(alpha = 0.30f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("latency_result_${result.profileId}")
@@ -616,7 +617,7 @@ private fun BufferBenchmarkResultRow(
 
             if (result.status != BufferProbeStatus.UNSUPPORTED) {
                 val barFraction = (result.measuredOutputLatencyMs / maxLatencyScaleMs).coerceIn(0.04f, 1f)
-                val barTrackColor = colors.surfaceCard
+                val barTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -700,7 +701,7 @@ private fun BottleneckFindingCard(finding: AudioBottleneckFinding) {
     Surface(
         shape = LatencyPanelShape,
         color = accent.copy(alpha = 0.08f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+        border = BorderStroke(0.75.dp, accent.copy(alpha = 0.30f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("latency_finding_${finding.id}")

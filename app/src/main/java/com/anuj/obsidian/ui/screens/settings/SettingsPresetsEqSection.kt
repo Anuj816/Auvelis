@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -58,7 +59,6 @@ import com.anuj.obsidian.data.model.EQ_BAND_FREQUENCIES
 import com.anuj.obsidian.data.model.PREMADE_DSP_PRESETS
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import com.anuj.obsidian.util.formatSignedFixed
 
@@ -98,7 +98,7 @@ fun LazyListScope.settingsPresetsEqSection(
                             }
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.surfaceElevated,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             contentColor = colors.textPrimary
                         ),
                         shape = EqPresetShape10,
@@ -121,7 +121,7 @@ fun LazyListScope.settingsPresetsEqSection(
                     eqGains = dspState.eqGains,
                     primaryColor = colors.primary,
                     secondaryColor = colors.secondary,
-                    gridColor = colors.surfaceBorder,
+                    gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                     backgroundColor = colors.surface
                 )
             }
@@ -198,14 +198,14 @@ fun LazyListScope.settingsPresetsEqSection(
                             colors = SliderDefaults.colors(
                                 thumbColor = bandAccent,
                                 activeTrackColor = if (currentGain >= 0f) colors.primary else colors.goldAccent,
-                                inactiveTrackColor = colors.surfaceBorder
+                                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
                         )
 
                         Surface(
                             shape = EqPresetShape6,
-                            color = colors.surfaceElevated,
-                            border = BorderStroke(1.dp, colors.surfaceBorder),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier.width(56.dp)
                         ) {
                             Text(
@@ -237,22 +237,14 @@ fun LazyListScope.settingsPresetsEqSection(
                         rowPresets.forEach { preset ->
                             val isSelected = dspState.activePresetId == preset.id
                             Card(
+                                border = BorderStroke(0.75.dp, if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 96.dp)
-                                    .obsidianMaterialSurface(
-                                        shape = EqPresetShape14,
-                                        containerColor = colors.surfaceElevated,
-                                        elevated = isSelected,
-                                        accentTint = if (isSelected) colors.primary else null,
-                                        accentBlend = if (isSelected) 0.14f else 0f,
-                                        borderColor = if (isSelected) colors.primary.copy(alpha = 0.55f) else null
-                                    )
                                     .clickable { viewModel.applyDspPreset(preset) }
                                     .testTag("preset_${preset.id}"),
                                 colors = CardDefaults.cardColors(
-                                    containerColor = Color.Transparent
-                                ),
+                                    containerColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                                 shape = EqPresetShape14
                             ) {
@@ -323,13 +315,10 @@ private fun ToneSliderSurface(
     val colors = ObsidianTheme.colors
     Surface(
         shape = EqPresetShape12,
-        color = Color.Transparent,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         modifier = Modifier
             .fillMaxWidth()
-            .obsidianMaterialSurface(
-                shape = EqPresetShape12,
-                containerColor = colors.surfaceElevated
-            )
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
@@ -364,7 +353,7 @@ private fun ToneSliderSurface(
                 colors = SliderDefaults.colors(
                     thumbColor = accent,
                     activeTrackColor = accent,
-                    inactiveTrackColor = colors.surfaceBorder
+                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                 )
             )
         }
@@ -383,7 +372,7 @@ private fun FrequencyResponseCurveCanvas(
         Surface(
             shape = EqPresetShape14,
             color = backgroundColor,
-            border = BorderStroke(1.dp, gridColor),
+            border = BorderStroke(0.75.dp, gridColor),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(132.dp)

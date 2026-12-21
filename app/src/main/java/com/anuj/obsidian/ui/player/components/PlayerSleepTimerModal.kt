@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,7 +21,6 @@ import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.components.SleepTimerClockHelper
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlin.math.roundToInt
 
 private val PlayerSleepExtendMinutes = listOf(5, 10, 15)
@@ -51,10 +51,10 @@ fun PlayerSleepTimerModal(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = appColors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         dragHandle = {
             BottomSheetDefaults.DragHandle(
-                color = appColors.surfaceBorder
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
             )
         }
     ) {
@@ -79,8 +79,8 @@ fun PlayerSleepTimerModal(
                 if (isTimerActive) {
                     Surface(
                         shape = ObsidianShapes.Dp8,
-                        color = appColors.primary.copy(alpha = 0.15f),
-                        border = BorderStroke(1.dp, appColors.primary)
+                        color = appColors.primary.copy(alpha = 0.14f),
+                        border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f))
                     ) {
                         Text(
                             text = if (sleepTimerMinutes == -1) "ACTIVE: TRACK END" else "ACTIVE: ${sleepTimerMinutes}m",
@@ -108,19 +108,12 @@ fun PlayerSleepTimerModal(
                     onDismiss()
                 },
                 shape = ObsidianShapes.Dp12,
-                color = Color.Transparent,
+                border = BorderStroke(0.75.dp, if (sleepTimerMinutes == -1) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                color = if (sleepTimerMinutes == -1) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
                     .pressSpring(scaleDown = 0.97f, shape = ObsidianShapes.Dp12)
-                    .obsidianMaterialSurface(
-                        shape = ObsidianShapes.Dp12,
-                        containerColor = appColors.surfaceCard,
-                        elevated = sleepTimerMinutes == -1,
-                        accentTint = if (sleepTimerMinutes == -1) appColors.primary else null,
-                        accentBlend = if (sleepTimerMinutes == -1) 0.16f else 0f,
-                        borderColor = if (sleepTimerMinutes == -1) appColors.primary.copy(alpha = 0.52f) else null
-                    )
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -167,8 +160,11 @@ fun PlayerSleepTimerModal(
                                 onSetSleepTimer(nextVal)
                             },
                             shape = ObsidianShapes.Dp10,
-                            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.55f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = appColors.primary),
+                            border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = appColors.primary.copy(alpha = 0.16f),
+                                contentColor = appColors.primary
+                            ),
                             contentPadding = PaddingValues(vertical = 8.dp),
                             modifier = Modifier
                                 .weight(1f)
@@ -185,14 +181,11 @@ fun PlayerSleepTimerModal(
 
             // Interactive Scroller / Slider
             Surface(
-                color = Color.Transparent,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                 shape = ObsidianShapes.Dp14,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = ObsidianShapes.Dp14,
-                        containerColor = appColors.surfaceCard
-                    )
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -221,7 +214,7 @@ fun PlayerSleepTimerModal(
                         colors = SliderDefaults.colors(
                             thumbColor = appColors.primary,
                             activeTrackColor = appColors.primary,
-                            inactiveTrackColor = appColors.surfaceBorder
+                            inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -267,7 +260,7 @@ fun PlayerSleepTimerModal(
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = appColors.primary,
                             selectedLabelColor = Color.Black,
-                            containerColor = appColors.surfaceCard,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             labelColor = appColors.textSecondary
                         )
                     )
@@ -293,8 +286,9 @@ fun PlayerSleepTimerModal(
                             .defaultMinSize(minHeight = 48.dp)
                             .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp10),
                         shape = ObsidianShapes.Dp10,
-                        border = BorderStroke(1.dp, Color(0xFFFF5252).copy(alpha = 0.6f)),
+                        border = BorderStroke(0.75.dp, Color(0xFFFF5252).copy(alpha = 0.30f)),
                         colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color(0xFFFF5252).copy(alpha = 0.16f),
                             contentColor = Color(0xFFFF5252)
                         )
                     ) {

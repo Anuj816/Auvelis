@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.background
@@ -78,8 +79,8 @@ fun rememberSharedShimmerProgress(): State<Float>? {
  */
 @Composable
 fun shimmerBrush(
-    baseColor: Color = ObsidianTheme.colors.surfaceCard,
-    highlightColor: Color = ObsidianTheme.colors.surfaceElevated.copy(alpha = 0.85f)
+    baseColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+    highlightColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
 ): Brush {
     val progressState = rememberSharedShimmerProgress()
     val translateAnim = progressState?.value ?: 400f
@@ -117,8 +118,8 @@ fun Modifier.shimmerPlaceholder(
             .background(localBrush)
     }
 
-    val baseColor = ObsidianTheme.colors.surfaceCard
-    val highlightColor = ObsidianTheme.colors.surfaceElevated.copy(alpha = 0.85f)
+    val baseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+    val highlightColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
     val existingProgress = LocalShimmerProgress.current
     val progressState = if (existingProgress != null) {
         existingProgress

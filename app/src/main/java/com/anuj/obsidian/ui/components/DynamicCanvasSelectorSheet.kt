@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,7 +58,7 @@ fun DynamicCanvasSelectorSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = appColors.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         dragHandle = null
     ) {
         Column(
@@ -75,7 +75,7 @@ fun DynamicCanvasSelectorSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = CircleShape,
-                        color = appColors.primary.copy(alpha = 0.2f),
+                        color = appColors.primary.copy(alpha = 0.16f),
                         modifier = Modifier.size(36.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -117,8 +117,8 @@ fun DynamicCanvasSelectorSheet(
             // Master Enable Switch
             Surface(
                 shape = ObsidianShapes.Dp16,
-                color = if (isEnabled) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
-                border = if (isEnabled) BorderStroke(1.dp, appColors.primary.copy(alpha = 0.4f)) else obsidianOutlineBorder(),
+                color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                border = if (isEnabled) BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)) else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -171,7 +171,7 @@ fun DynamicCanvasSelectorSheet(
                 colors = SliderDefaults.colors(
                     thumbColor = appColors.primary,
                     activeTrackColor = appColors.primary,
-                    inactiveTrackColor = appColors.surfaceBorder
+                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                 )
             )
 
@@ -199,8 +199,8 @@ fun DynamicCanvasSelectorSheet(
                     val isSelected = selectedPresetId == preset.id
                     Surface(
                         shape = ObsidianShapes.Dp14,
-                        color = if (isSelected) androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
-                        border = if (isSelected) BorderStroke(1.dp, appColors.primary.copy(alpha = 0.5f)) else obsidianOutlineBorder(),
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        border = if (isSelected) BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)) else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {

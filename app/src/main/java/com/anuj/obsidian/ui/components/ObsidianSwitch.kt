@@ -51,7 +51,7 @@ fun ObsidianSwitch(
     val colorScheme = MaterialTheme.colorScheme
     val reducedMotion = isObsidianReducedMotion()
 
-    val resolvedUncheckedTrack = uncheckedTrackColor ?: colorScheme.surfaceContainerHighest
+    val resolvedUncheckedTrack = uncheckedTrackColor ?: colorScheme.outlineVariant.copy(alpha = 0.35f)
     val trackColor = if (checked) activeColor else resolvedUncheckedTrack
 
     val thumbProgress by animateFloatAsState(

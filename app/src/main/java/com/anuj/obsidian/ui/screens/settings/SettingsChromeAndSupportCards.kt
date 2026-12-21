@@ -189,7 +189,7 @@ internal fun SettingsCategoryGroupCard(
 
                         Surface(
                             shape = ObsidianShapes.Dp9,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.70f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             border = BorderStroke(
                                 0.75.dp,
                                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -217,7 +217,7 @@ internal fun SettingsCategoryGroupCard(
                     if (index < tabs.lastIndex) {
                         HorizontalDivider(
                             thickness = 0.75.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                             modifier = Modifier.padding(start = 70.dp, end = 15.dp)
                         )
                     }
@@ -293,7 +293,7 @@ internal fun DonateToCreatorSectionCard(
 
                 Surface(
                     shape = ObsidianShapes.Dp14,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.60f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                     modifier = Modifier
                         .fillMaxWidth()

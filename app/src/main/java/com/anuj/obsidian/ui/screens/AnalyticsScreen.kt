@@ -41,7 +41,6 @@ import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.viewmodel.AnalyticsViewModel
 import java.util.Locale
 
@@ -175,10 +174,10 @@ fun AnalyticsScreen(
                     val isSelected = selectedPeriod == period
                     Surface(
                         shape = AnalyticsPillShape14,
-                        color = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainer,
+                        color = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         border = BorderStroke(
-                            1.dp,
-                            if (isSelected) appColors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                            0.75.dp,
+                            if (isSelected) appColors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -335,7 +334,7 @@ fun AnalyticsScreen(
                                     }
                                 }
 
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -520,7 +519,7 @@ fun AnalyticsScreen(
                                     }
                                     Spacer(modifier = Modifier.height(10.dp))
                                     val barColor = appColors.primary
-                                    val trackColor = appColors.surfaceElevated
+                                    val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                                     Canvas(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -697,7 +696,7 @@ private fun MostHeardTrackSpotlightCard(
                             shape = AnalyticsThumbShape12
                             clip = true
                         }
-                        .background(appColors.surfaceElevated),
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (com.anuj.obsidian.ui.components.hasRealArtwork(track)) {
@@ -909,7 +908,7 @@ private fun WrappedRankedBarCard(
                             .height(6.dp)
                             .clip(AnalyticsBarClipShape3),
                         color = if (idx == 0) appColors.primary else appColors.secondary,
-                        trackColor = appColors.surfaceElevated
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                     )
                 }
             }
@@ -944,14 +943,14 @@ private fun TrackStatItem(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
-                color = if (rank == 1) appColors.goldAccent.copy(alpha = 0.2f) else appColors.surfaceElevated,
+                color = if (rank == 1) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                 shape = CircleShape,
                 modifier = Modifier.size(30.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = "$rank",
-                        color = if (rank == 1) appColors.goldAccent else appColors.textSecondary,
+                        color = if (rank == 1) appColors.primary else appColors.textSecondary,
                         fontFamily = ObsidianTheme.monoFont,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
@@ -966,7 +965,7 @@ private fun TrackStatItem(
                         shape = AnalyticsRowThumbShape9
                         clip = true
                     }
-                    .background(appColors.surfaceElevated),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
                 contentAlignment = Alignment.Center
             ) {
                 if (com.anuj.obsidian.ui.components.hasRealArtwork(track)) {

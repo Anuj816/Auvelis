@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -8,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,7 +25,6 @@ import com.anuj.obsidian.ui.controller.BatchEditFields
 import com.anuj.obsidian.ui.controller.BatchTagController
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,9 +55,9 @@ fun BatchTagEditorBottomSheet(
                 onDismiss()
             }
         },
-        containerColor = appColors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         shape = ObsidianShapes.SheetTop24,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = appColors.textMuted.copy(alpha = 0.5f)) }
+        dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)) }
     ) {
         Column(
             modifier = Modifier
@@ -100,14 +101,11 @@ fun BatchTagEditorBottomSheet(
             if (progress.isRunning || progress.isDone) {
                 // Progress view
                 Surface(
-                    color = Color.Transparent,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     shape = ObsidianShapes.Dp14,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .obsidianMaterialSurface(
-                            shape = ObsidianShapes.Dp14,
-                            containerColor = appColors.surfaceCard
-                        )
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -128,7 +126,7 @@ fun BatchTagEditorBottomSheet(
                             progress = { progressFraction.coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth().height(6.dp).clip(ObsidianShapes.Dp3),
                             color = appColors.primary,
-                            trackColor = appColors.surfaceBorder
+                            trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                         )
 
                         Row(
@@ -196,7 +194,7 @@ fun BatchTagEditorBottomSheet(
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = appColors.primary,
-                            unfocusedBorderColor = appColors.surfaceBorder,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                             focusedTextColor = appColors.textPrimary,
                             unfocusedTextColor = appColors.textPrimary
                         )
@@ -222,7 +220,7 @@ fun BatchTagEditorBottomSheet(
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = appColors.primary,
-                            unfocusedBorderColor = appColors.surfaceBorder,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                             focusedTextColor = appColors.textPrimary,
                             unfocusedTextColor = appColors.textPrimary
                         )
@@ -248,7 +246,7 @@ fun BatchTagEditorBottomSheet(
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = appColors.primary,
-                            unfocusedBorderColor = appColors.surfaceBorder,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                             focusedTextColor = appColors.textPrimary,
                             unfocusedTextColor = appColors.textPrimary
                         )
@@ -274,7 +272,7 @@ fun BatchTagEditorBottomSheet(
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = appColors.primary,
-                            unfocusedBorderColor = appColors.surfaceBorder,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                             focusedTextColor = appColors.textPrimary,
                             unfocusedTextColor = appColors.textPrimary
                         )

@@ -1,6 +1,7 @@
 package com.anuj.obsidian.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -47,7 +50,6 @@ import com.anuj.obsidian.data.repository.LibraryHealthAuditReport
 import com.anuj.obsidian.data.repository.LibraryIntegrityDoctorEngine
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -103,7 +105,7 @@ fun LibraryIntegrityDoctorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -168,12 +170,9 @@ fun LibraryIntegrityDoctorSheet(
             // 4-Mode Tab Bar (Health, Duplicates, Tags, Authenticity)
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = ObsidianShapes.Dp14,
-                        containerColor = colors.surfaceCard,
-                        borderColor = colors.surfaceBorder
-                    )
+                    .fillMaxWidth().clip(ObsidianShapes.Dp14)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp14)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
@@ -212,7 +211,7 @@ fun LibraryIntegrityDoctorSheet(
             statusMessage?.let { msg ->
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
-                    color = colors.primary.copy(alpha = 0.18f),
+                    color = colors.primary.copy(alpha = 0.14f),
                     shape = ObsidianShapes.Dp12,
                     modifier = Modifier.fillMaxWidth()
                 ) {

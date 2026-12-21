@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.visualizer
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -211,7 +212,7 @@ fun CustomMilkdropEditorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = appColors.surfaceCard,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         dragHandle = null
     ) {
         Column(
@@ -346,7 +347,7 @@ fun CustomMilkdropEditorSheet(
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = appColors.primary,
-                        unfocusedBorderColor = appColors.surfaceBorder,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                         focusedLabelColor = appColors.primary,
                         unfocusedLabelColor = appColors.textSecondary,
                         focusedTextColor = appColors.textPrimary,
@@ -377,10 +378,10 @@ fun CustomMilkdropEditorSheet(
                         Box(
                             modifier = Modifier
                                 .clip(EditorChipShape)
-                                .background(if (isSelected) appColors.primary.copy(alpha = 0.2f) else appColors.surface)
+                                .background(if (isSelected) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                                 .border(
-                                    width = if (isSelected) 2.dp else 1.dp,
-                                    color = if (isSelected) appColors.primary else appColors.surfaceBorder,
+                                    width = 0.75.dp,
+                                    color = if (isSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                                     shape = EditorChipShape
                                 )
                                 .clickable {
@@ -431,7 +432,7 @@ fun CustomMilkdropEditorSheet(
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = appColors.primary,
                                 selectedLabelColor = Color.Black,
-                                containerColor = appColors.surface,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                 labelColor = appColors.textSecondary
                             )
                         )

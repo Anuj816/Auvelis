@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -69,7 +70,6 @@ import com.anuj.obsidian.data.repository.LibraryHealthAuditReport
 import com.anuj.obsidian.data.repository.LibraryIntegrityDoctorEngine
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -253,7 +253,7 @@ fun LibraryHealthScreen(
             Surface(
                 color = colors.primary.copy(alpha = 0.14f),
                 shape = ObsidianShapes.Dp12,
-                border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.4f)),
+                border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.30f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
@@ -294,10 +294,10 @@ fun LibraryHealthScreen(
                 }
                 Surface(
                     shape = ObsidianShapes.Dp14,
-                    color = if (isSelected) colors.primary.copy(alpha = 0.2f) else colors.surfaceCard,
+                    color = if (isSelected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     border = BorderStroke(
-                        if (isSelected) 1.5.dp else 1.dp,
-                        if (isSelected) colors.primary else colors.surfaceBorder
+                        0.75.dp,
+                        if (isSelected) colors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     ),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 48.dp)
@@ -411,16 +411,11 @@ private fun LibraryHealthScanProgressCard(
 ) {
     val colors = ObsidianTheme.colors
     Surface(
-        color = Color.Transparent,
+        color = if (extractionStatus.isExtracting) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         shape = ObsidianShapes.Dp16,
+        border = BorderStroke(0.75.dp, if (extractionStatus.isExtracting) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier
             .fillMaxWidth()
-            .obsidianMaterialSurface(
-                shape = ObsidianShapes.Dp16,
-                containerColor = colors.surfaceCard,
-                borderColor = if (extractionStatus.isExtracting) colors.primary.copy(alpha = 0.55f) else colors.surfaceBorder,
-                elevated = true
-            )
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -481,7 +476,7 @@ private fun LibraryHealthScanProgressCard(
                     LinearProgressIndicator(
                         progress = { progress },
                         color = colors.primary,
-                        trackColor = colors.surfaceElevated,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
@@ -490,7 +485,7 @@ private fun LibraryHealthScanProgressCard(
                 } else {
                     LinearProgressIndicator(
                         color = colors.primary,
-                        trackColor = colors.surfaceElevated,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
@@ -544,7 +539,7 @@ private fun LibraryHealthScanProgressCard(
                     onClick = onPickFolder,
                     enabled = !extractionStatus.isExtracting,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.textPrimary),
-                    border = BorderStroke(1.dp, colors.surfaceBorder),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     shape = ObsidianShapes.Dp12,
                     modifier = Modifier
                         .weight(1f)

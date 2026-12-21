@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -432,7 +433,7 @@ fun ColorWheelPickerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = appColors.surfaceCard,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         contentColor = appColors.textPrimary,
         shape = ObsidianShapes.SheetTop24,
         dragHandle = {
@@ -442,7 +443,7 @@ fun ColorWheelPickerSheet(
                     .width(40.dp)
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(appColors.textMuted.copy(alpha = 0.5f))
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
             )
         }
     ) {
@@ -503,7 +504,7 @@ fun ColorWheelPickerSheet(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(appColors.surfaceElevated)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                 ) {
                     Icon(Icons.Default.Close, contentDescription = "Close", tint = appColors.textSecondary)
                 }
@@ -514,8 +515,8 @@ fun ColorWheelPickerSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(ObsidianShapes.Dp14)
-                    .background(appColors.surface)
-                    .border(1.dp, appColors.surfaceBorder, ObsidianShapes.Dp14)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp14)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -530,7 +531,7 @@ fun ColorWheelPickerSheet(
                     Surface(
                         onClick = { switchActiveTarget(target) },
                         shape = ObsidianShapes.Dp10,
-                        color = if (isSelected) appColors.surfaceElevated else Color.Transparent,
+                        color = if (isSelected) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) else Color.Transparent,
                         border = if (isSelected) BorderStroke(1.5.dp, primaryColor) else null,
                         modifier = Modifier.weight(1f)
                     ) {
@@ -616,7 +617,7 @@ fun ColorWheelPickerSheet(
                         .height(14.dp)
                         .clip(ObsidianShapes.Dp7)
                         .background(brightnessTrackBrush)
-                        .border(1.dp, appColors.surfaceBorder, ObsidianShapes.Dp7)
+                        .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp7)
                 )
 
                 Slider(
@@ -626,7 +627,7 @@ fun ColorWheelPickerSheet(
                     colors = SliderDefaults.colors(
                         thumbColor = Color.White,
                         activeTrackColor = primaryColor,
-                        inactiveTrackColor = appColors.surfaceElevated
+                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -671,7 +672,7 @@ fun ColorWheelPickerSheet(
                         .height(14.dp)
                         .clip(ObsidianShapes.Dp7)
                         .background(satTrackBrush)
-                        .border(1.dp, appColors.surfaceBorder, ObsidianShapes.Dp7)
+                        .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp7)
                 )
 
                 Slider(
@@ -681,7 +682,7 @@ fun ColorWheelPickerSheet(
                     colors = SliderDefaults.colors(
                         thumbColor = Color.White,
                         activeTrackColor = secondaryColor,
-                        inactiveTrackColor = appColors.surfaceElevated
+                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -690,8 +691,8 @@ fun ColorWheelPickerSheet(
             // 4. Hex Input, RGB Badges, and Clipboard Controls
             Surface(
                 shape = ObsidianShapes.Dp14,
-                color = appColors.surface,
-                border = BorderStroke(1.dp, appColors.surfaceBorder),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -734,9 +735,9 @@ fun ColorWheelPickerSheet(
                             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = primaryColor,
-                                unfocusedBorderColor = appColors.surfaceBorder,
-                                focusedContainerColor = appColors.surfaceElevated,
-                                unfocusedContainerColor = appColors.surfaceElevated
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                             ),
                             shape = ObsidianShapes.Dp8,
                             modifier = Modifier.width(130.dp)
@@ -845,11 +846,11 @@ fun ColorWheelPickerSheet(
                             Toast.makeText(context, "Generated complementary secondary accent", Toast.LENGTH_SHORT).show()
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = appColors.surfaceElevated,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             contentColor = appColors.textPrimary
                         ),
                         shape = ObsidianShapes.Dp10,
-                        border = BorderStroke(1.dp, appColors.surfaceBorder),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier.weight(1f),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
                     ) {
@@ -871,11 +872,11 @@ fun ColorWheelPickerSheet(
                             Toast.makeText(context, "Generated analogous secondary accent", Toast.LENGTH_SHORT).show()
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = appColors.surfaceElevated,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             contentColor = appColors.textPrimary
                         ),
                         shape = ObsidianShapes.Dp10,
-                        border = BorderStroke(1.dp, appColors.surfaceBorder),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier.weight(1f),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
                     ) {
@@ -896,11 +897,11 @@ fun ColorWheelPickerSheet(
                             Toast.makeText(context, "Generated tinted deep canvas", Toast.LENGTH_SHORT).show()
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = appColors.surfaceElevated,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             contentColor = appColors.textPrimary
                         ),
                         shape = ObsidianShapes.Dp10,
-                        border = BorderStroke(1.dp, appColors.surfaceBorder),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier.weight(1f),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 8.dp)
                     ) {
@@ -935,10 +936,10 @@ fun ColorWheelPickerSheet(
 
                         Surface(
                             shape = ObsidianShapes.Dp12,
-                            color = appColors.surfaceElevated,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             border = BorderStroke(
                                 1.5.dp,
-                                if (colorToHex(primaryColor) == colorToHex(pCol)) primaryColor else appColors.surfaceBorder
+                                if (colorToHex(primaryColor) == colorToHex(pCol)) primaryColor else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             ),
                             modifier = Modifier.clickable {
                                 setAllColors(pCol, sCol, bgCol)
@@ -1104,11 +1105,11 @@ fun ColorWheelPickerSheet(
                         Toast.makeText(context, "Reset colors to defaults", Toast.LENGTH_SHORT).show()
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = appColors.surfaceElevated,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         contentColor = appColors.textSecondary
                     ),
                     shape = ObsidianShapes.Dp12,
-                    border = BorderStroke(1.dp, appColors.surfaceBorder),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))

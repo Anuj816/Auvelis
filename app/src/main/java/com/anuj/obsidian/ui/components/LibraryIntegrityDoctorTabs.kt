@@ -1,6 +1,7 @@
 package com.anuj.obsidian.ui.components
 
 import android.content.Intent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,7 +56,6 @@ import com.anuj.obsidian.data.repository.LibraryHealthAuditReport
 import com.anuj.obsidian.data.repository.LibraryIntegrityDoctorEngine
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -123,18 +124,11 @@ internal fun LibraryDoctorHealthTab(
     ) {
         item(key = "diag_health_score_card", contentType = "health_score_card") {
             Surface(
-                color = Color.Transparent,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                 shape = DoctorCardShape16,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = DoctorCardShape16,
-                        containerColor = colors.surfaceCard,
-                        borderColor = colors.primary.copy(alpha = 0.35f),
-                        elevated = true,
-                        accentTint = colors.primary,
-                        accentBlend = 0.08f
-                    )
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -221,15 +215,11 @@ internal fun LibraryDoctorHealthTab(
 
         item(key = "diag_health_maintenance_card", contentType = "health_maintenance_card") {
             Surface(
-                color = Color.Transparent,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                 shape = DoctorCardShape16,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = DoctorCardShape16,
-                        containerColor = colors.surfaceCard,
-                        borderColor = colors.surfaceBorder
-                    )
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -364,15 +354,11 @@ internal fun LibraryDoctorDuplicatesTab(
     ) {
         if (auditReport.duplicateClusters.isEmpty()) {
             Surface(
-                color = Color.Transparent,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                 shape = DoctorCardShape16,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = DoctorCardShape16,
-                        containerColor = colors.surfaceCard,
-                        borderColor = colors.surfaceBorder
-                    )
             ) {
                 Column(
                     modifier = Modifier
@@ -456,15 +442,11 @@ internal fun LibraryDoctorDuplicatesTab(
                         LibraryIntegrityDoctorEngine.formatFidelityBadge(cluster.referenceMaster)
                     }
                     Surface(
-                        color = Color.Transparent,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         shape = DoctorCardShape14,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .obsidianMaterialSurface(
-                                shape = DoctorCardShape14,
-                                containerColor = colors.surfaceCard,
-                                borderColor = colors.surfaceBorder
-                            )
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(
@@ -581,15 +563,11 @@ internal fun LibraryDoctorTagsTab(
     ) {
         if (auditReport.diagnosticIssues.isEmpty()) {
             Surface(
-                color = Color.Transparent,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                 shape = DoctorCardShape16,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = DoctorCardShape16,
-                        containerColor = colors.surfaceCard,
-                        borderColor = colors.surfaceBorder
-                    )
             ) {
                 Column(
                     modifier = Modifier
@@ -636,15 +614,11 @@ internal fun LibraryDoctorTagsTab(
                         "${issue.track.artist} • ${issue.diagnosticBadges.joinToString(" • ")}"
                     }
                     Surface(
-                        color = Color.Transparent,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         shape = DoctorCardShape12,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .obsidianMaterialSurface(
-                                shape = DoctorCardShape12,
-                                containerColor = colors.surfaceCard,
-                                borderColor = colors.surfaceBorder
-                            )
                     ) {
                         Row(
                             modifier = Modifier
@@ -762,15 +736,11 @@ internal fun LibraryDoctorAuthenticityTab(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
-            color = Color.Transparent,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
             shape = DoctorCardShape14,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier
                 .fillMaxWidth()
-                .obsidianMaterialSurface(
-                    shape = DoctorCardShape14,
-                    containerColor = colors.surfaceCard,
-                    borderColor = colors.surfaceBorder
-                )
         ) {
             Row(
                 modifier = Modifier
@@ -854,15 +824,11 @@ internal fun LibraryDoctorAuthenticityTab(
                     else -> colors.secondary
                 }
                 Surface(
-                    color = Color.Transparent,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     shape = DoctorCardShape12,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .obsidianMaterialSurface(
-                            shape = DoctorCardShape12,
-                            containerColor = colors.surfaceCard,
-                            borderColor = badgeColor.copy(alpha = 0.32f)
-                        )
                 ) {
                     Row(
                         modifier = Modifier
@@ -942,7 +908,7 @@ internal fun DuplicatePurgeReviewDialog(
     val remainingCount = (plan.redundantTracksToDelete.size - previewTracks.size).coerceAtLeast(0)
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.surfaceCard,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         title = {
             Text(
                 text = "Review Duplicates Before Removing",

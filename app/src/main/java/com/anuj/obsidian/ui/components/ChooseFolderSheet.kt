@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,7 +30,6 @@ import com.anuj.obsidian.data.repository.LibraryScannerRepository
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -158,14 +158,14 @@ fun ChooseFolderSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = appColors.surfaceCard,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         dragHandle = {
             Surface(
                 modifier = Modifier
                     .padding(vertical = 10.dp)
                     .size(width = 38.dp, height = 4.dp),
                 shape = CircleShape,
-                color = appColors.surfaceBorder
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
             ) {}
         }
     ) {
@@ -234,8 +234,8 @@ fun ChooseFolderSheet(
             if (hiddenLibraryFolders.isNotEmpty()) {
                 Surface(
                     shape = ObsidianShapes.Dp10,
-                    color = appColors.surfaceElevated,
-                    border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.35f)),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
@@ -274,7 +274,7 @@ fun ChooseFolderSheet(
                 Surface(
                     shape = ObsidianShapes.Dp10,
                     color = appColors.primary.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.4f)),
+                    border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
@@ -347,7 +347,7 @@ fun ChooseFolderSheet(
                         .height(48.dp)
                         .testTag("choose_folder_explorer_button"),
                     shape = ObsidianShapes.Dp10,
-                    border = BorderStroke(1.dp, appColors.surfaceBorder),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = appColors.textPrimary
                     )
@@ -389,11 +389,11 @@ fun ChooseFolderSheet(
                 shape = ObsidianShapes.Dp10,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = appColors.primary,
-                    unfocusedBorderColor = appColors.surfaceBorder,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                     focusedTextColor = appColors.textPrimary,
                     unfocusedTextColor = appColors.textPrimary,
-                    focusedContainerColor = appColors.surfaceElevated,
-                    unfocusedContainerColor = appColors.surfaceElevated
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -501,18 +501,10 @@ fun ChooseFolderSheet(
 
                             Surface(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .obsidianMaterialSurface(
-                                        shape = ObsidianShapes.Dp10,
-                                        containerColor = appColors.surfaceElevated,
-                                        elevated = !isHiddenThis,
-                                        accentTint = if (isHiddenThis) null else appColors.primary,
-                                        accentBlend = if (isHiddenThis) 0f else 0.14f,
-                                        borderColor = if (isHiddenThis) appColors.surfaceBorder else appColors.primary.copy(alpha = 0.45f)
-                                    ),
+                                    .fillMaxWidth(),
                                 shape = ObsidianShapes.Dp10,
-                                color = Color.Transparent
-                            ) {
+                                border = BorderStroke(0.75.dp, if (!isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                                color = if (!isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -628,14 +620,6 @@ fun ChooseFolderSheet(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .obsidianMaterialSurface(
-                                    shape = ObsidianShapes.Dp10,
-                                    containerColor = appColors.surfaceElevated,
-                                    elevated = isSelected && !isHiddenThis,
-                                    accentTint = if (isSelected && !isHiddenThis) appColors.primary else null,
-                                    accentBlend = if (isSelected && !isHiddenThis) 0.14f else 0f,
-                                    borderColor = if (isSelected) appColors.primary.copy(alpha = 0.45f) else null
-                                )
                                 .clickable {
                                     draftSelection = if (isSelected) {
                                         draftSelection.filterNot {
@@ -648,7 +632,8 @@ fun ChooseFolderSheet(
                                 }
                                 .testTag("choose_folder_row_$displayName"),
                             shape = ObsidianShapes.Dp10,
-                            color = Color.Transparent,
+                            border = BorderStroke(0.75.dp, if (isSelected && !isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                            color = if (isSelected && !isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             tonalElevation = 0.dp
                         ) {
                             Row(

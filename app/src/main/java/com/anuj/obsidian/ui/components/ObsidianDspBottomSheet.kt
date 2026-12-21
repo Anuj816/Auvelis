@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -59,10 +61,8 @@ import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.dsp.DspDeviceProfileManager
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
-import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 
 internal fun dspPanelEnter(isReducedMotion: Boolean): EnterTransition =
@@ -106,9 +106,9 @@ fun ObsidianDspBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = appColors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         dragHandle = {
-            BottomSheetDefaults.DragHandle(color = appColors.surfaceBorder)
+            BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
         },
         modifier = Modifier
             .fillMaxWidth()
@@ -136,7 +136,7 @@ fun ObsidianDspBottomSheet(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(if (dspState.isMasterEnabled) appColors.primary.copy(alpha = 0.2f) else appColors.surfaceCard),
+                            .background(if (dspState.isMasterEnabled) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -179,7 +179,7 @@ fun ObsidianDspBottomSheet(
                             ObsidianDspEngine.updateState { it.copy(isMasterEnabled = isEnabled) }
                         },
                         activeColor = appColors.primary,
-                        uncheckedTrackColor = appColors.surfaceCard,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                         modifier = Modifier.testTag("dsp_master_switch")
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -198,17 +198,12 @@ fun ObsidianDspBottomSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Segmented glass pill switcher (Multi-Band EQ, Bass & Spatial, Tube & Convolver)
-            val mornyeTokens = LocalMornyeTokens.current
+            // Segmented pill switcher (Multi-Band EQ, Bass & Spatial, Tube & Convolver)
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = ObsidianShapes.Dp12,
-                        containerColor = mornyeTokens.glassSurfaceMedium,
-                        borderColor = mornyeTokens.glassHairlineTop,
-                        borderWidth = 0.5.dp
-                    )
+                    .fillMaxWidth().clip(ObsidianShapes.Dp12)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp12)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -219,7 +214,7 @@ fun ObsidianDspBottomSheet(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (isSelected) mornyeTokens.glassSurfaceHigh else Color.Transparent)
+                            .background(if (isSelected) appColors.primary.copy(alpha = 0.16f) else Color.Transparent)
                             .clickable { selectedTab = index }
                             .padding(vertical = 9.dp)
                             .testTag(tag),
@@ -227,7 +222,7 @@ fun ObsidianDspBottomSheet(
                     ) {
                         Text(
                             text = label,
-                            color = if (isSelected) appColors.primary else mornyeTokens.textSecondary,
+                            color = if (isSelected) appColors.primary else appColors.textSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )

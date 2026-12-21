@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.screens.settings
 
+import androidx.compose.material3.MaterialTheme
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -180,8 +181,8 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 if (settings.gaplessPlayback) {
                     Surface(
                         shape = QueueCardShape14,
-                        color = colors.surfaceElevated,
-                        border = BorderStroke(1.dp, colors.surfaceBorder),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -217,7 +218,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                 colors = SliderDefaults.colors(
                                     thumbColor = colors.primary,
                                     activeTrackColor = colors.primary,
-                                    inactiveTrackColor = colors.surfaceBorder
+                                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                                 ),
                                 modifier = Modifier.testTag("crossfade_duration_slider")
                             )
@@ -274,8 +275,8 @@ fun LazyListScope.settingsPlaybackQueueSection(
                             val isSel = activeAutoplayMode == mode
                             Surface(
                                 shape = ObsidianShapes.Dp12,
-                                color = if (isSel) colors.primary else colors.surfaceElevated,
-                                border = BorderStroke(1.dp, if (isSel) colors.primary else colors.surfaceBorder),
+                                color = if (isSel) colors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                border = BorderStroke(0.75.dp, if (isSel) colors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 48.dp)
                                     .clip(ObsidianShapes.Dp12)
@@ -327,8 +328,8 @@ fun LazyListScope.settingsPlaybackQueueSection(
                             val isSel = settings.inactivityTimeoutMinutes == mins
                             Surface(
                                 shape = QueueChipShape12,
-                                color = if (isSel) colors.primary else colors.surfaceElevated,
-                                border = BorderStroke(1.dp, if (isSel) colors.primary else colors.surfaceBorder),
+                                color = if (isSel) colors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                border = BorderStroke(0.75.dp, if (isSel) colors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 48.dp)
@@ -391,8 +392,8 @@ fun LazyListScope.settingsPlaybackQueueSection(
                             val isSel = curSmartShuffle == algo
                             Surface(
                                 shape = QueueChipShape12,
-                                color = if (isSel) colors.primary else colors.surfaceElevated,
-                                border = BorderStroke(1.dp, if (isSel) colors.primary else colors.surfaceBorder),
+                                color = if (isSel) colors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                border = BorderStroke(0.75.dp, if (isSel) colors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 48.dp)
                                     .clip(QueueChipShape12)
@@ -428,10 +429,10 @@ fun LazyListScope.settingsPlaybackQueueSection(
                             val isSelected = curAdvancedShuffle == mode
                             Surface(
                                 shape = QueueCardShape13,
-                                color = if (isSelected) colors.primary.copy(alpha = 0.14f) else colors.surfaceElevated,
+                                color = if (isSelected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                 border = BorderStroke(
-                                    if (isSelected) 1.5.dp else 1.dp,
-                                    if (isSelected) colors.primary else colors.surfaceBorder
+                                    0.75.dp,
+                                    if (isSelected) colors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -498,8 +499,8 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 // Live Queue Control Strip
                 Surface(
                     shape = ObsidianShapes.Dp14,
-                    color = colors.surfaceElevated,
-                    border = BorderStroke(1.dp, colors.surfaceBorder),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -608,10 +609,10 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         val isSelected = curQueueReturn == qMode
                         Surface(
                             shape = ObsidianShapes.Dp13,
-                            color = if (isSelected) colors.primary.copy(alpha = 0.14f) else colors.surfaceElevated,
+                            color = if (isSelected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             border = BorderStroke(
-                                if (isSelected) 1.5.dp else 1.dp,
-                                if (isSelected) colors.primary else colors.surfaceBorder
+                                0.75.dp,
+                                if (isSelected) colors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -688,8 +689,8 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 if (settings.headsetFadeOutOnDisconnect) {
                     Surface(
                         shape = ObsidianShapes.Dp14,
-                        color = colors.surfaceElevated,
-                        border = BorderStroke(1.dp, colors.surfaceBorder),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
@@ -726,7 +727,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                 colors = SliderDefaults.colors(
                                     thumbColor = colors.primary,
                                     activeTrackColor = colors.primary,
-                                    inactiveTrackColor = colors.surfaceBorder
+                                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                                 )
                             )
                         }
@@ -750,7 +751,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         Button(
                             onClick = { viewModel.cancelSleepTimer() },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.surfaceElevated,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                 contentColor = colors.textPrimary
                             ),
                             shape = ObsidianShapes.Dp10,
@@ -775,10 +776,10 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                 .clip(QueueChipShape12)
                                 .clickable { viewModel.startSleepTimer(mins) },
                             shape = QueueChipShape12,
-                            color = if (isSel) colors.primary else colors.surfaceElevated,
+                            color = if (isSel) colors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             border = BorderStroke(
-                                1.dp,
-                                if (isSel) colors.primary else colors.surfaceBorder
+                                0.75.dp,
+                                if (isSel) colors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
                         ) {
                             Box(contentAlignment = Alignment.Center) {

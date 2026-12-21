@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -323,8 +324,8 @@ fun ParametricEqResponseAndRtaCanvas(
         // 1. Live 64-Band RTA + Parametric EQ Frequency Response Graph
         Surface(
             shape = ObsidianShapes.Dp14,
-            color = appColors.surfaceElevated,
-            border = BorderStroke(1.dp, appColors.surfaceBorder),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(158.dp)
@@ -527,8 +528,8 @@ fun ParametricEqResponseAndRtaCanvas(
         // 2. Studio Loudness (LUFS / dBTP) & Stereo Lissajous Vectorscope Dock
         Surface(
             shape = ObsidianShapes.Dp14,
-            color = appColors.surfaceElevated,
-            border = BorderStroke(1.dp, appColors.surfaceBorder),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("dsp_studio_metering_dock")
@@ -543,8 +544,8 @@ fun ParametricEqResponseAndRtaCanvas(
                 // Lissajous Stereo Vectorscope (Goniometer)
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = appColors.surfaceCard,
-                    border = BorderStroke(1.dp, appColors.surfaceBorder),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.size(70.dp)
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -673,6 +674,7 @@ private fun DspStudioLoudnessReadout(
         animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
         label = "true_peak_color"
     )
+    val lufsTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
 
     Column(
         modifier = modifier,
@@ -716,7 +718,7 @@ private fun DspStudioLoudnessReadout(
         ) {
             val corner = CornerRadius(size.height * 0.5f, size.height * 0.5f)
             drawRoundRect(
-                color = appColors.surfaceCard,
+                color = lufsTrackColor,
                 size = size,
                 cornerRadius = corner
             )
@@ -726,7 +728,7 @@ private fun DspStudioLoudnessReadout(
                 size = Size((size.width * fill).coerceAtLeast(size.height), size.height),
                 cornerRadius = corner
             )
-            val tickColor = appColors.surfaceElevated.copy(alpha = 0.6f)
+            val tickColor = lufsTrackColor
             for (t in LUFS_TICK_FRACTIONS) {
                 val x = size.width * t
                 drawLine(
@@ -752,7 +754,7 @@ private fun DspStudioLoudnessReadout(
                     val trackH = 3.dp.toPx()
                     val corner = CornerRadius(trackH * 0.5f, trackH * 0.5f)
                     drawRoundRect(
-                        color = appColors.surfaceCard,
+                        color = lufsTrackColor,
                         topLeft = Offset(0f, cy - trackH * 0.5f),
                         size = Size(size.width, trackH),
                         cornerRadius = corner
@@ -807,8 +809,8 @@ private fun MeteringTile(
 ) {
     Surface(
         shape = ObsidianShapes.Dp8,
-        color = appColors.surfaceCard,
-        border = BorderStroke(1.dp, appColors.surfaceBorder.copy(alpha = 0.8f)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier
     ) {
         Column(

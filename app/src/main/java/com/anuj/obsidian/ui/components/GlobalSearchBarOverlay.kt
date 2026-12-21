@@ -236,10 +236,10 @@ fun GlobalSearchBarOverlay(
                     keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                     shape = SearchInputShape,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         focusedBorderColor = appColors.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                         focusedTextColor = appColors.textPrimary,
                         unfocusedTextColor = appColors.textPrimary
                     ),
@@ -284,7 +284,7 @@ fun GlobalSearchBarOverlay(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = appColors.primary.copy(alpha = 0.18f),
+                            selectedContainerColor = appColors.primary.copy(alpha = 0.16f),
                             selectedLabelColor = appColors.primary,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             labelColor = appColors.textPrimary
@@ -577,7 +577,7 @@ private fun AlbumSearchCard(
                         shape = SearchAlbumArtShape
                         clip = true
                     }
-                    .background(appColors.surfaceElevated),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
                 contentAlignment = Alignment.Center
             ) {
                 if (album.coverArtUrl.isNotBlank()) {
@@ -660,7 +660,7 @@ private fun TrackSearchRow(
                         shape = SearchTrackArtShape
                         clip = true
                     }
-                    .background(appColors.surfaceElevated),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
                 contentAlignment = Alignment.Center
             ) {
                 if (track.albumArtUrl.isNotBlank()) {

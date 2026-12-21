@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.visualizer
 
+import androidx.compose.foundation.BorderStroke
 import android.util.Log
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -301,10 +302,10 @@ fun CustomMilkdropBrowserSheet(
                 placeholder = { Text("Search presets...", color = appColors.textMuted) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = appColors.textSecondary) },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = appColors.surfaceCard,
-                    unfocusedContainerColor = appColors.surfaceCard,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     focusedBorderColor = appColors.primary,
-                    unfocusedBorderColor = appColors.surfaceBorder,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                     focusedTextColor = appColors.textPrimary,
                     unfocusedTextColor = appColors.textPrimary
                 ),
@@ -317,9 +318,9 @@ fun CustomMilkdropBrowserSheet(
         item(key = "import_card") {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                color = appColors.primary.copy(alpha = 0.12f),
+                color = appColors.primary.copy(alpha = 0.14f),
                 shape = ObsidianShapes.Dp12,
-                border = androidx.compose.foundation.BorderStroke(1.dp, appColors.primary.copy(alpha = 0.28f))
+                border = androidx.compose.foundation.BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f))
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
@@ -363,7 +364,7 @@ fun CustomMilkdropBrowserSheet(
                             },
                             enabled = !isImporting,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = appColors.primary),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, appColors.primary),
+                            border = androidx.compose.foundation.BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                             shape = ObsidianShapes.Dp8
@@ -380,7 +381,7 @@ fun CustomMilkdropBrowserSheet(
                             onClick = { documentTreeLauncher.launch(savedSyncTreeUri) },
                             enabled = !isImporting,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = appColors.primary),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, appColors.primary.copy(alpha = 0.7f)),
+                            border = androidx.compose.foundation.BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                             shape = ObsidianShapes.Dp8
@@ -437,13 +438,13 @@ fun CustomMilkdropBrowserSheet(
                                 progress = { (importDone.toFloat() / importTotal.toFloat()).coerceIn(0f, 1f) },
                                 modifier = Modifier.fillMaxWidth(),
                                 color = appColors.primary,
-                                trackColor = appColors.surfaceBorder
+                                trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
                         } else {
                             androidx.compose.material3.LinearProgressIndicator(
                                 modifier = Modifier.fillMaxWidth(),
                                 color = appColors.primary,
-                                trackColor = appColors.surfaceBorder
+                                trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
                         }
                     }
@@ -457,7 +458,7 @@ fun CustomMilkdropBrowserSheet(
                                 .clickable(enabled = summary.errors.isNotEmpty()) {
                                     showImportErrors = !showImportErrors
                                 },
-                            color = appColors.surfaceCard,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             shape = ObsidianShapes.Dp8
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
@@ -520,7 +521,7 @@ fun CustomMilkdropBrowserSheet(
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = appColors.primary
                 ),
-                border = androidx.compose.foundation.BorderStroke(1.dp, appColors.surfaceBorder)
+                border = androidx.compose.foundation.BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             ) {
                 Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
@@ -576,7 +577,7 @@ fun CustomMilkdropBrowserSheet(
                                 progress = { discoveryProgress },
                                 modifier = Modifier.fillMaxWidth(0.7f),
                                 color = appColors.primary,
-                                trackColor = appColors.surfaceBorder
+                                trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
                         }
                     }
@@ -730,7 +731,7 @@ fun CustomMilkdropBrowserSheet(
                     Text("Close", color = appColors.primary)
                 }
             },
-            containerColor = appColors.surfaceCard
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
         )
     }
 }
@@ -754,7 +755,7 @@ private fun PresetItemCard(
                 onLongClick = onLongPress
             ),
         colors = CardDefaults.cardColors(
-            containerColor = appColors.surfaceCard
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
         ),
         shape = ObsidianShapes.Dp12
     ) {
@@ -904,7 +905,7 @@ private fun DirectoryInfoPanel(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 12.dp),
-        color = appColors.surfaceCard,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         shape = ObsidianShapes.Dp12
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -930,7 +931,7 @@ private fun DirectoryInfoPanel(
                         color = appColors.textSecondary,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(appColors.surfaceElevated, ObsidianShapes.Dp6)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), ObsidianShapes.Dp6)
                             .padding(8.dp),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis

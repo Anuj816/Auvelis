@@ -1,6 +1,8 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.clip
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -56,7 +60,6 @@ import com.anuj.obsidian.data.repository.ArtistAlbumDossier
 import com.anuj.obsidian.data.repository.SonicRadioCandidate
 import com.anuj.obsidian.data.repository.SonicSimilarityAndDossierEngine
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -120,7 +123,7 @@ fun SonicDossierAndRadioSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -185,12 +188,9 @@ fun SonicDossierAndRadioSheet(
             // Mode switcher tabs
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = SonicCardShape,
-                        containerColor = colors.surfaceCard,
-                        borderColor = colors.surfaceBorder
-                    )
+                    .fillMaxWidth().clip(SonicCardShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), SonicCardShape)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -263,15 +263,11 @@ fun SonicDossierAndRadioSheet(
                         contentType = { _, _ -> "sonic_radio_candidate" }
                     ) { index, candidate ->
                         Surface(
-                            color = Color.Transparent,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             shape = SonicTrackShape,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .obsidianMaterialSurface(
-                                    shape = SonicTrackShape,
-                                    containerColor = colors.surfaceCard,
-                                    borderColor = colors.surfaceBorder
-                                )
                                 .clickable {
                                     onPlayTrack(candidate.track)
                                     onDismiss()
@@ -332,18 +328,11 @@ fun SonicDossierAndRadioSheet(
                     ) {
                         item(key = "dossier_bio_card", contentType = "dossier_bio_card") {
                             Surface(
-                                color = Color.Transparent,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                                 shape = SonicCardShape,
+                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .obsidianMaterialSurface(
-                                        shape = SonicCardShape,
-                                        containerColor = colors.surfaceCard,
-                                        borderColor = colors.primary.copy(alpha = 0.35f),
-                                        elevated = true,
-                                        accentTint = colors.primary,
-                                        accentBlend = 0.08f
-                                    )
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     Text(
@@ -365,15 +354,11 @@ fun SonicDossierAndRadioSheet(
 
                         item(key = "dossier_telemetry_card", contentType = "dossier_telemetry_card") {
                             Surface(
-                                color = Color.Transparent,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                 shape = SonicCardShape,
+                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .obsidianMaterialSurface(
-                                        shape = SonicCardShape,
-                                        containerColor = colors.surfaceCard,
-                                        borderColor = colors.surfaceBorder
-                                    )
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -419,15 +404,11 @@ fun SonicDossierAndRadioSheet(
                         if (activeDossier.discographyYears.isNotEmpty()) {
                             item(key = "dossier_discography_card", contentType = "dossier_discography_card") {
                                 Surface(
-                                    color = Color.Transparent,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                     shape = SonicCardShape,
+                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .obsidianMaterialSurface(
-                                            shape = SonicCardShape,
-                                            containerColor = colors.surfaceCard,
-                                            borderColor = colors.surfaceBorder
-                                        )
                                 ) {
                                     Column(modifier = Modifier.padding(14.dp)) {
                                         Text(

@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.screens
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -99,10 +100,10 @@ internal fun HomePlaylistAlbumHub(
                 val selected = shelfTab == index
                 Surface(
                     shape = CircleShape,
-                    color = if (selected) appColors.primary.copy(alpha = 0.18f) else appColors.surfaceCard.copy(alpha = 0.62f),
+                    color = if (selected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     border = BorderStroke(
                         0.75.dp,
-                        if (selected) appColors.primary.copy(alpha = 0.30f) else appColors.surfaceBorder.copy(alpha = 0.32f)
+                        if (selected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     ),
                     modifier = Modifier
                         .pressSpring(scaleDown = 0.94f, shape = CircleShape)
@@ -217,8 +218,8 @@ private fun HubEntryCard(
     val context = LocalContext.current
     Surface(
         shape = ObsidianShapes.Dp16,
-        color = appColors.surfaceCard.copy(alpha = 0.78f),
-        border = BorderStroke(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.32f)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = Modifier
             .width(182.dp)
             .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp16)
@@ -232,7 +233,7 @@ private fun HubEntryCard(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(ObsidianShapes.Dp10)
-                    .background(appColors.surfaceElevated),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

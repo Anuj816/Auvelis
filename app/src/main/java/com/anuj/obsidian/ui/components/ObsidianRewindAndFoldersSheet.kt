@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -66,7 +68,6 @@ import com.anuj.obsidian.data.repository.RewindAnalyticsReport
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -115,7 +116,7 @@ fun ObsidianRewindSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -214,18 +215,11 @@ fun ObsidianRewindSheet(
             ) {
                 item(key = "rewind_archetype", contentType = "rewind_archetype") {
                     Surface(
-                        color = Color.Transparent,
+                        color = colors.primary.copy(alpha = 0.14f),
                         shape = ObsidianShapes.Dp16,
+                        border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.30f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .obsidianMaterialSurface(
-                                shape = ObsidianShapes.Dp16,
-                                containerColor = colors.surfaceCard,
-                                borderColor = colors.primary.copy(alpha = 0.35f),
-                                elevated = true,
-                                accentTint = colors.primary,
-                                accentBlend = 0.08f
-                            )
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
@@ -280,15 +274,11 @@ fun ObsidianRewindSheet(
                 if (report.topTracks.isNotEmpty()) {
                     item(key = "rewind_top_tracks", contentType = "rewind_top_tracks") {
                         Surface(
-                            color = Color.Transparent,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             shape = ObsidianShapes.Dp16,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .obsidianMaterialSurface(
-                                    shape = ObsidianShapes.Dp16,
-                                    containerColor = colors.surfaceCard,
-                                    borderColor = colors.surfaceBorder
-                                )
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
@@ -340,15 +330,11 @@ fun ObsidianRewindSheet(
                 if (report.hasListeningData) {
                     item(key = "rewind_hourly_chart", contentType = "rewind_hourly_chart") {
                         Surface(
-                            color = Color.Transparent,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             shape = ObsidianShapes.Dp16,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .obsidianMaterialSurface(
-                                    shape = ObsidianShapes.Dp16,
-                                    containerColor = colors.surfaceCard,
-                                    borderColor = colors.surfaceBorder
-                                )
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
@@ -422,15 +408,11 @@ fun ObsidianRewindSheet(
                 if (report.topArtists.isNotEmpty()) {
                     item(key = "rewind_top_artists", contentType = "rewind_top_artists") {
                         Surface(
-                            color = Color.Transparent,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             shape = ObsidianShapes.Dp16,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .obsidianMaterialSurface(
-                                    shape = ObsidianShapes.Dp16,
-                                    containerColor = colors.surfaceCard,
-                                    borderColor = colors.surfaceBorder
-                                )
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
@@ -471,15 +453,11 @@ fun ObsidianRewindSheet(
                 if (report.topAlbums.isNotEmpty()) {
                     item(key = "rewind_top_albums", contentType = "rewind_top_albums") {
                         Surface(
-                            color = Color.Transparent,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             shape = ObsidianShapes.Dp16,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .obsidianMaterialSurface(
-                                    shape = ObsidianShapes.Dp16,
-                                    containerColor = colors.surfaceCard,
-                                    borderColor = colors.surfaceBorder
-                                )
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
@@ -588,7 +566,7 @@ fun DirectoryFolderBrowserSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -688,15 +666,11 @@ fun DirectoryFolderBrowserSheet(
                         contentType = { _, _ -> "folder_row" }
                     ) { idx, folder ->
                         Surface(
-                            color = Color.Transparent,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             shape = ObsidianShapes.Dp14,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .obsidianMaterialSurface(
-                                    shape = ObsidianShapes.Dp14,
-                                    containerColor = colors.surfaceCard,
-                                    borderColor = colors.surfaceBorder
-                                )
                                 .clickable { selectedFolder = folder }
                                 .testTag("folder_row_$idx")
                         ) {
@@ -820,15 +794,11 @@ fun DirectoryFolderBrowserSheet(
                         contentType = { _, _ -> "folder_track_row" }
                     ) { idx, track ->
                         Surface(
-                            color = Color.Transparent,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             shape = ObsidianShapes.Dp12,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .obsidianMaterialSurface(
-                                    shape = ObsidianShapes.Dp12,
-                                    containerColor = colors.surfaceCard,
-                                    borderColor = colors.surfaceBorder
-                                )
                                 .clickable {
                                     onPlayFolderQueue(activeFolder.tracks, idx)
                                     onDismiss()

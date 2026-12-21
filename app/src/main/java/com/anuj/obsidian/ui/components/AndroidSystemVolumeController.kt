@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.MaterialTheme
 import androidx.core.content.ContextCompat
 import kotlin.math.roundToInt
 import androidx.compose.animation.AnimatedVisibility
@@ -72,7 +74,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -181,7 +182,7 @@ fun AndroidSystemVolumeController(
         modifier = modifier
             .fillMaxWidth()
             .clip(ObsidianShapes.Dp16)
-            .background(appColors.surfaceCard)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -248,7 +249,7 @@ fun AndroidSystemVolumeController(
             colors = SliderDefaults.colors(
                 thumbColor = appColors.primary,
                 activeTrackColor = appColors.primary,
-                inactiveTrackColor = appColors.surfaceBorder.copy(alpha = 0.7f)
+                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
             ),
             modifier = Modifier.fillMaxWidth().testTag("android_volume_slider")
         )
@@ -316,7 +317,7 @@ fun RotaryVolumeDial(
 ) {
     val haptic = LocalHapticFeedback.current
     val primaryColor = appColors.primary
-    val trackBgColor = appColors.surfaceBorder
+    val trackBgColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
     val activeTrackBrush = remember(primaryColor, appColors.secondary) {
         Brush.sweepGradient(
             colors = listOf(
@@ -355,7 +356,7 @@ fun RotaryVolumeDial(
             },
         contentAlignment = Alignment.Center
     ) {
-        val knobSurfaceColor = appColors.surfaceElevated
+        val knobSurfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
         Spacer(
             modifier = Modifier
                 .size(150.dp)
@@ -453,8 +454,8 @@ private fun QuickVolumeButton(
     Surface(
         onClick = onClick,
         shape = ObsidianShapes.Dp12,
-        color = if (isSelected) appColors.primary else appColors.surfaceElevated,
-        tonalElevation = if (isSelected) 4.dp else 1.dp,
+        color = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        tonalElevation = 0.dp,
         modifier = modifier.height(48.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -480,16 +481,12 @@ fun AndroidVolumeDialog(
     Dialog(onDismissRequest = onDismiss) {
         Card(
             shape = ObsidianShapes.Dp24,
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .padding(4.dp)
-                .obsidianMaterialSurface(
-                    shape = ObsidianShapes.Dp24,
-                    containerColor = appColors.surfaceElevated,
-                    elevated = true
-                )
         ) {
             Column(
                 modifier = Modifier.padding(18.dp),

@@ -41,6 +41,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -70,7 +71,6 @@ import com.anuj.obsidian.ui.dsp.AutoEqParser
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -153,19 +153,12 @@ fun ParametricEqSection(
     )
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        colors = CardDefaults.cardColors(containerColor = if (dspState.isParametricEqEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = ObsidianShapes.Dp16,
+        border = BorderStroke(0.75.dp, if (dspState.isParametricEqEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = Modifier
             .fillMaxWidth()
-            .obsidianMaterialSurface(
-                shape = ObsidianShapes.Dp16,
-                containerColor = appColors.surfaceCard,
-                borderColor = appColors.surfaceBorder.copy(alpha = 0.85f),
-                elevated = dspState.isParametricEqEnabled,
-                accentTint = if (dspState.isParametricEqEnabled) appColors.primary else null,
-                accentBlend = 0.06f
-            )
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             Row(
@@ -180,7 +173,7 @@ fun ParametricEqSection(
                     Surface(
                         shape = ObsidianShapes.Dp10,
                         color = appColors.primary.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.28f)),
+                        border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                         modifier = Modifier.size(34.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -208,7 +201,7 @@ fun ParametricEqSection(
                             Surface(
                                 shape = ObsidianShapes.Dp6,
                                 color = statusAccent.copy(alpha = 0.16f),
-                                border = BorderStroke(1.dp, statusAccent.copy(alpha = 0.36f))
+                                border = BorderStroke(0.75.dp, statusAccent.copy(alpha = 0.30f))
                             ) {
                                 Text(
                                     text = if (dspState.isParametricEqEnabled) "ACTIVE" else "BYPASS",
@@ -240,7 +233,7 @@ fun ParametricEqSection(
                         ObsidianDspEngine.updateState { it.copy(isParametricEqEnabled = enabled) }
                     },
                     activeColor = appColors.primary,
-                    uncheckedTrackColor = appColors.surfaceBorder,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                     modifier = Modifier.testTag("parametric_eq_switch")
                 )
             }
@@ -295,11 +288,14 @@ fun ParametricEqSection(
                         }
                     },
                     shape = ObsidianShapes.Dp10,
-                    border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.40f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = appColors.primary),
+                    border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = appColors.primary.copy(alpha = 0.16f),
+                        contentColor = appColors.primary
+                    ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
-                        .defaultMinSize(minHeight = 44.dp)
+                        .defaultMinSize(minHeight = 48.dp)
                         .testTag("add_parametric_band_btn")
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -434,14 +430,10 @@ private fun ParametricBandCard(
 
     Surface(
         shape = ObsidianShapes.Dp12,
-        color = Color.Transparent,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         modifier = Modifier
             .fillMaxWidth()
-            .obsidianMaterialSurface(
-                shape = ObsidianShapes.Dp12,
-                containerColor = appColors.surfaceElevated,
-                borderColor = appColors.surfaceBorder.copy(alpha = 0.7f)
-            )
     ) {
         Column(
             modifier = Modifier
@@ -455,7 +447,7 @@ private fun ParametricBandCard(
                 Surface(
                     shape = ObsidianShapes.Dp8,
                     color = typeAccent.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, typeAccent.copy(alpha = 0.36f))
+                    border = BorderStroke(0.75.dp, typeAccent.copy(alpha = 0.30f))
                 ) {
                     Text(
                         text = band.type.label,
@@ -520,7 +512,7 @@ private fun ParametricBandCard(
                         },
                         shape = ObsidianShapes.Dp8,
                         colors = FilterChipDefaults.filterChipColors(
-                            containerColor = appColors.surfaceCard,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             labelColor = appColors.textSecondary,
                             selectedContainerColor = appColors.primary.copy(alpha = 0.22f),
                             selectedLabelColor = appColors.primary
@@ -586,7 +578,7 @@ private fun ParametricBandSliderRow(
             colors = SliderDefaults.colors(
                 thumbColor = accentColor,
                 activeTrackColor = accentColor,
-                inactiveTrackColor = appColors.surfaceBorder.copy(alpha = 0.55f)
+                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
             ),
             modifier = Modifier.weight(1f)
         )

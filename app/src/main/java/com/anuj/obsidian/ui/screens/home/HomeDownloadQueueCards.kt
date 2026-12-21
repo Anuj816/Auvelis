@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,7 +56,6 @@ import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.staggeredListItemEnter
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 
 @Composable
@@ -516,15 +517,10 @@ internal fun BatchDownloadNodeSyncIndicator(
 
     Surface(
         shape = HomeGlassShape14,
-        color = Color.Transparent,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         modifier = modifier
             .fillMaxWidth()
-            .obsidianMaterialSurface(
-                shape = HomeGlassShape14,
-                containerColor = appColors.surfaceCard,
-                accentTint = accentColor,
-                accentBlend = 0.06f
-            )
             .testTag("batch_download_node_sync_indicator")
     ) {
         Column(
@@ -613,7 +609,7 @@ internal fun BatchDownloadNodeSyncIndicator(
                     )
                     .testTag("batch_download_node_sync_progress"),
                 color = accentColor,
-                trackColor = appColors.surfaceBorder
+                trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
             )
         }
     }

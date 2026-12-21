@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -75,7 +76,6 @@ import com.anuj.obsidian.audio.fingerprint.EnrichmentResultItem
 import com.anuj.obsidian.audio.fingerprint.LibraryMetadataEnricher
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,7 +104,7 @@ fun MetadataEnrichmentSheet(
                 onDismiss()
             }
         },
-        containerColor = appColors.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -112,7 +112,7 @@ fun MetadataEnrichmentSheet(
                     .width(42.dp)
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(appColors.textMuted.copy(alpha = 0.45f))
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
             )
         }
     ) {
@@ -133,7 +133,7 @@ fun MetadataEnrichmentSheet(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(ObsidianShapes.Dp10)
-                            .background(appColors.primary.copy(alpha = 0.15f)),
+                            .background(appColors.primary.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -179,18 +179,10 @@ fun MetadataEnrichmentSheet(
             if (progressState.isRunning) {
                 Surface(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .obsidianMaterialSurface(
-                            shape = ObsidianShapes.Dp14,
-                            containerColor = appColors.surfaceCard,
-                            borderColor = appColors.primary.copy(alpha = 0.4f),
-                            elevated = true,
-                            accentTint = appColors.primary,
-                            accentBlend = 0.08f
-                        ),
+                        .fillMaxWidth(),
                     shape = ObsidianShapes.Dp14,
-                    color = Color.Transparent
-                ) {
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -222,7 +214,7 @@ fun MetadataEnrichmentSheet(
                             progress = { progressFraction },
                             modifier = Modifier.fillMaxWidth().height(6.dp).clip(ObsidianShapes.Dp3),
                             color = appColors.primary,
-                            trackColor = appColors.surfaceElevated
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -253,18 +245,10 @@ fun MetadataEnrichmentSheet(
             } else if (progressState.isDone) {
                 Surface(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .obsidianMaterialSurface(
-                            shape = ObsidianShapes.Dp14,
-                            containerColor = appColors.surfaceCard,
-                            borderColor = appColors.goldAccent.copy(alpha = 0.4f),
-                            elevated = true,
-                            accentTint = appColors.goldAccent,
-                            accentBlend = 0.08f
-                        ),
+                        .fillMaxWidth(),
                     shape = ObsidianShapes.Dp14,
-                    color = Color.Transparent
-                ) {
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)) {
                     Row(
                         modifier = Modifier.padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -295,15 +279,10 @@ fun MetadataEnrichmentSheet(
                 // Intro card with stats
                 Surface(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .obsidianMaterialSurface(
-                            shape = ObsidianShapes.Dp14,
-                            containerColor = appColors.surfaceCard,
-                            borderColor = appColors.surfaceBorder
-                        ),
+                        .fillMaxWidth(),
                     shape = ObsidianShapes.Dp14,
-                    color = Color.Transparent
-                ) {
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)) {
                     Row(
                         modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -452,18 +431,10 @@ private fun EnrichmentResultRow(
 
     Surface(
         modifier = Modifier
-            .fillMaxWidth()
-            .obsidianMaterialSurface(
-                shape = ObsidianShapes.Dp12,
-                containerColor = appColors.surfaceCard,
-                borderColor = if (item.isApplied) appColors.primary.copy(alpha = 0.4f) else appColors.surfaceBorder,
-                elevated = item.isApplied,
-                accentTint = if (item.isApplied) appColors.primary else null,
-                accentBlend = 0.08f
-            ),
+            .fillMaxWidth(),
         shape = ObsidianShapes.Dp12,
-        color = Color.Transparent
-    ) {
+        border = BorderStroke(0.75.dp, if (item.isApplied) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        color = if (item.isApplied) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)) {
         Row(
             modifier = Modifier.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -473,7 +444,7 @@ private fun EnrichmentResultRow(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(ObsidianShapes.Dp8)
-                    .background(appColors.surfaceElevated),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
                 contentAlignment = Alignment.Center
             ) {
                 if (meta.albumArtUrl.isNotBlank()) {
@@ -580,15 +551,10 @@ private fun PendingTrackRow(
 
     Surface(
         modifier = Modifier
-            .fillMaxWidth()
-            .obsidianMaterialSurface(
-                shape = ObsidianShapes.Dp10,
-                containerColor = appColors.surfaceCard,
-                borderColor = appColors.surfaceBorder
-            ),
+            .fillMaxWidth(),
         shape = ObsidianShapes.Dp10,
-        color = Color.Transparent
-    ) {
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)) {
         Row(
             modifier = Modifier.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -597,7 +563,7 @@ private fun PendingTrackRow(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(ObsidianShapes.Dp6)
-                    .background(appColors.surfaceElevated),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Default.GraphicEq, contentDescription = null, tint = appColors.primary.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
@@ -628,7 +594,10 @@ private fun PendingTrackRow(
             OutlinedButton(
                 onClick = onIdentifySingle,
                 shape = ObsidianShapes.Dp8,
-                border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.6f)),
+                border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = appColors.primary.copy(alpha = 0.16f)
+                ),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 modifier = Modifier.height(34.dp)
             ) {

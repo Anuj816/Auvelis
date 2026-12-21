@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -103,11 +104,11 @@ internal fun OnlinePlaylistBrowserDialog(
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = appColors.primary,
-                        unfocusedBorderColor = appColors.surfaceBorder,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                         focusedTextColor = appColors.textPrimary,
                         unfocusedTextColor = appColors.textPrimary,
-                        focusedContainerColor = appColors.surfaceCard,
-                        unfocusedContainerColor = appColors.surfaceCard
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -143,7 +144,7 @@ internal fun OnlinePlaylistBrowserDialog(
                 Text("Close", color = appColors.textSecondary)
             }
         },
-        containerColor = appColors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         shape = ObsidianShapes.Dp18
     )
 }
@@ -160,7 +161,7 @@ private fun OnlinePlaylistRow(
         playlist.owner.takeIf { it.isNotBlank() }
     ).joinToString(" • ")
     Surface(
-        color = appColors.surfaceCard,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         shape = ObsidianShapes.Dp14,
         modifier = Modifier
             .fillMaxWidth()

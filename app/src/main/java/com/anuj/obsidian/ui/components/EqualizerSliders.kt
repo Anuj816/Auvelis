@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -85,7 +86,7 @@ fun EqualizerSliders(
                         colors = SliderDefaults.colors(
                             thumbColor = colors.primary,
                             activeTrackColor = colors.primary,
-                            inactiveTrackColor = colors.surfaceBorder
+                            inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                         ),
                         modifier = Modifier
                             .graphicsLayer {

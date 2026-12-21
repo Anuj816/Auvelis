@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cast
@@ -56,7 +57,6 @@ import com.anuj.obsidian.data.remote.nas.DlnaCastManager
 import com.anuj.obsidian.data.remote.nas.DlnaRendererDevice
 import com.anuj.obsidian.ui.theme.ErrorRed
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,7 +84,7 @@ fun DlnaCastSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         contentColor = colors.textPrimary,
         shape = ObsidianShapes.SheetTop28
     ) {
@@ -173,14 +173,11 @@ fun DlnaCastSheet(
             if (castStatus.isNotBlank()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
-                    color = Color.Transparent,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     shape = ObsidianShapes.Dp10,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .obsidianMaterialSurface(
-                            shape = ObsidianShapes.Dp10,
-                            containerColor = colors.surfaceCard
-                        )
                 ) {
                     Text(
                         text = castStatus,
@@ -196,18 +193,11 @@ fun DlnaCastSheet(
 
             if (activeDevice != null) {
                 Surface(
-                    color = Color.Transparent,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                     shape = ObsidianShapes.Dp14,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .obsidianMaterialSurface(
-                            shape = ObsidianShapes.Dp14,
-                            containerColor = colors.surfaceCard,
-                            elevated = true,
-                            accentTint = colors.primary,
-                            accentBlend = 0.14f,
-                            borderColor = colors.primary.copy(alpha = 0.48f)
-                        )
                 ) {
                     Row(
                         modifier = Modifier
@@ -240,8 +230,9 @@ fun DlnaCastSheet(
                                     DlnaCastManager.stopCast()
                                 }
                             },
-                            border = BorderStroke(1.dp, ErrorRed),
+                            border = BorderStroke(0.75.dp, ErrorRed.copy(alpha = 0.30f)),
                             colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = ErrorRed.copy(alpha = 0.16f),
                                 contentColor = ErrorRed
                             ),
                             modifier = Modifier.testTag("dlna_stop_cast_button")
@@ -261,14 +252,11 @@ fun DlnaCastSheet(
 
             if (devices.isEmpty()) {
                 Surface(
-                    color = Color.Transparent,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     shape = ObsidianShapes.Dp14,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .obsidianMaterialSurface(
-                            shape = ObsidianShapes.Dp14,
-                            containerColor = colors.surfaceCard
-                        )
                 ) {
                     Column(
                         modifier = Modifier
@@ -342,18 +330,11 @@ private fun DlnaRendererRow(
 ) {
     val colors = ObsidianTheme.colors
     Surface(
-        color = Color.Transparent,
+        color = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         shape = ObsidianShapes.Dp14,
+        border = BorderStroke(0.75.dp, if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = Modifier
             .fillMaxWidth()
-            .obsidianMaterialSurface(
-                shape = ObsidianShapes.Dp14,
-                containerColor = colors.surfaceCard,
-                elevated = isActive,
-                accentTint = if (isActive) colors.primary else null,
-                accentBlend = if (isActive) 0.14f else 0f,
-                borderColor = if (isActive) colors.primary.copy(alpha = 0.48f) else null
-            )
             .clickable(enabled = canCastTrack) { onCast() }
     ) {
         Row(

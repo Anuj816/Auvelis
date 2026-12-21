@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -50,8 +51,8 @@ fun CoachMarkTooltip(
     ) {
         Surface(
             shape = ObsidianShapes.Dp12,
-            color = appColors.surfaceElevated,
-            border = BorderStroke(1.dp, appColors.primary),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
             shadowElevation = if (com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.currentBudget.enableShadowElevation) 8.dp else 0.dp,
             modifier = Modifier
                 .pressScale(scaleDown = 0.96f, shape = ObsidianShapes.Dp12, onClick = onDismiss)

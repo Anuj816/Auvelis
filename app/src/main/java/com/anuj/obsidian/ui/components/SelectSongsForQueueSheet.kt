@@ -182,7 +182,7 @@ fun SelectSongsForQueueSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         contentColor = appColors.textPrimary,
         dragHandle = {
             Box(
@@ -268,10 +268,10 @@ fun SelectSongsForQueueSheet(
                 shape = ObsidianShapes.Dp14,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = appColors.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                     focusedTextColor = appColors.textPrimary,
                     unfocusedTextColor = appColors.textPrimary,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
                     unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                 ),
                 modifier = Modifier
@@ -400,7 +400,7 @@ fun SelectSongsForQueueSheet(
 
                         Surface(
                             shape = SelectableArtShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.70f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier.size(42.dp)
                         ) {

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
@@ -57,7 +58,6 @@ import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.WarningAmber
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.MusicAccessStatus
 import com.anuj.obsidian.util.ObsidianPermissionHelper
 
@@ -202,18 +202,11 @@ private fun PermissionRecoveryBannerBody(
     }
 
     Surface(
-        color = Color.Transparent,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         shape = ObsidianShapes.Dp16,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier
             .fillMaxWidth()
-            .obsidianMaterialSurface(
-                shape = ObsidianShapes.Dp16,
-                containerColor = colors.surfaceCard,
-                borderColor = accent.copy(alpha = 0.55f),
-                elevated = true,
-                accentTint = accent,
-                accentBlend = 0.08f
-            )
             .testTag("permission_recovery_banner")
     ) {
         Column(
@@ -256,7 +249,7 @@ private fun PermissionRecoveryBannerBody(
                                     .coerceIn(0f, 1f)
                             },
                             color = accent,
-                            trackColor = colors.surfaceElevated,
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
@@ -265,7 +258,7 @@ private fun PermissionRecoveryBannerBody(
                     } else {
                         LinearProgressIndicator(
                             color = accent,
-                            trackColor = colors.surfaceElevated,
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
@@ -325,7 +318,7 @@ private fun PermissionRecoveryBannerBody(
                         OutlinedButton(
                             onClick = { folderPickerLauncher.launch(null) },
                             enabled = !extractionStatus.isExtracting,
-                            border = BorderStroke(1.dp, colors.surfaceBorder),
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             shape = ObsidianShapes.Dp12,
                             modifier = Modifier
                                 .weight(1f)
@@ -377,7 +370,7 @@ private fun PermissionRecoveryBannerBody(
                         }
                         OutlinedButton(
                             onClick = { folderPickerLauncher.launch(null) },
-                            border = BorderStroke(1.dp, colors.surfaceBorder),
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             shape = ObsidianShapes.Dp12,
                             modifier = Modifier
                                 .weight(1f)
@@ -399,8 +392,11 @@ private fun PermissionRecoveryBannerBody(
                             context.startActivity(ObsidianPermissionHelper.createAppSettingsIntent(context))
                         }
                     },
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.5f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = accent),
+                    border = BorderStroke(0.75.dp, accent.copy(alpha = 0.30f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = accent.copy(alpha = 0.16f),
+                        contentColor = accent
+                    ),
                     shape = ObsidianShapes.Dp12,
                     modifier = Modifier
                         .fillMaxWidth()

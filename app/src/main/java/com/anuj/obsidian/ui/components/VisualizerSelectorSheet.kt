@@ -104,7 +104,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.CustomMilkdropEditorSheet
 import com.anuj.obsidian.ui.visualizer.CustomMilkdropManager
 import com.anuj.obsidian.ui.visualizer.FreeVisualizerType

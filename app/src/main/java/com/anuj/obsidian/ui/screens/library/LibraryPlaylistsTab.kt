@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.screens
 
+import androidx.compose.material3.MaterialTheme
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
@@ -206,7 +207,7 @@ internal fun LibraryModalsHost(
                     Text("Cancel", color = appColors.textSecondary)
                 }
             },
-            containerColor = appColors.surfaceElevated
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
         )
     }
 
@@ -253,11 +254,11 @@ internal fun LibraryModalsHost(
                         },
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = appColors.primary,
-                            unfocusedBorderColor = appColors.surfaceBorder,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                             focusedTextColor = appColors.textPrimary,
                             unfocusedTextColor = appColors.textPrimary,
-                            focusedContainerColor = appColors.surfaceCard,
-                            unfocusedContainerColor = appColors.surfaceCard
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -274,7 +275,7 @@ internal fun LibraryModalsHost(
                         },
                         enabled = playlistUrlInput.isNotBlank(),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = appColors.surfaceCard,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             contentColor = appColors.primary
                         )
                     ) {
@@ -307,7 +308,7 @@ internal fun LibraryModalsHost(
                     Text("Cancel", color = appColors.textSecondary)
                 }
             },
-            containerColor = appColors.surfaceElevated,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
             shape = ObsidianShapes.Dp18
         )
     }
@@ -443,7 +444,7 @@ internal fun LibraryModalsHost(
         ModalBottomSheet(
             onDismissRequest = onDismissPlaylistPicker,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = appColors.surfaceElevated
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
         ) {
             Column(
                 modifier = Modifier
@@ -520,8 +521,8 @@ internal fun LibraryModalsHost(
                 } else {
                     Surface(
                         shape = ObsidianShapes.Dp16,
-                        color = appColors.surfaceCard.copy(alpha = 0.78f),
-                        border = BorderStroke(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.32f)),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         val pickerPlaylistKeys = remember(playlists) {
@@ -679,7 +680,7 @@ internal fun LibraryPlaylistsTab(
         }
         AlertDialog(
             onDismissRequest = { showCreateSmartPlaylistDialog = false },
-            containerColor = appColors.surfaceElevated,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
             title = {
                 Text("Create Rule-Based Smart Playlist", color = appColors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             },
@@ -696,7 +697,7 @@ internal fun LibraryPlaylistsTab(
                     presets.forEachIndexed { idx, presetPair ->
                         val label = presetPair.first
                         Surface(
-                            color = if (selectedPresetIdx == idx) appColors.primary.copy(alpha = 0.2f) else appColors.surfaceCard,
+                            color = if (selectedPresetIdx == idx) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             shape = ObsidianShapes.Dp10,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -801,7 +802,7 @@ internal fun LibraryPlaylistsTab(
                         modifier = Modifier.weight(1f),
                         shape = ObsidianShapes.Dp16,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = appColors.surfaceElevated,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             contentColor = appColors.primary
                         )
                     ) {
@@ -823,7 +824,7 @@ internal fun LibraryPlaylistsTab(
                         modifier = Modifier.weight(1f),
                         shape = ObsidianShapes.Dp14,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = appColors.surfaceCard,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             contentColor = appColors.textPrimary
                         )
                     ) {
@@ -835,7 +836,7 @@ internal fun LibraryPlaylistsTab(
                         modifier = Modifier.weight(1f),
                         shape = ObsidianShapes.Dp14,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = appColors.surfaceCard,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             contentColor = appColors.primary
                         )
                     ) {

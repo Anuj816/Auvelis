@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -59,7 +60,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.data.remote.partylink.ObsidianPartyLinkManager
 import com.anuj.obsidian.data.remote.partylink.PartyLinkRole
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,7 +87,7 @@ fun ObsidianPartyLinkSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         dragHandle = null
     ) {
         Column(
@@ -145,17 +145,10 @@ fun ObsidianPartyLinkSheet(
             // Status & Phase Lock Banner
             Surface(
                 shape = ObsidianShapes.Dp14,
-                color = Color.Transparent,
+                border = BorderStroke(0.75.dp, if (role != PartyLinkRole.OFF) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                color = if (role != PartyLinkRole.OFF) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = ObsidianShapes.Dp14,
-                        containerColor = colors.surfaceCard,
-                        borderColor = if (role != PartyLinkRole.OFF) colors.primary.copy(alpha = 0.4f) else colors.surfaceBorder,
-                        elevated = role != PartyLinkRole.OFF,
-                        accentTint = if (role != PartyLinkRole.OFF) colors.primary else null,
-                        accentBlend = 0.08f
-                    )
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -200,8 +193,8 @@ fun ObsidianPartyLinkSheet(
                             // Deterministic Visual Matrix Code for LAN Host URL
                             Surface(
                                 shape = ObsidianShapes.Dp10,
-                                color = colors.surfaceElevated,
-                                border = BorderStroke(1.dp, colors.primary.copy(alpha = 0.4f)),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.30f)),
                                 modifier = Modifier.size(72.dp)
                             ) {
                                 Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
@@ -302,7 +295,11 @@ fun ObsidianPartyLinkSheet(
                             Toast.makeText(context, "Stopped Party Link", Toast.LENGTH_SHORT).show()
                         },
                         shape = ObsidianShapes.Dp12,
-                        border = BorderStroke(1.dp, colors.secondary),
+                        border = BorderStroke(0.75.dp, colors.secondary.copy(alpha = 0.30f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = colors.secondary.copy(alpha = 0.16f),
+                            contentColor = colors.secondary
+                        ),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 48.dp)
                             .testTag("party_link_stop_btn")
@@ -326,14 +323,10 @@ fun ObsidianPartyLinkSheet(
             if (discoveredRooms.isEmpty()) {
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = Color.Transparent,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .obsidianMaterialSurface(
-                            shape = ObsidianShapes.Dp12,
-                            containerColor = colors.surfaceCard,
-                            borderColor = colors.surfaceBorder
-                        )
                 ) {
                     Text(
                         text = "No other Auvelis Party Link hosts detected on this Wi-Fi network yet. Tap 'Host LAN Party' on one device and open this sheet on another device on the same Wi-Fi/hotspot.",
@@ -355,17 +348,10 @@ fun ObsidianPartyLinkSheet(
                         val isJoined = activeRoom?.hostId == room.hostId && role == PartyLinkRole.GUEST
                         Surface(
                             shape = ObsidianShapes.Dp12,
-                            color = Color.Transparent,
+                            border = BorderStroke(0.75.dp, if (isJoined) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                            color = if (isJoined) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .obsidianMaterialSurface(
-                                    shape = ObsidianShapes.Dp12,
-                                    containerColor = colors.surfaceCard,
-                                    borderColor = if (isJoined) colors.primary else colors.surfaceBorder,
-                                    elevated = isJoined,
-                                    accentTint = if (isJoined) colors.primary else null,
-                                    accentBlend = 0.14f
-                                )
                                 .clickable {
                                     ObsidianPartyLinkManager.joinRoom(context, room)
                                 }

@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -57,7 +58,6 @@ import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.ObsidianApplication
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.CustomMilkdropBrowserSheet
 import com.anuj.obsidian.ui.visualizer.CustomPresetLoaderService
 import com.anuj.obsidian.ui.visualizer.VisualizerCategory
@@ -209,8 +209,8 @@ internal fun VisualizerSettingsTab(
 
         item(key = "viz_settings_autocycle", contentType = "autocycle_card") {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = obsidianOutlineBorder(),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 shape = ObsidianShapes.Dp16,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -252,7 +252,7 @@ internal fun VisualizerSettingsTab(
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = appColors.primary,
                                     selectedLabelColor = appColors.onPrimary,
-                                    containerColor = appColors.surface,
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                     labelColor = appColors.textSecondary
                                 )
                             )
@@ -264,8 +264,8 @@ internal fun VisualizerSettingsTab(
 
         item(key = "viz_settings_colors", contentType = "colors_card") {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = obsidianOutlineBorder(),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 shape = ObsidianShapes.Dp16,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -291,7 +291,7 @@ internal fun VisualizerSettingsTab(
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = appColors.primary,
                                     selectedLabelColor = appColors.onPrimary,
-                                    containerColor = appColors.surface,
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                     labelColor = appColors.textSecondary
                                 )
                             )
@@ -303,8 +303,8 @@ internal fun VisualizerSettingsTab(
 
         item(key = "viz_settings_bg_toggle", contentType = "bg_visualizer_card") {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = obsidianOutlineBorder(),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 shape = ObsidianShapes.Dp16,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -332,7 +332,7 @@ internal fun VisualizerSettingsTab(
                         Button(
                             onClick = { onToggleBackgroundVisualizer(!isBackgroundVisualizerEnabled) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isBackgroundVisualizerEnabled) appColors.primary else appColors.surface,
+                                containerColor = if (isBackgroundVisualizerEnabled) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                 contentColor = if (isBackgroundVisualizerEnabled) appColors.onPrimary else appColors.textSecondary
                             ),
                             shape = ObsidianShapes.Dp8,
@@ -360,7 +360,7 @@ internal fun VisualizerSettingsTab(
                                 colors = SliderDefaults.colors(
                                     thumbColor = appColors.primary,
                                     activeTrackColor = appColors.primary,
-                                    inactiveTrackColor = appColors.surfaceBorder
+                                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                                 ),
                                 modifier = Modifier.weight(1f)
                             )

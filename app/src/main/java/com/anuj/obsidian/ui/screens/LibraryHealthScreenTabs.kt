@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -72,7 +73,6 @@ import com.anuj.obsidian.ui.components.DuplicatePurgeReviewDialog
 import com.anuj.obsidian.ui.theme.ErrorRed
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.WarningAmber
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 
 private val HealthCardShape16 = ObsidianShapes.Dp16
@@ -101,16 +101,11 @@ internal fun LibraryHealthOverviewTab(
     ) {
         item(key = "overview_score") {
             Surface(
-                color = Color.Transparent,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                 shape = HealthCardShape16,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = HealthCardShape16,
-                        containerColor = colors.surfaceCard,
-                        borderColor = colors.primary.copy(alpha = 0.35f),
-                        elevated = true
-                    )
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -137,7 +132,7 @@ internal fun LibraryHealthOverviewTab(
                             )
                         }
                         Surface(
-                            color = colors.primary.copy(alpha = 0.18f),
+                            color = colors.primary.copy(alpha = 0.14f),
                             shape = ObsidianShapes.Dp12
                         ) {
                             Text(
@@ -153,7 +148,7 @@ internal fun LibraryHealthOverviewTab(
                     LinearProgressIndicator(
                         progress = { (auditReport.healthScorePercent / 100f).coerceIn(0.03f, 1f) },
                         color = colors.primary,
-                        trackColor = colors.surfaceElevated,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
@@ -228,15 +223,11 @@ internal fun LibraryHealthOverviewTab(
 
         item(key = "overview_safe_heal") {
             Surface(
-                color = Color.Transparent,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                 shape = ObsidianShapes.Dp16,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = ObsidianShapes.Dp16,
-                        containerColor = colors.surfaceCard,
-                        borderColor = colors.surfaceBorder
-                    )
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -290,16 +281,12 @@ private fun HealthSummaryTile(
 ) {
     val colors = ObsidianTheme.colors
     Surface(
-        color = Color.Transparent,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         shape = HealthCardShape14,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier
             .defaultMinSize(minHeight = 96.dp)
             .clip(HealthCardShape14)
-            .obsidianMaterialSurface(
-                shape = HealthCardShape14,
-                containerColor = colors.surfaceCard,
-                borderColor = accentColor.copy(alpha = 0.35f)
-            )
             .clickable(role = Role.Button, onClick = onClick)
     ) {
         Column(
@@ -358,7 +345,7 @@ internal fun LibraryHealthUnavailableTab(
         val extraCount = (selectedTracks.size - preview.size).coerceAtLeast(0)
         AlertDialog(
             onDismissRequest = { showReviewDialog = false },
-            containerColor = colors.surfaceCard,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
             title = {
                 Text(
                     text = "Confirm Removal from Library",
@@ -469,16 +456,12 @@ internal fun LibraryHealthUnavailableTab(
             ) { _, track ->
                 val isChecked = track.id in selectedIds
                 Surface(
-                    color = Color.Transparent,
+                    color = if (isChecked) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     shape = ObsidianShapes.Dp14,
+                    border = BorderStroke(0.75.dp, if (isChecked) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(ObsidianShapes.Dp14)
-                        .obsidianMaterialSurface(
-                            shape = ObsidianShapes.Dp14,
-                            containerColor = colors.surfaceCard,
-                            borderColor = if (isChecked) ErrorRed.copy(alpha = 0.6f) else colors.surfaceBorder
-                        )
                         .clickable(role = Role.Checkbox) {
                             selectedIds = if (isChecked) selectedIds - track.id else selectedIds + track.id
                         }
@@ -529,8 +512,8 @@ internal fun LibraryHealthUnavailableTab(
         }
 
         Surface(
-            color = colors.surfaceCard,
-            border = BorderStroke(1.dp, colors.surfaceBorder),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Button(
@@ -593,8 +576,8 @@ internal fun LibraryHealthArtAndTagsTab(
                 val isSelected = filter == item
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = if (isSelected) colors.primary.copy(alpha = 0.2f) else colors.surfaceElevated,
-                    border = BorderStroke(1.dp, if (isSelected) colors.primary else colors.surfaceBorder),
+                    color = if (isSelected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(0.75.dp, if (isSelected) colors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 48.dp)
                         .clip(ObsidianShapes.Dp12)
@@ -633,15 +616,11 @@ internal fun LibraryHealthArtAndTagsTab(
                     contentType = { _, _ -> "art_tag_issue_row" }
                 ) { _, issue ->
                     Surface(
-                        color = Color.Transparent,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         shape = ObsidianShapes.Dp14,
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .obsidianMaterialSurface(
-                                shape = ObsidianShapes.Dp14,
-                                containerColor = colors.surfaceCard,
-                                borderColor = colors.surfaceBorder
-                            )
                     ) {
                         Row(
                             modifier = Modifier
@@ -787,15 +766,11 @@ internal fun LibraryHealthDuplicatesTab(
                     }
                 }
                 Surface(
-                    color = Color.Transparent,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     shape = ObsidianShapes.Dp14,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .obsidianMaterialSurface(
-                            shape = ObsidianShapes.Dp14,
-                            containerColor = colors.surfaceCard,
-                            borderColor = colors.surfaceBorder
-                        )
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -859,8 +834,8 @@ internal fun LibraryHealthDuplicatesTab(
         }
 
         Surface(
-            color = colors.surfaceCard,
-            border = BorderStroke(1.dp, colors.surfaceBorder),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Button(
@@ -905,15 +880,11 @@ private fun HealthEmptyStateCard(
 ) {
     val colors = ObsidianTheme.colors
     Surface(
-        color = Color.Transparent,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         shape = ObsidianShapes.Dp16,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier
             .fillMaxWidth()
-            .obsidianMaterialSurface(
-                shape = ObsidianShapes.Dp16,
-                containerColor = colors.surfaceCard,
-                borderColor = colors.surfaceBorder
-            )
     ) {
         Column(
             modifier = Modifier

@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,7 +44,6 @@ import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 
 /**
  * Tasteful empty state with refined surface depth and gentle entrance motion.
@@ -120,12 +120,13 @@ fun ObsidianEmptyState(
         )
     }
     val iconPlateBorder = remember(appColors.primary) {
-        BorderStroke(1.dp, appColors.primary.copy(alpha = 0.34f))
+        BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f))
     }
 
     Surface(
         shape = ObsidianShapes.Dp24,
-        color = Color.Transparent,
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
@@ -133,13 +134,6 @@ fun ObsidianEmptyState(
                 scaleX = cardScaleState.value
                 scaleY = cardScaleState.value
             }
-            .obsidianMaterialSurface(
-                shape = ObsidianShapes.Dp24,
-                containerColor = appColors.surfaceCard,
-                elevated = true,
-                accentTint = appColors.primary,
-                accentBlend = 0.04f
-            )
     ) {
         Column(
             modifier = Modifier

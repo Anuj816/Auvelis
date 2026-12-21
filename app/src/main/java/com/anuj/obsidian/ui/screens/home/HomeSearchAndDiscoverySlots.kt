@@ -74,7 +74,7 @@ internal fun HomeOfflineBannerSlot(
     Surface(
         shape = ObsidianShapes.Dp12,
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-        border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.28f)),
+        border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
         tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -321,8 +321,8 @@ internal fun HomeRecentSearchesSlot(
             }
             Surface(
                 shape = CircleShape,
-                color = appColors.surfaceCard.copy(alpha = 0.65f),
-                border = BorderStroke(0.75.dp, appColors.surfaceBorder.copy(alpha = 0.32f)),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .pressSpring(scaleDown = 0.94f, shape = CircleShape)
                     .clickable { viewModel.clearSearchHistory() }

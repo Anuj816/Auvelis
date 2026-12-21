@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.background
@@ -62,7 +63,6 @@ import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.components.MadeByAnujPill
 import com.anuj.obsidian.ui.components.ObsidianSwitch
 import com.anuj.obsidian.ui.theme.AppThemePalette
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -117,11 +117,11 @@ internal fun QueueImportPlaylistDialog(
                     },
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = appColors.primary,
-                        unfocusedBorderColor = appColors.surfaceBorder,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                         focusedTextColor = appColors.textPrimary,
                         unfocusedTextColor = appColors.textPrimary,
-                        focusedContainerColor = appColors.surfaceCard,
-                        unfocusedContainerColor = appColors.surfaceCard
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -138,7 +138,7 @@ internal fun QueueImportPlaylistDialog(
                     },
                     enabled = playlistUrlInput.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = appColors.surfaceCard,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         contentColor = appColors.primary
                     )
                 ) {
@@ -171,7 +171,7 @@ internal fun QueueImportPlaylistDialog(
                 Text("Cancel", color = appColors.textSecondary)
             }
         },
-        containerColor = appColors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         shape = ObsidianShapes.Dp18
     )
 }
@@ -218,11 +218,11 @@ internal fun QueueSaveAsPlaylistDialog(
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = appColors.primary,
-                        unfocusedBorderColor = appColors.surfaceBorder,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                         focusedTextColor = appColors.textPrimary,
                         unfocusedTextColor = appColors.textPrimary,
-                        focusedContainerColor = appColors.surfaceCard,
-                        unfocusedContainerColor = appColors.surfaceCard
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -231,7 +231,7 @@ internal fun QueueSaveAsPlaylistDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(ObsidianShapes.Dp12)
-                            .background(appColors.surfaceCard)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                             .clickable { includeUpcoming = !includeUpcoming }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -281,7 +281,7 @@ internal fun QueueSaveAsPlaylistDialog(
                 Text("Cancel", color = appColors.textSecondary)
             }
         },
-        containerColor = appColors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         shape = ObsidianShapes.Dp18
     )
 }
@@ -306,7 +306,7 @@ internal fun QueueEmptyStateView(
                 modifier = Modifier
                     .size(88.dp)
                     .clip(CircleShape)
-                    .background(appColors.surfaceCard),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -407,9 +407,9 @@ internal fun androidx.compose.foundation.layout.BoxScope.QueueUndoBannerAndJumpF
         val activeUndo = queueUndoBanner
         Surface(
             shape = ObsidianShapes.Dp20,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 4.dp,
-            border = obsidianOutlineBorder(),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            tonalElevation = 0.dp,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("queue_undo_banner")

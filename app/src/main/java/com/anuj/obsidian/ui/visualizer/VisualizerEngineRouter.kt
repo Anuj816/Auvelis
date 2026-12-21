@@ -94,7 +94,7 @@ fun ProjectMUnavailablePlaceholder(
         Surface(
             shape = ObsidianShapes.Dp16,
             color = Color.Black.copy(alpha = 0.56f),
-            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.28f)),
+            border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
             modifier = Modifier.padding(horizontal = 24.dp)
         ) {
             Column(

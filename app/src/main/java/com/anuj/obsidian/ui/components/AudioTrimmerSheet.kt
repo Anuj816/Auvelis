@@ -96,7 +96,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.AudioCutterEngine
 import com.anuj.obsidian.util.AudioWaveformExtractor
 import kotlinx.coroutines.CancellationException
@@ -364,7 +363,7 @@ fun AudioTrimmerSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        containerColor = appColors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         scrimColor = Color.Black.copy(alpha = 0.72f),
         dragHandle = null,
         modifier = Modifier.testTag("audio_trimmer_sheet")
@@ -439,16 +438,12 @@ fun AudioTrimmerSheet(
             // Waveform Canvas with locked active drag handle & live playhead
             Card(
                 shape = TrimmerWaveformShape,
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(132.dp)
-                    .obsidianMaterialSurface(
-                        shape = TrimmerWaveformShape,
-                        containerColor = appColors.surfaceElevated,
-                        elevated = true
-                    )
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -700,17 +695,10 @@ fun AudioTrimmerSheet(
                     val isSelected = selectedPreset == id
                     Surface(
                         shape = TrimmerPresetShape,
-                        color = if (isSelected) appColors.primary.copy(alpha = 0.16f) else Color.Transparent,
+                        border = BorderStroke(0.75.dp, if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         modifier = Modifier
                             .weight(1f)
-                            .obsidianMaterialSurface(
-                                shape = TrimmerPresetShape,
-                                containerColor = appColors.surfaceElevated,
-                                elevated = isSelected,
-                                accentTint = if (isSelected) appColors.primary else null,
-                                accentBlend = if (isSelected) 0.14f else 0f,
-                                borderColor = if (isSelected) appColors.primary.copy(alpha = 0.55f) else null
-                            )
                             .minimumInteractiveComponentSize()
                             .clickable {
                                 haptic.safePerform(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
@@ -756,17 +744,11 @@ fun AudioTrimmerSheet(
             ) {
                 Surface(
                     shape = TrimmerPresetShape,
-                    color = Color.Transparent,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 12.dp)
-                        .obsidianMaterialSurface(
-                            shape = TrimmerPresetShape,
-                            containerColor = appColors.surfaceCard,
-                            elevated = true,
-                            accentTint = appColors.primary,
-                            accentBlend = 0.06f
-                        )
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -833,7 +815,7 @@ fun AudioTrimmerSheet(
                         fadeOutEnabled = it
                     },
                     activeColor = appColors.primary,
-                    uncheckedTrackColor = appColors.surfaceBorder
+                    uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                 )
             }
 

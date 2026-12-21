@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -71,7 +72,6 @@ import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ErrorRed
 import com.anuj.obsidian.ui.theme.WarningAmber
 import com.anuj.obsidian.ui.theme.getActiveThemePalette
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import com.anuj.obsidian.util.formatFixed
 import java.text.SimpleDateFormat
@@ -211,8 +211,11 @@ fun LazyListScope.settingsDiagnosticsSection(
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp),
                         shape = ObsidianShapes.Dp10,
-                        border = BorderStroke(1.dp, WarningAmber.copy(alpha = 0.65f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = WarningAmber)
+                        border = BorderStroke(0.75.dp, WarningAmber.copy(alpha = 0.30f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = WarningAmber.copy(alpha = 0.16f),
+                            contentColor = WarningAmber
+                        )
                     ) {
                         Text(
                             text = "Set Battery to Unrestricted (Anti-Crackle)",
@@ -252,7 +255,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                 if (showLicensesDialog) {
                     AlertDialog(
                         onDismissRequest = { showLicensesDialog = false },
-                        containerColor = activePalette.surfaceCard,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         title = {
                             Text(
                                 text = "Open Source Licenses",
@@ -284,8 +287,8 @@ fun LazyListScope.settingsDiagnosticsSection(
                 // Upgrade-only database policy & optional OEM background battery optimization guidance
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = activePalette.surfaceElevated,
-                    border = BorderStroke(1.dp, activePalette.surfaceBorder),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -482,17 +485,11 @@ fun LazyListScope.settingsDiagnosticsSection(
             contentType = { _, _ -> "diag_recurring_card" }
         ) { _, group ->
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
                 shape = ObsidianShapes.Dp14,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = ObsidianShapes.Dp14,
-                        containerColor = activePalette.surfaceCard,
-                        elevated = true,
-                        accentTint = WarningAmber,
-                        accentBlend = 0.06f
-                    )
             ) {
                 Column(
                     modifier = Modifier.padding(12.dp),
@@ -555,14 +552,11 @@ fun LazyListScope.settingsDiagnosticsSection(
     if (crashLogs.isEmpty()) {
         item(key = "diag_logs_empty", contentType = "diag_empty_state") {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
                 shape = ObsidianShapes.Dp16,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = ObsidianShapes.Dp16,
-                        containerColor = activePalette.surfaceCard
-                    )
             ) {
                 Column(
                     modifier = Modifier
@@ -611,15 +605,11 @@ fun LazyListScope.settingsDiagnosticsSection(
                         }
 
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
                             shape = ObsidianShapes.Dp14,
+                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .obsidianMaterialSurface(
-                                    shape = ObsidianShapes.Dp14,
-                                    containerColor = activePalette.surfaceCard,
-                                    borderColor = levelColor.copy(alpha = 0.35f)
-                                )
                                 .clickable { isExpanded = !isExpanded }
                         ) {
                             Column(
@@ -681,7 +671,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                                     Surface(
                                         shape = ObsidianShapes.Dp8,
                                         color = activePalette.secondary.copy(alpha = 0.1f),
-                                        border = BorderStroke(1.dp, activePalette.secondary.copy(alpha = 0.3f)),
+                                        border = BorderStroke(0.75.dp, activePalette.secondary.copy(alpha = 0.30f)),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Row(
@@ -756,7 +746,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                                         Surface(
                                             shape = ObsidianShapes.Dp8,
                                             color = activePalette.background,
-                                            border = BorderStroke(1.dp, activePalette.surfaceBorder),
+                                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Text(
@@ -912,8 +902,11 @@ private fun LiveFrameJankProfilerCard(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp),
                 shape = ObsidianShapes.Dp10,
-                border = BorderStroke(1.dp, activePalette.primary.copy(alpha = 0.55f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = activePalette.primary)
+                border = BorderStroke(0.75.dp, activePalette.primary.copy(alpha = 0.30f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = activePalette.primary.copy(alpha = 0.16f),
+                    contentColor = activePalette.primary
+                )
             ) {
                 Text("Reset Adaptive Throttle", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
@@ -931,8 +924,8 @@ private fun FramePercentilePill(
 ) {
     Surface(
         shape = ObsidianShapes.Dp10,
-        color = activePalette.surfaceElevated,
-        border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.28f)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.30f)),
         modifier = modifier
     ) {
         Column(
@@ -963,17 +956,11 @@ fun RecurringCrashGroupsSection(
 ) {
     if (recurringCrashGroups.isNotEmpty()) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
             shape = ObsidianShapes.Dp16,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier
                 .fillMaxWidth()
-                .obsidianMaterialSurface(
-                    shape = ObsidianShapes.Dp16,
-                    containerColor = activePalette.surfaceCard,
-                    elevated = true,
-                    accentTint = ErrorRed,
-                    accentBlend = 0.06f
-                )
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -984,7 +971,7 @@ fun RecurringCrashGroupsSection(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(activePalette.surfaceElevated, ObsidianShapes.Dp8)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), ObsidianShapes.Dp8)
                             .padding(12.dp)
                     ) {
                         Text(

@@ -507,9 +507,9 @@ private fun ObsidianFastScrollerCore(
                 shape = if (isSingleChar) CircleShape else ObsidianShapes.Dp18,
                 color = colorScheme.primaryContainer,
                 contentColor = colorScheme.onPrimaryContainer,
-                tonalElevation = 6.dp,
+                tonalElevation = 0.dp,
                 shadowElevation = if (com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.currentBudget.enableShadowElevation) 4.dp else 0.dp,
-                border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.42f)),
+                border = BorderStroke(0.75.dp, colorScheme.primary.copy(alpha = 0.30f)),
                 modifier = Modifier
                     .then(
                         if (isSingleChar) {
@@ -617,7 +617,7 @@ private fun ObsidianFastScrollerCore(
                     .width(4.dp)
                     .fillMaxHeight()
                     .graphicsLayer { alpha = trackAlpha }
-                    .background(colorScheme.surfaceContainerHighest.copy(alpha = 0.72f), CircleShape)
+                    .background(colorScheme.outlineVariant.copy(alpha = 0.35f), CircleShape)
             )
 
             // Slim Material 3 draggable thumb pill

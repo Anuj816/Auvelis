@@ -492,7 +492,7 @@ fun WaveformSeekbar(
     barCount: Int = com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.currentBudget.waveformBarCount,
     waveformHeight: Dp = 44.dp,
     activeColor: Color = MaterialTheme.colorScheme.primary,
-    inactiveColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    inactiveColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
     displayMode: TimelineDisplayMode = TimelineDisplayMode.INTEGRATED_OBSIDIAN,
     onToggleDisplayMode: (() -> Unit)? = null,
     isPlaying: Boolean = true,
@@ -1059,7 +1059,7 @@ private fun WaveformDragBadgeLeaf(
         }
     }
     val dragBadgeBorder = remember(resolvedActiveColor) {
-        BorderStroke(1.dp, resolvedActiveColor.copy(alpha = 0.45f))
+        BorderStroke(0.75.dp, resolvedActiveColor.copy(alpha = 0.30f))
     }
 
     Surface(

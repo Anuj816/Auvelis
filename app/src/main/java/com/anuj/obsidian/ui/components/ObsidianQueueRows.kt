@@ -396,7 +396,7 @@ internal fun ObsidianQueueSongRow(
                     if (isExplicitTrack) {
                         Box(
                             modifier = Modifier
-                                .background(colorScheme.surfaceContainerHighest.copy(alpha = 0.70f), ObsidianShapes.Dp3)
+                                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), ObsidianShapes.Dp3)
                                 .border(0.5.dp, badgeBorderColor, ObsidianShapes.Dp3)
                                 .padding(horizontal = 4.dp, vertical = 0.5.dp),
                             contentAlignment = Alignment.Center
@@ -423,7 +423,7 @@ internal fun ObsidianQueueSongRow(
                         if (qualityBadgeLabel != null) {
                             Box(
                                 modifier = Modifier
-                                    .background(colorScheme.surfaceContainerHighest.copy(alpha = 0.70f), ObsidianShapes.Dp3)
+                                    .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), ObsidianShapes.Dp3)
                                     .border(0.5.dp, badgeBorderColor, ObsidianShapes.Dp3)
                                     .padding(horizontal = 4.dp, vertical = 0.5.dp),
                                 contentAlignment = Alignment.Center
@@ -501,7 +501,7 @@ internal fun ObsidianQueueSongRow(
                                 // No-op dismiss keeps the menu open until an action is selected.
                                 onDismissRequest = {},
                                 modifier = Modifier
-                                    .background(colorScheme.surfaceContainerHigh)
+                                    .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                                     .then(Modifier.clickable {})  // consume clicks to block background
                             ) {
                             if (onMoveToPlayNext != null) {
@@ -728,7 +728,7 @@ internal fun QueueRowArtworkThumbnail(
                 shape = ObsidianShapes.Dp10
                 clip = true
             }
-            .background(colorScheme.surfaceContainerHighest.copy(alpha = 0.70f))
+            .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
             .border(
                 width = 0.75.dp,
                 color = if (isPlaying) accentColor.copy(alpha = 0.30f) else idleThumbBorderColor,

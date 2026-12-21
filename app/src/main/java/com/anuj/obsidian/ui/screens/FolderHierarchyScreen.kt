@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -53,7 +55,6 @@ import com.anuj.obsidian.ui.components.FormatChip
 import com.anuj.obsidian.ui.components.ObsidianVerticalFastScroller
 import com.anuj.obsidian.ui.components.buildIndexedAlphabeticalSections
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.ui.viewmodel.FolderBrowserViewModel
 import com.anuj.obsidian.util.formatFixed
 import java.io.File
@@ -391,14 +392,10 @@ fun FolderHierarchyScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .obsidianMaterialSurface(
-                        shape = ObsidianShapes.Dp10,
-                        containerColor = appColors.surfaceCard
-                    ),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
                 shape = ObsidianShapes.Dp10,
-                color = Color.Transparent
-            ) {
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -446,15 +443,10 @@ fun FolderHierarchyScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .obsidianMaterialSurface(
-                        shape = ObsidianShapes.Dp12,
-                        containerColor = appColors.surfaceCard,
-                        elevated = true
-                    ),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 shape = ObsidianShapes.Dp12,
-                color = Color.Transparent
-            ) {
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
@@ -504,10 +496,10 @@ fun FolderHierarchyScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = appColors.surfaceElevated,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                 labelColor = appColors.textSecondary,
                                 iconColor = appColors.textSecondary,
-                                selectedContainerColor = appColors.primary.copy(alpha = 0.2f),
+                                selectedContainerColor = appColors.primary.copy(alpha = 0.16f),
                                 selectedLabelColor = appColors.primary,
                                 selectedLeadingIconColor = appColors.primary
                             )
@@ -556,10 +548,10 @@ fun FolderHierarchyScreen(
                                 }
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = appColors.surfaceElevated,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                 labelColor = appColors.textPrimary,
                                 iconColor = appColors.primary,
-                                selectedContainerColor = appColors.primary.copy(alpha = 0.2f),
+                                selectedContainerColor = appColors.primary.copy(alpha = 0.16f),
                                 selectedLabelColor = appColors.primary
                             )
                         )
@@ -591,7 +583,7 @@ fun FolderHierarchyScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = appColors.primary.copy(alpha = 0.2f),
+                                selectedContainerColor = appColors.primary.copy(alpha = 0.16f),
                                 selectedLabelColor = appColors.primary,
                                 selectedLeadingIconColor = appColors.primary
                             )
@@ -629,7 +621,7 @@ fun FolderHierarchyScreen(
                             modifier = Modifier.weight(1f).height(44.dp).pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp10),
                             shape = ObsidianShapes.Dp10,
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = appColors.surfaceElevated,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                 contentColor = appColors.textPrimary
                             ),
                             contentPadding = PaddingValues(horizontal = 8.dp)
@@ -662,9 +654,9 @@ fun FolderHierarchyScreen(
                 shape = ObsidianShapes.Dp10,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = appColors.primary,
-                    unfocusedBorderColor = appColors.surfaceBorder,
-                    focusedContainerColor = appColors.surfaceCard,
-                    unfocusedContainerColor = appColors.surfaceCard,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     focusedTextColor = appColors.textPrimary,
                     unfocusedTextColor = appColors.textPrimary
                 ),
@@ -766,7 +758,7 @@ fun FolderHierarchyScreen(
                                     )
                                     .fillMaxWidth()
                                     .clip(FolderParentRowShape)
-                                    .background(appColors.surfaceElevated, FolderParentRowShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), FolderParentRowShape)
                                     .clickable { navigateUp() }
                                     .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -813,8 +805,8 @@ fun FolderHierarchyScreen(
                                         shape = FolderItemRowShape
                                         clip = true
                                     }
-                                    .background(appColors.surfaceCard, FolderItemRowShape)
-                                    .border(0.75.dp, appColors.primary.copy(alpha = 0.14f), FolderItemRowShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), FolderItemRowShape)
+                                    .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), FolderItemRowShape)
                                     .clickable {
                                         navigationBackStack.add(currentPath)
                                         currentPath = folder.path
@@ -826,7 +818,7 @@ fun FolderHierarchyScreen(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
                                         .size(40.dp)
-                                        .background(appColors.primary.copy(alpha = 0.15f), FolderParentRowShape)
+                                        .background(appColors.primary.copy(alpha = 0.14f), FolderParentRowShape)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Folder,
@@ -942,8 +934,8 @@ fun FolderHierarchyScreen(
                             contentType = { _, _ -> "track_node" }
                         ) { _, track ->
                             val isCurrentTrack = currentPlayingId != null && currentPlayingId == track.id
-                            val rowBg = if (isCurrentTrack) appColors.primary.copy(alpha = 0.18f) else appColors.surfaceCard
-                            val rowBorder = if (isCurrentTrack) appColors.primary.copy(alpha = 0.42f) else appColors.surfaceBorder.copy(alpha = 0.50f)
+                            val rowBg = if (isCurrentTrack) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                            val rowBorder = if (isCurrentTrack) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -962,7 +954,7 @@ fun FolderHierarchyScreen(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .background(
-                                            if (isCurrentTrack) appColors.primary else appColors.surfaceBorder,
+                                            if (isCurrentTrack) appColors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                                             FolderTrackIconShape
                                         )
                                         .clip(FolderTrackIconShape)
@@ -1053,7 +1045,7 @@ fun FolderHierarchyScreen(
                                             onClick = reloadDirectory,
                                             shape = ObsidianShapes.Dp10,
                                             colors = ButtonDefaults.filledTonalButtonColors(
-                                                containerColor = appColors.surfaceElevated,
+                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                                 contentColor = appColors.textPrimary
                                             )
                                         ) {
@@ -1091,17 +1083,10 @@ private fun QuickJumpChip(
     val isSelected = currentPath.startsWith(targetPath)
     Surface(
         shape = FolderParentRowShape,
-        color = Color.Transparent,
+        border = BorderStroke(0.75.dp, if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         modifier = Modifier
             .pressSpring(scaleDown = 0.94f, shape = FolderParentRowShape)
-            .obsidianMaterialSurface(
-                shape = FolderParentRowShape,
-                containerColor = ObsidianTheme.colors.surfaceCard,
-                elevated = isSelected,
-                accentTint = if (isSelected) ObsidianTheme.colors.primary else null,
-                accentBlend = if (isSelected) 0.16f else 0f,
-                borderColor = if (isSelected) ObsidianTheme.colors.primary.copy(alpha = 0.55f) else null
-            )
             .clickable {
                 if (targetPath.isNotBlank()) {
                     onClick(targetPath)

@@ -1,7 +1,9 @@
 package com.anuj.obsidian.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +32,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -45,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -69,7 +73,6 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.QueueEntry
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -152,7 +155,7 @@ fun MasteringAndFocusStudioSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = colors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -222,11 +225,9 @@ fun MasteringAndFocusStudioSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = MasteringCardShape14,
-                        containerColor = colors.surfaceCard,
-                        borderColor = colors.surfaceBorder
-                    )
+                    .clip(MasteringCardShape14)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), MasteringCardShape14)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -269,18 +270,11 @@ fun MasteringAndFocusStudioSheet(
                         ) {
                             item(key = "mastering_verdict_card", contentType = "mastering_verdict_card") {
                                 Surface(
-                                    color = Color.Transparent,
+                                    color = colors.primary.copy(alpha = 0.14f),
                                     shape = MasteringCardShape16,
+                                    border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.30f)),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .obsidianMaterialSurface(
-                                            shape = MasteringCardShape16,
-                                            containerColor = colors.surfaceCard,
-                                            borderColor = colors.primary.copy(alpha = 0.35f),
-                                            elevated = true,
-                                            accentTint = colors.primary,
-                                            accentBlend = 0.08f
-                                        )
                                 ) {
                                     Column(modifier = Modifier.padding(16.dp)) {
                                         Row(
@@ -340,15 +334,11 @@ fun MasteringAndFocusStudioSheet(
 
                             item(key = "mastering_spectral_chart", contentType = "mastering_spectral_chart") {
                                 Surface(
-                                    color = Color.Transparent,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                     shape = MasteringCardShape16,
+                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .obsidianMaterialSurface(
-                                            shape = MasteringCardShape16,
-                                            containerColor = colors.surfaceCard,
-                                            borderColor = colors.surfaceBorder
-                                        )
                                 ) {
                                     Column(modifier = Modifier.padding(16.dp)) {
                                         Text(
@@ -454,18 +444,11 @@ fun MasteringAndFocusStudioSheet(
                         ) { idx, preset ->
                             val isSelected = activeFocusPreset == preset
                             Surface(
-                                color = Color.Transparent,
+                                color = colors.primary.copy(alpha = 0.14f),
                                 shape = MasteringCardShape14,
+                                border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.30f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .obsidianMaterialSurface(
-                                        shape = MasteringCardShape14,
-                                        containerColor = colors.surfaceCard,
-                                        borderColor = if (isSelected) colors.primary else colors.surfaceBorder,
-                                        elevated = isSelected,
-                                        accentTint = if (isSelected) colors.primary else null,
-                                        accentBlend = 0.14f
-                                    )
                                     .clickable { NeuralFocusSynthController.selectPreset(preset) }
                                     .testTag("focus_preset_$idx")
                             ) {
@@ -508,15 +491,11 @@ fun MasteringAndFocusStudioSheet(
 
                         item(key = "focus_sliders_card", contentType = "focus_sliders_card") {
                             Surface(
-                                color = Color.Transparent,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                 shape = MasteringCardShape14,
+                                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .obsidianMaterialSurface(
-                                        shape = MasteringCardShape14,
-                                        containerColor = colors.surfaceCard,
-                                        borderColor = colors.surfaceBorder
-                                    )
                             ) {
                                 Column(modifier = Modifier.padding(14.dp)) {
                                     Row(
@@ -570,7 +549,7 @@ fun MasteringAndFocusStudioSheet(
                             SetlistArcMode.entries.forEachIndexed { idx, mode ->
                                 val selected = selectedArcMode == mode
                                 Surface(
-                                    color = if (selected) colors.primary else colors.surfaceCard,
+                                    color = if (selected) colors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                     shape = MasteringItemShape10,
                                     modifier = Modifier
                                         .weight(1f)
@@ -593,18 +572,11 @@ fun MasteringAndFocusStudioSheet(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Surface(
-                            color = Color.Transparent,
+                            color = colors.primary.copy(alpha = 0.14f),
                             shape = MasteringCardShape14,
+                            border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.30f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .obsidianMaterialSurface(
-                                    shape = MasteringCardShape14,
-                                    containerColor = colors.surfaceCard,
-                                    borderColor = colors.primary.copy(alpha = 0.35f),
-                                    elevated = true,
-                                    accentTint = colors.primary,
-                                    accentBlend = 0.08f
-                                )
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text(
@@ -679,15 +651,11 @@ fun MasteringAndFocusStudioSheet(
                                     "$keyStr • $bpmVal BPM"
                                 }
                                 Surface(
-                                    color = Color.Transparent,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                                     shape = MasteringItemShape10,
+                                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .obsidianMaterialSurface(
-                                            shape = MasteringItemShape10,
-                                            containerColor = colors.surfaceCard,
-                                            borderColor = colors.surfaceBorder
-                                        )
                                 ) {
                                     Row(
                                         modifier = Modifier

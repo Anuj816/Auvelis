@@ -101,7 +101,7 @@ fun SettingsQuickTile(
 
     val containerColor by animateColorAsState(
         targetValue = if (active) {
-            lerp(colorScheme.surfaceContainerHigh, accentColor, 0.14f)
+            lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), accentColor, 0.14f)
         } else {
             colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
         },
@@ -151,7 +151,7 @@ fun SettingsQuickTile(
             ) {
                 Surface(
                     shape = ObsidianShapes.Dp11,
-                    color = if (active) accentColor.copy(alpha = 0.16f) else colorScheme.surfaceContainerHighest,
+                    color = if (active) accentColor.copy(alpha = 0.16f) else colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                     border = BorderStroke(
                         0.75.dp,
                         if (active) accentColor.copy(alpha = 0.30f) else colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -396,7 +396,7 @@ fun SettingsStudioCard(
                 }
                 HorizontalDivider(
                     thickness = 0.75.dp,
-                    color = colorScheme.outlineVariant.copy(alpha = 0.55f)
+                    color = colorScheme.outlineVariant.copy(alpha = 0.35f)
                 )
             }
             content()
@@ -420,7 +420,7 @@ fun SettingsStudioToggleRow(
     val isReducedMotion = DevicePerformanceManager.currentBudget.isReducedMotion
     val rowBgColor by animateColorAsState(
         targetValue = if (checked) {
-            lerp(colorScheme.surfaceContainerHigh, colors.primary, 0.12f)
+            lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), colors.primary, 0.14f)
         } else {
             Color.Transparent
         },
@@ -428,7 +428,7 @@ fun SettingsStudioToggleRow(
         label = "studio_toggle_row_bg"
     )
     val rowBorderColor by animateColorAsState(
-        targetValue = if (checked) colors.primary.copy(alpha = 0.30f) else colorScheme.outlineVariant.copy(alpha = 0.32f),
+        targetValue = if (checked) colors.primary.copy(alpha = 0.30f) else colorScheme.outlineVariant.copy(alpha = 0.35f),
         animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
         label = "studio_toggle_row_border"
     )
@@ -478,7 +478,7 @@ fun SettingsStudioToggleRow(
                         val badgeFg = remember(colors.primary) { computeContrastOnColor(colors.primary) }
                         val badgeSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
                         val badgeBgColor by animateColorAsState(
-                            targetValue = if (badgeHighlight || checked) colors.primary else colorScheme.surfaceContainerHighest,
+                            targetValue = if (badgeHighlight || checked) colors.primary else colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             animationSpec = badgeSpec,
                             label = "studio_toggle_badge_bg"
                         )

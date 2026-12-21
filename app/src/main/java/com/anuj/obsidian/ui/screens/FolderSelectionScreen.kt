@@ -5,6 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,9 +16,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -30,7 +34,6 @@ import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.components.formatFolderSyncSummary
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -215,8 +218,8 @@ fun FolderSelectionScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Surface(
                         shape = ObsidianShapes.Dp10,
-                        color = appColors.surfaceElevated,
-                        border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.35f)),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -248,7 +251,7 @@ fun FolderSelectionScreen(
                     Surface(
                         shape = ObsidianShapes.Dp10,
                         color = appColors.primary.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.4f)),
+                        border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -279,7 +282,7 @@ fun FolderSelectionScreen(
                         .testTag("folder_selection_custom_picker_button"),
                     shape = ObsidianShapes.Dp12,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = appColors.surfaceElevated,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         contentColor = appColors.primary
                     )
                 ) {
@@ -320,11 +323,11 @@ fun FolderSelectionScreen(
                         shape = ObsidianShapes.Dp10,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = appColors.primary,
-                            unfocusedBorderColor = appColors.surfaceBorder,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                             focusedTextColor = appColors.textPrimary,
                             unfocusedTextColor = appColors.textPrimary,
-                            focusedContainerColor = appColors.surfaceCard,
-                            unfocusedContainerColor = appColors.surfaceCard
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -416,12 +419,9 @@ fun FolderSelectionScreen(
 
                             Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .obsidianMaterialSurface(
-                                        shape = ObsidianShapes.Dp12,
-                                        containerColor = appColors.surfaceElevated,
-                                        elevated = !isHiddenThis
-                                    )
+                                    .fillMaxWidth().clip(ObsidianShapes.Dp12)
+                                    .background(if (!isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                                    .border(0.75.dp, if (!isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp12)
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -538,15 +538,9 @@ fun FolderSelectionScreen(
 
                         Row(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .obsidianMaterialSurface(
-                                    shape = ObsidianShapes.Dp12,
-                                    containerColor = appColors.surfaceCard,
-                                    elevated = isSelected && !isHiddenThis,
-                                    accentTint = if (isSelected && !isHiddenThis) appColors.primary else null,
-                                    accentBlend = if (isSelected && !isHiddenThis) 0.14f else 0f,
-                                    borderColor = if (isSelected) appColors.primary.copy(alpha = 0.55f) else null
-                                )
+                                .fillMaxWidth().clip(ObsidianShapes.Dp12)
+                                .background(if (isSelected && !isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                                .border(0.75.dp, if (isSelected && !isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp12)
                                 .clickable {
                                     draftSelection = if (isSelected) {
                                         draftSelection.filterNot {
