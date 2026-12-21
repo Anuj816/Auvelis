@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.anuj.obsidian.audio.dualdeck.ObsidianAudioAnalyzer
 import com.anuj.obsidian.audio.dualdeck.ObsidianCuedDeckState
 import com.anuj.obsidian.audio.dualdeck.ObsidianDualDeckEngine
+import com.anuj.obsidian.audio.replaygain.ReplayGainEngine
 import com.anuj.obsidian.audio.replaygain.ReplayGainMode
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.QueueEntry
@@ -158,7 +159,11 @@ internal class DualDeckAutoMixCoordinator(
             val cached = dualDeckEngine.currentTrackAnalysis?.takeIf { it.trackId == track.id }
             if (cached != null) {
                 val isAlbumCtx = synchronized(playerLock) {
-                    getExplicitQueueProvider().isEmpty() && !isShuffleEnabledProvider()
+                    ReplayGainEngine.isAlbumContext(
+                        track = track,
+                        queue = getExplicitQueueProvider(),
+                        isShuffleEnabled = isShuffleEnabledProvider()
+                    )
                 }
                 val (gainMult, gainDb) = ObsidianDualDeckEngine.computeEffectiveReplayGain(
                     context = context,
@@ -181,7 +186,11 @@ internal class DualDeckAutoMixCoordinator(
                 allowConcurrentCodecDecode = false
             )
             val isAlbumCtx = synchronized(playerLock) {
-                getExplicitQueueProvider().isEmpty() && !isShuffleEnabledProvider()
+                ReplayGainEngine.isAlbumContext(
+                    track = track,
+                    queue = getExplicitQueueProvider(),
+                    isShuffleEnabled = isShuffleEnabledProvider()
+                )
             }
             val (gainMult, gainDb) = ObsidianDualDeckEngine.computeEffectiveReplayGain(
                 context = context,
@@ -233,7 +242,11 @@ internal class DualDeckAutoMixCoordinator(
                     allowConcurrentCodecDecode = false
                 )
                 val isAlbumCtx = synchronized(playerLock) {
-                    getExplicitQueueProvider().isEmpty() && !isShuffleEnabledProvider()
+                    ReplayGainEngine.isAlbumContext(
+                        track = nextTrack,
+                        queue = getExplicitQueueProvider(),
+                        isShuffleEnabled = isShuffleEnabledProvider()
+                    )
                 }
                 val (gainMult, gainDb) = ObsidianDualDeckEngine.computeEffectiveReplayGain(
                     context = context,

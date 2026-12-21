@@ -84,10 +84,8 @@ fun ObsidianRewindSheet(
     val colors = ObsidianTheme.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val useAsyncRewind = libraryTracks.size > 200
-    val syncReport = remember(libraryTracks, useAsyncRewind) {
-        if (useAsyncRewind) null else ListeningAnalyticsAndFolderManager.buildRewindReport(context, libraryTracks)
-    }
+    // Always compute off the main thread: even a 150-track report scans listening history and can jank the sheet open.
+    val appContext = remember(context) { context.applicationContext }
     var asyncReport by remember {
         mutableStateOf(
             RewindAnalyticsReport(
@@ -104,14 +102,12 @@ fun ObsidianRewindSheet(
             )
         )
     }
-    LaunchedEffect(libraryTracks, useAsyncRewind) {
-        if (useAsyncRewind) {
-            asyncReport = withContext(Dispatchers.Default) {
-                ListeningAnalyticsAndFolderManager.buildRewindReport(context, libraryTracks)
-            }
+    LaunchedEffect(libraryTracks) {
+        asyncReport = withContext(Dispatchers.Default) {
+            ListeningAnalyticsAndFolderManager.buildRewindReport(appContext, libraryTracks)
         }
     }
-    val report = syncReport ?: asyncReport
+    val report = asyncReport
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,

@@ -106,6 +106,7 @@ object ObsidianPartyLinkManager {
     private var beaconJob: Job? = null
     private var listenerJob: Job? = null
     private var guestSyncJob: Job? = null
+    private var joinJob: Job? = null
     private val peerSyncCoordinator = NodeMeshPeerSyncCoordinator()
     private val roomLastSeenEpochMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
@@ -262,11 +263,14 @@ object ObsidianPartyLinkManager {
         roomLastSeenEpochMs[room.hostId] = System.currentTimeMillis()
         _syncStatus.value = "Connecting to ${room.hostName}..."
         startDiscoveryAndGuestListener(appCtx)
-        scope.launch {
+        joinJob?.cancel()
+        joinJob = scope.launch {
             when (val res = peerSyncCoordinator.syncPeer(room.hostId) {
                 probePeerConnectivity(room, NodeMeshPeerSyncCoordinator.DEFAULT_CONNECT_TIMEOUT_MS.toInt())
             }) {
                 is NodeMeshPeerSyncCoordinator.PeerSyncResult.Synced -> {
+                    // Disconnect may have happened while the probe was in flight.
+                    if (_role.value != PartyLinkRole.GUEST || _activeRoom.value?.hostId != room.hostId) return@launch
                     _syncStatus.value = "Joined ${room.hostName} • Syncing to ${room.trackTitle}"
                     synchronizeGuestToHostFrame(appCtx, room)
                 }
@@ -287,6 +291,8 @@ object ObsidianPartyLinkManager {
         listenerJob = null
         guestSyncJob?.cancel()
         guestSyncJob = null
+        joinJob?.cancel()
+        joinJob = null
         serverAcceptJob?.cancel()
         serverAcceptJob = null
         runCatching { activeBeaconSocket?.close() }
@@ -314,6 +320,7 @@ object ObsidianPartyLinkManager {
 
     @Suppress("UNUSED_PARAMETER")
     private fun synchronizeGuestToHostFrame(context: Context, room: PartyLinkRoomInfo) {
+        if (_role.value != PartyLinkRole.GUEST || _activeRoom.value?.hostId != room.hostId) return
         val pm = ObsidianApplication.getPlayerManagerOrNull() ?: return
         val cur = pm.getCurrentTrack()
         val networkTransitEstimateMs = 18L
@@ -339,6 +346,7 @@ object ObsidianPartyLinkManager {
             guestSyncJob = mainScope.launch {
                 pm.playTrack(remoteTrack)
                 delay(280L)
+                if (_role.value != PartyLinkRole.GUEST || _activeRoom.value?.hostId != room.hostId) return@launch
                 pm.seekTo(targetPosMs / 1000f, isScrubbing = false)
                 if (!room.isPlaying) pm.pause()
             }
@@ -351,6 +359,7 @@ object ObsidianPartyLinkManager {
 
         guestSyncJob?.cancel()
         guestSyncJob = mainScope.launch {
+            if (_role.value != PartyLinkRole.GUEST || _activeRoom.value?.hostId != room.hostId) return@launch
             if (room.isPlaying && !pm.isPlaying()) {
                 pm.play()
             } else if (!room.isPlaying && pm.isPlaying()) {

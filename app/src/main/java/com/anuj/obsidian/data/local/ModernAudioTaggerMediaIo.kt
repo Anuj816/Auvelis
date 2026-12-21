@@ -472,20 +472,56 @@ internal object ModernAudioTaggerMediaIo {
                     }
                 }
 
-                var written = false
-                for (mode in arrayOf("rwt", "wt", "w")) {
-                    try {
-                        context.contentResolver.openOutputStream(uri, mode)?.buffered(BUFFER_SIZE)?.use { outStream ->
-                            sandboxFile.inputStream().buffered(BUFFER_SIZE).use { inStream ->
-                                inStream.copyTo(outStream, bufferSize = BUFFER_SIZE)
-                            }
-                            outStream.flush()
-                            written = true
+                // SAF truncates in place; keep a cache backup so a mid-copy failure can restore the original.
+                val isSafDocument = filePathOrUri.startsWith("content://") && uri.authority != MediaStore.AUTHORITY
+                val safBackup = if (isSafDocument) File(context.cacheDir, "tag_restore_${System.nanoTime()}.bak") else null
+                var safBackupReady = false
+                if (safBackup != null) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            safBackup.outputStream().use { output -> input.copyTo(output, bufferSize = BUFFER_SIZE) }
                         }
-                        if (written) break
-                    } catch (e: Exception) {
-                        Log.w(TAG, "ContentResolver mode '$mode' failed: ${e.message}")
+                        safBackupReady = safBackup.exists() && safBackup.length() > 0L
                     }
+                }
+                var written = false
+                try {
+                    if (safBackup != null && !safBackupReady) {
+                        Log.w(TAG, "SAF safety backup failed; refusing to overwrite $filePathOrUri")
+                    } else {
+                        for (mode in arrayOf("rwt", "wt", "w")) {
+                            try {
+                                val rawOut = context.contentResolver.openOutputStream(uri, mode) ?: continue
+                                rawOut.buffered(BUFFER_SIZE).use { outStream ->
+                                    sandboxFile.inputStream().buffered(BUFFER_SIZE).use { inStream ->
+                                        inStream.copyTo(outStream, bufferSize = BUFFER_SIZE)
+                                    }
+                                    outStream.flush()
+                                }
+                                written = true
+                            } catch (e: Exception) {
+                                Log.w(TAG, "ContentResolver mode '$mode' failed: ${e.message}")
+                            }
+                            if (written) break
+                        }
+                    }
+                } finally {
+                    val restored = if (!written && safBackupReady && safBackup != null) {
+                        runCatching {
+                            val out = context.contentResolver.openOutputStream(uri, "wt")
+                                ?: error("null output stream")
+                            out.use { stream ->
+                                safBackup.inputStream().use { input -> input.copyTo(stream, bufferSize = BUFFER_SIZE) }
+                            }
+                            true
+                        }.getOrElse { err ->
+                            Log.w(TAG, "SAF restore failed: ${err.message}; backup kept at ${safBackup.absolutePath}")
+                            false
+                        }
+                    } else {
+                        false
+                    }
+                    if (written || restored) safBackup?.delete()
                 }
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !filePathOrUri.startsWith("content://")) {

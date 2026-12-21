@@ -184,11 +184,48 @@ interface TrackDao {
     @Query("DELETE FROM playlist_tracks WHERE trackId = :trackId")
     suspend fun deleteAllPlaylistLinksForTrack(trackId: Long)
 
-    /** Keeps duplicate-file playlists pointing at the row that survives deduplication. */
+    /** Creates a zeroed survivor stats row when only the duplicate has stats, so mergeSurvivorStats can add once. */
+    @Query(
+        """
+        INSERT OR IGNORE INTO track_listening_stats (trackId, playCount, lastPlayedTimestamp)
+        SELECT :survivorId, 0, 0
+        WHERE EXISTS (SELECT 1 FROM track_listening_stats WHERE trackId = :duplicateId)
+        """
+    )
+    suspend fun seedSurvivorStats(duplicateId: Long, survivorId: Long)
+
+    @Query(
+        """
+        UPDATE track_listening_stats
+        SET playCount = playCount + COALESCE((SELECT playCount FROM track_listening_stats WHERE trackId = :duplicateId), 0),
+            lastPlayedTimestamp = MAX(lastPlayedTimestamp, COALESCE((SELECT lastPlayedTimestamp FROM track_listening_stats WHERE trackId = :duplicateId), 0))
+        WHERE trackId = :survivorId AND EXISTS (SELECT 1 FROM track_listening_stats WHERE trackId = :duplicateId)
+        """
+    )
+    suspend fun mergeSurvivorStats(duplicateId: Long, survivorId: Long)
+
+    @Query("UPDATE track_bookmarks SET trackId = :survivorId WHERE trackId = :duplicateId")
+    suspend fun repointBookmarks(duplicateId: Long, survivorId: Long)
+
+    @Query("UPDATE played_song_history SET trackId = :survivorId WHERE trackId = :duplicateId")
+    suspend fun repointHistory(duplicateId: Long, survivorId: Long)
+
+    @Query("UPDATE downloaded_tracks SET isFavorite = 1 WHERE id = :survivorId AND EXISTS (SELECT 1 FROM downloaded_tracks WHERE id = :duplicateId AND isFavorite = 1)")
+    suspend fun promoteSurvivorFavorite(duplicateId: Long, survivorId: Long)
+
+    /**
+     * Keeps playlists, listening stats, bookmarks, history and favorites attached to the row
+     * that survives duplicate-file deduplication instead of letting deleteDependentRows drop them.
+     */
     @Transaction
     suspend fun mergeDuplicateTrackPlaylists(pairs: List<Pair<Long, Long>>) {
         for ((duplicateId, survivorId) in pairs) {
             if (duplicateId == survivorId) continue
+            seedSurvivorStats(duplicateId, survivorId)
+            mergeSurvivorStats(duplicateId, survivorId)
+            repointBookmarks(duplicateId, survivorId)
+            repointHistory(duplicateId, survivorId)
+            promoteSurvivorFavorite(duplicateId, survivorId)
             repointPlaylistLinks(duplicateId, survivorId)
             deleteAllPlaylistLinksForTrack(duplicateId)
         }

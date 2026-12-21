@@ -254,7 +254,8 @@ object ObsidianAudioAnalyzer {
                 sampleRate = sampleRate,
                 channels = 1,
                 trackDurationMs = totalDurMs,
-                trackId = trackId
+                trackId = trackId,
+                startOffsetMs = introStartUs / 1000L
             )
         } catch (t: Throwable) {
             Log.d(TAG, "Decode analysis fallback for track $trackId: ${t.message}")
@@ -275,7 +276,8 @@ object ObsidianAudioAnalyzer {
         sampleRate: Int,
         channels: Int,
         trackDurationMs: Long,
-        trackId: Long
+        trackId: Long,
+        startOffsetMs: Long = 0L
     ): ObsidianTrackAnalysis {
         if (samples.isEmpty() || sampleRate <= 0) {
             return defaultFallbackAnalysis(trackId, trackDurationMs, isFromDecodedPcm = false)
@@ -335,7 +337,8 @@ object ObsidianAudioAnalyzer {
         // Detect intro cue (first frame rising above -28 dB relative to peak or 0.18 * globalRms)
         val silenceThreshold = max(0.015f, globalRms * 0.20f)
         val introFrame = rmsFrames.indexOfFirst { it >= silenceThreshold }.coerceAtLeast(0)
-        val introCueMs = ((introFrame * hopFrames * 1000L) / sampleRate).coerceAtMost(8000L)
+        val introCueMs = (startOffsetMs.coerceAtLeast(0L) + ((introFrame * hopFrames * 1000L) / sampleRate))
+            .coerceAtMost(8000L)
 
         // Default outro cue: trim silent tail or prepare last 6 seconds
         val safeDurMs = if (trackDurationMs > 0L) trackDurationMs else (totalFrames * 1000L) / sampleRate

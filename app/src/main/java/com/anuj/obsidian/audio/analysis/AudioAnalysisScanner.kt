@@ -107,7 +107,9 @@ object AudioAnalysisScanner {
             val leftBuffer = FloatArray(maxSamplesPerChannel)
             val rightBuffer = FloatArray(maxSamplesPerChannel)
             var collectedFrames = 0
-            var rawFrameIndex = 0
+            var strideCount = 0
+            var strideSumL = 0f
+            var strideSumR = 0f
             var maxRawPeak = 0f
             var prevSampleL = 0f
             var prevSampleR = 0f
@@ -148,6 +150,9 @@ object AudioAnalysisScanner {
                     pcmEncoding = outFmt.getIntegerOrNull(MediaFormat.KEY_PCM_ENCODING) ?: pcmEncoding
                     decimationStride = (sampleRate / 48000).coerceAtLeast(1)
                     effectiveSampleRate = (sampleRate / decimationStride).coerceIn(8000, 48000)
+                    strideCount = 0
+                    strideSumL = 0f
+                    strideSumR = 0f
                 } else if (outIdx >= 0) {
                     if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
                         sawOutputEos = true
@@ -180,11 +185,20 @@ object AudioAnalysisScanner {
                                 prevSampleL = sL
                                 prevSampleR = sR
 
-                                val takeFrame = (rawFrameIndex++ % decimationStride) == 0
-                                if (takeFrame && collectedFrames < maxSamplesPerChannel) {
-                                    leftBuffer[collectedFrames] = sL
-                                    rightBuffer[collectedFrames] = sR
-                                    collectedFrames++
+                                // Box-filter decimation: averaging each stride bucket avoids aliasing that naive sample dropping causes.
+                                strideSumL += sL
+                                strideSumR += sR
+                                strideCount++
+                                if (strideCount >= decimationStride) {
+                                    if (collectedFrames < maxSamplesPerChannel) {
+                                        val inv = 1f / strideCount
+                                        leftBuffer[collectedFrames] = strideSumL * inv
+                                        rightBuffer[collectedFrames] = strideSumR * inv
+                                        collectedFrames++
+                                    }
+                                    strideSumL = 0f
+                                    strideSumR = 0f
+                                    strideCount = 0
                                 }
                             }
                         } else {
@@ -207,11 +221,20 @@ object AudioAnalysisScanner {
                                 prevSampleL = sL
                                 prevSampleR = sR
 
-                                val takeFrame = (rawFrameIndex++ % decimationStride) == 0
-                                if (takeFrame && collectedFrames < maxSamplesPerChannel) {
-                                    leftBuffer[collectedFrames] = sL
-                                    rightBuffer[collectedFrames] = sR
-                                    collectedFrames++
+                                // Box-filter decimation: averaging each stride bucket avoids aliasing that naive sample dropping causes.
+                                strideSumL += sL
+                                strideSumR += sR
+                                strideCount++
+                                if (strideCount >= decimationStride) {
+                                    if (collectedFrames < maxSamplesPerChannel) {
+                                        val inv = 1f / strideCount
+                                        leftBuffer[collectedFrames] = strideSumL * inv
+                                        rightBuffer[collectedFrames] = strideSumR * inv
+                                        collectedFrames++
+                                    }
+                                    strideSumL = 0f
+                                    strideSumR = 0f
+                                    strideCount = 0
                                 }
                             }
                         }

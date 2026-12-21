@@ -371,8 +371,10 @@ fun ErrorBoundary(
             }
         }
     } else {
-        CompositionLocalProvider(LocalErrorBoundaryHandler provides errorHandler) {
-            content()
+        Box(modifier = modifier) {
+            CompositionLocalProvider(LocalErrorBoundaryHandler provides errorHandler) {
+                content()
+            }
         }
     }
 }

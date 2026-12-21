@@ -64,7 +64,6 @@ internal fun ObsidianViewModel.buildSettingsDspCoordinator(): ViewModelSettingsD
     return ViewModelSettingsDspCoordinator(
         repository = repository,
         playerManager = playerManager,
-        scope = safeViewModelScope,
         settingsFlow = settings,
         playerStateFlow = _playerState,
         dspStateFlow = _dspState,

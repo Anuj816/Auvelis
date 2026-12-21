@@ -102,10 +102,11 @@ class VolumeNormalizationController(
 
         val track = currentTrackProvider()
         val queue = explicitQueueProvider()
-        val isAlbumContext = !isShuffleEnabledProvider() &&
-            queue.isNotEmpty() &&
-            track != null &&
-            queue.all { it.album == track.album }
+        val isAlbumContext = ReplayGainEngine.isAlbumContext(
+            track = track,
+            queue = queue,
+            isShuffleEnabled = isShuffleEnabledProvider()
+        )
 
         normalizationJob = scope.safeLaunch("ApplyVolumeNormalization", Dispatchers.IO) {
             val multiplier = ReplayGainEngine.calculateVolumeMultiplier(

@@ -1732,10 +1732,17 @@ class DownloadRepository(
                     candidateFiles.add(File(dir, "$safeArtist - $safeTitle.$alt"))
                     candidateFiles.add(File(dir, "${task.title}.$alt"))
                 }
-                // Also search directory for files containing track title
+                // Fallback scan must match both artist and title tokens, otherwise "Love" could tag "Love Story".
                 try {
-                    dir.listFiles()?.filter { it.isFile && it.name.contains(safeTitle, ignoreCase = true) }?.let {
-                        candidateFiles.addAll(it)
+                    val normTitle = normalizeForTagMatch(safeTitle)
+                    val normArtist = normalizeForTagMatch(safeArtist)
+                    if (normTitle.isNotEmpty()) {
+                        dir.listFiles()?.filter { f ->
+                            if (!f.isFile || f.extension.lowercase() !in setOf("flac", "mp3", "m4a", "ogg", "wav", "opus", "aac")) return@filter false
+                            val n = normalizeForTagMatch(f.nameWithoutExtension)
+                            (normArtist.isNotEmpty() && n.contains(normArtist) && n.contains(normTitle)) ||
+                                n == normTitle || n == normalizeForTagMatch("$safeArtist $safeTitle")
+                        }?.let { candidateFiles.addAll(it) }
                     }
                 } catch (e: Throwable) {
                     Log.w("DownloadRepo", "Directory file list scan failed: ${e.message}")
@@ -1793,3 +1800,6 @@ class DownloadRepository(
         tagResult.criticalTagsVerified
     }
 }
+
+private fun normalizeForTagMatch(value: String): String =
+    value.lowercase().filter { it.isLetterOrDigit() }

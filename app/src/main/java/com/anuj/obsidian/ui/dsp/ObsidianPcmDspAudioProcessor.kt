@@ -36,6 +36,8 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
 
     companion object {
         private const val INV_PCM16 = 1.0f / 32768.0f
+        private const val INV_PCM24 = 1.0f / 8388608.0f
+        private const val INV_PCM32 = 1.0f / 2147483648.0f
         private const val SURROUND_DELAY_SIZE = 8192
         private const val SURROUND_DELAY_MASK = SURROUND_DELAY_SIZE - 1
         private const val HS_DELAY_SIZE = 512
@@ -388,6 +390,8 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT &&
+            inputAudioFormat.encoding != C.ENCODING_PCM_24BIT &&
+            inputAudioFormat.encoding != C.ENCODING_PCM_32BIT &&
             inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT
         ) {
             throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
@@ -543,8 +547,11 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
 
         val position = inputBuffer.position()
         val limit = inputBuffer.limit()
-        val isFloat = (encoding == C.ENCODING_PCM_FLOAT)
-        val bytesPerSample = if (isFloat) 4 else 2
+        val bytesPerSample = when (encoding) {
+            C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_32BIT -> 4
+            C.ENCODING_PCM_24BIT -> 3
+            else -> 2
+        }
         val bytesPerFrame = bytesPerSample * channelCount
 
         val remainingBytes = limit - position
@@ -554,9 +561,13 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
         val processableBytes = frameCount * bytesPerFrame
         val endOffset = position + processableBytes
         val outputBuffer = replaceOutputBuffer(processableBytes)
+        outputBuffer.order(inputBuffer.order())
 
         val tapVisualizer = com.anuj.obsidian.ui.visualizer.AudioAnalysisEngine.shouldProcessAudioPcm()
-        val tapRawPcm = tapVisualizer && com.anuj.obsidian.ui.visualizer.HardwareVisualizerBuffer.hasActiveRawPcmConsumer
+        val supportsDirectTap = encoding == C.ENCODING_PCM_16BIT || encoding == C.ENCODING_PCM_FLOAT
+        val tapRawPcm = tapVisualizer && (
+            com.anuj.obsidian.ui.visualizer.HardwareVisualizerBuffer.hasActiveRawPcmConsumer || !supportsDirectTap
+            )
         if (!snap.isMasterEnabled || snap.isEffectivelyNeutral) {
             handleNeutralBypass(
                 inputBuffer = inputBuffer,
@@ -565,7 +576,7 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
                 endOffset = endOffset,
                 frameCount = frameCount,
                 bytesPerFrame = bytesPerFrame,
-                isFloat = isFloat,
+                encoding = encoding,
                 tapVisualizer = tapVisualizer,
                 tapRawPcm = tapRawPcm
             )
@@ -580,7 +591,7 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
         val bufR = blockR
 
         // 0. Decode input PCM into contiguous cache-friendly L/R float blocks
-        decodeInputToBlocks(inputBuffer, position, frameCount, bytesPerFrame, isFloat, isStereo, bufL, bufR)
+        decodeInputToBlocks(inputBuffer, position, frameCount, bytesPerFrame, encoding, isStereo, bufL, bufR)
 
         // 0b. Preamp Gain (1-pole click-free smoothing; fast-pathed to branchless multiply when settled)
         val applyPreamp = snap.applyPreamp
@@ -1048,7 +1059,7 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
         }
 
         // 10. Encode processed blocks back to ExoPlayer output ByteBuffer
-        encodeBlocksToOutput(inputBuffer, outputBuffer, position, frameCount, bytesPerFrame, isFloat, isStereo, bufL, bufR)
+        encodeBlocksToOutput(inputBuffer, outputBuffer, position, frameCount, bytesPerFrame, encoding, isStereo, bufL, bufR)
 
         inputBuffer.position(endOffset)
         outputBuffer.flip()
@@ -1062,7 +1073,7 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
         endOffset: Int,
         frameCount: Int,
         bytesPerFrame: Int,
-        isFloat: Boolean,
+        encoding: Int,
         tapVisualizer: Boolean,
         tapRawPcm: Boolean
     ) {
@@ -1081,7 +1092,7 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
                     frameCount = tapFrames,
                     bytesPerFrame = bytesPerFrame,
                     channelCount = channelCount,
-                    isFloat = isFloat
+                    isFloat = encoding == C.ENCODING_PCM_FLOAT
                 )
             } else {
                 if (frameCount >= maxTapFrames || pcmTapCount + tapFrames * tapChannels > pcmTapBuffer.size) {
@@ -1090,15 +1101,14 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
                 var tapOffset = tapStartOffset
                 val tapBuf = pcmTapBuffer
                 var tapCountLocal = pcmTapCount
+                val littleEndian = inputBuffer.order() == java.nio.ByteOrder.LITTLE_ENDIAN
+                val bytesPerSample = bytesPerFrame / channelCount.coerceAtLeast(1)
                 while (tapOffset < endOffset && tapCountLocal + tapChannels <= tapBuf.size) {
-                    val sL: Float
-                    val sR: Float
-                    if (isFloat) {
-                        sL = inputBuffer.getFloat(tapOffset)
-                        sR = if (channelCount >= 2) inputBuffer.getFloat(tapOffset + 4) else sL
+                    val sL = readPcmSample(inputBuffer, tapOffset, encoding, littleEndian)
+                    val sR = if (channelCount >= 2) {
+                        readPcmSample(inputBuffer, tapOffset + bytesPerSample, encoding, littleEndian)
                     } else {
-                        sL = inputBuffer.getShort(tapOffset) * INV_PCM16
-                        sR = if (channelCount >= 2) inputBuffer.getShort(tapOffset + 2) * INV_PCM16 else sL
+                        sL
                     }
                     tapBuf[tapCountLocal++] = sL
                     if (channelCount >= 2) {
@@ -1131,46 +1141,74 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
         startPos: Int,
         frameCount: Int,
         bytesPerFrame: Int,
-        isFloat: Boolean,
+        encoding: Int,
         isStereo: Boolean,
         bufL: FloatArray,
         bufR: FloatArray
     ) {
+        val littleEndian = inputBuffer.order() == java.nio.ByteOrder.LITTLE_ENDIAN
+        val bytesPerSample = bytesPerFrame / channelCount.coerceAtLeast(1)
         var srcOffset = startPos
         var i = 0
-        if (isFloat) {
-            if (isStereo) {
-                while (i < frameCount) {
-                    val fL = inputBuffer.getFloat(srcOffset)
-                    val fR = inputBuffer.getFloat(srcOffset + 4)
-                    bufL[i] = if (fL.isFinite()) fL else 0.0f
-                    bufR[i] = if (fR.isFinite()) fR else 0.0f
-                    srcOffset += bytesPerFrame
-                    i++
-                }
-            } else {
-                while (i < frameCount) {
-                    val fL = inputBuffer.getFloat(srcOffset)
-                    bufL[i] = if (fL.isFinite()) fL else 0.0f
-                    srcOffset += bytesPerFrame
-                    i++
-                }
+        if (isStereo) {
+            while (i < frameCount) {
+                bufL[i] = readPcmSample(inputBuffer, srcOffset, encoding, littleEndian)
+                bufR[i] = readPcmSample(inputBuffer, srcOffset + bytesPerSample, encoding, littleEndian)
+                srcOffset += bytesPerFrame
+                i++
             }
         } else {
-            if (isStereo) {
-                while (i < frameCount) {
-                    bufL[i] = inputBuffer.getShort(srcOffset) * INV_PCM16
-                    bufR[i] = inputBuffer.getShort(srcOffset + 2) * INV_PCM16
-                    srcOffset += bytesPerFrame
-                    i++
+            while (i < frameCount) {
+                bufL[i] = readPcmSample(inputBuffer, srcOffset, encoding, littleEndian)
+                srcOffset += bytesPerFrame
+                i++
+            }
+        }
+    }
+
+    private fun readPcmSample(buffer: ByteBuffer, offset: Int, enc: Int, littleEndian: Boolean): Float {
+        return when (enc) {
+            C.ENCODING_PCM_FLOAT -> buffer.getFloat(offset).let { if (it.isFinite()) it else 0f }
+            C.ENCODING_PCM_16BIT -> buffer.getShort(offset) * INV_PCM16
+            C.ENCODING_PCM_24BIT -> {
+                val b0 = buffer.get(offset).toInt() and 0xFF
+                val b1 = buffer.get(offset + 1).toInt() and 0xFF
+                val b2 = buffer.get(offset + 2).toInt() and 0xFF
+                val raw = if (littleEndian) {
+                    b0 or (b1 shl 8) or (b2 shl 16)
+                } else {
+                    (b0 shl 16) or (b1 shl 8) or b2
                 }
-            } else {
-                while (i < frameCount) {
-                    bufL[i] = inputBuffer.getShort(srcOffset) * INV_PCM16
-                    srcOffset += bytesPerFrame
-                    i++
+                ((raw shl 8) shr 8) * INV_PCM24
+            }
+            C.ENCODING_PCM_32BIT -> buffer.getInt(offset) * INV_PCM32
+            else -> 0f
+        }
+    }
+
+    private fun writePcmSample(buffer: ByteBuffer, value: Float, enc: Int, littleEndian: Boolean) {
+        val v = if (value.isFinite()) value.coerceIn(-1f, 1f) else 0f
+        when (enc) {
+            C.ENCODING_PCM_FLOAT -> buffer.putFloat(v)
+            C.ENCODING_PCM_16BIT -> buffer.putShort((v * 32767f).toInt().coerceIn(-32768, 32767).toShort())
+            C.ENCODING_PCM_24BIT -> {
+                val s = (v * 8388607f).toInt().coerceIn(-8388608, 8388607)
+                if (littleEndian) {
+                    buffer.put((s and 0xFF).toByte())
+                    buffer.put((s shr 8 and 0xFF).toByte())
+                    buffer.put((s shr 16 and 0xFF).toByte())
+                } else {
+                    buffer.put((s shr 16 and 0xFF).toByte())
+                    buffer.put((s shr 8 and 0xFF).toByte())
+                    buffer.put((s and 0xFF).toByte())
                 }
             }
+            C.ENCODING_PCM_32BIT -> {
+                val s = (v.toDouble() * 2147483647.0).toLong()
+                    .coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+                buffer.putInt(s)
+            }
+            else -> buffer.putShort(0)
         }
     }
 
@@ -1439,62 +1477,41 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
         startPos: Int,
         frameCount: Int,
         bytesPerFrame: Int,
-        isFloat: Boolean,
+        encoding: Int,
         isStereo: Boolean,
         bufL: FloatArray,
         bufR: FloatArray
     ) {
         val chCount = channelCount
+        val littleEndian = inputBuffer.order() == java.nio.ByteOrder.LITTLE_ENDIAN
+        val bytesPerSample = bytesPerFrame / chCount.coerceAtLeast(1)
         var i = 0
-        if (isFloat) {
-            if (chCount == 2) {
-                while (i < frameCount) {
-                    outputBuffer.putFloat(bufL[i])
-                    outputBuffer.putFloat(bufR[i])
-                    i++
-                }
-            } else if (chCount == 1) {
-                while (i < frameCount) {
-                    outputBuffer.putFloat(bufL[i])
-                    i++
-                }
-            } else {
-                var srcOffset = startPos
-                while (i < frameCount) {
-                    outputBuffer.putFloat(bufL[i])
-                    if (isStereo) outputBuffer.putFloat(bufR[i])
-                    for (c in 2 until chCount) {
-                        outputBuffer.putFloat(inputBuffer.getFloat(srcOffset + c * 4))
-                    }
-                    srcOffset += bytesPerFrame
-                    i++
-                }
+        if (chCount == 2) {
+            while (i < frameCount) {
+                writePcmSample(outputBuffer, bufL[i], encoding, littleEndian)
+                writePcmSample(outputBuffer, bufR[i], encoding, littleEndian)
+                i++
+            }
+        } else if (chCount == 1) {
+            while (i < frameCount) {
+                writePcmSample(outputBuffer, bufL[i], encoding, littleEndian)
+                i++
             }
         } else {
-            if (chCount == 2) {
-                while (i < frameCount) {
-                    outputBuffer.putShort((bufL[i] * 32767.0f).toInt().coerceIn(-32768, 32767).toShort())
-                    outputBuffer.putShort((bufR[i] * 32767.0f).toInt().coerceIn(-32768, 32767).toShort())
-                    i++
-                }
-            } else if (chCount == 1) {
-                while (i < frameCount) {
-                    outputBuffer.putShort((bufL[i] * 32767.0f).toInt().coerceIn(-32768, 32767).toShort())
-                    i++
-                }
-            } else {
-                var srcOffset = startPos
-                while (i < frameCount) {
-                    outputBuffer.putShort((bufL[i] * 32767.0f).toInt().coerceIn(-32768, 32767).toShort())
-                    if (isStereo) {
-                        outputBuffer.putShort((bufR[i] * 32767.0f).toInt().coerceIn(-32768, 32767).toShort())
+            var srcOffset = startPos
+            while (i < frameCount) {
+                writePcmSample(outputBuffer, bufL[i], encoding, littleEndian)
+                if (isStereo) writePcmSample(outputBuffer, bufR[i], encoding, littleEndian)
+                for (c in 2 until chCount) {
+                    var b = 0
+                    val extraOffset = srcOffset + c * bytesPerSample
+                    while (b < bytesPerSample) {
+                        outputBuffer.put(inputBuffer.get(extraOffset + b))
+                        b++
                     }
-                    for (c in 2 until chCount) {
-                        outputBuffer.putShort(inputBuffer.getShort(srcOffset + c * 2))
-                    }
-                    srcOffset += bytesPerFrame
-                    i++
                 }
+                srcOffset += bytesPerFrame
+                i++
             }
         }
     }

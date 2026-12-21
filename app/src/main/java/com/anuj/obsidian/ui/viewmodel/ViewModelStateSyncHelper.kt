@@ -778,7 +778,8 @@ internal class ViewModelStateSyncHelper(
                 stableExplicitEntries = patchedExplicit
                 val ctxTracks = patchTracksFavorites(auth.playbackContext.tracks, pendingFavoriteLookup)
                 cachedContextTracks = ctxTracks
-                val rawUpcomingEntries = playerManager.getUpcomingQueueEntries()
+                // Bound the UI-facing upcoming list instead of materializing Int.MAX_VALUE autoplay entries on the main thread.
+                val rawUpcomingEntries = playerManager.getUpcomingQueueEntries(500)
                 upcomingEntries = patchQueueEntriesFavorites(rawUpcomingEntries, pendingFavoriteLookup).also { entries ->
                     cachedUpcomingEntries = entries
                     cachedUpcomingTracks = if (ctxTracks.isEmpty()) {

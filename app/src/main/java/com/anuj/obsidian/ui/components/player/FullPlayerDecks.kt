@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -702,6 +703,8 @@ internal fun FullPlayerPortraitDeck(
         layoutMetrics.isCompactHeight -> 68.dp
         else -> 96.dp
     }
+    // Drop only the action row; keep a consistent clearance above the nav inset on every height.
+    val actionRowDrop = (bottomLift - 38.dp).coerceAtLeast(0.dp)
 
     Column(
         modifier = modifier
@@ -1052,7 +1055,9 @@ internal fun FullPlayerPortraitDeck(
                 compactWidth = layoutMetrics.isNarrowWidth,
                 onOpenLyrics = onToggleInlineLyrics,
                 onOpenDsp = onOpenDsp,
-                onToggleInlineQueue = onToggleInlineQueue
+                onToggleInlineQueue = onToggleInlineQueue,
+                // Drop just this row toward the bottom edge; the transport above stays put.
+                modifier = Modifier.offset(y = actionRowDrop)
             )
         }
     }

@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.viewmodel
 
+import com.anuj.obsidian.ObsidianApplication
 import com.anuj.obsidian.audio.usb.UsbDacOutputManager
 import com.anuj.obsidian.data.model.AppSettings
 import com.anuj.obsidian.data.model.DspPreset
@@ -12,7 +13,6 @@ import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
 import com.anuj.obsidian.ui.player.AudioPlayerManager
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import com.anuj.obsidian.ui.visualizer.VisualizerFadeController
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +28,6 @@ import kotlinx.coroutines.launch
 internal class ViewModelSettingsDspCoordinator(
     private val repository: ObsidianRepository,
     private val playerManager: AudioPlayerManager,
-    private val scope: CoroutineScope,
     private val settingsFlow: StateFlow<AppSettings>,
     private val playerStateFlow: StateFlow<PlayerState>,
     private val dspStateFlow: MutableStateFlow<DspState>,
@@ -295,7 +294,7 @@ internal class ViewModelSettingsDspCoordinator(
         sleepTimerMinutesFlow.value = minutes
         if (minutes == 0) return
         if (minutes == -1) {
-            sleepTimerJob = scope.launch {
+            sleepTimerJob = ObsidianApplication.applicationScope.launch {
                 val trackAtStart = playerStateFlow.value.currentTrack?.id
                 while (isActive) {
                     delay(500L)
@@ -320,7 +319,7 @@ internal class ViewModelSettingsDspCoordinator(
             }
             return
         }
-        sleepTimerJob = scope.launch {
+        sleepTimerJob = ObsidianApplication.applicationScope.launch {
             var remaining = minutes
             while (remaining > 0) {
                 delay(60_000L)

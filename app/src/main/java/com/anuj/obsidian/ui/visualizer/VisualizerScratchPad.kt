@@ -29,6 +29,29 @@ class VisualizerScratchPad {
     val matrixDropsY = FloatArray(512)
     val matrixDropsSpeed = FloatArray(512)
 
+    init {
+        // Deterministic seeds so procedural visuals are rich on frame one instead of zero-initialized.
+        var seed = 0x5EED1234
+        fun nextUnit(): Float {
+            seed = seed * 1664525 + 1013904223
+            return ((seed ushr 8) and 0xFFFFFF) / 16777215f
+        }
+        for (i in galaxyStarsRadius.indices) {
+            val t = nextUnit()
+            galaxyStarsRadius[i] = 14f + t * t * 336f
+            galaxyStarsAngle[i] = nextUnit() * 6.2831855f
+            galaxyStarsArm[i] = i and 3
+        }
+        for (i in chladniParticlesX.indices) {
+            chladniParticlesX[i] = (nextUnit() * 2f - 1f) * 195f
+            chladniParticlesY[i] = (nextUnit() * 2f - 1f) * 195f
+        }
+        for (i in matrixDropsY.indices) {
+            matrixDropsY[i] = -nextUnit() * 160f
+            matrixDropsSpeed[i] = 2.5f + nextUnit() * 7.5f
+        }
+    }
+
     val tesseractOuterOffsets = Array(8) { androidx.compose.ui.geometry.Offset.Zero }
     val tesseractInnerOffsets = Array(8) { androidx.compose.ui.geometry.Offset.Zero }
     val tesseractEdges = listOf(

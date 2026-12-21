@@ -1,6 +1,16 @@
 package com.anuj.obsidian.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -123,12 +133,16 @@ fun ObsidianSongCard(
     val density = LocalDensity.current
     val swipeScope = rememberCoroutineScope()
     val isHighlighted = isPlaying || isSelected
-    val cardBase = remember(isHighlighted, appColors.primary) {
-        if (isHighlighted) appColors.primary.copy(alpha = 0.14f) else Color.Transparent
-    }
-    val cardBorderColor = remember(isHighlighted, appColors.primary) {
-        if (isHighlighted) appColors.primary.copy(alpha = 0.30f) else Color.Transparent
-    }
+    val cardBase by animateColorAsState(
+        targetValue = if (isHighlighted) appColors.primary.copy(alpha = 0.14f) else Color.Transparent,
+        animationSpec = if (isReducedMotion) snap() else ObsidianMotion.Micro.ColorShift,
+        label = "library_card_base"
+    )
+    val cardBorderColor by animateColorAsState(
+        targetValue = if (isHighlighted) appColors.primary.copy(alpha = 0.30f) else Color.Transparent,
+        animationSpec = if (isReducedMotion) snap() else ObsidianMotion.Micro.ColorShift,
+        label = "library_card_border"
+    )
     val latestTrack by rememberUpdatedState(track)
     val latestOnSelectTrack by rememberUpdatedState(onSelectTrack)
     val latestOnLongPressTrack by rememberUpdatedState(onLongPressTrack)
@@ -165,6 +179,7 @@ fun ObsidianSongCard(
     var isSwipeEngaged by remember(track.id) { mutableStateOf(false) }
     val rawDragAccum = remember(track.id) { mutableFloatStateOf(0f) }
     val thresholdCrossedHaptic = remember(track.id) { mutableStateOf(false) }
+    val swipeSettleJob = remember(track.id) { arrayOfNulls<kotlinx.coroutines.Job>(1) }
     val latestPlayNext by rememberUpdatedState(onSwipePlayNext)
     val latestAddToQueue by rememberUpdatedState(onSwipeAddToQueue)
 
@@ -322,6 +337,8 @@ fun ObsidianSongCard(
                                             }
                                             if (absX > slop && absX > absY * 1.5f) {
                                                 horizontalLocked = true
+                                                swipeSettleJob[0]?.cancel()
+                                                swipeSettleJob[0] = null
                                                 isSwipeEngaged = true
                                                 rawDragAccum.floatValue = swipeOffsetState.floatValue
                                                 thresholdCrossedHaptic.value = false
@@ -376,18 +393,31 @@ fun ObsidianSongCard(
                                         }
                                         rawDragAccum.floatValue = 0f
                                         thresholdCrossedHaptic.value = false
-                                        swipeScope.launch {
-                                            if (!isReducedMotion) {
-                                                animate(
-                                                    initialValue = finalOffset,
-                                                    targetValue = 0f,
-                                                    animationSpec = ObsidianMotion.GestureSettlingSpring
-                                                ) { value, _ ->
-                                                    swipeOffsetState.floatValue = value
-                                                }
-                                            }
+                                        // Cancel any in-flight settle so back-to-back swipes cannot fight over the row offset.
+                                        swipeSettleJob[0]?.cancel()
+                                        if (isReducedMotion || !finalOffset.isFinite() || abs(finalOffset) < 0.5f) {
                                             swipeOffsetState.floatValue = 0f
                                             isSwipeEngaged = false
+                                            swipeSettleJob[0] = null
+                                        } else {
+                                            swipeSettleJob[0] = swipeScope.launch {
+                                                try {
+                                                    animate(
+                                                        initialValue = finalOffset,
+                                                        targetValue = 0f,
+                                                        animationSpec = ObsidianMotion.GestureSettlingSpring
+                                                    ) { value, _ ->
+                                                        swipeOffsetState.floatValue = value
+                                                    }
+                                                } finally {
+                                                    // A newer drag cancels this job and owns the row state; only reset if still current.
+                                                    if (swipeSettleJob[0] === coroutineContext[kotlinx.coroutines.Job]) {
+                                                        swipeOffsetState.floatValue = 0f
+                                                        isSwipeEngaged = false
+                                                        swipeSettleJob[0] = null
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -402,7 +432,11 @@ fun ObsidianSongCard(
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (isPlaying) {
+            AnimatedVisibility(
+                visible = isPlaying,
+                enter = if (isReducedMotion) EnterTransition.None else fadeIn(tween(160)) + expandHorizontally(tween(180)),
+                exit = if (isReducedMotion) ExitTransition.None else fadeOut(tween(110)) + shrinkHorizontally(tween(140))
+            ) {
                 Box(
                     modifier = Modifier
                         .padding(end = 8.dp)

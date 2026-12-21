@@ -6,7 +6,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -68,6 +71,7 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.PlaybackLoadingType
 import com.anuj.obsidian.ui.AutoplayMode
 import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.circularBounceClickable
 import com.anuj.obsidian.ui.animation.circularBounceCombinedClickable
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
@@ -398,6 +402,21 @@ private fun FullPlayerCapsuleIconButton(
         animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringSmooth,
         label = "capsule_active_orb"
     )
+    val iconPopProgress by animateFloatAsState(
+        targetValue = if (isActive) 1f else 0f,
+        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringPop,
+        label = "capsule_icon_pop"
+    )
+    val orbColor by animateColorAsState(
+        targetValue = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.08f),
+        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
+        label = "capsule_orb_color"
+    )
+    val orbBorder by animateColorAsState(
+        targetValue = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.12f),
+        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
+        label = "capsule_orb_border"
+    )
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -415,19 +434,27 @@ private fun FullPlayerCapsuleIconButton(
                 .size(42.dp)
                 .graphicsLayer {
                     val progress = activeOrbProgress
+                    // Keep the action row chrome-free at rest; the orb only fades in when active.
                     alpha = progress
-                    val orbScale = 0.72f + 0.28f * progress
+                    val orbScale = 0.76f + 0.24f * progress
                     scaleX = orbScale
                     scaleY = orbScale
                 }
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.12f))
+                .background(orbColor)
+                .border(BorderStroke(1.dp, orbBorder), CircleShape)
         )
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = Color.White,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier
+                .size(24.dp)
+                .graphicsLayer {
+                    val iconScale = 1f + 0.08f * iconPopProgress
+                    scaleX = iconScale
+                    scaleY = iconScale
+                }
         )
     }
 }

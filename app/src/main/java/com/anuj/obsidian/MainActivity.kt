@@ -177,15 +177,40 @@ class MainActivity : ComponentActivity() {
                                 if (result.success) {
                                     resetFeedbackMessage = "Verified backup saved. Relaunching Auvelis..."
                                     isResetError = false
+                                    // backupAndResetAppData closed Room and deleted the DB files; the process still holds
+                                    // the old container (closed AppDatabase/repository/player), so relaunch in a fresh process.
                                     val startIntent = CrashLoopManager.buildRelaunchIntent(this@MainActivity)
                                     if (startIntent != null) {
-                                        runCatching { startActivity(startIntent) }
-                                            .onFailure { err ->
-                                                ObsidianCrashLogger.logException(err, "MainActivity.CrashLoopResetLaunch")
-                                                Toast.makeText(this@MainActivity, "Reset complete, please reopen Auvelis manually.", Toast.LENGTH_LONG).show()
+                                        val alarmArmed = runCatching {
+                                            val pi = android.app.PendingIntent.getActivity(
+                                                this@MainActivity,
+                                                9001,
+                                                startIntent,
+                                                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                                            )
+                                            val am = getSystemService(android.app.AlarmManager::class.java)
+                                            if (am == null) false else {
+                                                am.set(
+                                                    android.app.AlarmManager.ELAPSED_REALTIME,
+                                                    android.os.SystemClock.elapsedRealtime() + 500L,
+                                                    pi
+                                                )
+                                                true
                                             }
+                                        }.onFailure { err ->
+                                            ObsidianCrashLogger.logException(err, "MainActivity.CrashLoopResetLaunch")
+                                        }.getOrDefault(false)
+                                        if (!alarmArmed) {
+                                            // Alarm fallback: startActivity before killing this process still hands off to a fresh process.
+                                            runCatching { startActivity(startIntent) }
+                                                .onFailure { err ->
+                                                    ObsidianCrashLogger.logException(err, "MainActivity.CrashLoopResetLaunch")
+                                                    Toast.makeText(this@MainActivity, "Reset complete, please reopen Auvelis manually.", Toast.LENGTH_LONG).show()
+                                                }
+                                        }
                                     }
                                     finish()
+                                    android.os.Process.killProcess(android.os.Process.myPid())
                                 } else {
                                     isResetError = true
                                     val reason = result.errorMessage ?: "verification failed"

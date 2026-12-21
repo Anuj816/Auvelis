@@ -1037,7 +1037,8 @@ private fun DrawScope.renderDigitalMatrix(
     snapshot: VisualizerSnapshot,
     scratchPad: VisualizerScratchPad
 ) {
-    val cols = scratchPad.matrixDropsY.size
+    // 512 micro-columns thrashed the gradient cache and smeared strokes; 48/24 columns render crisp.
+    val cols = if (scratchPad.isPotatoMode) 24 else 48
     val step = if (scratchPad.isPotatoMode) 2 else 1
     val colWidth = size.width / cols
     val trebleBoost = if (isPlaying) 1f + snapshot.trebleEnergy * 2f else 1f

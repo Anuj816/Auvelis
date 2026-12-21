@@ -604,20 +604,13 @@ object ObsidianBackupManager {
                     val existingPl = playlistDao.getPlaylistByName(name)
                     val tracksArr = plObj.optJSONArray("tracks")
                     val onlineArr = plObj.optJSONArray("onlineTracks")
-                    val playlistId = if (existingPl != null) {
-                        playlistDao.clearPlaylistTracks(existingPl.id)
-                        // Only an online-aware backup may replace the online rows; legacy backups leave them.
-                        if (onlineArr != null) playlistDao.clearPlaylistOnlineTracks(existingPl.id)
-                        existingPl.id
-                    } else {
-                        playlistDao.insertPlaylist(
-                            Playlist(
-                                name = name,
-                                description = description,
-                                createdAt = createdAt
-                            )
+                    val playlistId = existingPl?.id ?: playlistDao.insertPlaylist(
+                        Playlist(
+                            name = name,
+                            description = description,
+                            createdAt = createdAt
                         )
-                    }
+                    )
                     expectedPlaylistNames.add(name)
 
                     val resolvedLinks = mutableListOf<PlaylistTrack>()
@@ -643,10 +636,14 @@ object ObsidianBackupManager {
                             }
                         }
                     }
+                    // Replace old rows only on a non-empty resolve: a backup with zero matching local tracks
+                    // must not wipe a working same-name playlist.
                     if (resolvedLinks.isNotEmpty()) {
+                        if (existingPl != null) playlistDao.clearPlaylistTracks(existingPl.id)
                         playlistDao.insertPlaylistTracks(resolvedLinks)
                     }
                     if (onlineArr != null) {
+                        val resolvedOnline = mutableListOf<PlaylistOnlineTrack>()
                         val seenOnlineKeys = HashSet<String>()
                         for (j in 0 until onlineArr.length()) {
                             val oObj = onlineArr.optJSONObject(j) ?: continue
@@ -654,7 +651,7 @@ object ObsidianBackupManager {
                             val title = oObj.optString("title", "").trim()
                             if (identityKey.isBlank() || title.isBlank()) continue
                             if (!seenOnlineKeys.add(identityKey)) continue
-                            playlistDao.insertPlaylistOnlineTrack(
+                            resolvedOnline.add(
                                 PlaylistOnlineTrack(
                                     playlistId = playlistId,
                                     identityKey = identityKey,
@@ -671,6 +668,10 @@ object ObsidianBackupManager {
                                     orderIndex = oObj.optInt("orderIndex", 0)
                                 )
                             )
+                        }
+                        if (resolvedOnline.isNotEmpty()) {
+                            if (existingPl != null) playlistDao.clearPlaylistOnlineTracks(existingPl.id)
+                            for (row in resolvedOnline) playlistDao.insertPlaylistOnlineTrack(row)
                         }
                     }
                     playlistsRestored++

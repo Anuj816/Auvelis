@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.13.2] - 2026-12-21
+
+### Changed
+- Portrait full player: the lyrics / DSP / queue row now sits close to the bottom edge like the reference layout; transport, seekbar and artwork stay put.
+- Action row buttons are borderless at rest and show an animated orb, border and icon pop only when active.
+- DSP pipeline now processes 24-bit and 32-bit PCM sources, with byte-order-correct output and raw-PCM visualizer tapping for formats without direct tap support.
+- Audio analysis decimation now averages each stride bucket (box filter) instead of dropping samples.
+- ReplayGain album-context detection is shared by single-deck normalization and dual-deck AutoMix, and treats an empty queue with shuffle off as album context.
+- Visualizer procedural scenes start from deterministic seeds; Digital Matrix is capped at 48/24 columns to avoid gradient-cache thrash.
+- Library song cards animate highlight colors and the playing indicator, with reduced-motion short-circuits.
+- Upcoming queue materialization is bounded to 500 entries for the UI.
+- CI workflows pin GitHub Actions to commit SHAs.
+
+### Fixed
+- Rewind report is always computed off the main thread, so opening the sheet no longer janks on moderate libraries.
+- SAF audio tag write-backs keep a cache backup and restore the original if the in-place copy fails; overwrite is refused if the backup cannot be made.
+- Duplicate-track deduplication now carries listening stats, bookmarks, play history and favorite state to the surviving track.
+- Playlist restore no longer clears a working same-name playlist when the backup resolves to zero local tracks or online entries.
+- Auto-tagging retry fallback now requires both artist and title (or an exact title) plus an audio extension, so similar titles are not mis-tagged.
+- Party Link cancels an in-flight join or sync on disconnect/join and verifies guest role and room before applying host playback.
+- Crash-loop reset relaunches in a fresh process via AlarmManager (with a direct-launch fallback) and kills the stale process.
+- Sleep-timer jobs live on the application scope so they survive ViewModel clearing.
+- ErrorBoundary applies its modifier to a wrapping Box.
+- Intro cue detection accounts for the 6-second analysis seek offset.
+- Analysis scanner resets stride state when the decoder output format changes.
+
 ## [2.13.1] - 2026-12-21
 
 ### Changed

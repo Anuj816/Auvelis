@@ -116,6 +116,20 @@ object ReplayGainEngine {
     }
 
     /**
+     * Single album-context rule shared by the single-deck normalizer and dual-deck AutoMix:
+     * continuous album playback (queue empty or all same album) only counts while shuffle is off.
+     */
+    fun isAlbumContext(
+        track: DownloadedTrack?,
+        queue: List<DownloadedTrack>,
+        isShuffleEnabled: Boolean
+    ): Boolean {
+        if (track == null || isShuffleEnabled) return false
+        if (queue.isEmpty()) return true
+        return queue.all { it.album == track.album }
+    }
+
+    /**
      * Computes the linear volume multiplier (0.05 .. 3.0) for the given track.
      */
     fun calculateVolumeMultiplier(
