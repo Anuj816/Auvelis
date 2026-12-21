@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -55,11 +56,12 @@ fun TrackArtworkPlaceholder(
     } else {
         remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     }
-    val bgBrush = remember(colors.surfaceElevated, colors.surfaceCard, colors.background) {
+    val frostedSurface = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+    val bgBrush = remember(frostedSurface, colors.background) {
         Brush.linearGradient(
             colors = listOf(
-                colors.surfaceElevated,
-                colors.surfaceCard,
+                frostedSurface,
+                frostedSurface,
                 colors.background
             )
         )

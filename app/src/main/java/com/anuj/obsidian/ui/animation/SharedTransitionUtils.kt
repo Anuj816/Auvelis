@@ -765,7 +765,7 @@ fun AnimatedFavoriteIcon(
         val justFavorited = isFavorite && !prevFavorite[0]
         prevFavorite[0] = isFavorite
         if (justFavorited && !isReducedMotion) {
-            burstScale.animateTo(1.26f, animationSpec = MotionSpec.SpringMicro)
+            burstScale.snapTo(0.82f)
             burstScale.animateTo(1f, animationSpec = ObsidianMotion.Micro.FavoriteBurst)
         } else if (burstScale.value != 1f) {
             if (isReducedMotion) burstScale.snapTo(1f)

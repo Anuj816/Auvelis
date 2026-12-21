@@ -55,6 +55,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawOutline
@@ -135,9 +137,9 @@ internal fun FullPlayerToolPill(
     iconTint: Color = if (isActive) accentColor else MaterialTheme.colorScheme.onSurface,
     textColor: Color = if (isActive) accentColor else MaterialTheme.colorScheme.onSurface,
     containerColor: Color = if (isActive) {
-        lerp(MaterialTheme.colorScheme.surfaceContainerHigh, accentColor, 0.22f)
+        lerp(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), accentColor, 0.16f)
     } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
     },
     accentBorderColor: Color = accentColor,
     compact: Boolean = false
@@ -149,7 +151,7 @@ internal fun FullPlayerToolPill(
     val iconSize = if (compact) 14.5.dp else 15.dp
     val fontSize: TextUnit = if (compact) 11.sp else 11.5.sp
     val borderColor = remember(isActive, accentBorderColor, colorScheme.outlineVariant) {
-        if (isActive) accentBorderColor.copy(alpha = 0.50f) else colorScheme.outlineVariant.copy(alpha = 0.55f)
+        if (isActive) accentBorderColor.copy(alpha = 0.30f) else colorScheme.outlineVariant.copy(alpha = 0.35f)
     }
     val handleClick = remember(haptic, onClick) {
         {
@@ -185,7 +187,7 @@ internal fun FullPlayerToolPill(
             .clip(FullPlayerToolPillShape)
             .drawWithCache {
                 val outline = FullPlayerToolPillShape.createOutline(size, layoutDirection, this)
-                val strokeStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+                val strokeStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.75.dp.toPx())
                 onDrawBehind {
                     drawOutline(outline = outline, color = containerColor)
                     drawOutline(outline = outline, color = borderColor, style = strokeStyle)
@@ -262,6 +264,76 @@ internal fun FullPlayerDominantPlayButton(
                     contentDescription = actionDescription
                 }
                 .circularBounceClickable(hapticEnabled = false, onClick = handlePlayToggle)
+                .drawWithCache {
+                    // Frosted glass disc: neutral so it matches the bare white prev/next icons on any artwork.
+                    val minSide = size.minDimension
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val discRadius = minSide * 0.42f
+                    val haloRadius = minSide * 0.5f
+                    val shadowCenter = Offset(center.x, center.y + discRadius * 0.12f)
+                    val haloBrush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.18f),
+                            Color.White.copy(alpha = 0.05f),
+                            Color.Transparent
+                        ),
+                        center = center,
+                        radius = haloRadius
+                    )
+                    val shadowRadius = discRadius * 1.02f
+                    val shadowBrush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.44f),
+                            Color.Black.copy(alpha = 0.2f),
+                            Color.Transparent
+                        ),
+                        center = shadowCenter,
+                        radius = shadowRadius
+                    )
+                    val glassBrush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.34f),
+                            Color.White.copy(alpha = 0.16f),
+                            Color.White.copy(alpha = 0.08f)
+                        ),
+                        start = Offset(center.x - discRadius * 0.55f, center.y - discRadius),
+                        end = Offset(center.x + discRadius * 0.55f, center.y + discRadius)
+                    )
+                    val capBrush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.42f),
+                            Color.White.copy(alpha = 0.12f),
+                            Color.Transparent
+                        ),
+                        center = Offset(center.x, center.y - discRadius * 0.46f),
+                        radius = discRadius * 0.86f
+                    )
+                    val rimBrush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.8f),
+                            Color.White.copy(alpha = 0.24f),
+                            Color.White.copy(alpha = 0.46f)
+                        ),
+                        start = Offset(center.x - discRadius, center.y - discRadius),
+                        end = Offset(center.x + discRadius, center.y + discRadius)
+                    )
+                    val rimStroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.25.dp.toPx())
+                    val innerRingStroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.75.dp.toPx())
+                    onDrawBehind {
+                        drawCircle(brush = haloBrush, radius = haloRadius, center = center)
+                        drawCircle(brush = shadowBrush, radius = shadowRadius, center = shadowCenter)
+                        drawCircle(color = Color.Black.copy(alpha = 0.22f), radius = discRadius, center = center)
+                        drawCircle(brush = glassBrush, radius = discRadius, center = center)
+                        drawCircle(brush = capBrush, radius = discRadius, center = center)
+                        drawCircle(brush = rimBrush, radius = discRadius, center = center, style = rimStroke)
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.1f),
+                            radius = discRadius * 0.86f,
+                            center = center,
+                            style = innerRingStroke
+                        )
+                    }
+                }
                 .testTag("full_player_play_pause")
         ) {
             if (loadingType.isLocalStorage) {
@@ -400,13 +472,11 @@ internal fun InlineSyncedLyricTicker(
     }
 
     val colorScheme = MaterialTheme.colorScheme
-    val containerBg = remember(colorScheme.surfaceContainer, colorScheme.surfaceContainerHigh, isFallbackHint) {
-        if (isFallbackHint) colorScheme.surfaceContainer else colorScheme.surfaceContainerHigh
-    }
+    val containerBg = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
     val containerBorder = remember(accentColor, colorScheme.outlineVariant, isFallbackHint) {
         BorderStroke(
-            width = 1.dp,
-            color = if (isFallbackHint) colorScheme.outlineVariant.copy(alpha = 0.55f) else accentColor.copy(alpha = 0.45f)
+            width = 0.75.dp,
+            color = if (isFallbackHint) colorScheme.outlineVariant.copy(alpha = 0.35f) else accentColor.copy(alpha = 0.30f)
         )
     }
 

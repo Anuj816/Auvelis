@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,7 +34,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.audio.usb.UsbDacOutputManager
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 import com.anuj.obsidian.util.formatFixed
 import java.util.Locale
 
@@ -61,7 +61,7 @@ fun UsbDacInspectorDialog(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = appColors.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -69,7 +69,7 @@ fun UsbDacInspectorDialog(
                     .width(40.dp)
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(appColors.textMuted.copy(alpha = 0.4f))
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
             )
         }
     ) {
@@ -146,17 +146,10 @@ fun UsbDacInspectorDialog(
             // Active Hardware Banner
             Surface(
                 shape = UsbBannerShape,
-                color = Color.Transparent,
+                border = BorderStroke(0.75.dp, if (dacInfo.isConnected) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                color = if (dacInfo.isConnected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .obsidianMaterialSurface(
-                        shape = UsbBannerShape,
-                        containerColor = appColors.surfaceCard,
-                        borderColor = if (dacInfo.isConnected) appColors.goldAccent else appColors.surfaceBorder,
-                        elevated = dacInfo.isConnected,
-                        accentTint = if (dacInfo.isConnected) appColors.goldAccent else null,
-                        accentBlend = 0.12f
-                    )
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -174,7 +167,7 @@ fun UsbDacInspectorDialog(
 
                         Surface(
                             shape = UsbPillShape,
-                            color = if (dacInfo.isBitPerfect) appColors.goldAccent.copy(alpha = 0.22f) else appColors.primary.copy(alpha = 0.18f)
+                            color = if (dacInfo.isBitPerfect) appColors.goldAccent.copy(alpha = 0.16f) else appColors.primary.copy(alpha = 0.16f)
                         ) {
                             Text(
                                 text = when {
@@ -367,17 +360,10 @@ private fun SpecRow(label: String, value: String, isHighlight: Boolean = false) 
     val appColors = ObsidianTheme.colors
     Surface(
         shape = UsbRowShape,
-        color = Color.Transparent,
+        border = BorderStroke(0.75.dp, if (isHighlight) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        color = if (isHighlight) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         modifier = Modifier
             .fillMaxWidth()
-            .obsidianMaterialSurface(
-                shape = UsbRowShape,
-                containerColor = appColors.surfaceCard,
-                borderColor = if (isHighlight) appColors.secondary.copy(alpha = 0.4f) else appColors.surfaceBorder,
-                elevated = isHighlight,
-                accentTint = if (isHighlight) appColors.secondary else null,
-                accentBlend = 0.08f
-            )
     ) {
         Row(
             modifier = Modifier

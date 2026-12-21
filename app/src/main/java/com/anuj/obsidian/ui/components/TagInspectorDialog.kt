@@ -1,6 +1,7 @@
 package com.anuj.obsidian.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -9,17 +10,23 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +49,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -56,9 +65,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -69,6 +82,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.anuj.obsidian.data.local.DetailedCodecInfo
@@ -77,10 +91,11 @@ import com.anuj.obsidian.data.local.ModernAudioTagger
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
+import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
-import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
+import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -196,86 +211,182 @@ fun TagInspectorDialog(
     val hasEmbeddedArt = details.artworkBitmap != null
     val canShowRemoteArt = !hasEmbeddedArt && hasRealArtwork(track)
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = ObsidianShapes.Dp20,
-            color = Color.Transparent,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp)
-                .obsidianMaterialSurface(
-                    shape = ObsidianShapes.Dp20,
-                    containerColor = appColors.surface,
-                    borderColor = appColors.surfaceBorder,
-                    elevated = true
-                )
-        ) {
-            Column(
+    val isReducedMotion = isObsidianReducedMotion()
+    val enterProgress = remember { Animatable(if (isReducedMotion) 1f else 0f) }
+    LaunchedEffect(isReducedMotion) {
+        if (isReducedMotion) {
+            enterProgress.snapTo(1f)
+        } else {
+            enterProgress.snapTo(0f)
+            enterProgress.animateTo(1f, animationSpec = ObsidianMotion.Sheets.OnboardingCardSpring)
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
                 modifier = Modifier
-                    .padding(18.dp)
-                    .verticalScroll(rememberScrollState())
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                appColors.primary.copy(alpha = 0.12f),
+                                Color.Black.copy(alpha = 0.62f)
+                            )
+                        )
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss
+                    )
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                contentAlignment = Alignment.Center
             ) {
-                // Header
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "SONG INFO",
-                            color = appColors.goldAccent,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.4.sp
-                        )
-                        Text(
-                            text = "Track Metadata & Audio Inspector",
-                            color = appColors.textPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.testTag("tag_inspector_close")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
-                            tint = appColors.textSecondary
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Hero Artwork + Title/Artist + Spec Pills
-                Surface(
-                    shape = ObsidianShapes.Dp16,
-                    color = Color.Transparent,
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .obsidianMaterialSurface(
-                            shape = ObsidianShapes.Dp16,
-                            containerColor = appColors.surfaceCard,
-                            borderColor = appColors.primary.copy(alpha = 0.26f),
-                            accentTint = appColors.primary,
-                            accentBlend = 0.08f
+                        .graphicsLayer {
+                            val progress = enterProgress.value
+                            alpha = progress
+                            val scale = 0.92f + 0.08f * progress
+                            scaleX = scale
+                            scaleY = scale
+                            translationY = (1f - progress) * 18.dp.toPx()
+                        }
+                        .clip(ObsidianShapes.Dp24)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                        .border(
+                            0.75.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            ObsidianShapes.Dp24
                         )
                 ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = ObsidianShapes.Dp12,
-                            color = appColors.surfaceElevated,
-                            border = BorderStroke(1.dp, appColors.surfaceBorder),
+                    // Environment blend inside the card only: ambient primary wash + blurred cover art.
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        appColors.primary.copy(alpha = 0.10f),
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.10f)
+                                    )
+                                )
+                            )
+                    )
+                    val ambientBitmap = details.artworkBitmap
+                    if (ambientBitmap != null) {
+                        Image(
+                            bitmap = ambientBitmap.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(88.dp)
-                                .testTag("tag_info_hero_art")
+                                .matchParentSize()
+                                .graphicsLayer { alpha = 0.22f }
+                                .blur(52.dp, BlurredEdgeTreatment.Unbounded)
+                        )
+                    } else if (canShowRemoteArt) {
+                        AsyncImage(
+                            model = remember(track.id, track.albumArtUrl) {
+                                ImageRequest.Builder(context)
+                                    .data(track)
+                                    .memoryCacheKey("tag_info_ambient_${track.id}_${track.albumArtUrl.hashCode()}")
+                                    .size(96)
+                                    .precision(coil.size.Precision.INEXACT)
+                                    .crossfade(false)
+                                    .build()
+                            },
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .graphicsLayer { alpha = 0.20f }
+                                .blur(52.dp, BlurredEdgeTreatment.Unbounded)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(18.dp)
+                    ) {
+                        // Header
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "SONG INFO",
+                                    color = appColors.textMuted,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 1.2.sp
+                                )
+                                Text(
+                                    text = "Track Metadata & Audio Inspector",
+                                    color = appColors.textPrimary,
+                                    fontFamily = ObsidianTheme.displayFont,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.3).sp
+                                )
+                            }
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.testTag("tag_inspector_close")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Close",
+                                    tint = appColors.textSecondary
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Hero Artwork + Title/Artist + Spec Pills
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(ObsidianShapes.Dp16)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                                .border(
+                                    0.75.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                    ObsidianShapes.Dp16
+                                )
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = ObsidianShapes.Dp12,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                border = BorderStroke(
+                                    0.75.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                ),
+                                modifier = Modifier
+                                    .size(88.dp)
+                                    .testTag("tag_info_hero_art")
+                            ) {
                             Box(contentAlignment = Alignment.Center) {
                                 val heroBitmap = details.artworkBitmap
                                 if (heroBitmap != null) {
@@ -322,8 +433,8 @@ fun TagInspectorDialog(
                                 text = title.ifBlank { track.title.ifBlank { "Unknown Title" } },
                                 color = appColors.textPrimary,
                                 fontFamily = ObsidianTheme.displayFont,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = (-0.2).sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
@@ -387,7 +498,6 @@ fun TagInspectorDialog(
                             )
                         }
                     }
-                }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -395,7 +505,6 @@ fun TagInspectorDialog(
                 TagInfoSection(
                     title = "TRACK METADATA",
                     icon = Icons.Default.Info,
-                    accent = appColors.primary,
                     testTag = "tag_info_section_track"
                 ) {
                     TagInfoRow("Track ID", track.id.toString(), mono = true)
@@ -428,7 +537,6 @@ fun TagInspectorDialog(
                 TagInfoSection(
                     title = "AUDIO & CODEC",
                     icon = Icons.Default.HighQuality,
-                    accent = appColors.goldAccent,
                     testTag = "tag_info_section_codec"
                 ) {
                     if (isLoadingDetails) {
@@ -438,7 +546,7 @@ fun TagInspectorDialog(
                         ) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(14.dp),
-                                color = appColors.goldAccent,
+                                color = appColors.primary,
                                 strokeWidth = 2.dp
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -466,7 +574,6 @@ fun TagInspectorDialog(
                 TagInfoSection(
                     title = "LOUDNESS & DYNAMICS",
                     icon = Icons.Default.Speed,
-                    accent = appColors.secondary,
                     testTag = "tag_info_section_loudness"
                 ) {
                     TagInfoRow("Integrated LUFS", tagFmtNumber(track.loudnessLufs, "LUFS", decimals = 1), mono = true)
@@ -487,7 +594,6 @@ fun TagInspectorDialog(
                 TagInfoSection(
                     title = "FILE & CUE SOURCE",
                     icon = Icons.Default.Folder,
-                    accent = appColors.textSecondary,
                     testTag = "tag_info_section_source"
                 ) {
                     TagInfoRow("File Path", track.localFilePath.ifBlank { "—" }, mono = true)
@@ -515,24 +621,23 @@ fun TagInspectorDialog(
                 TagInfoSection(
                     title = "ARTWORK",
                     icon = Icons.Default.Palette,
-                    accent = appColors.secondary,
                     testTag = "tag_info_section_artwork"
                 ) {
                     if (artSuccessMessage.isNotBlank()) {
                         Surface(
-                            color = appColors.primary.copy(alpha = 0.15f),
                             shape = ObsidianShapes.Dp8,
-                            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.5f)),
+                            color = appColors.primary.copy(alpha = 0.14f),
+                            border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 8.dp)
                         ) {
                             Text(
                                 text = artSuccessMessage,
-                                color = appColors.primary,
+                                color = appColors.textPrimary,
                                 fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                             )
                         }
                     }
@@ -541,8 +646,12 @@ fun TagInspectorDialog(
                             modifier = Modifier
                                 .size(72.dp)
                                 .clip(ObsidianShapes.Dp10)
-                                .background(appColors.surface)
-                                .padding(0.dp),
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                                .border(
+                                    0.75.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                    ObsidianShapes.Dp10
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             val artBitmap = details.artworkBitmap
@@ -606,7 +715,7 @@ fun TagInspectorDialog(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    TextButton(
+                    OutlinedButton(
                         onClick = {
                             photoPickerLauncher.launch(
                                 androidx.activity.result.PickVisualMediaRequest(
@@ -615,20 +724,35 @@ fun TagInspectorDialog(
                             )
                         },
                         enabled = !isEmbeddingArt,
-                        modifier = Modifier.testTag("tag_embed_art_btn")
+                        shape = ObsidianShapes.Dp12,
+                        border = BorderStroke(
+                            0.75.dp,
+                            if (isEmbeddingArt) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            else appColors.primary.copy(alpha = 0.30f)
+                        ),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = appColors.primary.copy(alpha = 0.16f),
+                            contentColor = appColors.textPrimary,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            disabledContentColor = appColors.textMuted
+                        ),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp12)
+                            .testTag("tag_embed_art_btn")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Album,
                             contentDescription = null,
-                            tint = appColors.primary,
+                            tint = if (isEmbeddingArt) appColors.textMuted else appColors.primary,
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (isEmbeddingArt) "Embedding..." else "Embed / Replace Art",
-                            color = appColors.primary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            color = if (isEmbeddingArt) appColors.textMuted else appColors.textPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -636,20 +760,18 @@ fun TagInspectorDialog(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // ACOUSTIC FINGERPRINT
-                Surface(
-                    shape = ObsidianShapes.Dp14,
-                    color = Color.Transparent,
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .obsidianMaterialSurface(
-                            shape = ObsidianShapes.Dp14,
-                            containerColor = appColors.surfaceCard,
-                            borderColor = appColors.primary.copy(alpha = 0.4f),
-                            accentTint = appColors.primary,
-                            accentBlend = 0.12f
+                        .clip(ObsidianShapes.Dp14)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                        .border(
+                            0.75.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            ObsidianShapes.Dp14
                         )
+                        .padding(12.dp)
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -659,16 +781,16 @@ fun TagInspectorDialog(
                                 Icon(
                                     imageVector = Icons.Default.GraphicEq,
                                     contentDescription = null,
-                                    tint = appColors.primary,
+                                    tint = appColors.textSecondary,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
                                     Text(
                                         text = "ACOUSTIC FINGERPRINT",
-                                        color = appColors.primary,
+                                        color = appColors.textPrimary,
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         letterSpacing = 0.8.sp
                                     )
                                     Text(
@@ -744,24 +866,27 @@ fun TagInspectorDialog(
                                 enabled = !isFingerprinting,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = appColors.primary,
-                                    contentColor = appColors.onPrimary
+                                    contentColor = computeContrastOnColor(appColors.primary),
+                                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                    disabledContentColor = appColors.textMuted
                                 ),
-                                shape = ObsidianShapes.Dp8,
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                shape = ObsidianShapes.Dp12,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                                 modifier = Modifier
-                                    .height(30.dp)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp12)
                                     .testTag("fingerprint_identify_btn")
                             ) {
                                 if (isFingerprinting) {
                                     CircularProgressIndicator(
-                                        color = appColors.onPrimary,
+                                        color = computeContrastOnColor(appColors.primary),
                                         modifier = Modifier.size(14.dp),
                                         strokeWidth = 2.dp
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Scanning...", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text("Scanning...", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 } else {
-                                    Text("Auto-Identify", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text("Auto-Identify", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -770,12 +895,11 @@ fun TagInspectorDialog(
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = fingerprintSuccessMsg,
-                                color = if (fingerprintSuccessMsg.startsWith("Matched")) appColors.goldAccent else Color(0xFFEF9A9A),
+                                color = if (fingerprintSuccessMsg.startsWith("Matched")) appColors.primary else Color(0xFFEF9A9A),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -785,15 +909,15 @@ fun TagInspectorDialog(
                     Icon(
                         imageVector = Icons.Default.Edit,
                         contentDescription = null,
-                        tint = appColors.primary,
+                        tint = appColors.textSecondary,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "EDIT TAGS",
-                        color = appColors.primary,
+                        color = appColors.textPrimary,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.1.sp
                     )
                 }
@@ -838,7 +962,6 @@ fun TagInspectorDialog(
                 )
 
                 // Feedback Banner
-                val isReducedMotion = DevicePerformanceManager.currentBudget.isReducedMotion
                 AnimatedVisibility(
                     visible = saveFeedbackMessage != null,
                     enter = if (isReducedMotion) {
@@ -855,22 +978,23 @@ fun TagInspectorDialog(
                     }
                 ) {
                     saveFeedbackMessage?.let { msg ->
+                        val bannerAccent = if (saveIsError) Color(0xFFFF5252) else appColors.primary
                         Surface(
-                            shape = ObsidianShapes.Dp8,
-                            color = if (saveIsError) Color(0xFF3E1E1E) else Color(0xFF1E3E26),
-                            border = BorderStroke(1.dp, if (saveIsError) Color(0xFFFF5252) else Color(0xFF4CAF50)),
+                            shape = ObsidianShapes.Dp12,
+                            color = bannerAccent.copy(alpha = 0.14f),
+                            border = BorderStroke(0.75.dp, bannerAccent.copy(alpha = 0.30f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 10.dp, bottom = 12.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(10.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = if (saveIsError) Icons.Default.Warning else Icons.Default.CheckCircle,
                                     contentDescription = null,
-                                    tint = if (saveIsError) Color(0xFFFF5252) else Color(0xFF4CAF50),
+                                    tint = bannerAccent,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -878,7 +1002,8 @@ fun TagInspectorDialog(
                                     text = msg,
                                     color = appColors.textPrimary,
                                     fontSize = 12.sp,
-                                    lineHeight = 16.sp
+                                    lineHeight = 16.sp,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
                         }
@@ -895,9 +1020,16 @@ fun TagInspectorDialog(
                 ) {
                     TextButton(
                         onClick = onDismiss,
-                        modifier = Modifier.testTag("tag_inspector_cancel")
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("tag_inspector_cancel")
                     ) {
-                        Text("Close", color = appColors.textSecondary)
+                        Text(
+                            "Close",
+                            color = appColors.textSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
 
                     Spacer(modifier = Modifier.width(8.dp))
@@ -937,13 +1069,20 @@ fun TagInspectorDialog(
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = appColors.secondary,
-                                contentColor = appColors.onSecondary
+                                containerColor = appColors.primary.copy(alpha = 0.16f),
+                                contentColor = appColors.textPrimary,
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                disabledContentColor = appColors.textMuted
                             ),
+                            border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
+                            shape = ObsidianShapes.Dp12,
                             enabled = !isSavingTags,
-                            modifier = Modifier.testTag("tag_inspector_save_copy")
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp12)
+                                .testTag("tag_inspector_save_copy")
                         ) {
-                            Text("Save Tagged Copy", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Save Tagged Copy", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                     }
@@ -988,24 +1127,32 @@ fun TagInspectorDialog(
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = appColors.primary,
-                            contentColor = appColors.onPrimary
+                            contentColor = computeContrastOnColor(appColors.primary),
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            disabledContentColor = appColors.textMuted
                         ),
+                        shape = ObsidianShapes.Dp12,
                         enabled = !isSavingTags,
-                        modifier = Modifier.testTag("tag_inspector_save")
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp12)
+                            .testTag("tag_inspector_save")
                     ) {
                         if (isSavingTags) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(14.dp),
-                                color = appColors.onPrimary,
+                                color = computeContrastOnColor(appColors.primary),
                                 strokeWidth = 2.dp
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Saving...", fontWeight = FontWeight.Bold)
+                            Text("Saving...", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                         } else {
                             Icon(imageVector = Icons.Default.Save, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Save Tags", fontWeight = FontWeight.Bold)
+                            Text("Save Tags", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                         }
+                    }
+                }
                     }
                 }
             }
@@ -1017,44 +1164,43 @@ fun TagInspectorDialog(
 private fun TagInfoSection(
     title: String,
     icon: ImageVector,
-    accent: Color,
     testTag: String,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val appColors = ObsidianTheme.colors
-    Surface(
-        shape = ObsidianShapes.Dp14,
-        color = Color.Transparent,
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(testTag)
-            .obsidianMaterialSurface(
-                shape = ObsidianShapes.Dp14,
-                containerColor = appColors.surfaceCard,
-                borderColor = appColors.surfaceBorder
+            .clip(ObsidianShapes.Dp14)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+            .border(
+                0.75.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                ObsidianShapes.Dp14
             )
+            .padding(12.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .size(24.dp)
-                        .background(accent.copy(alpha = 0.14f), ObsidianShapes.Dp7),
+                        .background(appColors.textPrimary.copy(alpha = 0.08f), ObsidianShapes.Dp7),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = accent,
+                        tint = appColors.textSecondary,
                         modifier = Modifier.size(14.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = title,
-                    color = accent,
+                    color = appColors.textPrimary,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     letterSpacing = 1.sp
                 )
             }
@@ -1062,13 +1208,12 @@ private fun TagInfoSection(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(1.dp)
-                    .background(appColors.surfaceBorder.copy(alpha = 0.65f))
+                    .height(0.75.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
             )
             Spacer(modifier = Modifier.height(7.dp))
             content()
         }
-    }
 }
 
 @Composable
@@ -1201,15 +1346,16 @@ private fun TagTextField(
         maxLines = maxLines,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = appColors.primary,
-            unfocusedBorderColor = appColors.surfaceBorder,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
             focusedTextColor = appColors.textPrimary,
             unfocusedTextColor = appColors.textPrimary,
             focusedLabelColor = appColors.primary,
             unfocusedLabelColor = appColors.textSecondary,
-            focusedContainerColor = appColors.surfaceCard,
-            unfocusedContainerColor = appColors.surfaceCard
+            cursorColor = appColors.primary,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
         ),
-        shape = ObsidianShapes.Dp8,
+        shape = ObsidianShapes.Dp12,
         modifier = modifier
             .fillMaxWidth()
             .testTag(testTag)

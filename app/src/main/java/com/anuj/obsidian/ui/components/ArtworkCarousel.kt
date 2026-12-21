@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -43,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -88,11 +91,11 @@ import com.anuj.obsidian.ui.animation.sharedAlbumArt
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianTheme
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
-private val PeekArtShape = ObsidianShapes.Dp20
 private val CenterArtShape = ObsidianShapes.Dp26
 private val PagerArtShape = ObsidianShapes.Dp22
 private val FeedbackPillShape = ObsidianShapes.Dp24
@@ -130,59 +133,38 @@ fun ArtworkCarousel(
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
-    val dragOffsetAnim = remember { Animatable(0f) }
-    var dragSettleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val dragOffsetPx = remember { mutableFloatStateOf(0f) }
-    val lastSkipDirection = remember { mutableIntStateOf(0) } // -1 = next (enter from right), +1 = prev (enter from left)
-    // Single unified arrival driver (1f -> 0f) drives both horizontal glide and subtle scale in one Animatable
-    // instead of running two concurrent spring coroutines on every track skip.
-    val arrivalProgressAnim = remember { Animatable(0f) }
-    val arrivalDirState = remember { mutableIntStateOf(0) }
+    val dragOffsetAnim = remember { Animatable(0f) }
+    var dragSettleJob by remember { mutableStateOf<Job?>(null) }
+    var handoffTrackId by remember { mutableStateOf<Long?>(null) }
+    val renderedTrackIdHolder = remember { longArrayOf(track.id) }
+    // Live gesture inputs are mirrored into holders so the pointer loop never reads stale sizes or neighbors.
+    val pagePxState = remember { mutableFloatStateOf(1f) }
+    val hasPrevState = remember { mutableStateOf(false) }
+    val hasNextState = remember { mutableStateOf(false) }
+    val nextTrackIdState = remember { mutableStateOf<Long?>(null) }
+    val previousTrackIdState = remember { mutableStateOf<Long?>(null) }
+    val currentTrackIdState = rememberUpdatedState(track.id)
     val perfBudget = com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.currentBudget
     val allowRgb565 = perfBudget.allowRgb565
     val isReducedMotion = isObsidianReducedMotion()
+    val reducedMotionState = rememberUpdatedState(isReducedMotion)
 
     // Re-evaluate playback window artwork availability if background preloader resolves previously missing art
     val playbackArtRevision by ArtworkAvailabilityCache.playbackArtworkRevision.collectAsStateWithLifecycle()
 
-    // Unified directional arrival glide when track changes (single GPU transform, never competes with dragSettleJob)
-    LaunchedEffect(track.id, isReducedMotion, isVisible) {
+    // Seamless handoff: the outgoing drag left the incoming track's peek parked at center. Reset the
+    // offset in the same composition that swaps tracks so center and peek switch places invisibly.
+    if (renderedTrackIdHolder[0] != track.id) {
+        renderedTrackIdHolder[0] = track.id
+        dragOffsetPx.floatValue = 0f
+    }
+    LaunchedEffect(track.id) {
         dragSettleJob?.cancel()
         dragSettleJob = null
-        val dir = lastSkipDirection.intValue
-        lastSkipDirection.intValue = 0
-        val residualDrag = dragOffsetPx.floatValue
-        if (residualDrag != 0f && !isReducedMotion && isVisible) {
-            // Keep the gesture continuous across the track swap: the new artwork settles
-            // from where the finger left the card instead of snapping to center first.
-            dragSettleJob = scope.launch {
-                dragOffsetAnim.snapTo(residualDrag)
-                dragOffsetAnim.animateTo(
-                    targetValue = 0f,
-                    animationSpec = ObsidianMotion.CarouselSnapSpring
-                ) {
-                    dragOffsetPx.floatValue = value
-                }
-            }
-            arrivalDirState.intValue = 0
-            if (arrivalProgressAnim.value != 0f) arrivalProgressAnim.snapTo(0f)
-        } else if (dir != 0 && !isReducedMotion && isVisible) {
-            // Button-driven skip has no gesture residue; keep the short directional arrival glide.
-            arrivalDirState.intValue = if (dir < 0) 1 else -1
-            arrivalProgressAnim.snapTo(1f)
-            arrivalProgressAnim.animateTo(
-                targetValue = 0f,
-                animationSpec = ObsidianMotion.CarouselSnapSpring
-            )
-            arrivalDirState.intValue = 0
-        } else {
-            if (residualDrag != 0f) {
-                dragOffsetPx.floatValue = 0f
-                dragOffsetAnim.snapTo(0f)
-            }
-            arrivalDirState.intValue = 0
-            if (arrivalProgressAnim.value != 0f) arrivalProgressAnim.snapTo(0f)
-        }
+        dragOffsetPx.floatValue = 0f
+        dragOffsetAnim.snapTo(0f)
+        handoffTrackId = null
     }
 
     // Double-tap feedback state (-10s left / Favorite center / +10s right)
@@ -214,22 +196,75 @@ fun ArtworkCarousel(
         label = "artwork_play_breath_scale"
     )
 
-    val prevBorderColor = remember(appColors.surfaceBorder) { appColors.surfaceBorder.copy(alpha = 0.6f) }
-    val nextBorderColor = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.35f) }
     val prevPlaceholderTint = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.6f) }
     val nextPlaceholderTint = remember(dynamicPrimaryColor) { dynamicPrimaryColor.copy(alpha = 0.7f) }
     val feedbackBorder = remember(dynamicPrimaryColor) { BorderStroke(1.dp, dynamicPrimaryColor.copy(alpha = 0.65f)) }
     val imageLoader = remember(context) { coil.Coil.imageLoader(context) }
 
-    fun settleDragFromGesture() {
+    fun settleDragBack(delta: Float, initialVelocity: Float) {
         dragSettleJob?.cancel()
+        handoffTrackId = null
+        if (reducedMotionState.value) {
+            dragOffsetPx.floatValue = 0f
+            dragSettleJob = scope.launch { dragOffsetAnim.snapTo(0f) }
+            return
+        }
         dragSettleJob = scope.launch {
-            dragOffsetAnim.snapTo(dragOffsetPx.floatValue)
+            dragOffsetAnim.snapTo(delta)
             dragOffsetAnim.animateTo(
                 targetValue = 0f,
-                animationSpec = ObsidianMotion.CarouselSnapSpring
+                initialVelocity = initialVelocity,
+                animationSpec = ObsidianMotion.CarouselBounceSpring
             ) {
                 dragOffsetPx.floatValue = value
+            }
+        }
+    }
+
+    fun commitArtworkSwipe(towardNext: Boolean, velocityX: Float) {
+        val startTrackId = currentTrackIdState.value
+        val targetTrackId = if (towardNext) nextTrackIdState.value else previousTrackIdState.value
+        if (targetTrackId == null) {
+            settleDragBack(dragOffsetPx.floatValue, (velocityX * 0.35f).coerceIn(-1400f, 1400f))
+            return
+        }
+        val page = pagePxState.floatValue.coerceAtLeast(1f)
+        val targetOffset = if (towardNext) -page else page
+        val startOffset = dragOffsetPx.floatValue
+        val initialVelocity = (velocityX * 0.5f).coerceIn(-2400f, 2400f)
+        dragSettleJob?.cancel()
+        handoffTrackId = targetTrackId
+        dragSettleJob = scope.launch {
+            if (reducedMotionState.value) {
+                dragOffsetAnim.snapTo(targetOffset)
+                dragOffsetPx.floatValue = targetOffset
+            } else {
+                dragOffsetAnim.snapTo(startOffset)
+                dragOffsetAnim.animateTo(
+                    targetValue = targetOffset,
+                    initialVelocity = initialVelocity,
+                    animationSpec = ObsidianMotion.CarouselSnapSpring
+                ) {
+                    dragOffsetPx.floatValue = value
+                }
+            }
+            ObsidianHapticService.onTrackTransition(isManual = true, view = view)
+            if (towardNext) latestOnPlayNext() else latestOnPlayPrevious(true)
+            delay(180L)
+            if (currentTrackIdState.value == startTrackId) {
+                // Owner ignored the swipe (no-op callback): spring the artwork back into place.
+                handoffTrackId = null
+                if (reducedMotionState.value) {
+                    dragOffsetAnim.snapTo(0f)
+                    dragOffsetPx.floatValue = 0f
+                } else {
+                    dragOffsetAnim.animateTo(
+                        targetValue = 0f,
+                        animationSpec = ObsidianMotion.CarouselBounceSpring
+                    ) {
+                        dragOffsetPx.floatValue = value
+                    }
+                }
             }
         }
     }
@@ -246,57 +281,39 @@ fun ArtworkCarousel(
                         velocityTracker.resetTracking()
                         dragSettleJob?.cancel()
                         dragSettleJob = null
+                        handoffTrackId = null
                     },
                     onHorizontalDrag = { change, dragAmount ->
                         change.consume()
                         velocityTracker.addPosition(change.uptimeMillis, change.position)
-                        dragOffsetPx.floatValue = (dragOffsetPx.floatValue + dragAmount).coerceIn(-420f, 420f)
+                        val page = pagePxState.floatValue.coerceAtLeast(1f)
+                        val raw = dragOffsetPx.floatValue + dragAmount
+                        val hasNeighbor = if (raw >= 0f) hasPrevState.value else hasNextState.value
+                        dragOffsetPx.floatValue = when {
+                            raw.absoluteValue <= page -> raw
+                            hasNeighbor -> raw.coerceIn(-page, page)
+                            else -> {
+                                // No neighbor on this side: a short rubber-band at the page edge.
+                                val sign = if (raw >= 0f) 1f else -1f
+                                sign * (page + ((raw.absoluteValue - page) * 0.12f).coerceAtMost(page * 0.12f))
+                            }
+                        }
                     },
                     onDragEnd = {
+                        val page = pagePxState.floatValue.coerceAtLeast(1f)
                         val delta = dragOffsetPx.floatValue
                         val velX = velocityTracker.calculateVelocity().x.coerceIn(-3600f, 3600f)
                         dragSettleJob?.cancel()
                         when {
-                            (delta < -82f || (velX < -640f && delta < -24f)) -> {
-                                ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-                                lastSkipDirection.intValue = -1
-                                // Keep the offset through the swap so the incoming artwork
-                                // continues the gesture instead of snapping back first.
-                                latestOnPlayNext()
-                                settleDragFromGesture()
-                            }
-                            (delta > 82f || (velX > 640f && delta > 24f)) -> {
-                                ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-                                lastSkipDirection.intValue = 1
-                                latestOnPlayPrevious(true)
-                                settleDragFromGesture()
-                            }
-                            else -> {
-                                dragSettleJob = scope.launch {
-                                    dragOffsetAnim.snapTo(delta)
-                                    dragOffsetAnim.animateTo(
-                                        targetValue = 0f,
-                                        initialVelocity = (velX * 0.35f).coerceIn(-1400f, 1400f),
-                                        animationSpec = ObsidianMotion.CarouselBounceSpring
-                                    ) {
-                                        dragOffsetPx.floatValue = value
-                                    }
-                                }
-                            }
+                            hasNextState.value && (delta < -page * 0.25f || (velX < -650f && delta < -page * 0.04f)) ->
+                                commitArtworkSwipe(towardNext = true, velocityX = velX)
+                            hasPrevState.value && (delta > page * 0.25f || (velX > 650f && delta > page * 0.04f)) ->
+                                commitArtworkSwipe(towardNext = false, velocityX = velX)
+                            else -> settleDragBack(delta, (velX * 0.35f).coerceIn(-1400f, 1400f))
                         }
                     },
                     onDragCancel = {
-                        val delta = dragOffsetPx.floatValue
-                        dragSettleJob?.cancel()
-                        dragSettleJob = scope.launch {
-                            dragOffsetAnim.snapTo(delta)
-                            dragOffsetAnim.animateTo(
-                                targetValue = 0f,
-                                animationSpec = ObsidianMotion.CarouselSnapSpring
-                            ) {
-                                dragOffsetPx.floatValue = value
-                            }
-                        }
+                        settleDragBack(dragOffsetPx.floatValue, 0f)
                     }
                 )
             }
@@ -314,9 +331,18 @@ fun ArtworkCarousel(
         val centerArtSize = minOf(maxWidth * widthRatio, maxHeight * heightRatio)
             .coerceIn(112.dp, 440.dp)
         val heroDecodeSizePx = if (isWideStage) 640 else 512
-        val peekDecodeSizePx = if (isWideStage) 224 else 192
+        val peekDecodeSizePx = if (isWideStage) 384 else 320
         val centerArtSizePx = with(LocalDensity.current) { centerArtSize.toPx() }
         val neighborGapPx = with(LocalDensity.current) { 14.dp.toPx() }
+        val pagePx = centerArtSizePx + neighborGapPx
+
+        SideEffect {
+            pagePxState.floatValue = pagePx
+            hasPrevState.value = previousTrack != null
+            hasNextState.value = nextTrack != null
+            nextTrackIdState.value = nextTrack?.id
+            previousTrackIdState.value = previousTrack?.id
+        }
 
         // Ensure current, previous, and next artwork preload only when carousel is visible
         LaunchedEffect(isVisible, track.id, previousTrack?.id, nextTrack?.id, heroDecodeSizePx, peekDecodeSizePx, allowRgb565) {
@@ -332,8 +358,21 @@ fun ArtworkCarousel(
             )
         }
 
-        // Drag-revealed neighbor cards: invisible at rest, they follow the finger in from
-        // either edge as the center artwork is dragged away.
+        val colorScheme = androidx.compose.material3.MaterialTheme.colorScheme
+        var is3dParallaxZoomed by remember(track.id) { mutableStateOf(false) }
+        val parallaxZoomScaleState = animateFloatAsState(
+            targetValue = if (is3dParallaxZoomed && !isReducedMotion && isVisible) 1.03f else 1.0f,
+            animationSpec = if (isReducedMotion || !isVisible) androidx.compose.animation.core.snap() else ObsidianMotion.PlayerScaleSpring,
+            label = "artwork_zoom_scale"
+        )
+        val restBorderColor = remember(colorScheme.outlineVariant) { colorScheme.outlineVariant.copy(alpha = 0.55f) }
+        val centerBorderColor = remember(restBorderColor, dynamicPrimaryColor, is3dParallaxZoomed) {
+            if (is3dParallaxZoomed) dynamicPrimaryColor.copy(alpha = 0.50f) else restBorderColor
+        }
+        val restScaleBase = playBreathScale.value * parallaxZoomScaleState.value
+
+        // Drag-revealed neighbor cards converge to the exact center-card look at progress 1 so the
+        // handoff track swap can replace the peek with the center layer without a visible jump.
         if (previousTrack != null) {
             val prevPeekKey = remember(previousTrack.id, previousTrack.albumArtUrl, peekDecodeSizePx) {
                 "peek_art_${previousTrack.id}_${previousTrack.albumArtUrl.hashCode()}_$peekDecodeSizePx"
@@ -342,18 +381,18 @@ fun ArtworkCarousel(
                 modifier = Modifier
                     .graphicsLayer {
                         val d = dragOffsetPx.floatValue
-                        val progress = (d / centerArtSizePx).coerceIn(0f, 1f)
-                        alpha = lerp(0f, 0.96f, progress)
-                        val neighborScale = lerp(0.82f, 0.94f, progress)
+                        val progress = (d / pagePx).coerceIn(0f, 1f)
+                        alpha = progress
+                        val neighborScale = lerp(0.82f, 1f, progress) * restScaleBase
                         scaleX = neighborScale
                         scaleY = neighborScale
-                        translationX = d - (centerArtSizePx + neighborGapPx)
-                        shape = PeekArtShape
-                        clip = true
+                        translationX = d - pagePx
                     }
                     .size(centerArtSize)
-                    .background(appColors.surfaceCard)
-                    .border(1.dp, prevBorderColor, PeekArtShape)
+                    .shadow(elevation = 18.dp, shape = CenterArtShape)
+                    .clip(CenterArtShape)
+                    .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .border(1.dp, restBorderColor, CenterArtShape)
                     .semantics {
                         contentDescription = "Previous track: ${previousTrack.title}"
                     },
@@ -365,6 +404,7 @@ fun ArtworkCarousel(
                     decodeSizePx = peekDecodeSizePx,
                     allowRgb565 = allowRgb565,
                     playbackArtRevision = playbackArtRevision,
+                    centerArtSize = centerArtSize,
                     contentDescription = null,
                     placeholderTint = prevPlaceholderTint
                 )
@@ -378,18 +418,18 @@ fun ArtworkCarousel(
                 modifier = Modifier
                     .graphicsLayer {
                         val d = dragOffsetPx.floatValue
-                        val progress = (-d / centerArtSizePx).coerceIn(0f, 1f)
-                        alpha = lerp(0f, 0.96f, progress)
-                        val neighborScale = lerp(0.82f, 0.94f, progress)
+                        val progress = (-d / pagePx).coerceIn(0f, 1f)
+                        alpha = progress
+                        val neighborScale = lerp(0.82f, 1f, progress) * restScaleBase
                         scaleX = neighborScale
                         scaleY = neighborScale
-                        translationX = d + (centerArtSizePx + neighborGapPx)
-                        shape = PeekArtShape
-                        clip = true
+                        translationX = d + pagePx
                     }
                     .size(centerArtSize)
-                    .background(appColors.surfaceCard)
-                    .border(1.dp, nextBorderColor, PeekArtShape)
+                    .shadow(elevation = 18.dp, shape = CenterArtShape)
+                    .clip(CenterArtShape)
+                    .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .border(1.dp, restBorderColor, CenterArtShape)
                     .semantics {
                         contentDescription = "Next track: ${nextTrack.title}"
                     },
@@ -401,25 +441,10 @@ fun ArtworkCarousel(
                     decodeSizePx = peekDecodeSizePx,
                     allowRgb565 = allowRgb565,
                     playbackArtRevision = playbackArtRevision,
+                    centerArtSize = centerArtSize,
                     contentDescription = null,
                     placeholderTint = nextPlaceholderTint
                 )
-            }
-        }
-
-        val colorScheme = androidx.compose.material3.MaterialTheme.colorScheme
-        var is3dParallaxZoomed by remember(track.id) { mutableStateOf(false) }
-        val parallaxZoomScaleState = animateFloatAsState(
-            targetValue = if (is3dParallaxZoomed && !isReducedMotion && isVisible) 1.03f else 1.0f,
-            animationSpec = if (isReducedMotion || !isVisible) androidx.compose.animation.core.snap() else ObsidianMotion.PlayerScaleSpring,
-            label = "artwork_zoom_scale"
-        )
-
-        val centerBorderColor = remember(colorScheme.outlineVariant, dynamicPrimaryColor, is3dParallaxZoomed) {
-            if (is3dParallaxZoomed) {
-                dynamicPrimaryColor.copy(alpha = 0.50f)
-            } else {
-                colorScheme.outlineVariant.copy(alpha = 0.55f)
             }
         }
 
@@ -433,23 +458,20 @@ fun ArtworkCarousel(
                 .graphicsLayer {
                     val isHeroTransitioning = sharedTransitionScope?.isTransitionActive == true
                     val d = dragOffsetPx.floatValue
-                    val arrivalProg = arrivalProgressAnim.value
-                    val arrivalShift = arrivalDirState.intValue * 64f * arrivalProg
-                    val arrivalScale = lerp(1f, 0.95f, arrivalProg)
-                    val dragFrac = (d / 300f).coerceIn(-1f, 1f)
-                    val dragAbs = dragFrac.absoluteValue
-                    val dragScale = lerp(1f, 0.93f, dragAbs)
+                    val dragProgress = (d.absoluteValue / pagePx).coerceIn(0f, 1f)
+                    val dragScale = lerp(1f, 0.88f, dragProgress)
                     val breathScale = if (isHeroTransitioning) 1f else playBreathScale.value
-                    val combinedScale = dragScale * breathScale * arrivalScale * parallaxZoomScaleState.value
-                    translationX = d + arrivalShift
+                    val combinedScale = dragScale * breathScale * parallaxZoomScaleState.value
+                    translationX = d
                     scaleX = combinedScale
                     scaleY = combinedScale
-                    alpha = lerp(1f, 0.92f, dragAbs)
+                    alpha = lerp(1f, 0.72f, dragProgress)
                 }
                 .size(centerArtSize)
                 .sharedAlbumArt(track.id, CenterArtShape)
                 .shadow(elevation = 18.dp, shape = CenterArtShape)
-                .background(colorScheme.surfaceContainerHigh)
+                .clip(CenterArtShape)
+                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                 .border(
                     width = 1.dp,
                     color = centerBorderColor,
@@ -507,7 +529,7 @@ fun ArtworkCarousel(
                 targetState = track,
                 contentKey = { it.id },
                 transitionSpec = {
-                    if (isReducedMotion) {
+                    if (isReducedMotion || targetState.id == handoffTrackId) {
                         fadeIn(androidx.compose.animation.core.snap()) togetherWith
                             fadeOut(androidx.compose.animation.core.snap())
                     } else {
@@ -686,7 +708,7 @@ fun ArtworkCarousel(
                             shape = PagerArtShape
                             clip = true
                         }
-                        .background(colors.surfaceCard)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                         .border(1.5.dp, pagerBorderColor, PagerArtShape)
                 ) {
                     AsyncImage(
@@ -726,6 +748,7 @@ private fun CarouselPeekArtworkLeaf(
     decodeSizePx: Int,
     allowRgb565: Boolean,
     playbackArtRevision: Int,
+    centerArtSize: androidx.compose.ui.unit.Dp,
     contentDescription: String?,
     placeholderTint: Color
 ) {
@@ -757,8 +780,8 @@ private fun CarouselPeekArtworkLeaf(
     } else {
         TrackArtworkPlaceholder(
             modifier = Modifier.fillMaxSize(),
-            cornerRadius = 18.dp,
-            iconSize = 40.dp,
+            cornerRadius = 22.dp,
+            iconSize = (centerArtSize * 0.24f).coerceIn(36.dp, 68.dp),
             tint = placeholderTint
         )
     }

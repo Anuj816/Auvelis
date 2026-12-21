@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
@@ -141,7 +142,7 @@ internal fun LyricsCustomSearchDialog(
                 Text("Cancel", color = appColors.textSecondary)
             }
         },
-        containerColor = appColors.surfaceCard
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
     )
 }
 
@@ -368,8 +369,8 @@ internal fun LyricsSyncOffsetBar(
             if (trackLyricOffsetMs != 0L) {
                 Surface(
                     shape = ObsidianShapes.Dp14,
-                    color = appColors.primary.copy(alpha = 0.22f),
-                    border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.55f)),
+                    color = appColors.primary.copy(alpha = 0.14f),
+                    border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                     modifier = Modifier
                         .clickable(onClick = onResetOffset)
                         .testTag("lyrics_offset_reset")
@@ -567,8 +568,11 @@ internal fun LyricsEmptyState(
                 OutlinedButton(
                     onClick = onOpenCustomSearch,
                     shape = ObsidianShapes.Dp12,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = appColors.primary),
-                    border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = appColors.primary.copy(alpha = 0.16f),
+                        contentColor = appColors.primary
+                    ),
+                    border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                     modifier = Modifier.testTag("custom_search_empty_btn")
                 ) {
                     Icon(
@@ -592,7 +596,7 @@ internal fun LyricsFooterBar(
 ) {
     val appColors = ObsidianTheme.colors
     Surface(
-        color = appColors.surfaceCard.copy(alpha = 0.85f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         shape = ObsidianShapes.Dp10,
         modifier = Modifier
             .fillMaxWidth()

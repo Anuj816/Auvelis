@@ -1,6 +1,8 @@
 package com.anuj.obsidian.ui.player.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,6 +17,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,7 +34,6 @@ import com.anuj.obsidian.ui.player.ShuffleMode
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
 
 private data class SmartShuffleUiMeta(
     val mode: ShuffleMode,
@@ -66,7 +68,7 @@ fun PlayerShuffleSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = appColors.surfaceElevated,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         contentColor = appColors.textPrimary
     ) {
         Column(
@@ -102,14 +104,8 @@ fun PlayerShuffleSheet(
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 52.dp)
                             .clip(ObsidianShapes.Dp14)
-                            .obsidianMaterialSurface(
-                                shape = ObsidianShapes.Dp14,
-                                containerColor = appColors.surfaceCard,
-                                elevated = isSelected,
-                                accentTint = if (isSelected) dynamicPrimaryColor else null,
-                                accentBlend = if (isSelected) 0.16f else 0f,
-                                borderColor = if (isSelected) dynamicPrimaryColor.copy(alpha = 0.52f) else null
-                            )
+                            .background(if (isSelected) dynamicPrimaryColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                            .border(0.75.dp, if (isSelected) dynamicPrimaryColor.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp14)
                             .clickable {
                                 onSelectSmartShuffleMode(meta.mode)
                                 onDismiss()
@@ -121,7 +117,7 @@ fun PlayerShuffleSheet(
                     ) {
                         Surface(
                             shape = ObsidianShapes.Dp10,
-                            color = if (isSelected) dynamicPrimaryColor else appColors.surfaceElevated,
+                            color = if (isSelected) dynamicPrimaryColor else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             modifier = Modifier.size(36.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -176,14 +172,8 @@ fun PlayerShuffleSheet(
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 52.dp)
                         .clip(ObsidianShapes.Dp14)
-                        .obsidianMaterialSurface(
-                            shape = ObsidianShapes.Dp14,
-                            containerColor = appColors.surfaceCard,
-                            elevated = isSelected,
-                            accentTint = if (isSelected) dynamicPrimaryColor else null,
-                            accentBlend = if (isSelected) 0.14f else 0f,
-                            borderColor = if (isSelected) dynamicPrimaryColor.copy(alpha = 0.48f) else null
-                        )
+                        .background(if (isSelected) dynamicPrimaryColor.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                        .border(0.75.dp, if (isSelected) dynamicPrimaryColor.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp14)
                         .clickable {
                             onSelectShuffleMode(mode)
                             onDismiss()

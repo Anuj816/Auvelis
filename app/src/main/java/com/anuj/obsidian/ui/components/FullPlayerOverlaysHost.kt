@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -281,7 +282,7 @@ internal fun FullPlayerOverlaysHost(
     if (showBookmarksDialog) {
         ModalBottomSheet(
             onDismissRequest = onDismissBookmarksDialog,
-            containerColor = appColors.surfaceElevated,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
             contentColor = appColors.textPrimary,
             shape = BookmarksSheetShape
         ) {
@@ -337,7 +338,7 @@ internal fun FullPlayerOverlaysHost(
                         val sec = (bm.positionMs / 1000L).toInt().coerceAtLeast(0)
                         val formatted = formatMmSs(sec)
                         Surface(
-                            color = appColors.surfaceCard,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                             shape = BookmarkCardShape,
                             modifier = Modifier
                                 .fillMaxWidth()

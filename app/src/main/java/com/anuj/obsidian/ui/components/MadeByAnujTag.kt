@@ -49,14 +49,14 @@ fun MadeByAnujPill(
     val appColors = ObsidianTheme.colors
     val colorScheme = MaterialTheme.colorScheme
     val pillContainer = remember(colorScheme.surfaceContainerHigh, accentColor) {
-        lerp(colorScheme.surfaceContainerHigh, accentColor, 0.14f)
+        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), accentColor, 0.14f)
     }
 
     Surface(
         shape = CircleShape,
         color = pillContainer,
-        tonalElevation = 2.dp,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.36f)),
+        tonalElevation = 0.dp,
+        border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.30f)),
         modifier = modifier.testTag("made_by_anuj_tag")
     ) {
         Row(

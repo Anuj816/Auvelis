@@ -91,8 +91,6 @@ import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
-import com.anuj.obsidian.ui.theme.obsidianMaterialSurface
-import com.anuj.obsidian.ui.theme.obsidianOutlineBorder
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlin.math.roundToInt
 
@@ -122,8 +120,8 @@ internal fun InlineQueueCompactNowPlayingHeader(
     val perfBudget = DevicePerformanceManager.currentBudget
     val playbackArtRevision by ArtworkAvailabilityCache.playbackArtworkRevision.collectAsStateWithLifecycle()
 
-    val headerArtBorderColor = remember(appColors.surfaceBorder) {
-        appColors.surfaceBorder.copy(alpha = 0.65f)
+    val headerArtBorderColor = remember(colorScheme.outlineVariant) {
+        colorScheme.outlineVariant.copy(alpha = 0.35f)
     }
     Row(
         modifier = Modifier
@@ -138,7 +136,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                     shape = ObsidianHeaderArtShape
                     clip = true
                 }
-                .background(appColors.surfaceElevated)
+                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                 .border(0.75.dp, headerArtBorderColor, ObsidianHeaderArtShape)
                 .pressSpring(scaleDown = 0.92f, shape = ObsidianHeaderArtShape)
                 .clickable {
@@ -214,12 +212,12 @@ internal fun InlineQueueCompactNowPlayingHeader(
             label = "fav_star_scale"
         )
         val favBorderColor = remember(currentTrack.isFavorite, accentColor, colorScheme.outlineVariant) {
-            if (currentTrack.isFavorite) accentColor.copy(alpha = 0.65f) else colorScheme.outlineVariant.copy(alpha = 0.55f)
+            if (currentTrack.isFavorite) accentColor.copy(alpha = 0.30f) else colorScheme.outlineVariant.copy(alpha = 0.35f)
         }
         Surface(
             shape = CircleShape,
-            color = if (currentTrack.isFavorite) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-            border = obsidianOutlineBorder(color = favBorderColor, width = 1.dp),
+            color = if (currentTrack.isFavorite) accentColor.copy(alpha = 0.16f) else colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            border = BorderStroke(0.75.dp, favBorderColor),
             modifier = Modifier
                 .size(48.dp)
                 .graphicsLayer {
@@ -249,12 +247,12 @@ internal fun InlineQueueCompactNowPlayingHeader(
 
         Box {
             val moreBorderColor = remember(colorScheme.outlineVariant) {
-                colorScheme.outlineVariant.copy(alpha = 0.55f)
+                colorScheme.outlineVariant.copy(alpha = 0.35f)
             }
             Surface(
                 shape = CircleShape,
-                color = colorScheme.surfaceContainerHigh,
-                border = obsidianOutlineBorder(color = moreBorderColor, width = 1.dp),
+                color = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                border = BorderStroke(0.75.dp, moreBorderColor),
                 modifier = Modifier
                     .size(48.dp)
                     .graphicsLayer {
@@ -281,7 +279,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                 DropdownMenu(
                     expanded = true,
                     onDismissRequest = { onShowHeaderMenuChange(false) },
-                    modifier = Modifier.background(appColors.surfaceElevated)
+                    modifier = Modifier.background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                 ) {
                     DropdownMenuItem(
                         text = { Text("AudioMix Crossfade Settings", color = appColors.textPrimary) },
@@ -329,8 +327,8 @@ internal fun InlineQueueCompactNowPlayingHeader(
             Spacer(modifier = Modifier.width(6.dp))
             Surface(
                 shape = CircleShape,
-                color = colorScheme.primaryContainer,
-                border = obsidianOutlineBorder(color = accentColor.copy(alpha = 0.60f), width = 1.dp),
+                color = accentColor.copy(alpha = 0.16f),
+                border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.30f)),
                 modifier = Modifier
                     .size(48.dp)
                     .graphicsLayer {
@@ -347,7 +345,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                     Icon(
                         imageVector = Icons.Default.KeyboardArrowDown,
                         contentDescription = "Close Inline Queue",
-                        tint = colorScheme.onPrimaryContainer,
+                        tint = accentColor,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -558,12 +556,12 @@ internal fun InlineQueueContinueHeader(
                 if (modeChipText != null) {
                     Surface(
                         shape = ObsidianShapes.Dp8,
-                        color = colorScheme.primaryContainer,
-                        border = obsidianOutlineBorder(color = accentColor.copy(alpha = 0.45f), width = 0.75.dp)
+                        color = accentColor.copy(alpha = 0.16f),
+                        border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.30f))
                     ) {
                         Text(
                             text = modeChipText,
-                            color = colorScheme.onPrimaryContainer,
+                            color = accentColor,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -733,18 +731,14 @@ internal fun InlineQueueUndoBanner(
     ) {
         Surface(
             shape = ObsidianShapes.Dp14,
-            color = Color.Transparent,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            border = BorderStroke(
+                0.75.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = 4.dp)
-                .obsidianMaterialSurface(
-                    shape = ObsidianShapes.Dp14,
-                    containerColor = appColors.surfaceElevated,
-                    borderColor = appColors.surfaceBorder.copy(alpha = 0.65f),
-                    elevated = true,
-                    accentTint = accentColor,
-                    accentBlend = 0.08f
-                )
                 .testTag("inline_queue_undo_banner")
         ) {
             Row(
@@ -817,16 +811,18 @@ fun ObsidianHeroSwitchPill(
         label = "obsidian_pill_scale"
     )
     val selectedContainer = remember(colorScheme.surfaceContainerHigh, accentColor) {
-        lerp(colorScheme.surfaceContainerHigh, accentColor, 0.24f)
+        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), accentColor, 0.16f)
     }
-    val unselectedContainer = colorScheme.surfaceContainer
+    val unselectedContainer = remember(colorScheme.surfaceContainerHigh) {
+        colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+    }
     val containerColorState = animateColorAsState(
         targetValue = if (isSelected) selectedContainer else unselectedContainer,
         animationSpec = MotionSpec.SpringColor,
         label = "obsidian_pill_bg"
     )
-    val selectedBorder = remember(accentColor) { accentColor.copy(alpha = 0.78f) }
-    val unselectedBorder = remember(colorScheme.outlineVariant) { colorScheme.outlineVariant.copy(alpha = 0.55f) }
+    val selectedBorder = remember(accentColor) { accentColor.copy(alpha = 0.30f) }
+    val unselectedBorder = remember(colorScheme.outlineVariant) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
     val borderColorState = animateColorAsState(
         targetValue = if (isSelected) selectedBorder else unselectedBorder,
         animationSpec = MotionSpec.SpringColor,
@@ -851,7 +847,7 @@ fun ObsidianHeroSwitchPill(
             }
             .drawWithCache {
                 val outline = ObsidianPillShape.createOutline(size, layoutDirection, this)
-                val stroke = Stroke(width = 1.dp.toPx())
+                val stroke = Stroke(width = 0.75.dp.toPx())
                 onDrawBehind {
                     drawOutline(outline = outline, color = containerColorState.value)
                     drawOutline(outline = outline, color = borderColorState.value, style = stroke)
@@ -929,7 +925,7 @@ fun ObsidianAudioMixDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = appColors.surfaceCard,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         shape = ObsidianShapes.Dp22,
         title = {
             Row(
@@ -946,8 +942,8 @@ fun ObsidianAudioMixDialog(
                     text = "Auvelis AudioMix",
                     color = appColors.textPrimary,
                     fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
         },
@@ -976,7 +972,7 @@ fun ObsidianAudioMixDialog(
                             onUpdate(it, localDuration)
                         },
                         activeColor = accentColor,
-                        uncheckedTrackColor = appColors.surfaceBorder
+                        uncheckedTrackColor = colorScheme.outlineVariant.copy(alpha = 0.35f)
                     )
                 }
 

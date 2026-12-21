@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
@@ -350,9 +351,7 @@ fun LyricsPanel(
         // Karaoke highlight is a white glow, not a second accent hue.
         Brush.horizontalGradient(listOf(Color.White, Color.White.copy(alpha = 0.72f)))
     }
-    val activeContainerBaseColor = remember(appColors.surfaceCard) {
-        appColors.surfaceCard.copy(alpha = 0.78f)
-    }
+    val activeContainerBaseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
     val offsetMsProvider = remember { { trackLyricOffsetMs } }
     val latestOnSeek = androidx.compose.runtime.rememberUpdatedState(onSeek)
     val stableLyricSeekToMs = remember(track.id, haptic, clockAnchor, interpolatedPosMsState, offsetMsProvider) {

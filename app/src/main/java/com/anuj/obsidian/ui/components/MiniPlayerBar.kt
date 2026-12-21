@@ -78,7 +78,6 @@ import com.anuj.obsidian.ui.animation.sharedTrackArtist
 import com.anuj.obsidian.ui.animation.sharedTrackTitle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.MaterialTheme
-import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -150,14 +149,12 @@ fun MiniPlayerBar(
         contentAlignment = Alignment.Center
     ) {
         val colorScheme = MaterialTheme.colorScheme
-        val mornyeTokens = LocalMornyeTokens.current
-        val m3Border = remember(mornyeTokens.glassHairlineTop) {
-            BorderStroke(0.5.dp, mornyeTokens.glassHairlineTop)
-        }
+        val m3Border = BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f))
         // Tint an opaque palette surface: lerping the near-transparent glass token with
         // the accent produced a washed-out near-white bar whose light text was unreadable.
-        val miniBarContainerColor = remember(colors.surfaceElevated, colors.primary) {
-            androidx.compose.ui.graphics.lerp(colors.surfaceElevated, colors.primary, 0.07f).copy(alpha = 0.98f)
+        val miniBarBaseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+        val miniBarContainerColor = remember(miniBarBaseColor, colors.primary) {
+            androidx.compose.ui.graphics.lerp(miniBarBaseColor, colors.primary, 0.07f).copy(alpha = 0.98f)
         }
         val miniArtRimColor = remember(colorScheme.outlineVariant) {
             colorScheme.outlineVariant.copy(alpha = 0.42f)
@@ -166,9 +163,9 @@ fun MiniPlayerBar(
         if (isDraggingHorizontally && previousTrack != null) {
             Surface(
                 shape = MiniPreviewShape,
-                color = colorScheme.surfaceContainer,
+                color = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                 border = m3Border,
-                tonalElevation = 2.dp,
+                tonalElevation = 0.dp,
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .height(58.dp)
@@ -193,7 +190,7 @@ fun MiniPlayerBar(
                                 shape = MiniThumbSmallShape
                                 clip = true
                             }
-                            .background(colors.surfaceElevated)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                     ) {
                         val hasPrevMiniArt = remember(previousTrack.id, previousTrack.albumArtUrl, previousTrack.localFilePath, playbackArtRevision) {
                             hasRealArtwork(previousTrack)
@@ -260,9 +257,9 @@ fun MiniPlayerBar(
                     onPlayNext()
                 },
                 shape = MiniPreviewShape,
-                color = colorScheme.surfaceContainer,
+                color = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                 border = m3Border,
-                tonalElevation = 2.dp,
+                tonalElevation = 0.dp,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .height(58.dp)
@@ -314,7 +311,7 @@ fun MiniPlayerBar(
                                 shape = MiniThumbNextShape
                                 clip = true
                             }
-                            .background(colors.surfaceElevated)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                     ) {
                         val hasNextMiniArt = remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, playbackArtRevision) {
                             hasRealArtwork(nextTrack)
@@ -540,7 +537,7 @@ fun MiniPlayerBar(
                             .size(46.dp)
                             .testTag("mini_player_artwork")
                             .sharedAlbumArt(currentTrack.id, MiniArtShape)
-                            .background(colors.surfaceCard)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                             .border(0.75.dp, miniArtRimColor, MiniArtShape),
                         contentAlignment = Alignment.Center
                     ) {
@@ -726,7 +723,7 @@ fun MiniPlayerBar(
                     playbackSpeed = playbackSpeed,
                     currentPositionFlow = currentPositionFlow,
                     primaryColor = colors.primary,
-                    trackColor = colors.surfaceBorder,
+                    trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                     onSeek = onSeek,
                     modifier = Modifier.nonArtContentTransition()
                 )
