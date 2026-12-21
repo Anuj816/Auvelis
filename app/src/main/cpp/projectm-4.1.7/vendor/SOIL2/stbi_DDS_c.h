@@ -372,6 +372,8 @@ static stbi_uc * stbi__dds_load(stbi__context *s, int *x, int *y, int *comp, int
 	//	get the image data
 	s->img_x = header.dwWidth;
 	s->img_y = header.dwHeight;
+	/*	reject absurd dimensions before any size math	*/
+	if( s->img_x == 0 || s->img_y == 0 || s->img_x > 8192 || s->img_y > 8192 ) return NULL;
 	s->img_n = 4;
 	is_compressed = (header.sPixelFormat.dwFlags & DDPF_FOURCC) / DDPF_FOURCC;
 	has_alpha = (header.sPixelFormat.dwFlags & DDPF_ALPHAPIXELS) / DDPF_ALPHAPIXELS;
@@ -397,9 +399,10 @@ static stbi_uc * stbi__dds_load(stbi__context *s, int *x, int *y, int *comp, int
 		/*	check the expected size...oops, nevermind...
 			those non-compliant writers leave
 			dwPitchOrLinearSize == 0	*/
-		//	passed all the tests, get the RAM for decoding
-		sz = (s->img_x)*(s->img_y)*4*cubemap_faces;
+		//	passed all the tests, get the RAM for decoding (size math in size_t; dims are capped)
+		sz = (int)((size_t)(s->img_x)*(s->img_y)*4*cubemap_faces);
 		dds_data = (unsigned char*)malloc( sz );
+		if( !dds_data ) return NULL;
 		/*	do this once for each face	*/
 		for( cf = 0; cf < cubemap_faces; ++ cf )
 		{
@@ -443,7 +446,7 @@ static stbi_uc * stbi__dds_load(stbi__context *s, int *x, int *y, int *comp, int
 				//	now drop our decompressed data into the buffer
 				for( by = 0; by < bh; ++by )
 				{
-					int idx = 4*((ref_y+by+cf*s->img_x)*s->img_x + ref_x);
+					size_t idx = 4*((size_t)(ref_y+by+cf*s->img_x)*s->img_x + ref_x);
 					for( bx = 0; bx < bw*4; ++bx )
 					{
 

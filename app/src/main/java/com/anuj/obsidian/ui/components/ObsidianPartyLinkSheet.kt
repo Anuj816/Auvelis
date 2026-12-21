@@ -83,6 +83,14 @@ fun ObsidianPartyLinkSheet(
             ObsidianPartyLinkManager.startDiscoveryAndGuestListener(context)
         }
     }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            // Don't leave the discovery loop and UDP socket running after the sheet closes.
+            if (ObsidianPartyLinkManager.role.value == PartyLinkRole.OFF) {
+                ObsidianPartyLinkManager.stopPartyLink()
+            }
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,

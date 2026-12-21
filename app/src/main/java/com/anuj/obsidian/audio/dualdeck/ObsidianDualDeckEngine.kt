@@ -192,8 +192,10 @@ class ObsidianDualDeckEngine(
             )
             // If file carried explicit ReplayGain/R128 tags, use its exact dB scaling
             if (kotlin.math.abs(taggedMultiplier - 1.0f) > 0.005f) {
-                val db = (20.0 * kotlin.math.log10(taggedMultiplier.toDouble())).toFloat()
-                return taggedMultiplier.coerceIn(0.15f, 1.0f) to db
+                // Clamp first so the reported dB matches the gain actually applied
+                val clamped = taggedMultiplier.coerceIn(0.15f, 1.0f)
+                val db = (20.0 * kotlin.math.log10(clamped.toDouble())).toFloat()
+                return clamped to db
             }
 
             // Fallback: use Obsidian PCM integrated LUFS if available

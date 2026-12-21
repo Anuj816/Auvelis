@@ -4680,6 +4680,7 @@ static stbi_uc *stbi__bmp_load(stbi__context *s, int *x, int *y, int *comp, int 
    if (bpp == 1) return stbi__errpuc("monochrome", "BMP type not supported: 1-bit");
    flip_vertically = ((int) s->img_y) > 0;
    s->img_y = abs((int) s->img_y);
+   if (s->img_x > (1 << 24) || s->img_y > (1 << 24)) return stbi__errpuc("too large", "BMP too large");
    if (hsz == 12) {
       if (bpp < 24)
          psize = (offset - 14 - 24) / 3;
@@ -4997,16 +4998,23 @@ static stbi_uc *stbi__tga_load(stbi__context *s, int *x, int *y, int *comp, int 
       {
          //   any data to skip? (offset usually = 0)
          stbi__skip(s, tga_palette_start );
-         //   load the palette
-         tga_palette = (unsigned char*)stbi__malloc( tga_palette_len * tga_palette_bits / 8 );
-         if (!tga_palette) {
-            STBI_FREE(tga_data);
-            return stbi__errpuc("outofmem", "Out of memory");
-         }
-         if (!stbi__getn(s, tga_palette, tga_palette_len * tga_palette_bits / 8 )) {
-            STBI_FREE(tga_data);
-            STBI_FREE(tga_palette);
-            return stbi__errpuc("bad palette", "Corrupt TGA");
+         //   load the palette (allocate for the wider of palette entry size and pixel index size,
+         //   since the lookup below reads tga_bits_per_pixel/8 bytes per entry)
+         {
+            int tga_palette_bytes = tga_palette_len * tga_palette_bits / 8;
+            int tga_palette_alloc = tga_palette_len * ((tga_palette_bits > tga_bits_per_pixel ? tga_palette_bits : tga_bits_per_pixel)) / 8;
+            tga_palette = (unsigned char*)stbi__malloc( tga_palette_alloc );
+            if (!tga_palette) {
+               STBI_FREE(tga_data);
+               return stbi__errpuc("outofmem", "Out of memory");
+            }
+            if (!stbi__getn(s, tga_palette, tga_palette_bytes )) {
+               STBI_FREE(tga_data);
+               STBI_FREE(tga_palette);
+               return stbi__errpuc("bad palette", "Corrupt TGA");
+            }
+            if (tga_palette_alloc > tga_palette_bytes)
+               memset(tga_palette + tga_palette_bytes, 0, tga_palette_alloc - tga_palette_bytes);
          }
       }
       //   load the data

@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anuj.obsidian.ObsidianApplication
+import kotlinx.coroutines.launch
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.dsp.DspDeviceProfileManager
@@ -96,6 +98,16 @@ fun ObsidianDspBottomSheet(
         kotlinx.coroutines.delay(350L)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             DspDeviceProfileManager.saveCurrentProfileForActiveRoute(context, dspState)
+        }
+    }
+    val latestDspState by androidx.compose.runtime.rememberUpdatedState(dspState)
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            // The debounced save above dies with the sheet; persist the last edit on close.
+            val appCtx = context.applicationContext
+            ObsidianApplication.applicationScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                DspDeviceProfileManager.saveCurrentProfileForActiveRoute(appCtx, latestDspState)
+            }
         }
     }
 

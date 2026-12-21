@@ -257,16 +257,15 @@ object NeuralFocusSynthController {
 
     fun stop() {
         val jobToCancel: Job?
-        val trackToRelease: AudioTrack?
         synchronized(stateLock) {
             sessionGeneration++
             _isRunning.value = false
             jobToCancel = synthJob
             synthJob = null
-            trackToRelease = audioTrack
+            // Don't release here: the synth thread may still be inside a blocking
+            // AudioTrack.write(); the coroutine's finally releases the track once it returns.
             audioTrack = null
         }
         jobToCancel?.cancel()
-        releaseTrackSafely(trackToRelease)
     }
 }

@@ -231,6 +231,8 @@ object ObsidianPartyLinkManager {
                                 val joined = _activeRoom.value
                                 if (_role.value == PartyLinkRole.GUEST && joined != null && joined.hostId in staleIds) {
                                     _syncStatus.value = "Peer timeout — ${joined.hostName} unreachable"
+                                    // Stop phase-locking: the host is gone, so restore normal speed.
+                                    runCatching { ObsidianApplication.getPlayerManagerOrNull()?.setPlaybackSpeed(1.0f) }
                                 }
                             }
                         }

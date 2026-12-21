@@ -476,16 +476,25 @@ fun LazyListScope.settingsDownloadsStorageSection(
                             fontSize = 11.5.sp
                         )
 
-                        val customSafAccessLost = remember(settings.customDownloadFolderUri) {
-                            if (settings.customDownloadFolderUri.isBlank()) false
-                            else runCatching {
-                                val parsed = Uri.parse(settings.customDownloadFolderUri)
-                                val hasGrant = context.contentResolver.persistedUriPermissions.any {
-                                    it.uri == parsed && it.isWritePermission
+                        // SAF provider checks are Binder round-trips: never run them during composition.
+                        val customSafAccessLost by androidx.compose.runtime.produceState(
+                            initialValue = false,
+                            key1 = settings.customDownloadFolderUri
+                        ) {
+                            value = if (settings.customDownloadFolderUri.isBlank()) {
+                                false
+                            } else {
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    runCatching {
+                                        val parsed = Uri.parse(settings.customDownloadFolderUri)
+                                        val hasGrant = context.contentResolver.persistedUriPermissions.any {
+                                            it.uri == parsed && it.isWritePermission
+                                        }
+                                        val doc = androidx.documentfile.provider.DocumentFile.fromTreeUri(context, parsed)
+                                        !hasGrant || doc == null || !doc.exists() || !doc.canWrite()
+                                    }.getOrDefault(true)
                                 }
-                                val doc = androidx.documentfile.provider.DocumentFile.fromTreeUri(context, parsed)
-                                !hasGrant || doc == null || !doc.exists() || !doc.canWrite()
-                            }.getOrDefault(true)
+                            }
                         }
                         if (customSafAccessLost) {
                             Surface(

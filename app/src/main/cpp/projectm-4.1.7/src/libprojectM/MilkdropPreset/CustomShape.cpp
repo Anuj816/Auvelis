@@ -83,6 +83,9 @@ void CustomShape::Initialize(PresetFileParser& parsedFile, int index)
     m_thickOutline = parsedFile.GetBool(shapecodePrefix + "thickOutline", m_thickOutline);
     m_textured = parsedFile.GetBool(shapecodePrefix + "textured", m_textured);
     m_instances = parsedFile.GetInt(shapecodePrefix + "num_inst", m_instances);
+    // A preset is untrusted input: an absurd instance count hangs the render thread.
+    if (m_instances < 1) m_instances = 1;
+    if (m_instances > 16) m_instances = 16;
     m_x = parsedFile.GetFloat(shapecodePrefix + "x", m_x);
     m_y = parsedFile.GetFloat(shapecodePrefix + "y", m_y);
     m_radius = parsedFile.GetFloat(shapecodePrefix + "rad", m_radius);

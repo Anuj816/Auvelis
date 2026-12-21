@@ -68,7 +68,7 @@ class ScrobbleFlushWorker(
                     .setConstraints(constraints)
                     .build()
                 WorkManager.getInstance(context.applicationContext)
-                    .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.REPLACE, req)
+                    .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, req)
             }.onFailure {
                 ObsidianCrashLogger.logException(it, "ScrobbleFlushWorker.enqueue")
             }

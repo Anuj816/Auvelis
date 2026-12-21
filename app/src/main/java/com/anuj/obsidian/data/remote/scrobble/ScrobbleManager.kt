@@ -308,14 +308,13 @@ object ScrobbleManager {
             }
             if (success) {
                 sentIds.add(item.id)
+                // Delete immediately so a cancelled flush can never re-send this row
+                pendingDao.deleteByIds(listOf(item.id))
             } else {
                 pendingDao.incrementRetry(item.id)
             }
         }
 
-        if (sentIds.isNotEmpty()) {
-            pendingDao.deleteByIds(sentIds)
-        }
         if (expiredIds.isNotEmpty()) {
             // Keep them out of the retry loop, but never report them as sent.
             android.util.Log.w("ScrobbleManager", "Dropping ${expiredIds.size} scrobble(s) after 20 failed attempts")

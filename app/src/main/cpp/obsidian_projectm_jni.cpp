@@ -48,12 +48,13 @@ static jfloat g_pcm_stereo_downmix[kPcmChunkFloats];
 static std::vector<std::string> g_texture_paths;
 
 static void apply_texture_paths_locked(projectm_handle inst) {
-    if (!inst || g_texture_paths.empty()) return;
+    if (!inst) return;
     std::vector<const char*> ptrs;
     ptrs.reserve(g_texture_paths.size());
     for (const auto& s : g_texture_paths) ptrs.push_back(s.c_str());
     try {
-        projectm_set_texture_search_paths(inst, ptrs.data(), ptrs.size());
+        // Forward even an empty list: that is how a removed texture folder gets cleared.
+        projectm_set_texture_search_paths(inst, ptrs.empty() ? nullptr : ptrs.data(), ptrs.size());
     } catch (...) {
         LOGW("projectm_set_texture_search_paths threw");
     }
