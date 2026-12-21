@@ -8,13 +8,88 @@ import com.anuj.obsidian.ui.PlayerState
 import com.anuj.obsidian.ui.controller.QueueController
 import com.anuj.obsidian.ui.player.AudioPlayerManager
 import com.anuj.obsidian.ui.player.QueueUndoSnapshot
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
+
+internal fun favoriteTrackMatches(candidate: DownloadedTrack, target: DownloadedTrack): Boolean {
+    if (target.id > 0L && candidate.id > 0L) {
+        if (target.id == candidate.id) return true
+    }
+    if (target.localFilePath.isNotBlank() && candidate.localFilePath.isNotBlank() &&
+        target.localFilePath == candidate.localFilePath
+    ) {
+        return true
+    }
+    if (target.id > 0L && candidate.id > 0L) return false
+    return target.title.equals(candidate.title, ignoreCase = true) &&
+        target.artist.equals(candidate.artist, ignoreCase = true)
+}
+
+internal fun favoriteMetaKey(track: DownloadedTrack): String =
+    if (track.localFilePath.isNotBlank()) "path:${track.localFilePath}"
+    else if (track.id > 0L) "id:${track.id}"
+    else "meta:${track.title.trim().lowercase()}\u0000${track.artist.trim().lowercase()}"
+
+internal fun interface FavoriteOverrideLookup {
+    fun favoriteFor(track: DownloadedTrack): Boolean?
+}
+
+internal class FavoriteTrackLookup(
+    private val overrides: List<Pair<DownloadedTrack, Boolean>>
+) : FavoriteOverrideLookup {
+    override fun favoriteFor(track: DownloadedTrack): Boolean? {
+        for ((target, favorite) in overrides) {
+            if (favoriteTrackMatches(track, target)) return favorite
+        }
+        return null
+    }
+}
+
+internal fun patchTrackFavorite(track: DownloadedTrack, lookup: FavoriteOverrideLookup): DownloadedTrack {
+    val favorite = lookup.favoriteFor(track) ?: return track
+    return if (track.isFavorite == favorite) track else track.copy(isFavorite = favorite)
+}
+
+internal fun patchQueueEntriesFavorites(
+    entries: List<QueueEntry>,
+    lookup: FavoriteOverrideLookup
+): List<QueueEntry> {
+    if (entries.isEmpty()) return entries
+    var result: ArrayList<QueueEntry>? = null
+    for (i in entries.indices) {
+        val entry = entries[i]
+        val patchedTrack = patchTrackFavorite(entry.track, lookup)
+        if (patchedTrack !== entry.track) {
+            if (result == null) result = ArrayList(entries)
+            result[i] = entry.copy(track = patchedTrack)
+        }
+    }
+    return result ?: entries
+}
+
+internal fun patchTracksFavorites(
+    tracks: List<DownloadedTrack>,
+    lookup: FavoriteOverrideLookup
+): List<DownloadedTrack> {
+    if (tracks.isEmpty()) return tracks
+    var result: ArrayList<DownloadedTrack>? = null
+    for (i in tracks.indices) {
+        val patched = patchTrackFavorite(tracks[i], lookup)
+        if (patched !== tracks[i]) {
+            if (result == null) result = ArrayList(tracks)
+            result[i] = patched
+        }
+    }
+    return result ?: tracks
+}
 
 internal class ViewModelQueueCoordinator(
     private val scope: CoroutineScope,
@@ -26,10 +101,15 @@ internal class ViewModelQueueCoordinator(
     private val queueShuffleScrollRevisionFlow: MutableStateFlow<Int>,
     private val invalidateUpcomingCache: () -> Unit,
     private val syncPlayerState: () -> Unit,
-    private val showToast: (String, Int) -> Unit
+    private val showToast: (String, Int) -> Unit,
+    private val setPendingFavorites: (List<DownloadedTrack>, Boolean) -> Long,
+    private val clearPendingFavorites: (List<DownloadedTrack>, Long) -> Unit,
+    private val pendingFavoriteFor: (DownloadedTrack) -> Boolean?,
+    private val restoreFavoriteCaches: (List<Pair<DownloadedTrack, Boolean>>) -> Unit
 ) {
     private var queueUndoDismissJob: Job? = null
     private val queueUndoIdGenerator = AtomicLong(1L)
+    private var favoriteSaveTail: Job? = null
 
     fun captureQueueUndo(actionLabel: String) {
         val state = playerStateFlow.value
@@ -236,63 +316,123 @@ internal class ViewModelQueueCoordinator(
         return removedCount
     }
 
-    fun toggleFavorite(track: DownloadedTrack) {
-        val optimistic = track.copy(isFavorite = !track.isFavorite)
-        playerManager.updateTrackMetadataOnly(optimistic)
-        playerStateFlow.update { state ->
-            val cur = state.currentTrack
-            val nextCurrent = if (cur != null && (
-                    (optimistic.id > 0L && cur.id == optimistic.id) ||
-                        (optimistic.localFilePath.isNotBlank() && cur.localFilePath == optimistic.localFilePath) ||
-                        (cur.title == optimistic.title && cur.artist == optimistic.artist)
-                    )
-            ) optimistic else cur
-            state.copy(currentTrack = nextCurrent)
+    private fun resolveFavorite(track: DownloadedTrack): Boolean {
+        pendingFavoriteFor(track)?.let { return it }
+        val state = playerStateFlow.value
+        state.currentTrack?.takeIf { favoriteTrackMatches(it, track) }?.let { return it.isFavorite }
+        state.previousTrack?.takeIf { favoriteTrackMatches(it, track) }?.let { return it.isFavorite }
+        state.nextTrack?.takeIf { favoriteTrackMatches(it, track) }?.let { return it.isFavorite }
+        state.tagInspectorTrack?.takeIf { favoriteTrackMatches(it, track) }?.let { return it.isFavorite }
+        for (entry in state.queueEntries) {
+            if (favoriteTrackMatches(entry.track, track)) return entry.track.isFavorite
         }
-        scope.launch {
-            val saved = repository.toggleFavorite(track)
-            if (saved.isFavorite) {
-                repository.personalizationFeedbackStore.recordSessionInteraction(
-                    track = saved,
-                    interaction = com.anuj.obsidian.data.repository.discovery.SessionInteractionType.FAVORITED
-                )
-            }
-            playerManager.updateTrackMetadataOnly(saved)
-            invalidateUpcomingCache()
-            syncPlayerState()
+        for (entry in state.upcomingEntries) {
+            if (favoriteTrackMatches(entry.track, track)) return entry.track.isFavorite
+        }
+        return track.isFavorite
+    }
+
+    private fun applyFavoriteOptimistic(updates: List<Pair<DownloadedTrack, Boolean>>) {
+        if (updates.isEmpty()) return
+        val lookup = FavoriteTrackLookup(updates)
+        val managerUpdates = updates.map { (track, favorite) ->
+            if (track.isFavorite == favorite) track else track.copy(isFavorite = favorite)
+        }
+        playerManager.updateTracksFavoriteOnly(managerUpdates)
+        playerStateFlow.update { state ->
+            state.copy(
+                currentTrack = state.currentTrack?.let { patchTrackFavorite(it, lookup) },
+                previousTrack = state.previousTrack?.let { patchTrackFavorite(it, lookup) },
+                nextTrack = state.nextTrack?.let { patchTrackFavorite(it, lookup) },
+                tagInspectorTrack = state.tagInspectorTrack?.let { patchTrackFavorite(it, lookup) },
+                queueEntries = patchQueueEntriesFavorites(state.queueEntries, lookup),
+                upcomingEntries = patchQueueEntriesFavorites(state.upcomingEntries, lookup)
+            )
         }
     }
 
-    fun setFavoriteBatch(tracksToUpdate: List<DownloadedTrack>, isFavorite: Boolean = true) {
-        if (tracksToUpdate.isEmpty()) return
-        val cur = playerStateFlow.value.currentTrack
-        val optimisticMatches = tracksToUpdate.map { it.copy(isFavorite = isFavorite) }
-        optimisticMatches.forEach { optimistic ->
-            playerManager.updateTrackMetadataOnly(optimistic)
+    private fun rollbackFavorites(
+        originals: List<Pair<DownloadedTrack, Boolean>>,
+        attempted: List<DownloadedTrack>,
+        generation: Long
+    ) {
+        clearPendingFavorites(attempted, generation)
+        val toRestore = originals.filter { (track, _) -> pendingFavoriteFor(track) == null }
+        if (toRestore.isEmpty()) return
+        restoreFavoriteCaches(toRestore)
+        applyFavoriteOptimistic(toRestore)
+    }
+
+    private fun enqueueFavoriteSave(work: suspend () -> Unit): Job {
+        val previous = favoriteSaveTail
+        val job = scope.launch {
+            previous?.join()
+            withContext(Dispatchers.IO) { work() }
         }
-        if (cur != null) {
-            val matchedCurrent = optimisticMatches.firstOrNull { optimistic ->
-                (optimistic.id > 0L && cur.id == optimistic.id) ||
-                    (optimistic.localFilePath.isNotBlank() && cur.localFilePath == optimistic.localFilePath) ||
-                    (cur.title == optimistic.title && cur.artist == optimistic.artist)
+        favoriteSaveTail = job
+        return job
+    }
+
+    fun toggleFavorite(track: DownloadedTrack) {
+        val originalFavorite = resolveFavorite(track)
+        val targetFavorite = !originalFavorite
+        val optimistic = track.copy(isFavorite = targetFavorite)
+        val generation = setPendingFavorites(listOf(optimistic), targetFavorite)
+        applyFavoriteOptimistic(listOf(optimistic to targetFavorite))
+        enqueueFavoriteSave {
+            val saved = try {
+                repository.setFavoriteTrack(optimistic, targetFavorite)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                withContext(Dispatchers.Main) {
+                    rollbackFavorites(
+                        originals = listOf(track to originalFavorite),
+                        attempted = listOf(optimistic),
+                        generation = generation
+                    )
+                }
+                return@enqueueFavoriteSave
             }
-            if (matchedCurrent != null) {
-                playerStateFlow.update { it.copy(currentTrack = matchedCurrent) }
-            }
-        }
-        scope.launch {
-            val savedList = repository.setFavoriteTracksBatch(tracksToUpdate, isFavorite)
-            if (isFavorite) {
-                savedList.forEach { saved ->
+            if (saved.isFavorite) {
+                runCatching {
                     repository.personalizationFeedbackStore.recordSessionInteraction(
                         track = saved,
                         interaction = com.anuj.obsidian.data.repository.discovery.SessionInteractionType.FAVORITED
                     )
                 }
             }
-            savedList.forEach { playerManager.updateTrackMetadataOnly(it) }
-            invalidateUpcomingCache()
-            syncPlayerState()
+        }
+    }
+
+    fun setFavoriteBatch(tracksToUpdate: List<DownloadedTrack>, isFavorite: Boolean = true) {
+        if (tracksToUpdate.isEmpty()) return
+        val originals = tracksToUpdate.map { track -> track to resolveFavorite(track) }
+        val optimisticPairs = tracksToUpdate.map { track -> track.copy(isFavorite = isFavorite) to isFavorite }
+        val optimisticTracks = optimisticPairs.map { it.first }
+        val generation = setPendingFavorites(optimisticTracks, isFavorite)
+        applyFavoriteOptimistic(optimisticPairs)
+        enqueueFavoriteSave {
+            val savedList = try {
+                repository.setFavoriteTracksBatch(optimisticTracks, isFavorite)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                withContext(Dispatchers.Main) {
+                    rollbackFavorites(originals, optimisticTracks, generation)
+                }
+                return@enqueueFavoriteSave
+            }
+            if (isFavorite) {
+                savedList.forEach { saved ->
+                    runCatching {
+                        repository.personalizationFeedbackStore.recordSessionInteraction(
+                            track = saved,
+                            interaction = com.anuj.obsidian.data.repository.discovery.SessionInteractionType.FAVORITED
+                        )
+                    }
+                }
+            }
             val label = if (isFavorite) "Added ${savedList.size} tracks to Favorites" else "Removed ${savedList.size} tracks from Favorites"
             showToast(label, Toast.LENGTH_SHORT)
         }

@@ -49,6 +49,8 @@ import com.anuj.obsidian.ui.player.ObsidianPlaybackTileService
 import com.anuj.obsidian.ui.player.ObsidianWidgetProvider
 import com.anuj.obsidian.ui.player.ShuffleMode
 import com.anuj.obsidian.ui.viewmodel.ViewModelLibraryFlows
+import com.anuj.obsidian.ui.viewmodel.FavoriteOverrideLookup
+import com.anuj.obsidian.ui.viewmodel.patchTracksFavorites
 import com.anuj.obsidian.ui.visualizer.VisualizerFadeController
 import com.anuj.obsidian.util.AvailableUpdate
 import com.anuj.obsidian.util.DiscordRpcState
@@ -266,16 +268,26 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     val libraryExtractionStatus: StateFlow<com.anuj.obsidian.data.repository.LibraryExtractionStatus> =
         repository.libraryExtractionStatus
 
-    val tracks: StateFlow<List<DownloadedTrack>> = repository.allTracks
+    internal val favoriteOverridesFlow = MutableStateFlow<FavoriteOverrideLookup>(FavoriteOverrideLookup { null })
+
+    internal val rawTracks: StateFlow<List<DownloadedTrack>> = repository.allTracks
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    val tracks: StateFlow<List<DownloadedTrack>> = combine(rawTracks, favoriteOverridesFlow) { list, lookup ->
+        patchTracksFavorites(list, lookup)
+    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     // Shared throttled stream for library aggregations: emits immediately on first load, then shares ONE coalescer across all collectors
     @OptIn(FlowPreview::class)
-    internal val coalescedTracksFlow: StateFlow<List<DownloadedTrack>> = tracks
+    internal val rawCoalescedTracksFlow: StateFlow<List<DownloadedTrack>> = rawTracks
         .sample(280L)
-        .onStart { emit(tracks.value) }
+        .onStart { emit(rawTracks.value) }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    internal val coalescedTracksFlow: StateFlow<List<DownloadedTrack>> = combine(rawCoalescedTracksFlow, favoriteOverridesFlow) { list, lookup ->
+        patchTracksFavorites(list, lookup)
+    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val favoriteTracks: StateFlow<List<DownloadedTrack>> = repository.favoriteTracks
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())

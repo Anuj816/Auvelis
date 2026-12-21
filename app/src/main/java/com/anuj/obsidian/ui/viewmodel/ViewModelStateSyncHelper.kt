@@ -51,7 +51,8 @@ internal class ViewModelStateSyncHelper(
     private val repository: ObsidianRepository,
     private val playerManager: AudioPlayerManager,
     private val tracksFlow: StateFlow<List<DownloadedTrack>>,
-    private val coalescedTracksFlow: StateFlow<List<DownloadedTrack>>,
+    private val rawCoalescedTracksFlow: StateFlow<List<DownloadedTrack>>,
+    private val favoriteOverridesFlow: MutableStateFlow<FavoriteOverrideLookup>,
     private val recentlyPlayedPersistentFlow: StateFlow<List<DownloadedTrack>>,
     private val recommendedForYouFlow: StateFlow<List<DownloadedTrack>>,
     private val settingsFlow: StateFlow<AppSettings>,
@@ -69,7 +70,7 @@ internal class ViewModelStateSyncHelper(
     private val isFullPlayerVisibleFlow: StateFlow<Boolean>,
     private val isLyricsVisibleFlow: StateFlow<Boolean>,
     private val isTagInspectorVisibleFlow: StateFlow<Boolean>,
-    private val tagInspectorTrackFlow: StateFlow<DownloadedTrack?>,
+    private val tagInspectorTrackFlow: MutableStateFlow<DownloadedTrack?>,
     private val trendingChartsFlow: StateFlow<List<TrendingChart>>,
     private val selectedChartIdFlow: StateFlow<String>,
     private val trendingInIndiaFlow: StateFlow<List<SearchResultItem>>,
@@ -101,6 +102,17 @@ internal class ViewModelStateSyncHelper(
     private var cachedUpcomingTracks: List<DownloadedTrack> = emptyList()
     private var cachedContextTracks: List<DownloadedTrack> = emptyList()
 
+    private data class PendingFavorite(
+        val track: DownloadedTrack,
+        val isFavorite: Boolean,
+        val generation: Long
+    )
+
+    private val favoriteLock = Any()
+    private val pendingFavorites = LinkedHashMap<String, PendingFavorite>()
+    private var pendingFavoriteGeneration = 0L
+    private val emptyFavoriteLookup = FavoriteOverrideLookup { null }
+
     private var hasCompletedStateSync: Boolean = false
     private var lastSyncQueueRevision: Long = Long.MIN_VALUE
     private var lastSyncPlayingNow: Boolean = false
@@ -128,6 +140,114 @@ internal class ViewModelStateSyncHelper(
         lastSyncedQueueFingerprint = Int.MIN_VALUE
         hasSyncedUpcomingCache = false
         hasCompletedStateSync = false
+    }
+
+    fun setPendingFavorites(tracks: List<DownloadedTrack>, isFavorite: Boolean): Long {
+        if (tracks.isEmpty()) return -1L
+        val lookup = FavoriteTrackLookup(tracks.map { it to isFavorite })
+        synchronized(favoriteLock) {
+            val generation = ++pendingFavoriteGeneration
+            for (track in tracks) {
+                val key = favoriteMetaKey(track)
+                val iterator = pendingFavorites.entries.iterator()
+                while (iterator.hasNext()) {
+                    val entry = iterator.next()
+                    if (entry.key == key || favoriteTrackMatches(track, entry.value.track)) {
+                        iterator.remove()
+                    }
+                }
+                pendingFavorites[key] = PendingFavorite(track, isFavorite, generation)
+            }
+            applyFavoriteOverridesToCachedState(lookup)
+            publishFavoriteOverridesLocked()
+            return generation
+        }
+    }
+
+    fun clearPendingFavorites(tracks: List<DownloadedTrack>, generation: Long) {
+        synchronized(favoriteLock) {
+            for (track in tracks) {
+                val key = favoriteMetaKey(track)
+                val direct = pendingFavorites[key]
+                if (direct != null && direct.generation == generation) {
+                    pendingFavorites.remove(key)
+                }
+                if (pendingFavorites.isEmpty()) break
+                val iterator = pendingFavorites.entries.iterator()
+                while (iterator.hasNext()) {
+                    val pending = iterator.next().value
+                    if (pending.generation == generation && favoriteTrackMatches(track, pending.track)) {
+                        iterator.remove()
+                    }
+                }
+            }
+            publishFavoriteOverridesLocked()
+        }
+    }
+
+    fun pendingFavoriteFor(track: DownloadedTrack): Boolean? {
+        synchronized(favoriteLock) {
+            pendingFavorites[favoriteMetaKey(track)]?.let { return it.isFavorite }
+            for (pending in pendingFavorites.values) {
+                if (favoriteTrackMatches(track, pending.track)) return pending.isFavorite
+            }
+            return null
+        }
+    }
+
+    fun snapshotPendingFavorites(): FavoriteOverrideLookup {
+        val snapshot = synchronized(favoriteLock) {
+            if (pendingFavorites.isEmpty()) null else pendingFavorites.values.map { it.track to it.isFavorite }
+        }
+        return if (snapshot == null) FavoriteOverrideLookup { null } else FavoriteTrackLookup(snapshot)
+    }
+
+    fun reconcilePendingFavorites(tracks: List<DownloadedTrack>) {
+        synchronized(favoriteLock) {
+            if (pendingFavorites.isEmpty()) return
+            var removed = false
+            val iterator = pendingFavorites.entries.iterator()
+            while (iterator.hasNext()) {
+                val pending = iterator.next().value
+                val persisted = tracks.any { candidate ->
+                    candidate.isFavorite == pending.isFavorite && favoriteTrackMatches(candidate, pending.track)
+                }
+                if (persisted) {
+                    iterator.remove()
+                    removed = true
+                }
+            }
+            if (removed) publishFavoriteOverridesLocked()
+        }
+    }
+
+    private fun publishFavoriteOverridesLocked() {
+        favoriteOverridesFlow.value = if (pendingFavorites.isEmpty()) {
+            emptyFavoriteLookup
+        } else {
+            FavoriteTrackLookup(pendingFavorites.values.map { it.track to it.isFavorite })
+        }
+    }
+
+    fun restoreFavoriteCachesAfterRollback(originals: List<Pair<DownloadedTrack, Boolean>>) {
+        if (originals.isEmpty()) return
+        val lookup = FavoriteTrackLookup(originals)
+        synchronized(favoriteLock) {
+            applyFavoriteOverridesToCachedState(lookup)
+        }
+        invalidateUpcomingCache()
+    }
+
+    private fun applyFavoriteOverridesToCachedState(lookup: FavoriteOverrideLookup) {
+        previousTrackFlow.value = previousTrackFlow.value?.let { patchTrackFavorite(it, lookup) }
+        nextTrackFlow.value = nextTrackFlow.value?.let { patchTrackFavorite(it, lookup) }
+        tagInspectorTrackFlow.value = tagInspectorTrackFlow.value?.let { patchTrackFavorite(it, lookup) }
+        playbackSequenceFlow.value = patchTracksFavorites(playbackSequenceFlow.value, lookup)
+        cachedExplicitEntries = patchQueueEntriesFavorites(cachedExplicitEntries, lookup)
+        cachedUpcomingEntries = patchQueueEntriesFavorites(cachedUpcomingEntries, lookup)
+        cachedUpcomingTracks = patchTracksFavorites(cachedUpcomingTracks, lookup)
+        cachedContextTracks = patchTracksFavorites(cachedContextTracks, lookup)
+        cachedOnlineChartTracks = patchTracksFavorites(cachedOnlineChartTracks, lookup)
     }
 
     private fun isSameTrackedTrack(a: DownloadedTrack?, b: DownloadedTrack?): Boolean {
@@ -434,7 +554,7 @@ internal class ViewModelStateSyncHelper(
         }
 
         scope.launch(Dispatchers.Default) {
-            coalescedTracksFlow.collect { list ->
+            rawCoalescedTracksFlow.collect { list ->
                 val byId = HashMap<Long, DownloadedTrack>(list.size)
                 val byPath = HashMap<String, DownloadedTrack>(list.size)
                 for (tr in list) {
@@ -443,8 +563,10 @@ internal class ViewModelStateSyncHelper(
                 }
                 tracksByIdMap = byId
                 tracksByPathMap = byPath
+                reconcilePendingFavorites(list)
                 if (list.isNotEmpty()) {
-                    playerManager.setLibraryTracks(list)
+                    val libraryList = patchTracksFavorites(list, snapshotPendingFavorites())
+                    playerManager.setLibraryTracks(libraryList)
                 } else {
                     withContext(Dispatchers.Main) {
                         syncPlayerState()
@@ -565,10 +687,11 @@ internal class ViewModelStateSyncHelper(
     fun syncPlayerState(preFetchedAuth: AuthoritativePlaybackState? = null) {
         try {
             val auth = preFetchedAuth ?: playerManager.getAuthoritativeState()
+            val pendingFavoriteLookup = snapshotPendingFavorites()
             val playingNow = playerManager.isPlaying()
-            val prev = auth.previousTrack
-            val next = auth.nextTrack
-            val rawCurTrack = auth.currentTrack
+            val prev = auth.previousTrack?.let { patchTrackFavorite(it, pendingFavoriteLookup) }
+            val next = auth.nextTrack?.let { patchTrackFavorite(it, pendingFavoriteLookup) }
+            val rawCurTrack = auth.currentTrack?.let { patchTrackFavorite(it, pendingFavoriteLookup) }
             if (rawCurTrack != null && !playerManager.isSettlingSeek() && !playingNow) {
                 val posSec = (playerManager.getCurrentPositionMs().coerceAtLeast(0L)) / 1000f
                 if (kotlin.math.abs(posSec - currentPositionSecondsFlow.value) > 0.25f) {
@@ -589,7 +712,7 @@ internal class ViewModelStateSyncHelper(
             val isFullPlayerNow = isFullPlayerVisibleFlow.value
             val isLyricsNow = isLyricsVisibleFlow.value
             val isTagInspectorNow = isTagInspectorVisibleFlow.value
-            val tagTrackNow = tagInspectorTrackFlow.value
+            val tagTrackNow = tagInspectorTrackFlow.value?.let { patchTrackFavorite(it, pendingFavoriteLookup) }
 
             if (hasCompletedStateSync &&
                 hasSyncedUpcomingCache &&
@@ -640,16 +763,23 @@ internal class ViewModelStateSyncHelper(
             val stableExplicitEntries: List<QueueEntry>
             val upcomingEntries: List<QueueEntry>
             if (hasSyncedUpcomingCache && queueFingerprint == lastSyncedQueueFingerprint) {
-                stableExplicitEntries = cachedExplicitEntries
-                upcomingEntries = cachedUpcomingEntries
+                val patchedExplicit = patchQueueEntriesFavorites(cachedExplicitEntries, pendingFavoriteLookup)
+                if (patchedExplicit !== cachedExplicitEntries) cachedExplicitEntries = patchedExplicit
+                stableExplicitEntries = patchedExplicit
+                val patchedUpcoming = patchQueueEntriesFavorites(cachedUpcomingEntries, pendingFavoriteLookup)
+                if (patchedUpcoming !== cachedUpcomingEntries) cachedUpcomingEntries = patchedUpcoming
+                upcomingEntries = patchedUpcoming
             } else {
                 lastSyncedQueueFingerprint = queueFingerprint
                 hasSyncedUpcomingCache = true
                 cachedExplicitEntries = explicitEntries
-                stableExplicitEntries = explicitEntries
-                val ctxTracks = auth.playbackContext.tracks
+                val patchedExplicit = patchQueueEntriesFavorites(explicitEntries, pendingFavoriteLookup)
+                if (patchedExplicit !== explicitEntries) cachedExplicitEntries = patchedExplicit
+                stableExplicitEntries = patchedExplicit
+                val ctxTracks = patchTracksFavorites(auth.playbackContext.tracks, pendingFavoriteLookup)
                 cachedContextTracks = ctxTracks
-                upcomingEntries = playerManager.getUpcomingQueueEntries().also { entries ->
+                val rawUpcomingEntries = playerManager.getUpcomingQueueEntries()
+                upcomingEntries = patchQueueEntriesFavorites(rawUpcomingEntries, pendingFavoriteLookup).also { entries ->
                     cachedUpcomingEntries = entries
                     cachedUpcomingTracks = if (ctxTracks.isEmpty()) {
                         entries.map { it.track }
@@ -664,7 +794,10 @@ internal class ViewModelStateSyncHelper(
             }
 
             val prevTrackId = playerStateFlow.value.currentTrack?.id
-            val curTrack = if (rawCurTrack != null && dbMatchedTrack != null && dbMatchedTrack.isFavorite != rawCurTrack.isFavorite) {
+            val currentFavoritePending = auth.currentTrack?.let { pendingFavoriteFor(it) }
+            val curTrack = if (rawCurTrack != null && dbMatchedTrack != null &&
+                currentFavoritePending == null && dbMatchedTrack.isFavorite != rawCurTrack.isFavorite
+            ) {
                 rawCurTrack.copy(isFavorite = dbMatchedTrack.isFavorite).also { fixed ->
                     playerManager.updateTrackMetadataOnly(fixed)
                 }
@@ -696,7 +829,7 @@ internal class ViewModelStateSyncHelper(
                 isFullPlayerVisible = isFullPlayerVisibleFlow.value,
                 isLyricsVisible = isLyricsVisibleFlow.value,
                 isTagInspectorVisible = isTagInspectorVisibleFlow.value,
-                tagInspectorTrack = tagInspectorTrackFlow.value ?: curTrack
+                tagInspectorTrack = tagInspectorTrackFlow.value?.let { patchTrackFavorite(it, pendingFavoriteLookup) } ?: curTrack
             )
             if (nextState != currentSnapshot) {
                 playerStateFlow.value = nextState

@@ -34,6 +34,8 @@ import com.anuj.obsidian.data.model.QueueReturnMode
 import com.anuj.obsidian.data.model.PlaybackContext
 import com.anuj.obsidian.data.model.createNewPlaybackContext
 import com.anuj.obsidian.data.model.PlaybackSourceType
+import com.anuj.obsidian.ui.viewmodel.FavoriteTrackLookup
+import com.anuj.obsidian.ui.viewmodel.patchTracksFavorites
 import com.anuj.obsidian.data.model.ShuffleTraversal
 import com.anuj.obsidian.data.model.AuthoritativePlaybackState
 import com.anuj.obsidian.data.remote.MusicApiService
@@ -622,6 +624,48 @@ class AudioPlayerManager(
         ObsidianPlaybackService.updateNotification()
         ObsidianPlaybackTileService.requestTileUpdate(context)
         emitAuthoritativeState()
+    }
+
+    fun updateTracksFavoriteOnly(updatedTracks: List<DownloadedTrack>) {
+        if (updatedTracks.isEmpty()) return
+        val lookup = FavoriteTrackLookup(updatedTracks.map { it to it.isFavorite })
+        var currentChanged = false
+        var currentAfter: DownloadedTrack? = null
+        synchronized(playerLock) {
+            val cur = currentPlayingTrack
+            if (cur != null) {
+                val nextFavorite = lookup.favoriteFor(cur)
+                if (nextFavorite != null && cur.isFavorite != nextFavorite) {
+                    currentPlayingTrack = cur.copy(isFavorite = nextFavorite)
+                    currentChanged = true
+                }
+            }
+            currentQueueEntry?.let { entry ->
+                val nextFavorite = lookup.favoriteFor(entry.track)
+                if (nextFavorite != null && entry.track.isFavorite != nextFavorite) {
+                    currentQueueEntry = entry.copy(track = entry.track.copy(isFavorite = nextFavorite))
+                    currentChanged = true
+                }
+            }
+            if (allLibraryTracks.isNotEmpty()) {
+                val patched = patchTracksFavorites(allLibraryTracks, lookup)
+                if (patched !== allLibraryTracks) allLibraryTracks = patched
+            }
+            shuffleManager.updateTracksFavoriteInState(updatedTracks)
+            currentAfter = currentPlayingTrack
+        }
+        if (currentChanged) {
+            val cur = currentAfter
+            if (cur != null && !ObsidianPlaybackService.isServiceNotificationActive()) {
+                ObsidianWidgetProvider.updateWidgetsFromSnapshot(
+                    context = context,
+                    track = cur,
+                    isPlaying = isPlaying() || playWhenReady()
+                )
+            }
+            ObsidianPlaybackService.updateNotification()
+            ObsidianPlaybackTileService.requestTileUpdate(context)
+        }
     }
 
     fun updateTrackLyrics(trackId: Long, lyrics: String, title: String = "", artist: String = "") {

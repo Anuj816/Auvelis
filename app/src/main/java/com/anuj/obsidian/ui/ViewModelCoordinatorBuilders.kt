@@ -159,7 +159,17 @@ internal fun ObsidianViewModel.buildQueueCoordinator(): ViewModelQueueCoordinato
         queueShuffleScrollRevisionFlow = _queueShuffleScrollRevision,
         invalidateUpcomingCache = { stateSyncHelper.invalidateUpcomingCache() },
         syncPlayerState = ::syncPlayerState,
-        showToast = ::showToast
+        showToast = ::showToast,
+        setPendingFavorites = { tracks, isFavorite ->
+            stateSyncHelper.setPendingFavorites(tracks, isFavorite)
+        },
+        clearPendingFavorites = { tracks, generation ->
+            stateSyncHelper.clearPendingFavorites(tracks, generation)
+        },
+        pendingFavoriteFor = { track -> stateSyncHelper.pendingFavoriteFor(track) },
+        restoreFavoriteCaches = { originals ->
+            stateSyncHelper.restoreFavoriteCachesAfterRollback(originals)
+        }
     )
 }
 
@@ -170,7 +180,8 @@ internal fun ObsidianViewModel.buildStateSyncHelper(): ViewModelStateSyncHelper 
         repository = repository,
         playerManager = playerManager,
         tracksFlow = tracks,
-        coalescedTracksFlow = coalescedTracksFlow,
+        rawCoalescedTracksFlow = rawCoalescedTracksFlow,
+        favoriteOverridesFlow = favoriteOverridesFlow,
         recentlyPlayedPersistentFlow = recentlyPlayedPersistent,
         recommendedForYouFlow = recommendedForYou,
         settingsFlow = settings,

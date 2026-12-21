@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -452,22 +454,54 @@ class ObsidianRepository(
         trackDao.getTrackById(id)
     }
 
-    suspend fun toggleFavorite(track: DownloadedTrack): DownloadedTrack = withContext(Dispatchers.IO) {
-        val existing = when {
-            track.id > 0L -> trackDao.getTrackById(track.id)
-                ?: track.localFilePath.takeIf { it.isNotBlank() }?.let { trackDao.getTrackByPath(it) }
-            track.localFilePath.isNotBlank() -> trackDao.getTrackByPath(track.localFilePath)
-            else -> null
+    private val favoriteMutex = Mutex()
+
+    private suspend fun findFavoriteTarget(track: DownloadedTrack): DownloadedTrack? = when {
+        track.id > 0L -> trackDao.getTrackById(track.id)
+            ?: track.localFilePath.takeIf { it.isNotBlank() }?.let { trackDao.getTrackByPath(it) }
+        track.localFilePath.isNotBlank() -> trackDao.getTrackByPath(track.localFilePath)
+        else -> null
+    }
+
+    suspend fun setFavoriteTrack(track: DownloadedTrack, isFavorite: Boolean): DownloadedTrack =
+        withContext(Dispatchers.IO) {
+            favoriteMutex.withLock {
+                val existing = findFavoriteTarget(track)
+                if (existing != null) {
+                    // Always issue the UPDATE so Room emits a fresh list and pending intents can reconcile.
+                    if (existing.id > 0L) {
+                        trackDao.setFavorite(existing.id, isFavorite)
+                    }
+                    existing.copy(isFavorite = isFavorite)
+                } else {
+                    val baseTrack = if (track.id > 0L) track else track.copy(id = 0L)
+                    val updated = baseTrack.copy(isFavorite = isFavorite)
+                    val insertedId = trackDao.insertTrack(updated)
+                    updated.copy(id = if (insertedId > 0L) insertedId else baseTrack.id)
+                }
+            }
         }
-        val nextFav = !(existing?.isFavorite ?: track.isFavorite)
-        if (existing != null) {
-            trackDao.setFavorite(existing.id, nextFav)
-            existing.copy(isFavorite = nextFav)
-        } else {
-            val baseTrack = if (track.id > 0L) track else track.copy(id = 0L)
-            val updated = baseTrack.copy(isFavorite = nextFav)
-            val insertedId = trackDao.insertTrack(updated)
-            updated.copy(id = if (insertedId > 0L) insertedId else baseTrack.id)
+
+    suspend fun toggleFavorite(track: DownloadedTrack): DownloadedTrack = withContext(Dispatchers.IO) {
+        favoriteMutex.withLock {
+            val existing = findFavoriteTarget(track)
+            if (existing != null && existing.id > 0L) {
+                val affected = trackDao.toggleFavoriteById(existing.id)
+                if (affected > 0) {
+                    val nextFav = trackDao.getFavoriteFlagById(existing.id) ?: !existing.isFavorite
+                    return@withLock existing.copy(isFavorite = nextFav)
+                }
+            }
+            val nextFav = !(existing?.isFavorite ?: track.isFavorite)
+            if (existing != null) {
+                if (existing.id > 0L) trackDao.setFavorite(existing.id, nextFav)
+                existing.copy(isFavorite = nextFav)
+            } else {
+                val baseTrack = if (track.id > 0L) track else track.copy(id = 0L)
+                val updated = baseTrack.copy(isFavorite = nextFav)
+                val insertedId = trackDao.insertTrack(updated)
+                updated.copy(id = if (insertedId > 0L) insertedId else baseTrack.id)
+            }
         }
     }
 
@@ -476,25 +510,40 @@ class ObsidianRepository(
         isFavorite: Boolean
     ): List<DownloadedTrack> = withContext(Dispatchers.IO) {
         if (tracks.isEmpty()) return@withContext emptyList()
-        val existingIdsToUpdate = ArrayList<Long>(tracks.size)
-        val result = ArrayList<DownloadedTrack>(tracks.size)
-        for (track in tracks) {
-            val existing = (if (track.id > 0L) trackDao.getTrackById(track.id) else null)
-                ?: track.localFilePath.takeIf { it.isNotBlank() }?.let { trackDao.getTrackByPath(it) }
-            if (existing != null) {
-                existingIdsToUpdate.add(existing.id)
-                result.add(existing.copy(isFavorite = isFavorite))
-            } else {
-                val baseTrack = if (track.id > 0L) track else track.copy(id = 0L)
-                val updated = baseTrack.copy(isFavorite = isFavorite)
-                val insertedId = trackDao.insertTrack(updated)
-                result.add(updated.copy(id = if (insertedId > 0L) insertedId else baseTrack.id))
+        favoriteMutex.withLock {
+            val result = ArrayList<DownloadedTrack>(tracks.size)
+            val pendingIds = ArrayList<Long>(tracks.size)
+            val pendingIdSet = HashSet<Long>(tracks.size)
+            val pendingFallback = ArrayList<Pair<Int, DownloadedTrack>>()
+            for (track in tracks) {
+                val existing = findFavoriteTarget(track)
+                if (existing != null) {
+                    if (existing.id > 0L) {
+                        pendingIds.add(existing.id)
+                        pendingIdSet.add(existing.id)
+                    } else {
+                        pendingFallback.add(result.size to existing)
+                    }
+                    result.add(existing.copy(isFavorite = isFavorite))
+                } else {
+                    val baseTrack = if (track.id > 0L) track else track.copy(id = 0L)
+                    val updated = baseTrack.copy(isFavorite = isFavorite)
+                    val insertedId = trackDao.insertTrack(updated)
+                    result.add(updated.copy(id = if (insertedId > 0L) insertedId else baseTrack.id))
+                }
             }
+            if (pendingIds.isNotEmpty()) {
+                val affected = trackDao.setFavoriteByIdsChunked(pendingIds, isFavorite)
+                if (affected != pendingIdSet.size) {
+                    for (id in pendingIdSet) trackDao.setFavorite(id, isFavorite)
+                }
+            }
+            for ((index, existing) in pendingFallback) {
+                if (existing.id > 0L) trackDao.setFavorite(existing.id, isFavorite)
+                result[index] = existing.copy(isFavorite = isFavorite)
+            }
+            result
         }
-        if (existingIdsToUpdate.isNotEmpty()) {
-            trackDao.setFavoriteByIdsChunked(existingIdsToUpdate, isFavorite)
-        }
-        result
     }
 
     suspend fun updateTrack(track: DownloadedTrack) = withContext(Dispatchers.IO) {

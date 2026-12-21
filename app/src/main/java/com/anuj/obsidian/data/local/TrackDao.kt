@@ -198,18 +198,26 @@ interface TrackDao {
     suspend fun deleteTracksByPathPrefix(pathPrefix: String)
 
     @Query("UPDATE downloaded_tracks SET isFavorite = :isFavorite WHERE id = :id")
-    suspend fun setFavorite(id: Long, isFavorite: Boolean)
+    suspend fun setFavorite(id: Long, isFavorite: Boolean): Int
 
     @Query("UPDATE downloaded_tracks SET isFavorite = :isFavorite WHERE id IN (:ids)")
-    suspend fun setFavoriteByIds(ids: List<Long>, isFavorite: Boolean)
+    suspend fun setFavoriteByIds(ids: List<Long>, isFavorite: Boolean): Int
 
     @Transaction
-    suspend fun setFavoriteByIdsChunked(ids: List<Long>, isFavorite: Boolean) {
-        if (ids.isEmpty()) return
+    suspend fun setFavoriteByIdsChunked(ids: List<Long>, isFavorite: Boolean): Int {
+        if (ids.isEmpty()) return 0
+        var affected = 0
         for (chunk in ids.chunked(500)) {
-            setFavoriteByIds(chunk, isFavorite)
+            affected += setFavoriteByIds(chunk, isFavorite)
         }
+        return affected
     }
+
+    @Query("UPDATE downloaded_tracks SET isFavorite = CASE WHEN isFavorite = 1 THEN 0 ELSE 1 END WHERE id = :id")
+    suspend fun toggleFavoriteById(id: Long): Int
+
+    @Query("SELECT isFavorite FROM downloaded_tracks WHERE id = :id")
+    suspend fun getFavoriteFlagById(id: Long): Boolean?
 
     @Query("UPDATE downloaded_tracks SET lyrics = :lyrics WHERE id = :id")
     suspend fun updateLyrics(id: Long, lyrics: String)

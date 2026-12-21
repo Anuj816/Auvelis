@@ -10,6 +10,7 @@ import com.anuj.obsidian.data.model.QueueEntry
 import com.anuj.obsidian.data.model.QueueReturnMode
 import com.anuj.obsidian.data.model.ShuffleTraversal
 import com.anuj.obsidian.data.model.toQueueEntry
+import com.anuj.obsidian.ui.viewmodel.favoriteTrackMatches
 import java.util.ArrayDeque
 import java.util.concurrent.atomic.AtomicLong
 
@@ -944,7 +945,7 @@ class ShuffleManager {
     }
 
     @Synchronized
-    fun updateTrackMetadataInState(updated: DownloadedTrack) {
+    fun updateTrackMetadataInState(updated: DownloadedTrack, bumpRevision: Boolean = true) {
         fun match(t: DownloadedTrack): Boolean {
             if (updated.id > 0L && t.id == updated.id) return true
             if (updated.localFilePath.isNotBlank() && t.localFilePath == updated.localFilePath) return true
@@ -971,7 +972,58 @@ class ShuffleManager {
                 libraryTracks[i] = updated
             }
         }
-        bumpRevision()
+        if (bumpRevision) queueRevisionCounter.incrementAndGet()
+    }
+
+    @Synchronized
+    fun updateTracksFavoriteInState(updates: List<DownloadedTrack>, bumpRevision: Boolean = false) {
+        if (updates.isEmpty()) return
+        var changed = false
+        fun favoriteFor(track: DownloadedTrack): Boolean? {
+            for (updated in updates) {
+                if (favoriteTrackMatches(track, updated)) return updated.isFavorite
+            }
+            return null
+        }
+        fun patchEntry(entry: QueueEntry): QueueEntry {
+            val nextFavorite = favoriteFor(entry.track) ?: return entry
+            if (entry.track.isFavorite == nextFavorite) return entry
+            return entry.copy(track = entry.track.copy(isFavorite = nextFavorite))
+        }
+        for (i in explicitQueue.indices) {
+            val patched = patchEntry(explicitQueue[i])
+            if (patched !== explicitQueue[i]) {
+                explicitQueue[i] = patched
+                changed = true
+            }
+        }
+        for (i in shuffledEntries.indices) {
+            val patched = patchEntry(shuffledEntries[i])
+            if (patched !== shuffledEntries[i]) {
+                shuffledEntries[i] = patched
+                changed = true
+            }
+        }
+        if (playbackContext.entries.isNotEmpty()) {
+            var entriesChanged = false
+            val newEntries = playbackContext.entries.map { entry ->
+                val patched = patchEntry(entry)
+                if (patched !== entry) entriesChanged = true
+                patched
+            }
+            if (entriesChanged) {
+                playbackContext = playbackContext.copy(entries = newEntries)
+                changed = true
+            }
+        }
+        for (i in libraryTracks.indices) {
+            val nextFavorite = favoriteFor(libraryTracks[i]) ?: continue
+            if (libraryTracks[i].isFavorite != nextFavorite) {
+                libraryTracks[i] = libraryTracks[i].copy(isFavorite = nextFavorite)
+                changed = true
+            }
+        }
+        if (changed && bumpRevision) queueRevisionCounter.incrementAndGet()
     }
 
     @Synchronized
