@@ -149,7 +149,7 @@ internal fun FullPlayerTopHeaderBar(
                     }
                     .circularBounceClickable(onClick = if (isSheet) onDismiss else handleQueueClick)
                     .testTag(if (isSheet) "full_player_dismiss" else "full_player_queue_btn")
-            )
+            ) { }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -179,7 +179,7 @@ internal fun FullPlayerTopHeaderBar(
                     }
                     .circularBounceClickable(onClick = handleTagInspectorClick)
                     .testTag("full_player_tag_inspector")
-            )
+            ) { }
         }
         return
     }

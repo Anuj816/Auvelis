@@ -104,6 +104,7 @@ import com.anuj.obsidian.ui.components.FullPlayerTrackMetadataText
 import com.anuj.obsidian.ui.components.FullPlayerTransportBar
 import com.anuj.obsidian.ui.components.InlineSyncedLyricTicker
 import com.anuj.obsidian.ui.components.LyricsPanel
+import com.anuj.obsidian.ui.components.MadeByAnujPill
 import com.anuj.obsidian.ui.components.TimelineDisplayMode
 import com.anuj.obsidian.ui.components.WaveformSeekbar
 import com.anuj.obsidian.ui.components.launchShareTrackIntent
