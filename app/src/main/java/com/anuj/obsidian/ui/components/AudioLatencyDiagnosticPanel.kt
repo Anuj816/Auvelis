@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,6 +50,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +64,8 @@ import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +79,10 @@ import com.anuj.obsidian.audio.diagnostics.AudioLatencySnapshot
 import com.anuj.obsidian.audio.diagnostics.BottleneckSeverity
 import com.anuj.obsidian.audio.diagnostics.BufferBenchmarkResult
 import com.anuj.obsidian.audio.diagnostics.BufferProbeStatus
+import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.ObsidianMotion
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
+import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.ErrorRed
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
@@ -192,20 +201,26 @@ fun AudioLatencyDiagnosticPanel(
     modifier: Modifier = Modifier
 ) {
     val colors = ObsidianTheme.colors
+    val isReducedMotion = isObsidianReducedMotion()
+    val colorScheme = MaterialTheme.colorScheme
+    val selectedFilterChipContainer = remember(colors.primary) { colors.primary.copy(alpha = 0.16f) }
+    val unselectedFilterChipContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) }
+    val selectedFilterChipBorder = remember(colors.primary) { colors.primary.copy(alpha = 0.30f) }
+    val unselectedFilterChipBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
     val diagnosticState by AudioLatencyDiagnosticEngine.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(lowLatencyPipelineEnabled) {
         AudioLatencyDiagnosticEngine.refreshSnapshot(context, lowLatencyPipelineEnabled)
     }
 
-    val snap = diagnosticState.snapshot
+    val snapshot = diagnosticState.snapshot
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 1. Live Output Latency Baseline Telemetry Grid
-        LatencyTelemetrySummaryCard(snapshot = snap)
+        LatencyTelemetrySummaryCard(snapshot = snapshot)
 
         // 2. Buffer Size Sweep Selector Chips
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -225,13 +240,37 @@ fun AudioLatencyDiagnosticPanel(
                 BUFFER_FILTER_OPTIONS.forEach { (frames, label) ->
                     val isSelected = diagnosticState.selectedFocusFrames == frames
                     val tagSuffix = frames?.toString() ?: "all"
+                    val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
+                    val chipContainerColor by animateColorAsState(
+                        targetValue = if (isSelected) selectedFilterChipContainer else unselectedFilterChipContainer,
+                        animationSpec = colorSpec,
+                        label = "latency_filter_bg_$tagSuffix"
+                    )
+                    val chipBorderColor by animateColorAsState(
+                        targetValue = if (isSelected) selectedFilterChipBorder else unselectedFilterChipBorder,
+                        animationSpec = colorSpec,
+                        label = "latency_filter_border_$tagSuffix"
+                    )
+                    val chipTextColor by animateColorAsState(
+                        targetValue = if (isSelected) colors.primary else colors.textPrimary,
+                        animationSpec = colorSpec,
+                        label = "latency_filter_text_$tagSuffix"
+                    )
                     Surface(
                         shape = LatencyTileShape,
-                        color = if (isSelected) colors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                        border = BorderStroke(0.75.dp, if (isSelected) colors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                        color = chipContainerColor,
+                        border = BorderStroke(0.75.dp, chipBorderColor),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 48.dp)
                             .clip(LatencyTileShape)
+                            .then(
+                                if (diagnosticState.isRunning) {
+                                    Modifier
+                                } else {
+                                    Modifier.pressSpring(scaleDown = 0.94f, shape = LatencyTileShape)
+                                }
+                            )
+                            .semantics { selected = isSelected }
                             .clickable(enabled = !diagnosticState.isRunning) {
                                 AudioLatencyDiagnosticEngine.selectFocusBufferFrames(frames)
                             }
@@ -243,7 +282,7 @@ fun AudioLatencyDiagnosticPanel(
                         ) {
                             Text(
                                 text = label,
-                                color = if (isSelected) computeContrastOnColor(colors.primary) else colors.textPrimary,
+                                color = chipTextColor,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
@@ -271,6 +310,7 @@ fun AudioLatencyDiagnosticPanel(
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 48.dp)
+                        .pressSpring(scaleDown = 0.94f, shape = LatencyPanelShape)
                         .testTag("btn_cancel_latency_diagnostic")
                 ) {
                     Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -294,6 +334,7 @@ fun AudioLatencyDiagnosticPanel(
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 48.dp)
+                        .pressSpring(scaleDown = 0.94f, shape = LatencyPanelShape)
                         .testTag("btn_run_latency_diagnostic")
                 ) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -309,6 +350,7 @@ fun AudioLatencyDiagnosticPanel(
                 contentPadding = PaddingValues(horizontal = 10.dp),
                 modifier = Modifier
                     .defaultMinSize(minHeight = 48.dp)
+                    .pressSpring(scaleDown = 0.94f, shape = LatencyPanelShape)
                     .testTag("btn_refresh_latency_snapshot")
             ) {
                 Icon(
@@ -329,6 +371,7 @@ fun AudioLatencyDiagnosticPanel(
                 contentPadding = PaddingValues(horizontal = 10.dp),
                 modifier = Modifier
                     .defaultMinSize(minHeight = 48.dp)
+                    .pressSpring(scaleDown = 0.94f, shape = LatencyPanelShape)
                     .testTag("btn_copy_latency_report")
             ) {
                 Icon(
@@ -341,7 +384,11 @@ fun AudioLatencyDiagnosticPanel(
         }
 
         // 4. Live Probe Progress Bar
-        AnimatedVisibility(visible = diagnosticState.isRunning) {
+        AnimatedVisibility(
+            visible = diagnosticState.isRunning,
+            enter = if (isReducedMotion) ObsidianMotion.Sheets.ReducedFadeIn else MotionSpec.ExpandPanelEnter,
+            exit = if (isReducedMotion) ObsidianMotion.Sheets.ReducedFadeOut else MotionSpec.ExpandPanelExit
+        ) {
             Surface(
                 shape = LatencyPanelShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),

@@ -308,7 +308,13 @@ fun MornyeActionMenu(
                         .height(0.5.dp)
                         .background(tokens.dividerHairline)
                 )
-                Column(modifier = Modifier.fillMaxWidth()) {
+                // Bounded action list so the popover stays compact (~6 rows) and scrolls the rest.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 300.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
                     MornyeActionRowItems(actions)
                 }
                 Spacer(modifier = Modifier.height(6.dp))

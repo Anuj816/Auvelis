@@ -9,6 +9,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -46,6 +48,7 @@ import com.anuj.obsidian.ui.AppTab
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.LocalNavAnimatedVisibilityScope
 import com.anuj.obsidian.ui.animation.LocalSharedTransitionScope
+import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.drawLayoutBounds
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.components.player.BackgroundVisualizerLayer
@@ -693,6 +696,22 @@ fun ObsidianApp(
             val maxPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
             val maxWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(320f)
             val isExpandedLayout = maxWidth >= 600.dp
+            // One shared dock-collapse progress drives both the nav bar and mini-player,
+            // read only in graphics/layout phases so the animation never recomposes.
+            val dockCollapseTarget =
+                if (navBarCollapseState.isCollapsed && !isExpandedLayout) 1f else 0f
+            val dockCollapseProgressState = animateFloatAsState(
+                targetValue = dockCollapseTarget,
+                animationSpec = when {
+                    unifiedReducedMotion -> snap()
+                    dockCollapseTarget > 0.5f -> ObsidianMotion.Navigation.DockCollapseSpring
+                    else -> ObsidianMotion.Navigation.DockRevealSpring
+                },
+                label = "shared_dock_collapse_progress"
+            )
+            val dockCollapseProgressProvider = remember(dockCollapseProgressState) {
+                { dockCollapseProgressState.value }
+            }
             val activePrimaryIndex = primaryTabs.indexOf(currentTab)
 
             val bgRecedeScaleState = androidx.compose.animation.core.animateFloatAsState(
@@ -836,7 +855,8 @@ fun ObsidianApp(
                             onBottomNavHeightChanged = { bottomNavHeightPx = it },
                             appColors = appColors,
                             colorScheme = colorScheme,
-                            isDockCollapsed = navBarCollapseState.isCollapsed
+                            isDockCollapsed = navBarCollapseState.isCollapsed,
+                            dockCollapseProgressProvider = dockCollapseProgressProvider
                         )
                     }
                 ) { innerPadding ->
@@ -903,6 +923,7 @@ fun ObsidianApp(
                 onUpdateMiniSnapJob = { miniSnapJob = it },
                 fullSheetSnapJobProvider = { fullSheetSnapJob },
                 onUpdateFullSheetSnapJob = { fullSheetSnapJob = it },
+                dockCollapseProgressProvider = dockCollapseProgressProvider,
                 isDockCollapsed = navBarCollapseState.isCollapsed
             )
 

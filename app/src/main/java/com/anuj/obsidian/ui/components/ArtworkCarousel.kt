@@ -43,8 +43,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -102,11 +104,29 @@ private val FeedbackPillShape = ObsidianShapes.Dp24
 private val Black72 = Color.Black.copy(alpha = 0.72f)
 private val Black35 = Color.Black.copy(alpha = 0.35f)
 
+private const val NO_TRACK_ID = Long.MIN_VALUE
+
 private enum class ArtworkTapFeedbackKind {
     REWIND_10,
     FORWARD_10,
     FAVORITE_ON,
     FAVORITE_OFF
+}
+
+/**
+ * Lets the transport bar reuse the carousel's animated artwork skip (snap-to-peek handoff)
+ * instead of jumping the track and crossfading. Returns false when no neighbor exists or
+ * no carousel is attached, so callers fall back to their direct skip callback.
+ */
+@Stable
+class ArtworkSkipController {
+    internal var handler: ((Boolean, Float, (() -> Unit)?) -> Boolean)? = null
+
+    fun skip(
+        towardNext: Boolean,
+        velocityX: Float = if (towardNext) 1600f else -1600f,
+        invokeOwner: (() -> Unit)? = null
+    ): Boolean = handler?.invoke(towardNext, velocityX, invokeOwner) == true
 }
 
 @Composable
@@ -126,6 +146,7 @@ fun ArtworkCarousel(
     dynamicPrimaryColor: Color = appColors.primary,
     loadingType: PlaybackLoadingType = PlaybackLoadingType.NONE,
     isVisible: Boolean = true,
+    skipController: ArtworkSkipController? = null,
     modifier: Modifier = Modifier
 ) {
     val track = currentTrack ?: return
@@ -136,7 +157,13 @@ fun ArtworkCarousel(
     val dragOffsetPx = remember { mutableFloatStateOf(0f) }
     val dragOffsetAnim = remember { Animatable(0f) }
     var dragSettleJob by remember { mutableStateOf<Job?>(null) }
-    var handoffTrackId by remember { mutableStateOf<Long?>(null) }
+    // Non-state on purpose: AnimatedContent's transitionSpec reads this to snap-swap the
+    // incoming artwork during a swipe handoff. Snapshot state here could make the transition
+    // re-evaluate to crossfade once cleared, flashing the old artwork.
+    val handoffSnapTargetIdHolder = remember { longArrayOf(NO_TRACK_ID) }
+    // Transport taps landing mid-slide were cancelling each other and dropping skips; queue
+    // them so the in-flight slide fires every tap once it lands.
+    val queuedSkipCallbacks = remember { mutableListOf<() -> Unit>() }
     val renderedTrackIdHolder = remember { longArrayOf(track.id) }
     // Live gesture inputs are mirrored into holders so the pointer loop never reads stale sizes or neighbors.
     val pagePxState = remember { mutableFloatStateOf(1f) }
@@ -158,13 +185,21 @@ fun ArtworkCarousel(
     if (renderedTrackIdHolder[0] != track.id) {
         renderedTrackIdHolder[0] = track.id
         dragOffsetPx.floatValue = 0f
+        if (handoffSnapTargetIdHolder[0] != NO_TRACK_ID &&
+            handoffSnapTargetIdHolder[0] != track.id
+        ) {
+            handoffSnapTargetIdHolder[0] = NO_TRACK_ID
+        }
     }
     LaunchedEffect(track.id) {
         dragSettleJob?.cancel()
         dragSettleJob = null
+        queuedSkipCallbacks.clear()
         dragOffsetPx.floatValue = 0f
         dragOffsetAnim.snapTo(0f)
-        handoffTrackId = null
+        if (handoffSnapTargetIdHolder[0] == track.id) {
+            handoffSnapTargetIdHolder[0] = NO_TRACK_ID
+        }
     }
 
     // Double-tap feedback state (-10s left / Favorite center / +10s right)
@@ -203,7 +238,8 @@ fun ArtworkCarousel(
 
     fun settleDragBack(delta: Float, initialVelocity: Float) {
         dragSettleJob?.cancel()
-        handoffTrackId = null
+        queuedSkipCallbacks.clear()
+        handoffSnapTargetIdHolder[0] = NO_TRACK_ID
         if (reducedMotionState.value) {
             dragOffsetPx.floatValue = 0f
             dragSettleJob = scope.launch { dragOffsetAnim.snapTo(0f) }
@@ -221,7 +257,11 @@ fun ArtworkCarousel(
         }
     }
 
-    fun commitArtworkSwipe(towardNext: Boolean, velocityX: Float) {
+    fun commitArtworkSwipe(
+        towardNext: Boolean,
+        velocityX: Float,
+        invokeOwner: (() -> Unit)? = null
+    ) {
         val startTrackId = currentTrackIdState.value
         val targetTrackId = if (towardNext) nextTrackIdState.value else previousTrackIdState.value
         if (targetTrackId == null) {
@@ -232,8 +272,15 @@ fun ArtworkCarousel(
         val targetOffset = if (towardNext) -page else page
         val startOffset = dragOffsetPx.floatValue
         val initialVelocity = (velocityX * 0.5f).coerceIn(-2400f, 2400f)
+        val ownerAction: () -> Unit = invokeOwner
+            ?: if (towardNext) ({ latestOnPlayNext() }) else ({ latestOnPlayPrevious(true) })
+        if (dragSettleJob?.isActive == true && handoffSnapTargetIdHolder[0] == targetTrackId) {
+            queuedSkipCallbacks.add(ownerAction)
+            return
+        }
+        queuedSkipCallbacks.clear()
         dragSettleJob?.cancel()
-        handoffTrackId = targetTrackId
+        handoffSnapTargetIdHolder[0] = targetTrackId
         dragSettleJob = scope.launch {
             if (reducedMotionState.value) {
                 dragOffsetAnim.snapTo(targetOffset)
@@ -249,11 +296,14 @@ fun ArtworkCarousel(
                 }
             }
             ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-            if (towardNext) latestOnPlayNext() else latestOnPlayPrevious(true)
+            ownerAction()
+            while (queuedSkipCallbacks.isNotEmpty()) {
+                queuedSkipCallbacks.removeAt(0).invoke()
+            }
             delay(180L)
             if (currentTrackIdState.value == startTrackId) {
                 // Owner ignored the swipe (no-op callback): spring the artwork back into place.
-                handoffTrackId = null
+                handoffSnapTargetIdHolder[0] = NO_TRACK_ID
                 if (reducedMotionState.value) {
                     dragOffsetAnim.snapTo(0f)
                     dragOffsetPx.floatValue = 0f
@@ -269,6 +319,25 @@ fun ArtworkCarousel(
         }
     }
 
+    DisposableEffect(skipController) {
+        skipController?.handler = { towardNext, velocityX, invokeOwner ->
+            val target = if (towardNext) nextTrackIdState.value else previousTrackIdState.value
+            if (target == null) {
+                false
+            } else {
+                commitArtworkSwipe(
+                    towardNext = towardNext,
+                    velocityX = velocityX,
+                    invokeOwner = invokeOwner
+                )
+                true
+            }
+        }
+        onDispose {
+            skipController?.handler = null
+        }
+    }
+
     BoxWithConstraints(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -281,7 +350,8 @@ fun ArtworkCarousel(
                         velocityTracker.resetTracking()
                         dragSettleJob?.cancel()
                         dragSettleJob = null
-                        handoffTrackId = null
+                        queuedSkipCallbacks.clear()
+                        handoffSnapTargetIdHolder[0] = NO_TRACK_ID
                     },
                     onHorizontalDrag = { change, dragAmount ->
                         change.consume()
@@ -529,7 +599,7 @@ fun ArtworkCarousel(
                 targetState = track,
                 contentKey = { it.id },
                 transitionSpec = {
-                    if (isReducedMotion || targetState.id == handoffTrackId) {
+                    if (isReducedMotion || targetState.id == handoffSnapTargetIdHolder[0]) {
                         fadeIn(androidx.compose.animation.core.snap()) togetherWith
                             fadeOut(androidx.compose.animation.core.snap())
                     } else {

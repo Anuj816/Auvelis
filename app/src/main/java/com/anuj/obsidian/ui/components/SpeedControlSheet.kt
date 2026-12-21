@@ -23,8 +23,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -477,35 +475,16 @@ fun SpeedControlSheet(
             ) {
                 presets.forEach { (speedVal, label) ->
                     val isSelected = (currentSpeed * 100).roundToInt() == (speedVal * 100).roundToInt()
-                    FilterChip(
+                    ObsidianChoiceChip(
+                        label = label,
                         selected = isSelected,
                         onClick = {
                             haptic.safePerform(HapticFeedbackType.TextHandleMove)
                             onSpeedChange(speedVal)
                         },
-                        label = {
-                            Text(
-                                text = label,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = appColors.primary.copy(alpha = 0.16f),
-                            selectedLabelColor = appColors.primary,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                            labelColor = appColors.textPrimary
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = isSelected,
-                            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                            selectedBorderColor = appColors.primary.copy(alpha = 0.30f),
-                            borderWidth = 0.75.dp
-                        ),
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 48.dp)
-                            .pressSpring(scaleDown = 0.94f, shape = SpeedChipShape)
+                        shape = SpeedChipShape,
+                        fontSize = 11.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                     )
                 }
             }

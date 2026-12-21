@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import com.anuj.obsidian.ui.components.ObsidianChoiceChip
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -39,8 +40,6 @@ import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -381,17 +380,14 @@ fun Milkdrop3MixerSheet(
                             key = { index, p -> "layer_a_${p.id}_$index" },
                             contentType = { _, _ -> "layer_a_preset" }
                         ) { _, p ->
-                            FilterChip(
+                            ObsidianChoiceChip(
+                                label = p.name,
                                 selected = p.id == selectedPresetAId,
                                 onClick = {
                                     selectedPresetAId = p.id
                                     updateActivePreset(p, singlePresetById[selectedPresetBId] ?: p)
                                 },
-                                label = { Text(p.name, fontSize = 10.sp) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Color(0xFF00E5FF).copy(alpha = 0.2f),
-                                    selectedLabelColor = Color(0xFF00E5FF)
-                                )
+                                fontSize = 10.sp
                             )
                         }
                     }
@@ -406,17 +402,14 @@ fun Milkdrop3MixerSheet(
                             key = { index, p -> "layer_b_${p.id}_$index" },
                             contentType = { _, _ -> "layer_b_preset" }
                         ) { _, p ->
-                            FilterChip(
+                            ObsidianChoiceChip(
+                                label = p.name,
                                 selected = p.id == selectedPresetBId,
                                 onClick = {
                                     selectedPresetBId = p.id
                                     updateActivePreset(singlePresetById[selectedPresetAId] ?: p, p)
                                 },
-                                label = { Text(p.name, fontSize = 10.sp) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Color(0xFFFF2A85).copy(alpha = 0.2f),
-                                    selectedLabelColor = Color(0xFFFF2A85)
-                                )
+                                fontSize = 10.sp
                             )
                         }
                     }

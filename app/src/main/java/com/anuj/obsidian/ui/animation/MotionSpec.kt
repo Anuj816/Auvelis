@@ -237,6 +237,18 @@ object ObsidianMotion {
             stiffness = 640f,
             visibilityThreshold = 0.002f
         )
+        // Critical damping: dock collapse/reveal share one progress value between the nav
+        // bar and mini-player, so neither may overshoot outside 0..1.
+        val DockCollapseSpring: SpringSpec<Float> = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = 620f,
+            visibilityThreshold = 0.0005f
+        )
+        val DockRevealSpring: SpringSpec<Float> = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = 420f,
+            visibilityThreshold = 0.0005f
+        )
         val LensInflateSpring: SpringSpec<Float> = spring(
             dampingRatio = 0.68f,
             stiffness = 460f,
@@ -330,19 +342,21 @@ object ObsidianMotion {
             stiffness = 620f,
             visibilityThreshold = 0.002f
         )
+        // Snappier flight than the original 390 stiffness: the mini-player <-> full-player
+        // artwork morph read as slow ("slowly goes inside / slowly comes in center").
         val HeroRectSpring: SpringSpec<Rect> = spring(
-            dampingRatio = 0.87f,
-            stiffness = 390f,
+            dampingRatio = 0.86f,
+            stiffness = 470f,
             visibilityThreshold = Rect(0.5f, 0.5f, 0.5f, 0.5f)
         )
         val HeroTextRectSpring: SpringSpec<Rect> = spring(
-            dampingRatio = 0.89f,
-            stiffness = 415f,
+            dampingRatio = 0.88f,
+            stiffness = 500f,
             visibilityThreshold = Rect(0.5f, 0.5f, 0.5f, 0.5f)
         )
         val InlineQueueHeroRectSpring: SpringSpec<Rect> = spring(
             dampingRatio = 0.84f,
-            stiffness = 360f,
+            stiffness = 430f,
             visibilityThreshold = Rect(0.5f, 0.5f, 0.5f, 0.5f)
         )
         val NonArtScaleSpring: SpringSpec<Float> = spring(

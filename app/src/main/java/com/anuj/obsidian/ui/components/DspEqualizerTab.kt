@@ -1,15 +1,14 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,19 +19,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -42,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.data.model.OBSIDIAN_DSP_PRESETS
 import com.anuj.obsidian.data.model.ObsidianDspState
+import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
@@ -58,8 +57,23 @@ internal fun EqualizerAndPresetsTab(
     dspState: ObsidianDspState,
     appColors: AppThemePalette
 ) {
-    val isLightPrimary = appColors.primary.red * 0.299f + appColors.primary.green * 0.587f + appColors.primary.blue * 0.114f > 0.5f
-    val onPrimaryColor = if (isLightPrimary) Color.Black else Color.White
+    val isReducedMotion = isObsidianReducedMotion()
+    val colorScheme = MaterialTheme.colorScheme
+    val idleCardContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) }
+    val activeCardContainer = remember(colorScheme) { colorScheme.primary.copy(alpha = 0.14f) }
+    val idleCardBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
+    val activeCardBorder = remember(colorScheme) { colorScheme.primary.copy(alpha = 0.30f) }
+    val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
+    val eqCardContainer by animateColorAsState(
+        targetValue = if (dspState.isMasterEnabled) activeCardContainer else idleCardContainer,
+        animationSpec = colorSpec,
+        label = "eq_card_container"
+    )
+    val eqCardBorder by animateColorAsState(
+        targetValue = if (dspState.isMasterEnabled) activeCardBorder else idleCardBorder,
+        animationSpec = colorSpec,
+        label = "eq_card_border"
+    )
 
     Column(modifier = Modifier.fillMaxWidth()) {
         // Android System Hardware Media Volume Controller with Rotary Dial
@@ -115,7 +129,8 @@ internal fun EqualizerAndPresetsTab(
         ) {
             OBSIDIAN_DSP_PRESETS.forEach { preset ->
                 val isSelected = dspState.eqGains == preset.eqGains
-                FilterChip(
+                ObsidianChoiceChip(
+                    label = preset.name,
                     selected = isSelected,
                     onClick = {
                         ObsidianDspEngine.updateState { current ->
@@ -134,19 +149,8 @@ internal fun EqualizerAndPresetsTab(
                             )
                         }
                     },
-                    label = { Text(preset.name, fontSize = 12.sp, fontWeight = FontWeight.Bold) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = appColors.primary,
-                        selectedLabelColor = onPrimaryColor,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                        labelColor = appColors.textPrimary
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = isSelected,
-                        borderColor = if (isSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                        borderWidth = 0.75.dp
-                    )
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -196,10 +200,10 @@ internal fun EqualizerAndPresetsTab(
 
         // Multi-Band Graphic Equalizer Sliders
         Card(
-            colors = CardDefaults.cardColors(containerColor = if (dspState.isMasterEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+            colors = CardDefaults.cardColors(containerColor = eqCardContainer),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = ObsidianShapes.Dp14,
-            border = BorderStroke(0.75.dp, if (dspState.isMasterEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            border = BorderStroke(0.75.dp, eqCardBorder),
             modifier = Modifier
                 .fillMaxWidth()
         ) {
@@ -222,7 +226,9 @@ internal fun EqualizerAndPresetsTab(
                     ) {
                         EQ_BAND_MODE_OPTIONS.forEach { count ->
                             val isSelected = dspState.eqBandMode == count
-                            Surface(
+                            ObsidianChoiceChip(
+                                label = "${count}B",
+                                selected = isSelected,
                                 onClick = {
                                     ObsidianDspEngine.updateState { state ->
                                         val newGains = MutableList(count) { idx ->
@@ -231,31 +237,14 @@ internal fun EqualizerAndPresetsTab(
                                         state.copy(eqBandMode = count, eqGains = newGains)
                                     }
                                 },
+                                modifier = Modifier.testTag("dsp_band_mode_$count"),
                                 shape = ObsidianShapes.Dp8,
-                                color = if (isSelected) appColors.primary else Color.Transparent,
-                                contentColor = if (isSelected) onPrimaryColor else appColors.textSecondary,
-                                modifier = Modifier
-                                    .defaultMinSize(minWidth = 36.dp, minHeight = 32.dp)
-                                    .then(
-                                        if (isSelected) Modifier
-                                        else Modifier
-                                            .clip(ObsidianShapes.Dp8)
-                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
-                                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp8)
-                                    )
-                                    .testTag("dsp_band_mode_$count")
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "${count}B",
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                minWidth = 36.dp,
+                                minHeight = 32.dp
+                            )
                         }
                     }
                 }

@@ -8,9 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
@@ -78,6 +76,7 @@ import com.anuj.obsidian.ui.animation.circularBounceClickable
 import com.anuj.obsidian.ui.animation.inlineQueueSharedFavorite
 import com.anuj.obsidian.ui.animation.nonArtContentTransition
 import com.anuj.obsidian.ui.components.ArtworkCarousel
+import com.anuj.obsidian.ui.components.ArtworkSkipController
 import com.anuj.obsidian.ui.components.FullPlayerActionCapsule
 import com.anuj.obsidian.ui.components.FullPlayerAudioSpecPill
 import com.anuj.obsidian.ui.components.FullPlayerLayoutMetrics
@@ -340,6 +339,8 @@ internal fun FullPlayerLandscapeDeck(
     modifier: Modifier = Modifier
 ) {
     val toggleFavMemo = remember(track, onToggleFavorite) { { onToggleFavorite(track) } }
+    val artworkSkipController = remember { ArtworkSkipController() }
+    val currentPositionSecondsProvider = remember(currentPositionFlow) { { currentPositionFlow.value } }
 
     Column(
         modifier = modifier
@@ -395,6 +396,7 @@ internal fun FullPlayerLandscapeDeck(
                     dynamicPrimaryColor = dynamicPrimaryColor,
                     loadingType = loadingType,
                     isVisible = isArtworkVisible,
+                    skipController = artworkSkipController,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
@@ -518,7 +520,9 @@ internal fun FullPlayerLandscapeDeck(
                     onSkipToNextCategory = onSkipToNextCategory,
                     onToggleShuffle = onToggleShuffle,
                     onOpenShuffleSheet = onOpenShuffleSheet,
-                    onToggleRepeat = onToggleRepeat
+                    onToggleRepeat = onToggleRepeat,
+                    skipController = artworkSkipController,
+                    currentPositionSecondsProvider = currentPositionSecondsProvider
                 )
 
                 WaveformSeekbar(
@@ -688,6 +692,8 @@ internal fun FullPlayerPortraitDeck(
     val openInlineQueueMemo = remember(onSetShowInlineQueue) { { onSetShowInlineQueue(true) } }
     val closeInlineQueueMemo = remember(onSetShowInlineQueue) { { onSetShowInlineQueue(false) } }
     val toggleFavoriteMemo = remember(track, onToggleFavorite) { { onToggleFavorite(track) } }
+    val artworkSkipController = remember { ArtworkSkipController() }
+    val currentPositionSecondsProvider = remember(currentPositionFlow) { { currentPositionFlow.value } }
 
     Column(
         modifier = modifier
@@ -723,17 +729,25 @@ internal fun FullPlayerPortraitDeck(
                     (ObsidianMotion.Sheets.ReducedFadeIn togetherWith ObsidianMotion.Sheets.ReducedFadeOut)
                         .using(SizeTransform(clip = false) { _, _ -> snap() })
                 } else {
-                    // Each stage enters along its own axis: queue from the side, lyrics from below.
+                    // Each stage enters along its own axis: the queue pops up over the artwork
+                    // (scale + short rise) instead of sliding in like a page; lyrics rise from below.
                     val enter = when (targetState) {
-                        1 -> fadeIn(tween(220)) +
-                            slideInHorizontally(ObsidianMotion.Player.NonArtSlideOffsetSpring) { it / 6 }
+                        1 -> fadeIn(tween(170)) +
+                            scaleIn(
+                                initialScale = 0.93f,
+                                animationSpec = ObsidianMotion.Sheets.OnboardingCardSpring
+                            ) +
+                            slideInVertically(ObsidianMotion.Player.NonArtSlideOffsetSpring) { it / 14 }
                         2 -> fadeIn(tween(260)) +
                             slideInVertically(ObsidianMotion.Player.NonArtSlideOffsetSpring) { it / 8 }
                         else -> fadeIn(tween(200))
                     }
                     val exit = when (initialState) {
-                        1 -> fadeOut(tween(160)) +
-                            slideOutHorizontally(ObsidianMotion.Player.NonArtSlideOffsetSpring) { it / 8 }
+                        1 -> fadeOut(tween(130)) +
+                            scaleOut(
+                                targetScale = 0.95f,
+                                animationSpec = tween(130)
+                            )
                         2 -> fadeOut(tween(160)) +
                             slideOutVertically(ObsidianMotion.Player.NonArtSlideOffsetSpring) { -it / 10 }
                         else -> fadeOut(tween(150))
@@ -825,6 +839,7 @@ internal fun FullPlayerPortraitDeck(
                         dynamicPrimaryColor = dynamicPrimaryColor,
                         loadingType = loadingType,
                         isVisible = isArtworkVisible && !showInlineQueue,
+                        skipController = artworkSkipController,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
@@ -980,7 +995,7 @@ internal fun FullPlayerPortraitDeck(
                     .padding(horizontal = 10.dp)
             )
 
-            Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 4.dp else 6.dp))
+            Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 3.dp else 5.dp))
 
             if (!layoutMetrics.isUltraCompactHeight) {
                 FullPlayerAudioSpecSlot(
@@ -990,7 +1005,7 @@ internal fun FullPlayerPortraitDeck(
                     onOpenUsbDacDialog = onOpenUsbDacDialog
                 )
 
-                Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 6.dp else 9.dp))
+                Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 5.dp else 8.dp))
             }
 
             FullPlayerTransportBar(
@@ -1015,10 +1030,12 @@ internal fun FullPlayerPortraitDeck(
                 onOpenShuffleSheet = onOpenShuffleSheet,
                 onToggleRepeat = onToggleRepeat,
                 showShuffle = false,
-                showRepeat = false
+                showRepeat = false,
+                skipController = artworkSkipController,
+                currentPositionSecondsProvider = currentPositionSecondsProvider
             )
 
-            Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 6.dp else 10.dp))
+            Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 8.dp else 12.dp))
 
             FullPlayerActionCapsule(
                 isSheet = isSheet,

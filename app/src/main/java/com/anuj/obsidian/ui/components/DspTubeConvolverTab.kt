@@ -9,6 +9,8 @@ import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -32,14 +34,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -55,6 +56,7 @@ import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.data.model.OBSIDIAN_DDC_PROFILES
 import com.anuj.obsidian.data.model.OBSIDIAN_IMPULSE_RESPONSES
 import com.anuj.obsidian.data.model.ObsidianDspState
+import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
@@ -81,6 +83,24 @@ internal fun TubeAndReverbTab(
     val isLightPrimary = appColors.primary.red * 0.299f + appColors.primary.green * 0.587f + appColors.primary.blue * 0.114f > 0.5f
     val onPrimaryColor = if (isLightPrimary) Color.Black else Color.White
     val isReducedMotion = DevicePerformanceManager.currentBudget.isReducedMotion
+    val colorScheme = MaterialTheme.colorScheme
+    val idleCardBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
+    val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
+    val tubeBorderColor by animateColorAsState(
+        targetValue = if (dspState.isTubeEnabled) appColors.primary.copy(alpha = 0.30f) else idleCardBorder,
+        animationSpec = colorSpec,
+        label = "dsp_tube_card_border"
+    )
+    val convolverBorderColor by animateColorAsState(
+        targetValue = if (dspState.isConvolverEnabled) appColors.primary.copy(alpha = 0.30f) else idleCardBorder,
+        animationSpec = colorSpec,
+        label = "dsp_convolver_card_border"
+    )
+    val ddcBorderColor by animateColorAsState(
+        targetValue = if (dspState.isDdcEnabled) appColors.secondary.copy(alpha = 0.30f) else idleCardBorder,
+        animationSpec = colorSpec,
+        label = "dsp_ddc_card_border"
+    )
 
     val customIrLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -131,8 +151,8 @@ internal fun TubeAndReverbTab(
             colors = CardDefaults.cardColors(
                 containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
             ),
-            border = if (dspState.isTubeEnabled) BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)) else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = if (dspState.isTubeEnabled) 1.dp else 0.dp),
+            border = BorderStroke(0.75.dp, tubeBorderColor),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = DspTubeCardShape,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -191,18 +211,14 @@ internal fun TubeAndReverbTab(
                         ) {
                             TUBE_MODEL_OPTIONS.forEach { tube ->
                                 val isSelected = dspState.tubeType == tube
-                                FilterChip(
+                                ObsidianChoiceChip(
+                                    label = tube,
                                     selected = isSelected,
                                     onClick = {
                                         ObsidianDspEngine.updateState { it.copy(tubeType = tube) }
                                     },
-                                    label = { Text(tube, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = appColors.primary,
-                                        selectedLabelColor = onPrimaryColor,
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                                        labelColor = appColors.textSecondary
-                                    )
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }
@@ -237,8 +253,8 @@ internal fun TubeAndReverbTab(
             colors = CardDefaults.cardColors(
                 containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
             ),
-            border = if (dspState.isConvolverEnabled) BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)) else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = if (dspState.isConvolverEnabled) 1.dp else 0.dp),
+            border = BorderStroke(0.75.dp, convolverBorderColor),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = DspTubeCardShape,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -396,8 +412,8 @@ internal fun TubeAndReverbTab(
             colors = CardDefaults.cardColors(
                 containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
             ),
-            border = if (dspState.isDdcEnabled) BorderStroke(0.75.dp, appColors.secondary.copy(alpha = 0.30f)) else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = if (dspState.isDdcEnabled) 1.dp else 0.dp),
+            border = BorderStroke(0.75.dp, ddcBorderColor),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = DspTubeCardShape,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -531,7 +547,7 @@ private fun OemAudioEffectLauncherCard(appColors: AppThemePalette) {
     Card(
         colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = DspTubeCardShape,
         modifier = Modifier
             .fillMaxWidth()

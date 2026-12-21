@@ -75,6 +75,7 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.QueueEntry
 import com.anuj.obsidian.ui.AutoplayMode
 import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.ObsidianTheme
@@ -1300,8 +1301,18 @@ fun ObsidianInlineQueueView(
 
         AnimatedVisibility(
             visible = isSelectionMode,
-            enter = fadeIn() + slideInVertically { it / 2 },
-            exit = fadeOut() + slideOutVertically { it / 2 },
+            enter = if (isReducedMotion) {
+                ObsidianMotion.Sheets.ReducedFadeIn
+            } else {
+                fadeIn(ObsidianMotion.PlayerFadeEnterSpring) +
+                    slideInVertically(MotionSpec.SpringSmoothIntOffset) { it / 4 }
+            },
+            exit = if (isReducedMotion) {
+                ObsidianMotion.Sheets.ReducedFadeOut
+            } else {
+                fadeOut(ObsidianMotion.PlayerFadeExitSpring) +
+                    slideOutVertically(MotionSpec.SpringSmoothIntOffset) { it / 4 }
+            },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .widthIn(max = 640.dp)

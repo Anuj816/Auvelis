@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MutableFloatState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -83,6 +82,7 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
     onUpdateMiniSnapJob: (Job?) -> Unit,
     fullSheetSnapJobProvider: () -> Job?,
     onUpdateFullSheetSnapJob: (Job?) -> Unit,
+    dockCollapseProgressProvider: (() -> Float)? = null,
     isDockCollapsed: Boolean = false
 ) {
     SharedTransitionLayout(
@@ -95,16 +95,17 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
         } else if (bottomNavHeightPx > 0) {
             with(density) { bottomNavHeightPx.toDp() }
         } else {
-            76.dp
+            74.dp
         }
         val bottomNavOffsetPx = with(density) { bottomNavOffsetDp.toPx() }
-        val dockCollapseProgress by animateFloatAsState(
+        // Fallback only when no shared host progress is supplied (e.g. direct previews);
+        // production passes one hoisted animation so the nav bar and mini-player stay in sync.
+        val fallbackDockCollapseState = animateFloatAsState(
             targetValue = miniPlayerDockCollapseTarget(isDockCollapsed, isExpandedLayout),
             animationSpec = when {
                 isReducedDockMotion -> snap()
-                // Follow the dock: quick hide, springy return on scroll up.
-                isDockCollapsed -> ObsidianMotion.Navigation.LensReducedSpring
-                else -> ObsidianMotion.Navigation.LensSpring
+                isDockCollapsed -> ObsidianMotion.Navigation.DockCollapseSpring
+                else -> ObsidianMotion.Navigation.DockRevealSpring
             },
             label = "mini_player_dock_collapse"
         )
@@ -137,8 +138,9 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
                 ) {
                     ObsidianMiniPlayerSlot(
                         viewModel = viewModel,
-                        dockCollapseProgress = dockCollapseProgress,
-                        bottomNavOffsetPx = bottomNavOffsetPx,
+                        dockCollapseProgressProvider = dockCollapseProgressProvider
+                            ?: { fallbackDockCollapseState.value },
+                        bottomNavOffsetPxProvider = { bottomNavOffsetPx },
                         miniDragOffsetProvider = { miniDragOffsetState.floatValue },
                         onVerticalDrag = { deltaY ->
                             miniSnapJobProvider()?.cancel()

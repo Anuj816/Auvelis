@@ -52,6 +52,7 @@ import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.components.FastScrollSection
 import com.anuj.obsidian.ui.components.FormatChip
+import com.anuj.obsidian.ui.components.ObsidianChoiceChip
 import com.anuj.obsidian.ui.components.ObsidianVerticalFastScroller
 import com.anuj.obsidian.ui.components.buildIndexedAlphabeticalSections
 import com.anuj.obsidian.ui.theme.ObsidianTheme
@@ -471,7 +472,8 @@ fun FolderHierarchyScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FilterChip(
+                        ObsidianChoiceChip(
+                            label = if (isCurrentFolderHidden) "Hidden" else "Visible",
                             selected = !isCurrentFolderHidden,
                             onClick = {
                                 viewModel.toggleFolderVisibility(currentPathNormalized)
@@ -481,31 +483,19 @@ fun FolderHierarchyScreen(
                                     Toast.LENGTH_SHORT
                                 ).show()
                             },
-                            label = {
-                                Text(
-                                    text = if (isCurrentFolderHidden) "Hidden" else "Visible",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
                             leadingIcon = {
                                 Icon(
                                     imageVector = if (isCurrentFolderHidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                                     contentDescription = if (isCurrentFolderHidden) "Show folder in Library" else "Hide folder from Library",
                                     modifier = Modifier.size(14.dp)
                                 )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                                labelColor = appColors.textSecondary,
-                                iconColor = appColors.textSecondary,
-                                selectedContainerColor = appColors.primary.copy(alpha = 0.16f),
-                                selectedLabelColor = appColors.primary,
-                                selectedLeadingIconColor = appColors.primary
-                            )
+                            }
                         )
 
-                        FilterChip(
+                        ObsidianChoiceChip(
+                            label = if (isCurrentFolderSyncing) "Syncing" else "Sync",
                             selected = isCurrentFolderSyncing,
                             onClick = {
                                 if (!isCurrentFolderSyncing) {
@@ -525,13 +515,8 @@ fun FolderHierarchyScreen(
                                     }
                                 }
                             },
-                            label = {
-                                Text(
-                                    text = if (isCurrentFolderSyncing) "Syncing" else "Sync",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
                             leadingIcon = {
                                 if (isCurrentFolderSyncing) {
                                     CircularProgressIndicator(
@@ -543,21 +528,16 @@ fun FolderHierarchyScreen(
                                     Icon(
                                         imageVector = Icons.Default.Sync,
                                         contentDescription = "Sync $currentFolderName",
+                                        tint = appColors.primary,
                                         modifier = Modifier.size(14.dp)
                                     )
                                 }
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                                labelColor = appColors.textPrimary,
-                                iconColor = appColors.primary,
-                                selectedContainerColor = appColors.primary.copy(alpha = 0.16f),
-                                selectedLabelColor = appColors.primary
-                            )
+                            }
                         )
 
                         // Auto-sync folder toggle
-                        FilterChip(
+                        ObsidianChoiceChip(
+                            label = if (isFolderLinked) "Linked" else "+ Link",
                             selected = isFolderLinked,
                             onClick = {
                                 if (isFolderLinked) {
@@ -568,25 +548,15 @@ fun FolderHierarchyScreen(
                                     Toast.makeText(context, "Linked folder to auto-sync", Toast.LENGTH_SHORT).show()
                                 }
                             },
-                            label = {
-                                Text(
-                                    text = if (isFolderLinked) "Linked" else "+ Link",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
                             leadingIcon = {
                                 Icon(
                                     imageVector = if (isFolderLinked) Icons.Default.Check else Icons.Default.Add,
                                     contentDescription = null,
                                     modifier = Modifier.size(14.dp)
                                 )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = appColors.primary.copy(alpha = 0.16f),
-                                selectedLabelColor = appColors.primary,
-                                selectedLeadingIconColor = appColors.primary
-                            )
+                            }
                         )
                     }
 

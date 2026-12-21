@@ -87,6 +87,7 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.AutoplayMode
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.ObsidianShapes
@@ -726,8 +727,11 @@ internal fun InlineQueueUndoBanner(
 ) {
     val haptic = LocalHapticFeedback.current
     val appColors = ObsidianTheme.colors
+    val isReducedMotion = isObsidianReducedMotion()
     AnimatedVisibility(
-        visible = !queueUndoLabel.isNullOrBlank() && onUndoQueueAction != null
+        visible = !queueUndoLabel.isNullOrBlank() && onUndoQueueAction != null,
+        enter = if (isReducedMotion) ObsidianMotion.Sheets.ReducedFadeIn else MotionSpec.ExpandPanelEnter,
+        exit = if (isReducedMotion) ObsidianMotion.Sheets.ReducedFadeOut else MotionSpec.ExpandPanelExit
     ) {
         Surface(
             shape = ObsidianShapes.Dp14,

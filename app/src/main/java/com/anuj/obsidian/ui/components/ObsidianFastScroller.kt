@@ -1,7 +1,6 @@
 package com.anuj.obsidian.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -45,6 +44,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -426,8 +426,8 @@ private fun ObsidianFastScrollerCore(
     }
 
     val isActivelyScrolling = adapter.isScrollInProgress
-    val thumbWidthDp by animateDpAsState(
-        targetValue = if (isDragging) 6.dp else 4.dp,
+    val thumbWidthScale by animateFloatAsState(
+        targetValue = if (isDragging) 1.5f else 1f,
         animationSpec = if (isReducedMotion) snap() else spring(stiffness = 700f, dampingRatio = 0.85f),
         label = "fast_scroll_thumb_width"
     )
@@ -629,8 +629,10 @@ private fun ObsidianFastScrollerCore(
                         val f = if (isDragging) dragFractionState.floatValue else listThumbFraction
                         translationY = f.coerceIn(0f, 1f) * usableTravelPx
                         alpha = thumbAlpha
+                        scaleX = thumbWidthScale
+                        transformOrigin = TransformOrigin(1f, 0.5f)
                     }
-                    .width(thumbWidthDp)
+                    .width(4.dp)
                     .height(FastScrollThumbHeight)
                     .background(
                         if (isDragging) colorScheme.primary else colorScheme.onSurfaceVariant.copy(alpha = 0.72f),

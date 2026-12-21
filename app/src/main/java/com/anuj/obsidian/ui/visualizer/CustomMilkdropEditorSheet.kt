@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import com.anuj.obsidian.ui.components.ObsidianChoiceChip
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -35,8 +36,6 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -425,16 +424,11 @@ fun CustomMilkdropEditorSheet(
                         key = { it.first },
                         contentType = { "editor_wave_mode" }
                     ) { (mode, label) ->
-                        FilterChip(
+                        ObsidianChoiceChip(
+                            label = label,
                             selected = waveMode == mode,
                             onClick = { waveMode = mode },
-                            label = { Text(label, fontSize = 12.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = appColors.primary,
-                                selectedLabelColor = Color.Black,
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                                labelColor = appColors.textSecondary
-                            )
+                            fontSize = 12.sp
                         )
                     }
                 }

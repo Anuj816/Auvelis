@@ -3,8 +3,11 @@ package com.anuj.obsidian.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,13 +20,13 @@ import androidx.compose.material.icons.filled.SurroundSound
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.data.model.ObsidianDspState
+import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
@@ -46,9 +50,25 @@ internal fun BassAndSpatialTab(
     dspState: ObsidianDspState,
     appColors: AppThemePalette
 ) {
-    val isLightPrimary = appColors.primary.red * 0.299f + appColors.primary.green * 0.587f + appColors.primary.blue * 0.114f > 0.5f
-    val onPrimaryColor = if (isLightPrimary) Color.Black else Color.White
     val isReducedMotion = DevicePerformanceManager.currentBudget.isReducedMotion
+    val colorScheme = MaterialTheme.colorScheme
+    val idleCardBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
+    val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
+    val bassBorderColor by animateColorAsState(
+        targetValue = if (dspState.isBassEnabled) appColors.primary.copy(alpha = 0.30f) else idleCardBorder,
+        animationSpec = colorSpec,
+        label = "dsp_bass_card_border"
+    )
+    val fieldSurroundBorderColor by animateColorAsState(
+        targetValue = if (dspState.isFieldSurroundEnabled) appColors.secondary.copy(alpha = 0.30f) else idleCardBorder,
+        animationSpec = colorSpec,
+        label = "dsp_field_surround_card_border"
+    )
+    val clarityBorderColor by animateColorAsState(
+        targetValue = if (dspState.isClarityEnabled) appColors.primary.copy(alpha = 0.30f) else idleCardBorder,
+        animationSpec = colorSpec,
+        label = "dsp_clarity_card_border"
+    )
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -59,8 +79,8 @@ internal fun BassAndSpatialTab(
             colors = CardDefaults.cardColors(
                 containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
             ),
-            border = if (dspState.isBassEnabled) androidx.compose.foundation.BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)) else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = if (dspState.isBassEnabled) 1.dp else 0.dp),
+            border = BorderStroke(0.75.dp, bassBorderColor),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = ObsidianShapes.Dp14,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -138,18 +158,15 @@ internal fun BassAndSpatialTab(
                         ) {
                             BASS_MODE_OPTIONS.forEach { mode ->
                                 val isSelected = dspState.bassMode == mode
-                                FilterChip(
+                                ObsidianChoiceChip(
+                                    label = mode,
                                     selected = isSelected,
                                     onClick = {
                                         ObsidianDspEngine.updateState { it.copy(bassMode = mode) }
                                     },
-                                    label = { Text(mode, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = appColors.primary,
-                                        selectedLabelColor = onPrimaryColor,
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                                        labelColor = appColors.textSecondary
-                                    )
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
                                 )
                             }
                         }
@@ -163,8 +180,8 @@ internal fun BassAndSpatialTab(
             colors = CardDefaults.cardColors(
                 containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
             ),
-            border = if (dspState.isFieldSurroundEnabled) androidx.compose.foundation.BorderStroke(0.75.dp, appColors.secondary.copy(alpha = 0.30f)) else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = if (dspState.isFieldSurroundEnabled) 1.dp else 0.dp),
+            border = BorderStroke(0.75.dp, fieldSurroundBorderColor),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = ObsidianShapes.Dp14,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -263,8 +280,8 @@ internal fun BassAndSpatialTab(
             colors = CardDefaults.cardColors(
                 containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
             ),
-            border = if (dspState.isClarityEnabled) androidx.compose.foundation.BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)) else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = if (dspState.isClarityEnabled) 1.dp else 0.dp),
+            border = BorderStroke(0.75.dp, clarityBorderColor),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = ObsidianShapes.Dp14,
             modifier = Modifier.fillMaxWidth()
         ) {

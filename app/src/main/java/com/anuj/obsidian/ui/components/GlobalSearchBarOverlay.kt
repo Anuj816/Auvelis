@@ -3,6 +3,8 @@ package com.anuj.obsidian.ui.components
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,8 +54,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,6 +80,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -254,6 +257,11 @@ fun GlobalSearchBarOverlay(
 
             // Filter Chips Row
             val filterEntries = remember { GlobalSearchFilter.entries }
+            val colorScheme = MaterialTheme.colorScheme
+            val selectedFilterContainer = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
+            val unselectedFilterContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) }
+            val selectedFilterBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.30f) }
+            val unselectedFilterBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 16.dp),
@@ -272,33 +280,44 @@ fun GlobalSearchBarOverlay(
                         GlobalSearchFilter.ARTISTS -> searchState.matchingArtists.size
                         GlobalSearchFilter.GENRES -> searchState.matchingGenres.size
                     }
-
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { viewModel.setGlobalSearchFilter(filter) },
-                        label = {
-                            Text(
-                                text = if (query.isNotBlank()) "${filter.label} ($badgeCount)" else filter.label,
-                                fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = appColors.primary.copy(alpha = 0.16f),
-                            selectedLabelColor = appColors.primary,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                            labelColor = appColors.textPrimary
-                        ),
-                        border = BorderStroke(
-                            0.75.dp,
-                            if (isSelected) appColors.primary.copy(alpha = 0.30f)
-                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                        ),
-                        shape = SearchFilterChipShape,
-                        modifier = Modifier
-                            .pressSpring(scaleDown = 0.94f, shape = SearchFilterChipShape)
-                            .testTag("filter_chip_${filter.name.lowercase()}")
+                    val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
+                    val containerColor by animateColorAsState(
+                        targetValue = if (isSelected) selectedFilterContainer else unselectedFilterContainer,
+                        animationSpec = colorSpec,
+                        label = "search_filter_bg_${filter.name}"
                     )
+                    val labelColor by animateColorAsState(
+                        targetValue = if (isSelected) appColors.primary else appColors.textPrimary,
+                        animationSpec = colorSpec,
+                        label = "search_filter_label_${filter.name}"
+                    )
+                    val borderColor by animateColorAsState(
+                        targetValue = if (isSelected) selectedFilterBorder else unselectedFilterBorder,
+                        animationSpec = colorSpec,
+                        label = "search_filter_border_${filter.name}"
+                    )
+
+                    Surface(
+                        onClick = { viewModel.setGlobalSearchFilter(filter) },
+                        shape = SearchFilterChipShape,
+                        color = containerColor,
+                        border = BorderStroke(0.75.dp, borderColor),
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .pressSpring(scaleDown = 0.94f, shape = SearchFilterChipShape)
+                            .semantics { selected = isSelected }
+                            .testTag("filter_chip_${filter.name.lowercase()}")
+                    ) {
+                        Text(
+                            text = if (query.isNotBlank()) "${filter.label} ($badgeCount)" else filter.label,
+                            color = labelColor,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+                        )
+                    }
                 }
             }
 

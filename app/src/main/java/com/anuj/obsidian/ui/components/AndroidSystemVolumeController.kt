@@ -11,6 +11,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.core.content.ContextCompat
 import kotlin.math.roundToInt
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
@@ -62,6 +64,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
+import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -448,20 +453,44 @@ private fun QuickVolumeButton(
     appColors: AppThemePalette,
     modifier: Modifier = Modifier
 ) {
-    val isLightPrimary = appColors.primary.red * 0.299f + appColors.primary.green * 0.587f + appColors.primary.blue * 0.114f > 0.5f
-    val onPrimaryColor = if (isLightPrimary) Color.Black else Color.White
+    val isReducedMotion = isObsidianReducedMotion()
+    val colorScheme = MaterialTheme.colorScheme
+    val idleContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) }
+    val activeContainer = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
+    val idleBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
+    val activeBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.30f) }
+    val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
+    val containerColor by animateColorAsState(
+        targetValue = if (isSelected) activeContainer else idleContainer,
+        animationSpec = colorSpec,
+        label = "quick_volume_container"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) activeBorder else idleBorder,
+        animationSpec = colorSpec,
+        label = "quick_volume_border"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (isSelected) appColors.primary else appColors.textPrimary,
+        animationSpec = colorSpec,
+        label = "quick_volume_content"
+    )
 
     Surface(
         onClick = onClick,
         shape = ObsidianShapes.Dp12,
-        color = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = containerColor,
+        contentColor = contentColor,
+        border = BorderStroke(0.75.dp, borderColor),
         tonalElevation = 0.dp,
-        modifier = modifier.height(48.dp)
+        modifier = modifier
+            .height(48.dp)
+            .pressSpring(scaleDown = 0.94f, shape = ObsidianShapes.Dp12)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = label,
-                color = if (isSelected) onPrimaryColor else appColors.textPrimary,
+                color = contentColor,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
             )

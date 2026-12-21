@@ -185,7 +185,7 @@ fun MiniPlayerBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(38.dp)
                             .graphicsLayer {
                                 shape = MiniThumbSmallShape
                                 clip = true
@@ -219,7 +219,7 @@ fun MiniPlayerBar(
                         } else {
                             TrackArtworkPlaceholder(
                                 modifier = Modifier.fillMaxSize(),
-                                cornerRadius = 6.dp,
+                                cornerRadius = 7.dp,
                                 iconSize = 16.dp
                             )
                         }
@@ -495,15 +495,16 @@ fun MiniPlayerBar(
             color = miniBarContainerColor,
             border = m3Border,
             tonalElevation = 0.dp,
-            shadowElevation = 0.dp
+            shadowElevation = 10.dp
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
                         Brush.verticalGradient(
-                            0f to Color.White.copy(alpha = if (isReducedMotion) 0f else 0.065f),
-                            0.42f to Color.Transparent
+                            0f to Color.White.copy(alpha = if (isReducedMotion) 0f else 0.07f),
+                            0.42f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = if (isReducedMotion) 0f else 0.10f)
                         )
                     )
             ) {

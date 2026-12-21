@@ -244,6 +244,7 @@ fun ObsidianSlidingBottomNavBar(
     pagerEdgeOverscrollProvider: () -> Float = { 0f },
     isSearchActive: Boolean = false,
     onOpenSearch: (() -> Unit)? = null,
+    dockCollapseProgressProvider: (() -> Float)? = null,
     isDockCollapsed: Boolean = false
 ) {
     if (items.isEmpty()) return
@@ -255,13 +256,13 @@ fun ObsidianSlidingBottomNavBar(
     val isReducedMotion = isObsidianReducedMotion()
     val scope = rememberCoroutineScope()
     val clampedActive = activeIndex.coerceIn(0, items.lastIndex)
-    val dockCollapseProgress by animateFloatAsState(
+    val fallbackDockCollapseState = animateFloatAsState(
         targetValue = if (isDockCollapsed) 1f else 0f,
         animationSpec = when {
             isReducedMotion -> snap()
-            // Hide quickly, then visibly spring the bar back when scrolling up.
-            isDockCollapsed -> ObsidianMotion.Navigation.LensReducedSpring
-            else -> ObsidianMotion.Navigation.LensSpring
+            // Critical damping: no overshoot past the dock row or negative alpha.
+            isDockCollapsed -> ObsidianMotion.Navigation.DockCollapseSpring
+            else -> ObsidianMotion.Navigation.DockRevealSpring
         },
         label = "nav_dock_collapse"
     )
@@ -360,8 +361,10 @@ fun ObsidianSlidingBottomNavBar(
                 .weight(1f)
                 .height(62.dp)
                 .graphicsLayer {
-                    translationY = dockCollapseProgress * (size.height + 12.dp.toPx())
-                    alpha = 1f - dockCollapseProgress
+                    val raw = dockCollapseProgressProvider?.invoke() ?: fallbackDockCollapseState.value
+                    val progress = if (raw.isFinite()) raw.coerceIn(0f, 1f) else 0f
+                    translationY = progress * (size.height + 12.dp.toPx())
+                    alpha = 1f - progress
                 }
                 .testTag("nav_dock_container")
         ) {

@@ -1,10 +1,8 @@
 package com.anuj.obsidian.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +42,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.data.model.SearchResultItem
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.staggeredListItemEnter
 import com.anuj.obsidian.ui.theme.AppThemePalette
@@ -136,8 +138,8 @@ internal fun HomeAutocompleteSuggestionsSlot(
     val onlineSearchSuggestions by viewModel.onlineSearchSuggestions.collectAsStateWithLifecycle()
     AnimatedVisibility(
         visible = query.trim().length >= 2 && onlineSearchSuggestions.isNotEmpty(),
-        enter = fadeIn() + expandVertically(animationSpec = MotionSpec.SpringExpandIntSize),
-        exit = fadeOut() + shrinkVertically(animationSpec = MotionSpec.SpringExpandIntSize)
+        enter = MotionSpec.ExpandPanelEnter,
+        exit = MotionSpec.ExpandPanelExit
     ) {
         Column {
             Spacer(modifier = Modifier.height(6.dp))
@@ -201,10 +203,17 @@ internal fun HomeSearchScopeChipsSlot(
     onSelectScope: (HomeSearchScope) -> Unit,
     appColors: AppThemePalette
 ) {
+    val isReducedMotion = isObsidianReducedMotion()
+    val colorScheme = MaterialTheme.colorScheme
+    val selectedChipContainer = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
+    val unselectedChipContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) }
+    val selectedChipBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.30f) }
+    val unselectedChipBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
+
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn() + expandVertically(animationSpec = MotionSpec.SpringExpandIntSize),
-        exit = fadeOut() + shrinkVertically(animationSpec = MotionSpec.SpringExpandIntSize)
+        enter = MotionSpec.ExpandPanelEnter,
+        exit = MotionSpec.ExpandPanelExit
     ) {
         val downloadedTracksCount by remember(viewModel) {
             viewModel.tracks.map { it.size }.distinctUntilChanged()
@@ -248,16 +257,36 @@ internal fun HomeSearchScopeChipsSlot(
                         HomeSearchScope.ARTIST -> Icons.Default.Person
                         HomeSearchScope.DOWNLOADED -> Icons.Default.Download
                     }
+                    val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
+                    val chipContainerColor by animateColorAsState(
+                        targetValue = if (isSelected) selectedChipContainer else unselectedChipContainer,
+                        animationSpec = colorSpec,
+                        label = "home_search_scope_bg_${scope.name}"
+                    )
+                    val chipBorderColor by animateColorAsState(
+                        targetValue = if (isSelected) selectedChipBorder else unselectedChipBorder,
+                        animationSpec = colorSpec,
+                        label = "home_search_scope_border_${scope.name}"
+                    )
+                    val chipTextColor by animateColorAsState(
+                        targetValue = if (isSelected) appColors.primary else appColors.textPrimary,
+                        animationSpec = colorSpec,
+                        label = "home_search_scope_text_${scope.name}"
+                    )
+                    val chipIconColor by animateColorAsState(
+                        targetValue = if (isSelected) appColors.primary else appColors.textSecondary,
+                        animationSpec = colorSpec,
+                        label = "home_search_scope_icon_${scope.name}"
+                    )
                     Surface(
                         onClick = { onSelectScope(scope) },
-                        modifier = Modifier.staggeredListItemEnter(index = scope.ordinal),
+                        modifier = Modifier
+                            .staggeredListItemEnter(index = scope.ordinal)
+                            .pressSpring(scaleDown = 0.94f, shape = ObsidianShapes.Dp20)
+                            .semantics { selected = isSelected },
                         shape = ObsidianShapes.Dp20,
-                        color = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                        border = BorderStroke(
-                            width = 0.75.dp,
-                            color = if (isSelected) appColors.primaryLight.copy(alpha = 0.55f)
-                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                        )
+                        color = chipContainerColor,
+                        border = BorderStroke(0.75.dp, chipBorderColor)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
@@ -267,12 +296,12 @@ internal fun HomeSearchScopeChipsSlot(
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
-                                tint = if (isSelected) appColors.onPrimary else appColors.primaryLight,
+                                tint = chipIconColor,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
                                 text = "${scope.label}$countSuffix",
-                                color = if (isSelected) appColors.onPrimary else appColors.textPrimary,
+                                color = chipTextColor,
                                 fontSize = 12.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                 maxLines = 1,

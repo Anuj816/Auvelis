@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
+import com.anuj.obsidian.ui.components.ObsidianChoiceChip
 import com.anuj.obsidian.ui.components.SleepTimerClockHelper
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlin.math.roundToInt
@@ -249,20 +250,16 @@ fun PlayerSleepTimerModal(
                     key = { it },
                     contentType = { "sleep_timer_chip" }
                 ) { min ->
-                    FilterChip(
+                    ObsidianChoiceChip(
+                        label = "${min}m",
                         selected = sleepTimerMinutes != -1 && customTimerMinutes == min,
                         onClick = {
                             customTimerMinutes = min
                             onSetSleepTimer(min)
                             onDismiss()
                         },
-                        label = { Text("${min}m", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = appColors.primary,
-                            selectedLabelColor = Color.Black,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                            labelColor = appColors.textSecondary
-                        )
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }

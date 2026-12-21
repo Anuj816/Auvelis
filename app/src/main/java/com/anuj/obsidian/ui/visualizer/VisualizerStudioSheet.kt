@@ -30,8 +30,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -62,6 +60,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.anuj.obsidian.ui.components.ObsidianChoiceChip
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.util.formatFixed
@@ -247,7 +246,8 @@ fun VisualizerStudioSheet(
                                 contentType = { "milkdrop_archetype_chip" }
                             ) { arch ->
                                 val selected = params.archetype == arch
-                                FilterChip(
+                                ObsidianChoiceChip(
+                                    label = arch.displayName,
                                     selected = selected,
                                     onClick = {
                                         params = MilkDropPresetSynthesizer.defaultParamsForArchetype(
@@ -260,13 +260,7 @@ fun VisualizerStudioSheet(
                                             syncAlbumPalette = params.syncAlbumPalette
                                         )
                                     },
-                                    label = { Text(arch.displayName, fontSize = 12.sp) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = appColors.primary,
-                                        selectedLabelColor = appColors.onPrimary,
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                                        labelColor = appColors.textSecondary
-                                    )
+                                    fontSize = 12.sp
                                 )
                             }
                         }
@@ -283,16 +277,11 @@ fun VisualizerStudioSheet(
                                 contentType = { "milkdrop_shader_chip" }
                             ) { shader ->
                                 val selected = params.shaderTemplate == shader
-                                FilterChip(
+                                ObsidianChoiceChip(
+                                    label = shader.displayName,
                                     selected = selected,
                                     onClick = { params = params.copy(shaderTemplate = shader) },
-                                    label = { Text(shader.displayName, fontSize = 12.sp) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = appColors.secondary,
-                                        selectedLabelColor = appColors.onSecondary,
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                                        labelColor = appColors.textSecondary
-                                    )
+                                    fontSize = 12.sp
                                 )
                             }
                         }

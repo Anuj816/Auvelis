@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -127,8 +128,8 @@ internal fun ObsidianMiniPlayerSlot(
     onVerticalDrag: (Float) -> Unit,
     onVerticalDragEnd: (Float) -> Unit,
     onClosePlayer: () -> Unit,
-    dockCollapseProgress: Float = 0f,
-    bottomNavOffsetPx: Float = 0f
+    dockCollapseProgressProvider: () -> Float = { 0f },
+    bottomNavOffsetPxProvider: () -> Float = { 0f }
 ) {
     val miniSlice by remember(viewModel) {
         viewModel.playerState
@@ -161,10 +162,36 @@ internal fun ObsidianMiniPlayerSlot(
         modifier = Modifier
             .widthIn(max = 720.dp)
             .fillMaxWidth()
-            .padding(end = miniPlayerDockCollapseReserveDp(dockCollapseProgress).dp)
+            .layout { measurable, constraints ->
+                // Same geometry as padding(end = reserve), but progress is read in the
+                // layout phase so dock animation never recomposes the mini-player.
+                val raw = dockCollapseProgressProvider()
+                val progress = if (raw.isFinite()) raw.coerceIn(0f, 1f) else 0f
+                val reservePx = miniPlayerDockCollapseReserveDp(progress).dp.roundToPx()
+                val bounded = constraints.hasBoundedWidth
+                val childMaxWidth = if (bounded) {
+                    (constraints.maxWidth - reservePx).coerceAtLeast(0)
+                } else {
+                    constraints.maxWidth
+                }
+                val childMinWidth = (constraints.minWidth - reservePx)
+                    .coerceAtLeast(0)
+                    .coerceAtMost(childMaxWidth)
+                val placeable = measurable.measure(
+                    constraints.copy(minWidth = childMinWidth, maxWidth = childMaxWidth)
+                )
+                val width = if (bounded) constraints.maxWidth else placeable.width + reservePx
+                layout(width, placeable.height) {
+                    placeable.placeRelative(0, 0)
+                }
+            }
             .offset {
-                val dy = miniDragOffsetProvider() +
-                    miniPlayerDockCollapseTranslationPx(dockCollapseProgress, bottomNavOffsetPx)
+                val raw = dockCollapseProgressProvider()
+                val progress = if (raw.isFinite()) raw.coerceIn(0f, 1f) else 0f
+                val dy = miniDragOffsetProvider() + miniPlayerDockCollapseTranslationPx(
+                    progress,
+                    bottomNavOffsetPxProvider()
+                )
                 IntOffset(0, round(dy).toInt())
             }
             .graphicsLayer {

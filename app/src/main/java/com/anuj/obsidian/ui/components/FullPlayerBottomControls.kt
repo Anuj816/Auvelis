@@ -103,6 +103,8 @@ internal fun FullPlayerTransportBar(
     onToggleRepeat: () -> Unit,
     showShuffle: Boolean = true,
     showRepeat: Boolean = true,
+    skipController: ArtworkSkipController? = null,
+    currentPositionSecondsProvider: (() -> Float)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -127,6 +129,9 @@ internal fun FullPlayerTransportBar(
     val nudgeScope = rememberCoroutineScope()
     val prevNudge = remember { Animatable(0f) }
     val nextNudge = remember { Animatable(0f) }
+    // Mirrors the transport coordinator's 2s restart window so a restart tap skips the
+    // artwork slide animation (the track doesn't change on restart).
+    val lastRestartToStartMs = remember { longArrayOf(0L) }
     val handlePrevLongClick = remember(view, context, onSkipToPreviousCategory) {
         {
             ObsidianHapticService.onTrackTransition(isManual = true, view = view)
@@ -134,16 +139,40 @@ internal fun FullPlayerTransportBar(
             Toast.makeText(context, "Previous Category", Toast.LENGTH_SHORT).show()
         }
     }
-    val handlePrevClick = remember(view, onPlayPrevious, prevNudge, nudgeScope, isReducedMotion) {
+    val handlePrevClick = remember(
+        view,
+        onPlayPrevious,
+        prevNudge,
+        nudgeScope,
+        isReducedMotion,
+        skipController,
+        currentPositionSecondsProvider
+    ) {
         {
-            ObsidianHapticService.onTrackTransition(isManual = true, view = view)
             if (!isReducedMotion) {
                 nudgeScope.launch {
                     prevNudge.snapTo(1f)
                     prevNudge.animateTo(0f, SkipNudgeSpring)
                 }
             }
-            onPlayPrevious(false)
+            val now = System.currentTimeMillis()
+            val posMs = (currentPositionSecondsProvider?.invoke() ?: 0f) * 1000f
+            val willRestart = currentPositionSecondsProvider != null &&
+                posMs > 3000f &&
+                now - lastRestartToStartMs[0] >= 2000L
+            if (willRestart) {
+                lastRestartToStartMs[0] = now
+            }
+            val animatedSkip = !willRestart && skipController?.skip(
+                towardNext = false,
+                velocityX = -2000f,
+                invokeOwner = { onPlayPrevious(false) }
+            ) == true
+            if (!animatedSkip) {
+                // The carousel plays the transition haptic when it commits an animated skip.
+                ObsidianHapticService.onTrackTransition(isManual = true, view = view)
+                onPlayPrevious(false)
+            }
         }
     }
     val handleNextLongClick = remember(view, context, onSkipToNextCategory) {
@@ -153,16 +182,31 @@ internal fun FullPlayerTransportBar(
             Toast.makeText(context, "Next Category", Toast.LENGTH_SHORT).show()
         }
     }
-    val handleNextClick = remember(view, onPlayNext, nextNudge, nudgeScope, isReducedMotion) {
+    val handleNextClick = remember(
+        view,
+        onPlayNext,
+        nextNudge,
+        nudgeScope,
+        isReducedMotion,
+        skipController
+    ) {
         {
-            ObsidianHapticService.onTrackTransition(isManual = true, view = view)
             if (!isReducedMotion) {
                 nudgeScope.launch {
                     nextNudge.snapTo(1f)
                     nextNudge.animateTo(0f, SkipNudgeSpring)
                 }
             }
-            onPlayNext()
+            val animatedSkip = skipController?.skip(
+                towardNext = true,
+                velocityX = 2000f,
+                invokeOwner = { onPlayNext() }
+            ) == true
+            if (!animatedSkip) {
+                // The carousel plays the transition haptic when it commits an animated skip.
+                ObsidianHapticService.onTrackTransition(isManual = true, view = view)
+                onPlayNext()
+            }
         }
     }
     val handleToggleRepeat = remember(haptic, onToggleRepeat) {

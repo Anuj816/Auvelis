@@ -947,6 +947,7 @@ private fun HomeSongRadioHeaderPill(
         border = pillBorder,
         modifier = Modifier
             .defaultMinSize(minHeight = 40.dp)
+            .pressSpring(scaleDown = 0.94f, shape = ObsidianShapes.Dp12)
             .testTag("home_current_song_radio_btn")
     ) {
         Row(
@@ -1086,6 +1087,7 @@ private fun HomeDailyMixSlot(
                         modifier = Modifier
                             .width(172.dp)
                             .defaultMinSize(minHeight = 112.dp)
+                            .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp16)
                             .testTag("home_daily_mix_card_${mix.id}")
                     ) {
                         Column(

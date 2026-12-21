@@ -4,7 +4,9 @@ import androidx.compose.material3.MaterialTheme
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -85,8 +87,6 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -109,6 +109,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -124,6 +126,8 @@ import com.anuj.obsidian.data.model.Playlist
 import com.anuj.obsidian.data.model.PlaylistOnlineTrack
 import com.anuj.obsidian.data.model.TrendingChart
 import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.components.FormatChip
 import com.anuj.obsidian.ui.components.QualityBadge
@@ -169,6 +173,7 @@ fun HomeScreen(
         return
     }
     val appColors = ObsidianTheme.colors
+    val isReducedMotion = isObsidianReducedMotion()
     val query by viewModel.urlOrSearchQuery.collectAsStateWithLifecycle()
     val isSearching by viewModel.isSearching.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
@@ -1111,20 +1116,37 @@ fun HomeScreen(
                             contentType = { _, _ -> "trending_chart" }
                         ) { _, chart ->
                             val isSelected = chart.id == selectedChartId
-                            Surface(
-                                shape = HomeGlassShape20,
-                                color = if (isSelected) {
+                            val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
+                            val chipContainerColor by animateColorAsState(
+                                targetValue = if (isSelected) {
                                     appColors.primary.copy(alpha = 0.16f)
                                 } else {
-                                    androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
                                 },
-                                border = BorderStroke(
-                                    0.75.dp,
-                                    if (isSelected) appColors.primary.copy(alpha = 0.30f)
-                                    else androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                                ),
+                                animationSpec = colorSpec,
+                                label = "home_chart_chip_bg_${chart.id}"
+                            )
+                            val chipBorderColor by animateColorAsState(
+                                targetValue = if (isSelected) {
+                                    appColors.primary.copy(alpha = 0.30f)
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                },
+                                animationSpec = colorSpec,
+                                label = "home_chart_chip_border_${chart.id}"
+                            )
+                            val chipTextColor by animateColorAsState(
+                                targetValue = if (isSelected) appColors.textPrimary else appColors.textSecondary,
+                                animationSpec = colorSpec,
+                                label = "home_chart_chip_text_${chart.id}"
+                            )
+                            Surface(
+                                shape = HomeGlassShape20,
+                                color = chipContainerColor,
+                                border = BorderStroke(0.75.dp, chipBorderColor),
                                 modifier = Modifier
                                     .bounceClickable(scaleDown = 0.94f) { viewModel.selectChart(chart.id) }
+                                    .semantics { selected = isSelected }
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -1134,7 +1156,7 @@ fun HomeScreen(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = chart.title,
-                                        color = if (isSelected) appColors.textPrimary else appColors.textSecondary,
+                                        color = chipTextColor,
                                         fontSize = 11.5.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                     )

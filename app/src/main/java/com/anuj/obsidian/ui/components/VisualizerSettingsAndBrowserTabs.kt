@@ -4,10 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,8 +28,6 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -56,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.ObsidianApplication
+import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.visualizer.CustomMilkdropBrowserSheet
@@ -233,7 +228,8 @@ internal fun VisualizerSettingsTab(
                             contentType = { "visualizer_cycle_option" }
                         ) { (key, label) ->
                             val isSelected = visualizerCycleMode == key
-                            FilterChip(
+                            ObsidianChoiceChip(
+                                label = label,
                                 selected = isSelected,
                                 onClick = {
                                     onCycleModeChanged(key)
@@ -248,13 +244,8 @@ internal fun VisualizerSettingsTab(
                                         onSelectPreset(nextMilk)
                                     }
                                 },
-                                label = { Text(label, fontSize = 11.5.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = appColors.primary,
-                                    selectedLabelColor = appColors.onPrimary,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                                    labelColor = appColors.textSecondary
-                                )
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                             )
                         }
                     }
@@ -284,16 +275,12 @@ internal fun VisualizerSettingsTab(
                     ) {
                         VisualizerColorOptions.forEach { (key, label) ->
                             val isSelected = visualizerColorMode.equals(key, ignoreCase = true)
-                            FilterChip(
+                            ObsidianChoiceChip(
+                                label = label,
                                 selected = isSelected,
                                 onClick = { onColorModeChanged(key) },
-                                label = { Text(label, fontSize = 11.5.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = appColors.primary,
-                                    selectedLabelColor = appColors.onPrimary,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                                    labelColor = appColors.textSecondary
-                                )
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                             )
                         }
                     }
@@ -404,8 +391,8 @@ internal fun VisualizerSettingsTab(
 
                     AnimatedVisibility(
                         visible = showLiveTuning,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
+                        enter = MotionSpec.ExpandPanelEnter,
+                        exit = MotionSpec.ExpandPanelExit
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

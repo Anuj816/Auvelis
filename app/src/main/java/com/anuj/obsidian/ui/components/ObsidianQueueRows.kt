@@ -1,6 +1,8 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -71,7 +73,9 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Precision
 import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
@@ -115,23 +119,34 @@ internal fun ObsidianQueueSongRow(
     val scope = rememberCoroutineScope()
     val appColors = ObsidianTheme.colors
     val colorScheme = MaterialTheme.colorScheme
-    val rowBgColor = remember(isSelected, isDragging, isCurrent, isPlayNext, accentColor, colorScheme.surfaceContainerHigh) {
-        when {
+    val isReducedMotion = isObsidianReducedMotion()
+    val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
+    val rowBgColor by animateColorAsState(
+        targetValue = when {
             isSelected -> accentColor.copy(alpha = 0.16f)
             isDragging -> colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
             isCurrent -> accentColor.copy(alpha = 0.14f)
             isPlayNext -> accentColor.copy(alpha = 0.14f)
             else -> Color.Transparent
-        }
-    }
-    val rowBorderColor = remember(isSelected, isDragging, isCurrent, isPlayNext, accentColor) {
-        when {
+        },
+        animationSpec = colorSpec,
+        label = "queue_row_bg"
+    )
+    val rowBorderColor by animateColorAsState(
+        targetValue = when {
             isSelected || isDragging -> accentColor.copy(alpha = 0.30f)
             isCurrent -> accentColor.copy(alpha = 0.30f)
             isPlayNext -> accentColor.copy(alpha = 0.30f)
             else -> Color.Transparent
-        }
-    }
+        },
+        animationSpec = colorSpec,
+        label = "queue_row_border"
+    )
+    val rowTitleColor by animateColorAsState(
+        targetValue = if (isCurrent) accentColor else appColors.textPrimary,
+        animationSpec = colorSpec,
+        label = "queue_row_title"
+    )
     val swipeRemoveEnabled = onRemove != null && !isDragging && !inSelectionMode
     val removeThresholdPx = remember(density) { with(density) { 80.dp.toPx() } }
     val removeMaxPx = remember(density) { with(density) { 126.dp.toPx() } }
@@ -354,7 +369,7 @@ internal fun ObsidianQueueSongRow(
                 Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = track.title,
-                    color = if (isCurrent) accentColor else appColors.textPrimary,
+                    color = rowTitleColor,
                     fontFamily = ObsidianTheme.displayFont,
                     fontSize = 14.5.sp,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,

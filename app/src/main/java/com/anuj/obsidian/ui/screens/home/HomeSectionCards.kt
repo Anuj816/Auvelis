@@ -167,6 +167,7 @@ fun SearchResultCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(SearchResultThumbShape)
+            .pressSpring(scaleDown = 0.98f, shape = SearchResultThumbShape)
             .clickable(onClick = onPlay)
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .testTag("track_card_${item.id}"),
@@ -431,6 +432,7 @@ private fun HomeTrackActionButton(
         modifier = Modifier
             .size(48.dp)
             .clip(CircleShape)
+            .pressSpring(scaleDown = 0.90f, shape = CircleShape)
             .clickable(onClick = onClick)
             .testTag(testTag),
         contentAlignment = Alignment.Center
@@ -873,6 +875,7 @@ fun ForYouSubsectionRow(
                                 shape = ForYouCardShape
                                 clip = true
                             }
+                            .pressSpring(scaleDown = 0.96f, shape = ForYouCardShape)
                             .clickable(onClick = onCardClick),
                         horizontalAlignment = Alignment.Start
                     ) {
@@ -1153,6 +1156,7 @@ fun CategoryArtworkCard(
                 shape = CategoryCardShape
                 clip = true
             }
+            .pressSpring(scaleDown = 0.96f, shape = CategoryCardShape)
             .clickable(onClick = onPlay),
         horizontalAlignment = Alignment.Start
     ) {

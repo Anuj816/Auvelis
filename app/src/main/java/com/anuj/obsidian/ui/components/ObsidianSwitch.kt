@@ -1,7 +1,9 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -28,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
@@ -52,7 +55,14 @@ fun ObsidianSwitch(
     val reducedMotion = isObsidianReducedMotion()
 
     val resolvedUncheckedTrack = uncheckedTrackColor ?: colorScheme.outlineVariant.copy(alpha = 0.35f)
-    val trackColor = if (checked) activeColor else resolvedUncheckedTrack
+    val targetTrackColor = (if (checked) activeColor else resolvedUncheckedTrack).let { color ->
+        if (enabled) color else color.copy(alpha = 0.4f)
+    }
+    val trackColor by animateColorAsState(
+        targetValue = targetTrackColor,
+        animationSpec = if (reducedMotion) snap<Color>() else MotionSpec.SpringColor,
+        label = "pill_toggle_track"
+    )
 
     val thumbProgress by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
@@ -97,7 +107,7 @@ fun ObsidianSwitch(
             modifier = Modifier
                 .size(width = trackWidth, height = trackHeight)
                 .clip(ObsidianShapes.Dp15)
-                .background(if (enabled) trackColor else trackColor.copy(alpha = 0.4f))
+                .background(trackColor)
                 .padding(trackPadding),
             contentAlignment = Alignment.CenterStart
         ) {

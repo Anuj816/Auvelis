@@ -41,8 +41,6 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -69,6 +67,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.safePerform
+import com.anuj.obsidian.ui.components.ObsidianChoiceChip
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 
@@ -497,45 +496,25 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         )
                         folderDetails.forEach { folder ->
                             val isVisible = !folder.isHidden
-                            FilterChip(
+                            ObsidianChoiceChip(
+                                label = "${folder.displayName} (${folder.trackCount})",
                                 selected = isVisible,
                                 onClick = {
                                     haptic.safePerform(HapticFeedbackType.TextHandleMove)
                                     viewModel.toggleFolderVisibility(folder.identifier)
                                 },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("library_toggle_folder_visibility_${folder.displayName}"),
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isVisible) FontWeight.SemiBold else FontWeight.Normal,
                                 leadingIcon = {
                                     Icon(
                                         imageVector = if (isVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                                         contentDescription = if (isVisible) "Hide ${folder.displayName}" else "Show ${folder.displayName}",
                                         modifier = Modifier.size(14.dp)
                                     )
-                                },
-                                label = {
-                                    Text(
-                                        text = "${folder.displayName} (${folder.trackCount})",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = if (isVisible) FontWeight.SemiBold else FontWeight.Normal,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = appColors.primary.copy(alpha = 0.16f),
-                                    selectedLabelColor = appColors.textPrimary,
-                                    selectedLeadingIconColor = appColors.primary,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                                    labelColor = appColors.textMuted,
-                                    iconColor = appColors.textMuted
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = isVisible,
-                                    borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                    selectedBorderColor = appColors.primary.copy(alpha = 0.45f)
-                                ),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("library_toggle_folder_visibility_${folder.displayName}")
+                                }
                             )
                         }
                     }
@@ -552,36 +531,18 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                     ) {
                         quickFilterOptions.forEach { (key, label) ->
                             val selected = quickFilter == key
-                            FilterChip(
+                            ObsidianChoiceChip(
+                                label = label,
                                 selected = selected,
                                 onClick = {
                                     haptic.safePerform(HapticFeedbackType.TextHandleMove)
                                     viewModel.setLibraryQuickFilter(if (selected && key != "ALL") "ALL" else key)
                                 },
-                                label = {
-                                    Text(
-                                        text = label,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = appColors.primary,
-                                    selectedLabelColor = appColors.onPrimary,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                                    labelColor = appColors.textPrimary
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = selected,
-                                    borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                    selectedBorderColor = appColors.primary
-                                ),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
-                                    .testTag("library_quick_filter_${key.lowercase()}")
+                                    .testTag("library_quick_filter_${key.lowercase()}"),
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             )
                         }
                     }

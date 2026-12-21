@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -67,6 +69,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -615,13 +618,28 @@ fun SettingsScreen(
                             contentType = { "settings_rail_tab" }
                         ) { railTab ->
                             val isSelected = openedSection == railTab
+                            val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
+                            val railContainerColor by animateColorAsState(
+                                targetValue = if (isSelected) appColors.primary.copy(alpha = 0.16f)
+                                else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                animationSpec = colorSpec,
+                                label = "settings_rail_bg_${railTab.name}"
+                            )
+                            val railBorderColor by animateColorAsState(
+                                targetValue = if (isSelected) appColors.primary.copy(alpha = 0.30f)
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                animationSpec = colorSpec,
+                                label = "settings_rail_border_${railTab.name}"
+                            )
+                            val railTextColor by animateColorAsState(
+                                targetValue = if (isSelected) appColors.primary else appColors.textPrimary,
+                                animationSpec = colorSpec,
+                                label = "settings_rail_text_${railTab.name}"
+                            )
                             Surface(
                                 shape = ObsidianShapes.Dp14,
-                                color = if (isSelected) appColors.primary.copy(alpha = 0.16f) else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                                border = BorderStroke(
-                                    0.75.dp,
-                                    if (isSelected) appColors.primary.copy(alpha = 0.30f) else androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                                ),
+                                color = railContainerColor,
+                                border = BorderStroke(0.75.dp, railBorderColor),
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 48.dp)
                                     .pressSpring(scaleDown = 0.94f, shape = ObsidianShapes.Dp14)
@@ -647,7 +665,7 @@ fun SettingsScreen(
                                     )
                                     Text(
                                         text = railTab.chipLabel,
-                                        color = if (isSelected) appColors.primary else appColors.textPrimary,
+                                        color = railTextColor,
                                         fontFamily = ObsidianTheme.bodyFont,
                                         fontSize = 12.5.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,

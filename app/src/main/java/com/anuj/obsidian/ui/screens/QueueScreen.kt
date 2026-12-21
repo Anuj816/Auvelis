@@ -3,9 +3,9 @@ package com.anuj.obsidian.ui.screens
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -18,6 +18,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
 import androidx.compose.foundation.BorderStroke
@@ -97,14 +98,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -177,6 +181,67 @@ private data class QueueScreenPlayerSlice(
     val autoplayMode: com.anuj.obsidian.ui.AutoplayMode,
     val speed: Float
 )
+
+@Composable
+private fun QueueActionChip(
+    isActive: Boolean,
+    icon: ImageVector,
+    contentDescription: String,
+    activeTint: Color,
+    inactiveTint: Color,
+    tag: String,
+    onClick: () -> Unit,
+    iconSize: Dp = 19.dp
+) {
+    val colors = ObsidianTheme.colors
+    val colorScheme = MaterialTheme.colorScheme
+    val isReducedMotion = isObsidianReducedMotion()
+    val activeContainer = remember(colors.primary) { colors.primary.copy(alpha = 0.16f) }
+    val activeBorder = remember(colors.primary) { colors.primary.copy(alpha = 0.30f) }
+    val neutralContainer = remember(colorScheme.surfaceContainerHigh) {
+        colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+    }
+    val neutralBorder = remember(colorScheme.outlineVariant) {
+        colorScheme.outlineVariant.copy(alpha = 0.35f)
+    }
+    val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
+    val containerColor by animateColorAsState(
+        targetValue = if (isActive) activeContainer else neutralContainer,
+        animationSpec = colorSpec,
+        label = "queue_action_chip_container"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isActive) activeBorder else neutralBorder,
+        animationSpec = colorSpec,
+        label = "queue_action_chip_border"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (isActive) activeTint else inactiveTint,
+        animationSpec = colorSpec,
+        label = "queue_action_chip_icon"
+    )
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        border = BorderStroke(0.75.dp, borderColor),
+        modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
+    ) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier
+                .size(48.dp)
+                .semantics { selected = isActive }
+                .testTag(tag)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = iconTint,
+                modifier = Modifier.size(iconSize)
+            )
+        }
+    }
+}
 
 @Composable
 fun QueueScreen(
@@ -370,10 +435,8 @@ fun QueueScreen(
                 )
             }
 
-            val activeChipBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.30f) }
             val outlineVariant = MaterialTheme.colorScheme.outlineVariant
             val neutralChipBorderColor = remember(outlineVariant) { outlineVariant.copy(alpha = 0.35f) }
-            val activeChipColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
             val neutralChipColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
             Row(
                 modifier = Modifier
@@ -384,64 +447,37 @@ fun QueueScreen(
             ) {
                     // Instant Queue Search Button (filter 100s of queued/shuffled songs live)
                     if (queueTracks.isNotEmpty() || upcomingTracks.isNotEmpty()) {
-                        Surface(
-                            shape = CircleShape,
-                            color = if (showQueueSearch) activeChipColor else neutralChipColor,
-                            border = BorderStroke(
-                                0.75.dp,
-                                if (showQueueSearch) activeChipBorderColor else neutralChipBorderColor
-                            ),
-                            modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                                    showQueueSearch = !showQueueSearch
-                                    if (!showQueueSearch) queueSearchQuery = ""
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("queue_search_toggle_btn")
-                            ) {
-                                Icon(
-                                    imageVector = if (showQueueSearch) Icons.Default.Close else Icons.Default.Search,
-                                    contentDescription = if (showQueueSearch) "Close Queue Search" else "Search Queue",
-                                    tint = if (showQueueSearch) appColors.primaryLight else appColors.primary,
-                                    modifier = Modifier.size(19.dp)
-                                )
+                        QueueActionChip(
+                            isActive = showQueueSearch,
+                            icon = if (showQueueSearch) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = if (showQueueSearch) "Close Queue Search" else "Search Queue",
+                            activeTint = appColors.primaryLight,
+                            inactiveTint = appColors.primary,
+                            tag = "queue_search_toggle_btn",
+                            onClick = {
+                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                showQueueSearch = !showQueueSearch
+                                if (!showQueueSearch) queueSearchQuery = ""
                             }
-                        }
+                        )
                     }
 
                     // Queue Lock Toggle Button (prevents accidental reorder/remove/clear)
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isQueueLocked) activeChipColor else neutralChipColor,
-                        border = BorderStroke(
-                            0.75.dp,
-                            if (isQueueLocked) activeChipBorderColor else neutralChipBorderColor
-                        ),
-                        modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
-                    ) {
-                        IconButton(
-                            onClick = {
-                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                                isQueueLocked = !isQueueLocked
-                                val msg = if (isQueueLocked) "Queue locked against accidental edits" else "Queue unlocked"
-                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("queue_lock_toggle_btn")
-                        ) {
-                            Icon(
-                                imageVector = if (isQueueLocked) Icons.Default.Lock else Icons.Default.LockOpen,
-                                contentDescription = if (isQueueLocked) "Unlock Queue" else "Lock Queue",
-                                tint = if (isQueueLocked) appColors.primaryLight else appColors.textSecondary,
-                                modifier = Modifier.size(18.dp)
-                            )
+                    QueueActionChip(
+                        isActive = isQueueLocked,
+                        icon = if (isQueueLocked) Icons.Default.Lock else Icons.Default.LockOpen,
+                        contentDescription = if (isQueueLocked) "Unlock Queue" else "Lock Queue",
+                        activeTint = appColors.primaryLight,
+                        inactiveTint = appColors.textSecondary,
+                        iconSize = 18.dp,
+                        tag = "queue_lock_toggle_btn",
+                        onClick = {
+                            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                            isQueueLocked = !isQueueLocked
+                            val msg = if (isQueueLocked) "Queue locked against accidental edits" else "Queue unlocked"
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                         }
-                    }
+                    )
 
                     // Add Songs Button
                     Surface(
@@ -473,42 +509,28 @@ fun QueueScreen(
                     val canShuffle = queueTracks.size > 1 || upcomingTracks.size > 1 || hasMultipleLibraryTracks
                     if (canShuffle) {
                         val isShuffleOn = playerState.isShuffle
-                        Surface(
-                            shape = CircleShape,
-                            color = if (isShuffleOn) activeChipColor else neutralChipColor,
-                            border = BorderStroke(
-                                0.75.dp,
-                                if (isShuffleOn) activeChipBorderColor else neutralChipBorderColor
-                            ),
-                            modifier = Modifier.pressSpring(scaleDown = 0.90f, shape = CircleShape)
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    if (queueTracks.size > 1) {
-                                        viewModel.shuffleExplicitQueue()
-                                        Toast.makeText(context, "Reshuffled queue", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        viewModel.reshuffle()
-                                        val msg = if (isShuffleOn) "Reshuffled all songs" else "Shuffled all songs into queue"
-                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                    }
-                                    coroutineScope.launch {
-                                        runCatching { explicitLazyListState.scrollToItem(0) }
-                                    }
-                                    haptic.safePerform(HapticFeedbackType.LongPress)
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("queue_top_shuffle_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Shuffle,
-                                    contentDescription = if (isShuffleOn) "Reshuffle All Songs" else "Shuffle All Songs",
-                                    tint = if (isShuffleOn) appColors.primaryLight else appColors.primary,
-                                    modifier = Modifier.size(19.dp)
-                                )
+                        QueueActionChip(
+                            isActive = isShuffleOn,
+                            icon = Icons.Default.Shuffle,
+                            contentDescription = if (isShuffleOn) "Reshuffle All Songs" else "Shuffle All Songs",
+                            activeTint = appColors.primaryLight,
+                            inactiveTint = appColors.primary,
+                            tag = "queue_top_shuffle_btn",
+                            onClick = {
+                                if (queueTracks.size > 1) {
+                                    viewModel.shuffleExplicitQueue()
+                                    Toast.makeText(context, "Reshuffled queue", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    viewModel.reshuffle()
+                                    val msg = if (isShuffleOn) "Reshuffled all songs" else "Shuffled all songs into queue"
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }
+                                coroutineScope.launch {
+                                    runCatching { explicitLazyListState.scrollToItem(0) }
+                                }
+                                haptic.safePerform(HapticFeedbackType.LongPress)
                             }
-                        }
+                        )
                     }
 
                     // More Menu Button

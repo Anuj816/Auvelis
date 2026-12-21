@@ -37,8 +37,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -499,24 +497,14 @@ private fun ParametricBandCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ParametricFilterType.entries.forEach { ft ->
-                    FilterChip(
+                    ObsidianChoiceChip(
+                        label = ft.label,
                         selected = band.type == ft,
                         onClick = { onTypeChange(ft) },
-                        label = {
-                            Text(
-                                text = ft.label,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                fontFamily = FontFamily.Monospace
-                            )
-                        },
                         shape = ObsidianShapes.Dp8,
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                            labelColor = appColors.textSecondary,
-                            selectedContainerColor = appColors.primary.copy(alpha = 0.22f),
-                            selectedLabelColor = appColors.primary
-                        )
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }

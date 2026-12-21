@@ -43,8 +43,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -152,19 +150,14 @@ internal fun VisualizerShadersTab(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item(key = "category_all", contentType = "visualizer_category") {
-                    FilterChip(
+                    ObsidianChoiceChip(
+                        label = "All (${allPresets.size})",
                         selected = selectedCategory == null,
                         onClick = {
                             onSelectCategory(null)
                             com.anuj.obsidian.ObsidianApplication.repository.persistVisualizerStyleCategory("ALL")
                         },
-                        label = { Text("All (${allPresets.size})", fontSize = 12.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = appColors.primary,
-                            selectedLabelColor = appColors.onPrimary,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                            labelColor = appColors.textSecondary
-                        )
+                        fontSize = 12.sp
                     )
                 }
 
@@ -174,7 +167,8 @@ internal fun VisualizerShadersTab(
                     contentType = { "visualizer_category" }
                 ) { cat ->
                     val count = categoryCounts[cat] ?: 0
-                    FilterChip(
+                    ObsidianChoiceChip(
+                        label = "${cat.displayName} ($count)",
                         selected = selectedCategory == cat,
                         onClick = {
                             onSelectCategory(cat)
@@ -188,13 +182,7 @@ internal fun VisualizerShadersTab(
                             }
                             com.anuj.obsidian.ObsidianApplication.repository.persistVisualizerStyleCategory(catCode)
                         },
-                        label = { Text("${cat.displayName} ($count)", fontSize = 12.sp) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = appColors.primary,
-                            selectedLabelColor = appColors.onPrimary,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                            labelColor = appColors.textSecondary
-                        )
+                        fontSize = 12.sp
                     )
                 }
             }
@@ -557,32 +545,23 @@ internal fun VisualizerMilkdropTab(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FilterChip(
+                ObsidianChoiceChip(
+                    label = "All (${builtinMilkdropPresets.size + customPresetsList.size})",
                     selected = milkdropFilterIndex == 0,
                     onClick = { onMilkdropFilterChange(0) },
-                    label = { Text("All (${builtinMilkdropPresets.size + customPresetsList.size})", fontSize = 12.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = appColors.primary,
-                        selectedLabelColor = appColors.onPrimary
-                    )
+                    fontSize = 12.sp
                 )
-                FilterChip(
+                ObsidianChoiceChip(
+                    label = "Built-in (${builtinMilkdropPresets.size})",
                     selected = milkdropFilterIndex == 1,
                     onClick = { onMilkdropFilterChange(1) },
-                    label = { Text("Built-in (${builtinMilkdropPresets.size})", fontSize = 12.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = appColors.primary,
-                        selectedLabelColor = appColors.onPrimary
-                    )
+                    fontSize = 12.sp
                 )
-                FilterChip(
+                ObsidianChoiceChip(
+                    label = "Bundled & Imported (${customPresetsList.size})",
                     selected = milkdropFilterIndex == 2,
                     onClick = { onMilkdropFilterChange(2) },
-                    label = { Text("Bundled & Imported (${customPresetsList.size})", fontSize = 12.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = appColors.primary,
-                        selectedLabelColor = appColors.onPrimary
-                    )
+                    fontSize = 12.sp
                 )
             }
         }

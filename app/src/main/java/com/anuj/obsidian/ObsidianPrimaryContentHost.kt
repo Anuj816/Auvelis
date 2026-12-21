@@ -105,7 +105,8 @@ internal fun ObsidianBottomNavigationSection(
     onBottomNavHeightChanged: (Int) -> Unit,
     appColors: AppThemePalette,
     colorScheme: ColorScheme,
-    isDockCollapsed: Boolean = false
+    isDockCollapsed: Boolean = false,
+    dockCollapseProgressProvider: (() -> Float)? = null
 ) {
     Column(
         modifier = Modifier
@@ -169,6 +170,7 @@ internal fun ObsidianBottomNavigationSection(
                         onCloseSearch()
                         onSelectTab(tab)
                     },
+                    dockCollapseProgressProvider = dockCollapseProgressProvider,
                     isDockCollapsed = isDockCollapsed
                 )
             }
