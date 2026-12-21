@@ -198,6 +198,44 @@ object DspDeviceProfileManager {
                     )
                 }
             })
+            put("isPlaybackGainEnabled", state.isPlaybackGainEnabled)
+            put("playbackGainStrength", state.playbackGainStrength)
+            put("playbackGainMaxMult", state.playbackGainMaxMult.toDouble())
+            put("playbackGainMaxOutputDb", state.playbackGainMaxOutputDb.toDouble())
+            put("isFetCompressorEnabled", state.isFetCompressorEnabled)
+            put("fetThresholdDb", state.fetThresholdDb.toDouble())
+            put("fetRatio", state.fetRatio.toDouble())
+            put("fetKneeDb", state.fetKneeDb.toDouble())
+            put("fetAttackMs", state.fetAttackMs.toDouble())
+            put("fetReleaseMs", state.fetReleaseMs.toDouble())
+            put("fetGainDb", state.fetGainDb.toDouble())
+            put("fetAutoGain", state.fetAutoGain)
+            put("isSpectrumExtensionEnabled", state.isSpectrumExtensionEnabled)
+            put("spectrumExtensionPercent", state.spectrumExtensionPercent.toDouble())
+            put("fieldSurroundMode", state.fieldSurroundMode)
+            put("fieldMidImagePercent", state.fieldMidImagePercent.toDouble())
+            put("isDifferentialSurroundEnabled", state.isDifferentialSurroundEnabled)
+            put("differentialSurroundDelayMs", state.differentialSurroundDelayMs.toDouble())
+            put("differentialSurroundLevelPercent", state.differentialSurroundLevelPercent.toDouble())
+            put("isHeadphoneSurroundPlusEnabled", state.isHeadphoneSurroundPlusEnabled)
+            put("headphoneSurroundPlusLevel", state.headphoneSurroundPlusLevel)
+            put("isReverbEnabled", state.isReverbEnabled)
+            put("reverbRoomSizePercent", state.reverbRoomSizePercent.toDouble())
+            put("reverbSoundFieldPercent", state.reverbSoundFieldPercent.toDouble())
+            put("reverbDampingPercent", state.reverbDampingPercent.toDouble())
+            put("reverbWetPercent", state.reverbWetPercent.toDouble())
+            put("reverbDryPercent", state.reverbDryPercent.toDouble())
+            put("dynamicSystemXBassPercent", state.dynamicSystemXBassPercent.toDouble())
+            put("dynamicSystemXClarityPercent", state.dynamicSystemXClarityPercent.toDouble())
+            put("isAnalogXEnabled", state.isAnalogXEnabled)
+            put("analogXMode", state.analogXMode)
+            put("analogXLevelPercent", state.analogXLevelPercent.toDouble())
+            put("analogXTonePercent", state.analogXTonePercent.toDouble())
+            put("isAuditoryProtectionEnabled", state.isAuditoryProtectionEnabled)
+            put("auditoryProtectionLevel", state.auditoryProtectionLevel)
+            put("isSpeakerOptimizationEnabled", state.isSpeakerOptimizationEnabled)
+            put("outputGainDb", state.outputGainDb.toDouble())
+            put("channelPan", state.channelPan.toDouble())
         }.toString()
     }
 
@@ -263,7 +301,45 @@ object DspDeviceProfileManager {
             preampGainDb = obj.optDouble("preampGainDb", 0.0).toFloat(),
             isParametricEqEnabled = obj.optBoolean("isParametricEqEnabled", false),
             parametricProfileName = obj.optString("parametricProfileName", ""),
-            parametricBands = paramBands
+            parametricBands = paramBands,
+            isPlaybackGainEnabled = obj.optBoolean("isPlaybackGainEnabled", false),
+            playbackGainStrength = obj.optString("playbackGainStrength", "Moderate"),
+            playbackGainMaxMult = obj.optDouble("playbackGainMaxMult", 4.0).toFloat(),
+            playbackGainMaxOutputDb = obj.optDouble("playbackGainMaxOutputDb", -1.0).toFloat(),
+            isFetCompressorEnabled = obj.optBoolean("isFetCompressorEnabled", false),
+            fetThresholdDb = obj.optDouble("fetThresholdDb", -18.0).toFloat(),
+            fetRatio = obj.optDouble("fetRatio", 4.0).toFloat(),
+            fetKneeDb = obj.optDouble("fetKneeDb", 6.0).toFloat(),
+            fetAttackMs = obj.optDouble("fetAttackMs", 12.0).toFloat(),
+            fetReleaseMs = obj.optDouble("fetReleaseMs", 180.0).toFloat(),
+            fetGainDb = obj.optDouble("fetGainDb", 0.0).toFloat(),
+            fetAutoGain = obj.optBoolean("fetAutoGain", true),
+            isSpectrumExtensionEnabled = obj.optBoolean("isSpectrumExtensionEnabled", false),
+            spectrumExtensionPercent = obj.optDouble("spectrumExtensionPercent", 50.0).toFloat(),
+            fieldSurroundMode = obj.optString("fieldSurroundMode", "Normal"),
+            fieldMidImagePercent = obj.optDouble("fieldMidImagePercent", 50.0).toFloat(),
+            isDifferentialSurroundEnabled = obj.optBoolean("isDifferentialSurroundEnabled", false),
+            differentialSurroundDelayMs = obj.optDouble("differentialSurroundDelayMs", 18.0).toFloat(),
+            differentialSurroundLevelPercent = obj.optDouble("differentialSurroundLevelPercent", 50.0).toFloat(),
+            isHeadphoneSurroundPlusEnabled = obj.optBoolean("isHeadphoneSurroundPlusEnabled", false),
+            headphoneSurroundPlusLevel = obj.optInt("headphoneSurroundPlusLevel", 2),
+            isReverbEnabled = obj.optBoolean("isReverbEnabled", false),
+            reverbRoomSizePercent = obj.optDouble("reverbRoomSizePercent", 45.0).toFloat(),
+            reverbSoundFieldPercent = obj.optDouble("reverbSoundFieldPercent", 50.0).toFloat(),
+            reverbDampingPercent = obj.optDouble("reverbDampingPercent", 35.0).toFloat(),
+            reverbWetPercent = obj.optDouble("reverbWetPercent", 18.0).toFloat(),
+            reverbDryPercent = obj.optDouble("reverbDryPercent", 85.0).toFloat(),
+            dynamicSystemXBassPercent = obj.optDouble("dynamicSystemXBassPercent", 0.0).toFloat(),
+            dynamicSystemXClarityPercent = obj.optDouble("dynamicSystemXClarityPercent", 0.0).toFloat(),
+            isAnalogXEnabled = obj.optBoolean("isAnalogXEnabled", false),
+            analogXMode = obj.optString("analogXMode", "Warm Tube"),
+            analogXLevelPercent = obj.optDouble("analogXLevelPercent", 40.0).toFloat(),
+            analogXTonePercent = obj.optDouble("analogXTonePercent", 0.0).toFloat(),
+            isAuditoryProtectionEnabled = obj.optBoolean("isAuditoryProtectionEnabled", false),
+            auditoryProtectionLevel = obj.optString("auditoryProtectionLevel", "Moderate"),
+            isSpeakerOptimizationEnabled = obj.optBoolean("isSpeakerOptimizationEnabled", false),
+            outputGainDb = obj.optDouble("outputGainDb", 0.0).toFloat(),
+            channelPan = obj.optDouble("channelPan", 0.0).toFloat()
         )
     }
 }

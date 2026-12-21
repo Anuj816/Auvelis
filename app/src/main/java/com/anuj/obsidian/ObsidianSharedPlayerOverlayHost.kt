@@ -54,6 +54,24 @@ internal fun miniPlayerDockCollapseReserveDp(progress: Float): Float {
 }
 
 /**
+ * Vertical travel (px) the mini-player can be dragged before it fully hands off to the
+ * full player. Shared by the drag handler and the scaffold recede layer so the shrink
+ * follows the finger continuously.
+ */
+internal fun miniPlayerExpandTravelPx(maxPx: Float): Float {
+    val safeMax = if (maxPx.isFinite()) maxPx.coerceAtLeast(1f) else 1f
+    return (safeMax * 0.34f).coerceAtLeast(260f)
+}
+
+internal fun miniPlayerExpandProgress(offsetPx: Float, maxPx: Float): Float =
+    if (!offsetPx.isFinite() || offsetPx >= 0f) 0f else ((-offsetPx) / miniPlayerExpandTravelPx(maxPx)).coerceIn(0f, 1f)
+
+internal fun shouldOpenFullPlayerFromMiniDrag(offsetPx: Float, velocityY: Float, maxPx: Float): Boolean {
+    val openThresholdPx = miniPlayerExpandTravelPx(maxPx) * 0.28f
+    return offsetPx <= -openThresholdPx || velocityY <= -420f
+}
+
+/**
  * Dedicated Scoped [SharedTransitionLayout] for MiniPlayer <-> FullPlayer continuity.
  * Kept completely separate from Scaffold/HorizontalPager/LazyColumns so scrolling lists
  * incur zero LookaheadScope overhead while preserving 60/120Hz hero morph animations.
@@ -147,11 +165,12 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
                             onUpdateMiniSnapJob(null)
                             val curY = miniDragOffsetState.floatValue
                             val damping = if (curY + deltaY > 0f) 0.22f else 0.86f
-                            miniDragOffsetState.floatValue = (curY + deltaY * damping).coerceIn(-168f, 28f)
+                            miniDragOffsetState.floatValue = (curY + deltaY * damping)
+                                .coerceIn(-miniPlayerExpandTravelPx(maxPx), 28f)
                         },
                         onVerticalDragEnd = { velocityY ->
                             val curY = miniDragOffsetState.floatValue
-                            val shouldOpen = curY < -54f || velocityY < -420f
+                            val shouldOpen = shouldOpenFullPlayerFromMiniDrag(curY, velocityY, maxPx)
                             miniSnapJobProvider()?.cancel()
                             onUpdateMiniSnapJob(null)
                             if (shouldOpen) {

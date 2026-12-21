@@ -100,7 +100,7 @@ fun ObsidianDspBottomSheet(
     }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var selectedTab by remember { mutableIntStateOf(0) } // 0: Equalizer & Presets, 1: Bass & Spatial, 2: Tube & Convolver
+    var selectedTab by remember { mutableIntStateOf(0) } // 0: EQ & Presets, 1: Bass & Spatial, 2: Tube & Convolver, 3: V4A FX
     val isReducedMotion = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()
 
     ModalBottomSheet(
@@ -198,34 +198,49 @@ fun ObsidianDspBottomSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Segmented pill switcher (Multi-Band EQ, Bass & Spatial, Tube & Convolver)
-            Row(
+            // Segmented pill switcher (2x2 so all four DSP pages stay readable on narrow screens)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth().clip(ObsidianShapes.Dp12)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                     .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp12)
                     .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                val dspTabs = listOf("Multi-Band EQ" to "dsp_tab_eq", "Bass & Spatial" to "dsp_tab_bass_spatial", "Tube & Convolver" to "dsp_tab_tube_convolver")
-                dspTabs.forEachIndexed { index, (label, tag) ->
-                    val isSelected = selectedTab == index
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (isSelected) appColors.primary.copy(alpha = 0.16f) else Color.Transparent)
-                            .clickable { selectedTab = index }
-                            .padding(vertical = 9.dp)
-                            .testTag(tag),
-                        contentAlignment = Alignment.Center
+                val dspTabs = listOf(
+                    "Multi-Band EQ" to "dsp_tab_eq",
+                    "Bass & Spatial" to "dsp_tab_bass_spatial",
+                    "Tube & Convolver" to "dsp_tab_tube_convolver",
+                    "V4A FX" to "dsp_tab_v4a"
+                )
+                dspTabs.chunked(2).forEachIndexed { rowIndex, rowTabs ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = label,
-                            color = if (isSelected) appColors.primary else appColors.textSecondary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        rowTabs.forEachIndexed { columnIndex, (label, tag) ->
+                            val index = rowIndex * 2 + columnIndex
+                            val isSelected = selectedTab == index
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isSelected) appColors.primary.copy(alpha = 0.16f) else Color.Transparent)
+                                    .clickable { selectedTab = index }
+                                    .padding(vertical = 7.dp)
+                                    .testTag(tag),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (isSelected) appColors.primary else appColors.textSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -254,7 +269,8 @@ fun ObsidianDspBottomSheet(
                     when (tab) {
                         0 -> EqualizerAndPresetsTab(dspState = dspState, appColors = appColors)
                         1 -> BassAndSpatialTab(dspState = dspState, appColors = appColors)
-                        else -> TubeAndReverbTab(dspState = dspState, appColors = appColors)
+                        2 -> TubeAndReverbTab(dspState = dspState, appColors = appColors)
+                        else -> V4aEffectsTab(dspState = dspState, appColors = appColors)
                     }
                     Spacer(modifier = Modifier.height(24.dp))
                 }

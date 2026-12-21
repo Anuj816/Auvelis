@@ -855,5 +855,69 @@ data class ObsidianDspState(
     // True Parametric EQ + AutoEQ Profile Support
     val isParametricEqEnabled: Boolean = false,
     val parametricProfileName: String = "",
-    val parametricBands: List<ParametricBand> = emptyList()
+    val parametricBands: List<ParametricBand> = emptyList(),
+
+    // Playback Gain Control (V4A-style AGC)
+    val isPlaybackGainEnabled: Boolean = false,
+    val playbackGainStrength: String = "Moderate", // "Slight", "Moderate", "Aggressive", "Extreme"
+    val playbackGainMaxMult: Float = 4.0f, // 1 .. 10
+    val playbackGainMaxOutputDb: Float = -1.0f, // -12 .. 0 dB
+
+    // FET Compressor
+    val isFetCompressorEnabled: Boolean = false,
+    val fetThresholdDb: Float = -18.0f, // -60 .. 0 dB
+    val fetRatio: Float = 4.0f, // 1 .. 20
+    val fetKneeDb: Float = 6.0f, // 0 .. 12 dB
+    val fetAttackMs: Float = 12.0f, // 0.1 .. 100 ms
+    val fetReleaseMs: Float = 180.0f, // 20 .. 1000 ms
+    val fetGainDb: Float = 0.0f, // -12 .. 12 dB
+    val fetAutoGain: Boolean = true,
+
+    // Spectrum Extension (V4A Exciter)
+    val isSpectrumExtensionEnabled: Boolean = false,
+    val spectrumExtensionPercent: Float = 50.0f, // 0 .. 100 %
+
+    // Field Surround extras
+    val fieldSurroundMode: String = "Normal", // "Normal", "Extreme"
+    val fieldMidImagePercent: Float = 50.0f, // 0 .. 100 %
+
+    // Differential Surround (Haas rear-channel delay)
+    val isDifferentialSurroundEnabled: Boolean = false,
+    val differentialSurroundDelayMs: Float = 18.0f, // 5 .. 35 ms
+    val differentialSurroundLevelPercent: Float = 50.0f, // 0 .. 100 %
+
+    // Headphone Surround+
+    val isHeadphoneSurroundPlusEnabled: Boolean = false,
+    val headphoneSurroundPlusLevel: Int = 2, // 1 .. 3
+
+    // Reverberation (algorithmic room)
+    val isReverbEnabled: Boolean = false,
+    val reverbRoomSizePercent: Float = 45.0f, // 0 .. 100 %
+    val reverbSoundFieldPercent: Float = 50.0f, // 0 .. 100 %
+    val reverbDampingPercent: Float = 35.0f, // 0 .. 100 %
+    val reverbWetPercent: Float = 18.0f, // 0 .. 100 %
+    val reverbDryPercent: Float = 85.0f, // 0 .. 100 %
+
+    // Dynamic System XBass / XClarity
+    val dynamicSystemXBassPercent: Float = 0.0f, // 0 .. 100 %
+    val dynamicSystemXClarityPercent: Float = 0.0f, // 0 .. 100 %
+
+    // Analog-X (Warm Tube / FET Drive / Vintage Tape)
+    val isAnalogXEnabled: Boolean = false,
+    val analogXMode: String = "Warm Tube", // "Warm Tube", "FET Drive", "Vintage Tape"
+    val analogXLevelPercent: Float = 40.0f, // 0 .. 100 %
+    val analogXTonePercent: Float = 0.0f, // -50 .. 50 %
+
+    // Auditory System Protection (Cure crossfeed)
+    val isAuditoryProtectionEnabled: Boolean = false,
+    val auditoryProtectionLevel: String = "Moderate", // "Slight", "Moderate", "Aggressive"
+
+    // Speaker Optimization
+    val isSpeakerOptimizationEnabled: Boolean = false,
+
+    // Master Output Gain & Channel Pan
+    val outputGainDb: Float = 0.0f, // -12 .. 12 dB
+    val channelPan: Float = 0.0f // -1 .. 1
 )
+
+internal val ANALOG_X_MODES = listOf("Warm Tube", "FET Drive", "Vintage Tape")

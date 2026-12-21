@@ -770,19 +770,23 @@ fun ObsidianApp(
                         if (!rootPlayerShell.isFullPlayerVisible && miniOffset >= -2f && recedeScale >= 0.999f) {
                             return@graphicsLayer
                         }
-                        val dragProgress = if (rootPlayerShell.isFullPlayerVisible) {
-                            (fullSheetDragOffsetState.floatValue / (maxPx * 0.65f)).coerceIn(0f, 1f)
-                        } else if (miniOffset < -2f) {
-                            ((-miniOffset) / 140f).coerceIn(0f, 1f) * 0.45f
-                        } else {
-                            0f
-                        }
-                        val effectiveScale = if (rootPlayerShell.isFullPlayerVisible) {
+                        var effectiveScale = if (rootPlayerShell.isFullPlayerVisible) {
+                            val dragProgress = (fullSheetDragOffsetState.floatValue / (maxPx * 0.65f)).coerceIn(0f, 1f)
                             androidx.compose.ui.util.lerp(recedeScale, 1f, dragProgress)
-                        } else if (dragProgress > 0.001f) {
-                            androidx.compose.ui.util.lerp(1f, 0.965f, dragProgress)
                         } else {
                             recedeScale
+                        }
+                        if (miniOffset < -2f) {
+                            // Follow the upward mini drag continuously to the full-player 0.94 scale;
+                            // keep the smaller value while the open transition's own spring catches up.
+                            val miniScale = androidx.compose.ui.util.lerp(
+                                1f,
+                                0.94f,
+                                miniPlayerExpandProgress(miniOffset, maxPx)
+                            )
+                            if (miniScale < effectiveScale) {
+                                effectiveScale = miniScale
+                            }
                         }
                         if (effectiveScale < 0.999f) {
                             scaleX = effectiveScale

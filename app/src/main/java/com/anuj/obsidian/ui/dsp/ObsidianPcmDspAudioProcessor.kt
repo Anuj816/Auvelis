@@ -36,7 +36,14 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
 
     companion object {
         private const val INV_PCM16 = 1.0f / 32768.0f
-        private const val DELAY_BUFFER_MASK = 63
+        private const val SURROUND_DELAY_SIZE = 8192
+        private const val SURROUND_DELAY_MASK = SURROUND_DELAY_SIZE - 1
+        private const val HS_DELAY_SIZE = 512
+        private const val HS_DELAY_MASK = HS_DELAY_SIZE - 1
+        private const val PROT_DELAY_SIZE = 256
+        private const val PROT_DELAY_MASK = PROT_DELAY_SIZE - 1
+        private const val REVERB_COMBS = 4
+        private const val REVERB_ALLPASSES = 2
         // Pre-sized on the (non-real-time) configure path so queueInput never allocates on the audio thread.
         private const val INITIAL_RT_BLOCK_FRAMES = 8192
     }
@@ -125,9 +132,57 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
     private val exciterBpf = ObsidianBiquadFilter()
     private val crossfeedLpfL = ObsidianBiquadFilter()
     private val crossfeedLpfR = ObsidianBiquadFilter()
-    private val delayBufferL = FloatArray(64)
-    private val delayBufferR = FloatArray(64)
+    private val delayBufferL = FloatArray(SURROUND_DELAY_SIZE)
+    private val delayBufferR = FloatArray(SURROUND_DELAY_SIZE)
     private var delayIdx = 0
+
+    // Playback Gain Control (AGC) and FET compressor state (audio-thread exclusive)
+    private var agcEnv = 0.0f
+    private var agcGain = 1.0f
+    private var fetEnv = 0.0f
+
+    // Analog-X, Spectrum Extension, HP Surround+, Dynamic X shelves, Protection, Speaker Optimization
+    private val analogXToneFilter = ObsidianBiquadFilter()
+    private val specExtHpf = ObsidianBiquadFilter()
+    private val specExtBpf = ObsidianBiquadFilter()
+    private val hsPlusLpfL = ObsidianBiquadFilter()
+    private val hsPlusLpfR = ObsidianBiquadFilter()
+    private val xBassShelf = ObsidianBiquadFilter()
+    private val xClarityShelf = ObsidianBiquadFilter()
+    private val protectionLpfL = ObsidianBiquadFilter()
+    private val protectionLpfR = ObsidianBiquadFilter()
+    private val speakerHpf = ObsidianBiquadFilter()
+    private val speakerPresence = ObsidianBiquadFilter()
+    private val speakerAir = ObsidianBiquadFilter()
+
+    // Differential surround / Haas ring buffers
+    private val diffBufferL = FloatArray(SURROUND_DELAY_SIZE)
+    private val diffBufferR = FloatArray(SURROUND_DELAY_SIZE)
+    private var diffIdx = 0
+    private val hsDelayL = FloatArray(HS_DELAY_SIZE)
+    private val hsDelayR = FloatArray(HS_DELAY_SIZE)
+    private var hsDelayIdx = 0
+    private val protDelayL = FloatArray(PROT_DELAY_SIZE)
+    private val protDelayR = FloatArray(PROT_DELAY_SIZE)
+    private var protDelayIdx = 0
+
+    // Algorithmic reverb (4 parallel combs + 2 series allpasses per side)
+    private var reverbCombL = Array(REVERB_COMBS) { FloatArray(8) }
+    private var reverbCombR = Array(REVERB_COMBS) { FloatArray(8) }
+    private val reverbCombIdxL = IntArray(REVERB_COMBS)
+    private val reverbCombIdxR = IntArray(REVERB_COMBS)
+    private val reverbFilterL = FloatArray(REVERB_COMBS)
+    private val reverbFilterR = FloatArray(REVERB_COMBS)
+    private var reverbAllpassL = Array(REVERB_ALLPASSES) { FloatArray(8) }
+    private var reverbAllpassR = Array(REVERB_ALLPASSES) { FloatArray(8) }
+    private val reverbAllpassIdxL = IntArray(REVERB_ALLPASSES)
+    private val reverbAllpassIdxR = IntArray(REVERB_ALLPASSES)
+    @Volatile private var reverbConfiguredRate = 0
+    private var reverbReady = false
+
+    // Master output gain / channel pan smoothing
+    private var smoothedOutGainL = 1.0f
+    private var smoothedOutGainR = 1.0f
 
     // Convolution Reverb Engine (lock-free kernel swap)
     val convolverEngine = ObsidianConvolutionEngine()
@@ -147,14 +202,30 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
     @Volatile private var pendingTelemetryReset: Boolean = false
 
     init {
-        compiledSnapshotRef.set(
-            ObsidianDspSnapshotCompiler.compile(
-                state = latestRawState,
-                bandCount = latestBandCount,
-                srInt = configuredSampleRate,
-                version = snapshotSeq.incrementAndGet()
-            )
+        val initialSnapshot = ObsidianDspSnapshotCompiler.compile(
+            state = latestRawState,
+            bandCount = latestBandCount,
+            srInt = configuredSampleRate,
+            version = snapshotSeq.incrementAndGet()
         )
+        prepareReverbBuffers(initialSnapshot)
+        compiledSnapshotRef.set(initialSnapshot)
+    }
+
+    /** Off-audio-thread allocation of reverb delay lines sized for the active sample rate. */
+    private fun prepareReverbBuffers(snap: CompiledDspSnapshot) {
+        reverbCombL = Array(REVERB_COMBS) { c -> FloatArray(snap.reverbCombL[c]) }
+        reverbCombR = Array(REVERB_COMBS) { c -> FloatArray(snap.reverbCombR[c]) }
+        reverbAllpassL = Array(REVERB_ALLPASSES) { a -> FloatArray(snap.reverbAllpassL[a]) }
+        reverbAllpassR = Array(REVERB_ALLPASSES) { a -> FloatArray(snap.reverbAllpassR[a]) }
+        reverbCombIdxL.fill(0)
+        reverbCombIdxR.fill(0)
+        reverbAllpassIdxL.fill(0)
+        reverbAllpassIdxR.fill(0)
+        reverbFilterL.fill(0f)
+        reverbFilterR.fill(0f)
+        reverbConfiguredRate = snap.sampleRate
+        reverbReady = true
     }
 
     fun getRealtimeTelemetry(): DspRealtimeTelemetry {
@@ -298,6 +369,18 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
         exciterBpf.applyCoeffs(snap.exciterBpfCoeffs)
         crossfeedLpfL.applyCoeffs(snap.crossfeedLpfCoeffs)
         crossfeedLpfR.applyCoeffs(snap.crossfeedLpfCoeffs)
+        analogXToneFilter.applyCoeffs(snap.analogXToneCoeffs)
+        specExtHpf.applyCoeffs(snap.specExtHpfCoeffs)
+        specExtBpf.applyCoeffs(snap.specExtBpfCoeffs)
+        hsPlusLpfL.applyCoeffs(snap.hsPlusLpfCoeffs)
+        hsPlusLpfR.applyCoeffs(snap.hsPlusLpfCoeffs)
+        xBassShelf.applyCoeffs(snap.xBassShelfCoeffs)
+        xClarityShelf.applyCoeffs(snap.xClarityShelfCoeffs)
+        protectionLpfL.applyCoeffs(snap.protectionLpfCoeffs)
+        protectionLpfR.applyCoeffs(snap.protectionLpfCoeffs)
+        speakerHpf.applyCoeffs(snap.speakerHpfCoeffs)
+        speakerPresence.applyCoeffs(snap.speakerPresenceCoeffs)
+        speakerAir.applyCoeffs(snap.speakerAirCoeffs)
 
         appliedSampleRate = snap.sampleRate
         appliedSnapshotVersion = snap.version
@@ -327,6 +410,7 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
             )
             compiledSnapshotRef.set(compiled)
         }
+        prepareReverbBuffers(compiled)
         scheduleImpulseLoadIfNeeded(stateSnapshot, sampleRate)
         applySnapshotOnAudioThread(compiled)
         resetFilterState(compiled.preampScale)
@@ -363,9 +447,49 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
         exciterBpf.reset()
         crossfeedLpfL.reset()
         crossfeedLpfR.reset()
+        analogXToneFilter.reset()
+        specExtHpf.reset()
+        specExtBpf.reset()
+        hsPlusLpfL.reset()
+        hsPlusLpfR.reset()
+        xBassShelf.reset()
+        xClarityShelf.reset()
+        protectionLpfL.reset()
+        protectionLpfR.reset()
+        speakerHpf.reset()
+        speakerPresence.reset()
+        speakerAir.reset()
         delayBufferL.fill(0f)
         delayBufferR.fill(0f)
         delayIdx = 0
+        diffBufferL.fill(0f)
+        diffBufferR.fill(0f)
+        diffIdx = 0
+        hsDelayL.fill(0f)
+        hsDelayR.fill(0f)
+        hsDelayIdx = 0
+        protDelayL.fill(0f)
+        protDelayR.fill(0f)
+        protDelayIdx = 0
+        for (c in 0 until REVERB_COMBS) {
+            reverbCombL[c].fill(0f)
+            reverbCombR[c].fill(0f)
+            reverbCombIdxL[c] = 0
+            reverbCombIdxR[c] = 0
+            reverbFilterL[c] = 0f
+            reverbFilterR[c] = 0f
+        }
+        for (a in 0 until REVERB_ALLPASSES) {
+            reverbAllpassL[a].fill(0f)
+            reverbAllpassR[a].fill(0f)
+            reverbAllpassIdxL[a] = 0
+            reverbAllpassIdxR[a] = 0
+        }
+        agcEnv = 0f
+        agcGain = 1f
+        fetEnv = 0f
+        smoothedOutGainL = 1f
+        smoothedOutGainR = 1f
         convolverEngine.reset()
         pcmTapCount = 0
         smoothedPreamp = if (initialPreampScale.isFinite() && initialPreampScale > 0f) initialPreampScale else 1.0f
@@ -538,6 +662,85 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
             }
         }
 
+        // 1c. Playback Gain Control (V4A-style AGC with smoothed envelope and output ceiling)
+        if (snap.applyAgc) {
+            val target = snap.agcTargetRms
+            val maxG = snap.agcMaxGain
+            val maxOut = snap.agcMaxOutput
+            val atk = snap.agcAttackCoef
+            val rel = snap.agcReleaseCoef
+            var env = if (agcEnv.isFinite()) agcEnv.coerceIn(0f, 4f) else 0f
+            var gain = if (agcGain.isFinite()) agcGain.coerceIn(1f, maxG) else 1f
+            var i = 0
+            if (isStereo) {
+                while (i < frameCount) {
+                    val sL = bufL[i]
+                    val sR = bufR[i]
+                    val peak = maxOf(abs(sL), abs(sR))
+                    env += (peak - env) * if (peak > env) atk else rel
+                    val desired = (target / (env + 0.0008f)).coerceIn(1f, maxG)
+                    gain += (desired - gain) * 0.0025f
+                    bufL[i] = (sL * gain).coerceIn(-maxOut, maxOut)
+                    bufR[i] = (sR * gain).coerceIn(-maxOut, maxOut)
+                    i++
+                }
+            } else {
+                while (i < frameCount) {
+                    val sL = bufL[i]
+                    val peak = abs(sL)
+                    env += (peak - env) * if (peak > env) atk else rel
+                    val desired = (target / (env + 0.0008f)).coerceIn(1f, maxG)
+                    gain += (desired - gain) * 0.0025f
+                    bufL[i] = (sL * gain).coerceIn(-maxOut, maxOut)
+                    i++
+                }
+            }
+            agcEnv = env
+            agcGain = gain
+        }
+
+        // 1d. FET Compressor (soft-knee, stereo-linked, precompiled transfer curve)
+        if (snap.applyFet) {
+            val lut = snap.fetLut
+            val atk = snap.fetAttackCoef
+            val rel = snap.fetReleaseCoef
+            var env = if (fetEnv.isFinite()) fetEnv.coerceIn(0f, 1f) else 0f
+            val lastIdx = DSP_FET_CURVE_STEPS - 1
+            var i = 0
+            if (isStereo) {
+                while (i < frameCount) {
+                    val sL = bufL[i]
+                    val sR = bufR[i]
+                    val level = maxOf(abs(sL), abs(sR)).coerceIn(0f, 1f)
+                    env += (level - env) * if (level > env) atk else rel
+                    if (!env.isFinite()) env = 0f
+                    val pos = env.coerceIn(0f, 1f) * DSP_FET_CURVE_STEPS.toFloat()
+                    var idx = pos.toInt()
+                    if (idx < 0) idx = 0 else if (idx > lastIdx) idx = lastIdx
+                    val frac = (pos - idx).coerceIn(0f, 1f)
+                    val g = lut[idx] + (lut[idx + 1] - lut[idx]) * frac
+                    bufL[i] = sL * g
+                    bufR[i] = sR * g
+                    i++
+                }
+            } else {
+                while (i < frameCount) {
+                    val sL = bufL[i]
+                    val level = abs(sL).coerceIn(0f, 1f)
+                    env += (level - env) * if (level > env) atk else rel
+                    if (!env.isFinite()) env = 0f
+                    val pos = env.coerceIn(0f, 1f) * DSP_FET_CURVE_STEPS.toFloat()
+                    var idx = pos.toInt()
+                    if (idx < 0) idx = 0 else if (idx > lastIdx) idx = lastIdx
+                    val frac = (pos - idx).coerceIn(0f, 1f)
+                    val g = lut[idx] + (lut[idx + 1] - lut[idx]) * frac
+                    bufL[i] = sL * g
+                    i++
+                }
+            }
+            fetEnv = env
+        }
+
         // 2. Tube Saturation
         if (snap.applyTube) {
             val drive = snap.tubeDriveMult
@@ -552,6 +755,40 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
                     bufR[i] = sR * dry + fastTanh(sR * drive) * wetNorm
                 }
                 i++
+            }
+        }
+
+        // 2b. Analog-X Waveshaper (Warm Tube / FET Drive / Vintage Tape + tone shelf)
+        if (snap.applyAnalogX) {
+            val drive = snap.analogXDrive
+            val wet = snap.analogXWet
+            val dry = 1f - wet
+            val bias = snap.analogXBias
+            val biasTanh = snap.analogXBiasTanh
+            val norm = snap.analogXNorm
+            var i = 0
+            if (isStereo) {
+                while (i < frameCount) {
+                    val sL = bufL[i]
+                    val sR = bufR[i]
+                    val shapedL = (fastTanh(sL * drive + bias) - biasTanh) * norm
+                    val shapedR = (fastTanh(sR * drive + bias) - biasTanh) * norm
+                    bufL[i] = sL * dry + shapedL * wet
+                    bufR[i] = sR * dry + shapedR * wet
+                    i++
+                }
+            } else {
+                while (i < frameCount) {
+                    val sL = bufL[i]
+                    val shapedL = (fastTanh(sL * drive + bias) - biasTanh) * norm
+                    bufL[i] = sL * dry + shapedL * wet
+                    i++
+                }
+            }
+            if (isStereo) {
+                analogXToneFilter.processStereoBlock(bufL, bufR, frameCount)
+            } else {
+                analogXToneFilter.processMonoBlock(bufL, frameCount)
             }
         }
 
@@ -593,15 +830,40 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
             }
         }
 
-        // 5. Stereo Imager (energy-compensated Mid/Side width control)
+        // 4b. Spectrum Extension (V4A exciter: upper harmonic synthesis)
+        if (snap.applySpectrumExt) {
+            val sGain = snap.spectrumExtGain
+            val hpf = specExtHpf
+            val bpf = specExtBpf
+            var i = 0
+            while (i < frameCount) {
+                val highL = hpf.processLeftActive(bufL[i])
+                val harmL = highL - 0.30f * highL * highL * highL
+                bufL[i] += bpf.processLeftActive(harmL) * sGain
+                if (isStereo) {
+                    val highR = hpf.processRightActive(bufR[i])
+                    val harmR = highR - 0.30f * highR * highR * highR
+                    bufR[i] += bpf.processRightActive(harmR) * sGain
+                }
+                i++
+            }
+        }
+
+        // Mirror mono scratch into the right buffer for stereo-pair stages below
+        if (!isStereo && snap.needStereoScratch) {
+            System.arraycopy(bufL, 0, bufR, 0, frameCount)
+        }
+
+        // 5. Stereo Imager (energy-compensated Mid/Side width + mid image control)
         if (snap.applySurround && isStereo) {
             val widthScale = snap.widthScale
             val widthNorm = snap.widthNorm
+            val midScale = snap.midImageScale
             var i = 0
             while (i < frameCount) {
                 val sL = bufL[i]
                 val sR = bufR[i]
-                val mid = 0.5f * (sL + sR)
+                val mid = 0.5f * (sL + sR) * midScale
                 val side = 0.5f * (sL - sR) * widthScale
                 bufL[i] = (mid + side) * widthNorm
                 bufR[i] = (mid - side) * widthNorm
@@ -609,12 +871,13 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
             }
         }
 
-        // 6. Bauer Crossfeed
+        // 6. Field Surround Haas Crossfeed (true Haas delay up to 35 ms)
         if (snap.applyCrossfeed && isStereo) {
             val dBufL = delayBufferL
             val dBufR = delayBufferR
             val cfL = crossfeedLpfL
             val cfR = crossfeedLpfR
+            val d = snap.haasDelaySamples
             var dIdx = delayIdx
             var i = 0
             while (i < frameCount) {
@@ -622,18 +885,64 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
                 val sR = bufR[i]
                 dBufL[dIdx] = cfL.processLeftActive(sL)
                 dBufR[dIdx] = cfR.processRightActive(sR)
-                val readIdx = (dIdx - 14) and DELAY_BUFFER_MASK
+                val readIdx = (dIdx - d) and SURROUND_DELAY_MASK
                 bufL[i] = sL * 0.85f + dBufR[readIdx] * 0.15f
                 bufR[i] = sR * 0.85f + dBufL[readIdx] * 0.15f
-                dIdx = (dIdx + 1) and DELAY_BUFFER_MASK
+                dIdx = (dIdx + 1) and SURROUND_DELAY_MASK
                 i++
             }
             delayIdx = dIdx
         }
 
-        // Mirror processed mono buffer into right scratch only if convolver or dynamic system needs it
-        if (!isStereo && (snap.convolverRequested || snap.applyDynSystem)) {
-            System.arraycopy(bufL, 0, bufR, 0, frameCount)
+        // 6b. Differential Surround (5-35 ms cross-channel rear reflection)
+        if (snap.applyDiffSurround && isStereo) {
+            val dBufL = diffBufferL
+            val dBufR = diffBufferR
+            val d = snap.diffSurroundDelay
+            val level = snap.diffSurroundLevel
+            var dIdx = diffIdx
+            var i = 0
+            while (i < frameCount) {
+                val sL = bufL[i]
+                val sR = bufR[i]
+                dBufL[dIdx] = sL
+                dBufR[dIdx] = sR
+                val readIdx = (dIdx - d) and SURROUND_DELAY_MASK
+                bufL[i] = sL + dBufR[readIdx] * level
+                bufR[i] = sR + dBufL[readIdx] * level
+                dIdx = (dIdx + 1) and SURROUND_DELAY_MASK
+                i++
+            }
+            diffIdx = dIdx
+        }
+
+        // 6c. Headphone Surround+ (short cross-ear delay with lowpass)
+        if (snap.applyHsPlus && isStereo) {
+            val hBufL = hsDelayL
+            val hBufR = hsDelayR
+            val lpfL = hsPlusLpfL
+            val lpfR = hsPlusLpfR
+            val d = snap.hsPlusDelay
+            val mix = snap.hsPlusMix
+            var idx = hsDelayIdx
+            var i = 0
+            while (i < frameCount) {
+                val sL = bufL[i]
+                val sR = bufR[i]
+                hBufL[idx] = sL
+                hBufR[idx] = sR
+                val readIdx = (idx - d) and HS_DELAY_MASK
+                bufL[i] = sL + lpfL.processLeftActive(hBufR[readIdx]) * mix
+                bufR[i] = sR + lpfR.processRightActive(hBufL[readIdx]) * mix
+                idx = (idx + 1) and HS_DELAY_MASK
+                i++
+            }
+            hsDelayIdx = idx
+        }
+
+        // 6d. Algorithmic Reverb (4 combs + 2 allpasses per channel)
+        if (snap.applyReverb && reverbReady && reverbConfiguredRate == snap.sampleRate) {
+            applyReverbBlock(bufL, bufR, frameCount, snap)
         }
 
         // 7. Convolution Reverb (unrolled register-pinned block execution)
@@ -641,9 +950,82 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
             convolverEngine.processStereoBlock(bufL, bufR, frameCount, snap.convolverWetRatio)
         }
 
+        // 7a. Dynamic System XBass / XClarity tone shelves (ahead of band leveling)
+        if (snap.applyXBassShelf) {
+            xBassShelf.processStereoBlock(bufL, bufR, frameCount)
+        }
+        if (snap.applyXClarityShelf) {
+            xClarityShelf.processStereoBlock(bufL, bufR, frameCount)
+        }
+
         // 7b. Dynamic System (3-band complementary leveling + dynamic bass protection)
         if (snap.applyDynSystem) {
             applyDynamicSystemBlock(bufL, bufR, frameCount, snap.applyBassProt, snap.bassDynThresh)
+        }
+
+        // 7c. Speaker Optimization (phone-speaker bass roll-off, presence and air)
+        if (snap.applySpeakerOpt) {
+            speakerHpf.processStereoBlock(bufL, bufR, frameCount)
+            speakerPresence.processStereoBlock(bufL, bufR, frameCount)
+            speakerAir.processStereoBlock(bufL, bufR, frameCount)
+        }
+
+        // 7d. Master Output Gain & Channel Pan (linear smoothed)
+        val needsOutGain = snap.applyOutputGain || abs(smoothedOutGainL - 1f) > 0.0005f || abs(smoothedOutGainR - 1f) > 0.0005f
+        if (!needsOutGain || !smoothedOutGainL.isFinite() || !smoothedOutGainR.isFinite()) {
+            smoothedOutGainL = 1f
+            smoothedOutGainR = 1f
+        } else {
+            val targetL = if (snap.applyOutputGain) snap.outputGainL else 1f
+            val targetR = if (snap.applyOutputGain) snap.outputGainR else 1f
+            if (abs(smoothedOutGainL - targetL) < 1e-5f && abs(smoothedOutGainR - targetR) < 1e-5f) {
+                smoothedOutGainL = targetL
+                smoothedOutGainR = targetR
+                var i = 0
+                while (i < frameCount) {
+                    bufL[i] *= targetL
+                    if (isStereo) bufR[i] *= targetR
+                    i++
+                }
+            } else {
+                var gL = smoothedOutGainL
+                var gR = smoothedOutGainR
+                var i = 0
+                while (i < frameCount) {
+                    gL += (targetL - gL) * 0.004f
+                    gR += (targetR - gR) * 0.004f
+                    bufL[i] *= gL
+                    if (isStereo) bufR[i] *= gR
+                    i++
+                }
+                smoothedOutGainL = gL
+                smoothedOutGainR = gR
+            }
+        }
+
+        // 7e. Auditory System Protection (Cure-style delayed crossfeed limiter-friendly stage)
+        if (snap.applyProtection && isStereo) {
+            val pBufL = protDelayL
+            val pBufR = protDelayR
+            val lpfL = protectionLpfL
+            val lpfR = protectionLpfR
+            val d = snap.protectionDelay
+            val mix = snap.protectionMix
+            val dryAmt = 1f - mix * 0.5f
+            var idx = protDelayIdx
+            var i = 0
+            while (i < frameCount) {
+                val sL = bufL[i]
+                val sR = bufR[i]
+                pBufL[idx] = sL
+                pBufR[idx] = sR
+                val readIdx = (idx - d) and PROT_DELAY_MASK
+                bufL[i] = sL * dryAmt + lpfL.processLeftActive(pBufR[readIdx]) * mix
+                bufR[i] = sR * dryAmt + lpfR.processRightActive(pBufL[readIdx]) * mix
+                idx = (idx + 1) and PROT_DELAY_MASK
+                i++
+            }
+            protDelayIdx = idx
         }
 
         // 8. Continuous C1-Smooth Soft-Knee Peak Limiter
@@ -789,6 +1171,111 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
                     i++
                 }
             }
+        }
+    }
+
+    /**
+     * Freeverb-style algorithmic room: 4 parallel damped feedback combs followed by
+     * 2 series allpass diffusers per channel. Zero allocations; all delay lines preallocated.
+     */
+    private fun applyReverbBlock(
+        bufL: FloatArray,
+        bufR: FloatArray,
+        frameCount: Int,
+        snap: CompiledDspSnapshot
+    ) {
+        val fb = snap.reverbFeedback
+        val damp = snap.reverbDamp
+        val dampInv = 1f - damp
+        val wet1 = snap.reverbWet1
+        val wet2 = snap.reverbWet2
+        val dry = snap.reverbDry
+        val combsL = reverbCombL
+        val combsR = reverbCombR
+        val apsL = reverbAllpassL
+        val apsR = reverbAllpassR
+        val combLenL = snap.reverbCombL
+        val combLenR = snap.reverbCombR
+        val apLenL = snap.reverbAllpassL
+        val apLenR = snap.reverbAllpassR
+        val combIdxL = reverbCombIdxL
+        val combIdxR = reverbCombIdxR
+        val apIdxL = reverbAllpassIdxL
+        val apIdxR = reverbAllpassIdxR
+        val filtL = reverbFilterL
+        val filtR = reverbFilterR
+        var i = 0
+        while (i < frameCount) {
+            val inL = bufL[i]
+            val inR = bufR[i]
+            if (!inL.isFinite() || !inR.isFinite()) {
+                bufL[i] = 0f
+                bufR[i] = 0f
+                i++
+                continue
+            }
+            val monoIn = (inL + inR) * 0.0075f
+            var accL = 0f
+            var accR = 0f
+            var c = 0
+            while (c < REVERB_COMBS) {
+                val lenL = combLenL[c]
+                val bufLc = combsL[c]
+                var idxL = combIdxL[c]
+                if (idxL >= lenL || idxL < 0) idxL = 0
+                val outL = bufLc[idxL]
+                filtL[c] = outL * dampInv + filtL[c] * damp
+                bufLc[idxL] = monoIn + filtL[c] * fb
+                idxL++
+                if (idxL >= lenL) idxL = 0
+                combIdxL[c] = idxL
+                accL += outL
+
+                val lenR = combLenR[c]
+                val bufRc = combsR[c]
+                var idxR = combIdxR[c]
+                if (idxR >= lenR || idxR < 0) idxR = 0
+                val outR = bufRc[idxR]
+                filtR[c] = outR * dampInv + filtR[c] * damp
+                bufRc[idxR] = monoIn + filtR[c] * fb
+                idxR++
+                if (idxR >= lenR) idxR = 0
+                combIdxR[c] = idxR
+                accR += outR
+                c++
+            }
+            var a = 0
+            while (a < REVERB_ALLPASSES) {
+                val lenL = apLenL[a]
+                val bufLa = apsL[a]
+                var idxL = apIdxL[a]
+                if (idxL >= lenL || idxL < 0) idxL = 0
+                val bufOutL = bufLa[idxL]
+                val outL = -accL + bufOutL
+                bufLa[idxL] = accL + bufOutL * 0.5f
+                idxL++
+                if (idxL >= lenL) idxL = 0
+                apIdxL[a] = idxL
+                accL = outL
+
+                val lenR = apLenR[a]
+                val bufRa = apsR[a]
+                var idxR = apIdxR[a]
+                if (idxR >= lenR || idxR < 0) idxR = 0
+                val bufOutR = bufRa[idxR]
+                val outR = -accR + bufOutR
+                bufRa[idxR] = accR + bufOutR * 0.5f
+                idxR++
+                if (idxR >= lenR) idxR = 0
+                apIdxR[a] = idxR
+                accR = outR
+                a++
+            }
+            val outL = accL * wet1 + accR * wet2 + inL * dry
+            val outR = accR * wet1 + accL * wet2 + inR * dry
+            bufL[i] = if (outL.isFinite()) outL else 0f
+            bufR[i] = if (outR.isFinite()) outR else 0f
+            i++
         }
     }
 

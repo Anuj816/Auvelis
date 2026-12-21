@@ -148,7 +148,20 @@ object ObsidianDspEngine {
             state.isTubeEnabled ||
             state.isConvolverEnabled ||
             state.isFieldSurroundEnabled ||
-            state.isDynamicSystemEnabled
+            state.isDynamicSystemEnabled ||
+            state.isPlaybackGainEnabled ||
+            state.isFetCompressorEnabled ||
+            state.isSpectrumExtensionEnabled ||
+            state.isDifferentialSurroundEnabled ||
+            state.isHeadphoneSurroundPlusEnabled ||
+            state.isReverbEnabled ||
+            state.isAnalogXEnabled ||
+            state.isAuditoryProtectionEnabled ||
+            state.isSpeakerOptimizationEnabled ||
+            kotlin.math.abs(state.outputGainDb) > 0.01f ||
+            kotlin.math.abs(state.channelPan) > 0.005f ||
+            state.dynamicSystemXBassPercent > 0.5f ||
+            state.dynamicSystemXClarityPercent > 0.5f
     }
 
     fun detachAudioSession() {

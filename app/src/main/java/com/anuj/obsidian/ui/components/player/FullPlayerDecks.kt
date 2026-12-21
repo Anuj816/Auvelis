@@ -694,12 +694,20 @@ internal fun FullPlayerPortraitDeck(
     val toggleFavoriteMemo = remember(track, onToggleFavorite) { { onToggleFavorite(track) } }
     val artworkSkipController = remember { ArtworkSkipController() }
     val currentPositionSecondsProvider = remember(currentPositionFlow) { { currentPositionFlow.value } }
+    // Lift seekbar/transport/capsule about an inch on regular portrait screens while the
+    // weighted artwork stage absorbs the space under the NOW PLAYING header.
+    val bottomLift = when {
+        layoutMetrics.needsVerticalScrollFallback -> 24.dp
+        layoutMetrics.isUltraCompactHeight -> 40.dp
+        layoutMetrics.isCompactHeight -> 68.dp
+        else -> 96.dp
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .widthIn(max = layoutMetrics.contentMaxWidth)
-            .padding(horizontal = layoutMetrics.horizontalPadding)
+            .padding(start = layoutMetrics.horizontalPadding, end = layoutMetrics.horizontalPadding, bottom = bottomLift)
             .then(portraitScrollModifier),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

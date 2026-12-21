@@ -4,8 +4,11 @@ import com.anuj.obsidian.data.model.OBSIDIAN_DDC_PROFILES
 import com.anuj.obsidian.data.model.ObsidianDspState
 import com.anuj.obsidian.data.model.ParametricFilterType
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.ln
+import kotlin.math.log10
 import kotlin.math.pow
+import kotlin.math.tanh
 
 /**
  * Lock-free DSP hot-path runtime metrics collected without allocations or logging on the audio thread.
@@ -19,6 +22,9 @@ data class DspRealtimeTelemetry(
     val budgetOverrunCount: Long = 0L,
     val isNeutralBypass: Boolean = true
 )
+
+internal const val DSP_FET_CURVE_STEPS = 1024
+internal val DSP_EMPTY_FLOAT_ARRAY = FloatArray(0)
 
 /**
  * Immutable precompiled DSP configuration snapshot published atomically to the audio thread.
@@ -64,15 +70,93 @@ internal class CompiledDspSnapshot(
     val limiterKneeSpan: Float,
     val invLimiterKnee: Float,
     val convolverRequested: Boolean,
-    val convolverWetRatio: Float
+    val convolverWetRatio: Float,
+    // Playback Gain Control (AGC)
+    val applyAgc: Boolean,
+    val agcTargetRms: Float,
+    val agcMaxGain: Float,
+    val agcMaxOutput: Float,
+    val agcAttackCoef: Float,
+    val agcReleaseCoef: Float,
+    // FET Compressor
+    val applyFet: Boolean,
+    val fetLut: FloatArray,
+    val fetAttackCoef: Float,
+    val fetReleaseCoef: Float,
+    // Tube/Analog-X
+    val applyAnalogX: Boolean,
+    val analogXDrive: Float,
+    val analogXWet: Float,
+    val analogXBias: Float,
+    val analogXNorm: Float,
+    val analogXBiasTanh: Float,
+    val analogXToneCoeffs: ObsidianBiquadFilter.Coeffs,
+    // Spectrum Extension
+    val applySpectrumExt: Boolean,
+    val spectrumExtGain: Float,
+    val specExtHpfCoeffs: ObsidianBiquadFilter.Coeffs,
+    val specExtBpfCoeffs: ObsidianBiquadFilter.Coeffs,
+    // Field Surround extras
+    val midImageScale: Float,
+    val haasDelaySamples: Int,
+    // Differential Surround
+    val applyDiffSurround: Boolean,
+    val diffSurroundDelay: Int,
+    val diffSurroundLevel: Float,
+    // Headphone Surround+
+    val applyHsPlus: Boolean,
+    val hsPlusDelay: Int,
+    val hsPlusMix: Float,
+    val hsPlusLpfCoeffs: ObsidianBiquadFilter.Coeffs,
+    // Algorithmic Reverb
+    val applyReverb: Boolean,
+    val reverbFeedback: Float,
+    val reverbDamp: Float,
+    val reverbWet1: Float,
+    val reverbWet2: Float,
+    val reverbDry: Float,
+    val reverbCombL: IntArray,
+    val reverbCombR: IntArray,
+    val reverbAllpassL: IntArray,
+    val reverbAllpassR: IntArray,
+    // Dynamic System XBass / XClarity
+    val applyXBassShelf: Boolean,
+    val xBassShelfCoeffs: ObsidianBiquadFilter.Coeffs,
+    val applyXClarityShelf: Boolean,
+    val xClarityShelfCoeffs: ObsidianBiquadFilter.Coeffs,
+    // Auditory System Protection
+    val applyProtection: Boolean,
+    val protectionMix: Float,
+    val protectionDelay: Int,
+    val protectionLpfCoeffs: ObsidianBiquadFilter.Coeffs,
+    // Speaker Optimization
+    val applySpeakerOpt: Boolean,
+    val speakerHpfCoeffs: ObsidianBiquadFilter.Coeffs,
+    val speakerPresenceCoeffs: ObsidianBiquadFilter.Coeffs,
+    val speakerAirCoeffs: ObsidianBiquadFilter.Coeffs,
+    // Master Output Gain & Channel Pan
+    val applyOutputGain: Boolean,
+    val outputGainL: Float,
+    val outputGainR: Float,
+    // Mono scratch mirroring
+    val needStereoScratch: Boolean
 )
 
 /**
- * Off-audio-thread DSP snapshot compiler. Computes all trigonometric biquad coefficients
- * and scalar stage parameters into an immutable [CompiledDspSnapshot] so ExoPlayer's
- * real-time audio thread performs zero trig/log math and zero allocations.
+ * Off-audio-thread DSP snapshot compiler. Computes all trigonometric biquad coefficients,
+ * compressor curves and scalar stage parameters into an immutable [CompiledDspSnapshot] so
+ * ExoPlayer's real-time audio thread performs zero trig/log math and zero allocations.
  */
 internal object ObsidianDspSnapshotCompiler {
+    private const val REVERB_BASE_COMB_1 = 1116
+    private const val REVERB_BASE_COMB_2 = 1188
+    private const val REVERB_BASE_COMB_3 = 1277
+    private const val REVERB_BASE_COMB_4 = 1356
+    private const val REVERB_BASE_ALLPASS_1 = 556
+    private const val REVERB_BASE_ALLPASS_2 = 441
+    private const val REVERB_STEREO_SPREAD = 23
+    private const val REVERB_MAX_SCALE = 6.0f // covers up to 264 kHz safety cap
+
     private val DDC_FREQS = floatArrayOf(31.25f, 62.5f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f)
     private val DDC_INV_LOG_SPAN = FloatArray(DDC_FREQS.size - 1) { k ->
         1.0f / ln(DDC_FREQS[k + 1] / DDC_FREQS[k])
@@ -124,6 +208,13 @@ internal object ObsidianDspSnapshotCompiler {
         return 0f
     }
 
+    private fun safe(value: Float, fallback: Float = 0f): Float = if (value.isFinite()) value else fallback
+
+    private fun scaledReverbLength(base: Int, scale: Float, spread: Int): Int {
+        val len = ((base + spread) * scale).toInt().coerceIn(8, (base + spread) * REVERB_MAX_SCALE.toInt())
+        return len
+    }
+
     fun compile(
         state: ObsidianDspState,
         bandCount: Int,
@@ -145,7 +236,7 @@ internal object ObsidianDspSnapshotCompiler {
             val freq = centerFreqs[i]
             val userGain = if (state.isEqEnabled && i < state.eqGains.size) state.eqGains[i] else 0.0f
             val ddcGain = if (ddcGains.isNotEmpty()) interpolate10BandToFreq(ddcGains, freq) else 0.0f
-            val totalGain = (userGain + ddcGain).coerceIn(-15.0f, 15.0f)
+            val totalGain = (safe(userGain) + safe(ddcGain)).coerceIn(-15.0f, 15.0f)
             if (abs(totalGain) > 0.01f) {
                 val c = ObsidianBiquadFilter.computeCoeffs(
                     type = ObsidianBiquadFilter.Type.PEAKING,
@@ -194,11 +285,54 @@ internal object ObsidianDspSnapshotCompiler {
             }
         }
 
-        val safePreampDb = if (state.preampGainDb.isFinite()) state.preampGainDb.coerceIn(-24.0f, 24.0f) else 0.0f
+        val safePreampDb = safe(state.preampGainDb).coerceIn(-24.0f, 24.0f)
         val applyPreamp = abs(safePreampDb) > 0.01f
         val preampScale = if (applyPreamp) 10.0f.pow(safePreampDb / 20.0f) else 1.0f
 
-        val safeTubeDrivePct = if (state.tubeDrivePercent.isFinite()) state.tubeDrivePercent else 0.0f
+        // --- Playback Gain Control (AGC) ---
+        val applyAgc = state.isPlaybackGainEnabled && state.isMasterEnabled
+        val agcTargetRms = when (state.playbackGainStrength) {
+            "Slight" -> 0.10f
+            "Aggressive" -> 0.19f
+            "Extreme" -> 0.24f
+            else -> 0.14f
+        }
+        val agcMaxGain = safe(state.playbackGainMaxMult, 4.0f).coerceIn(1.0f, 10.0f)
+        val agcMaxOutput = 10.0f.pow(safe(state.playbackGainMaxOutputDb, -1.0f).coerceIn(-24.0f, 0.0f) / 20.0f).coerceIn(0.05f, 1.0f)
+        val agcAttackCoef = (1.0 - exp(-1.0 / (sr * 0.008))).toFloat()
+        val agcReleaseCoef = (1.0 - exp(-1.0 / (sr * 0.30))).toFloat()
+
+        // --- FET Compressor (soft-knee, stereo-linked, LUT) ---
+        val applyFet = state.isFetCompressorEnabled && state.isMasterEnabled
+        val fetLut: FloatArray
+        if (applyFet) {
+            val thrDb = safe(state.fetThresholdDb, -18f).coerceIn(-60f, 0f)
+            val ratio = safe(state.fetRatio, 4f).coerceIn(1f, 20f)
+            val kneeDb = safe(state.fetKneeDb, 6f).coerceIn(0f, 12f)
+            val gainDb = safe(state.fetGainDb, 0f).coerceIn(-12f, 12f)
+            val slope = 1f / ratio - 1f
+            val makeupDb = if (state.fetAutoGain) (-thrDb * (1f - 1f / ratio) * 0.6f).coerceIn(0f, 18f) else 0f
+            fetLut = FloatArray(DSP_FET_CURVE_STEPS + 1)
+            for (step in 0..DSP_FET_CURVE_STEPS) {
+                val amp = step.toFloat() / DSP_FET_CURVE_STEPS.toFloat()
+                val levelDb = if (amp <= 0.001f) -60f else (20.0 * log10(amp.toDouble())).toFloat().coerceAtLeast(-60f)
+                val over = levelDb - thrDb
+                val grDb = when {
+                    kneeDb <= 0.01f -> if (over > 0f) slope * over else 0f
+                    2f * over < -kneeDb -> 0f
+                    2f * abs(over) <= kneeDb -> slope * (over + kneeDb * 0.5f) * (over + kneeDb * 0.5f) / (2f * kneeDb)
+                    else -> slope * over
+                }
+                val totalDb = (grDb + makeupDb + gainDb).coerceIn(-24f, 18f)
+                fetLut[step] = 10.0f.pow(totalDb / 20.0f).coerceIn(0.01f, 8.0f)
+            }
+        } else {
+            fetLut = DSP_EMPTY_FLOAT_ARRAY
+        }
+        val fetAttackCoef = (1.0 - exp(-1.0 / (sr * (safe(state.fetAttackMs, 12f).coerceIn(0.1f, 100f) * 0.001f)))).toFloat()
+        val fetReleaseCoef = (1.0 - exp(-1.0 / (sr * (safe(state.fetReleaseMs, 180f).coerceIn(20f, 1000f) * 0.001f)))).toFloat()
+
+        val safeTubeDrivePct = safe(state.tubeDrivePercent)
         val applyTube = state.isTubeEnabled
         val tubeDrive = (safeTubeDrivePct / 100.0f).coerceIn(0.0f, 1.0f)
         val tubeDriveMult = 1.0f + tubeDrive * 2.5f
@@ -206,32 +340,179 @@ internal object ObsidianDspSnapshotCompiler {
         val tubeDry = 1.0f - tubeWet
         val tubeWetNorm = (1.0f / (1.0f + tubeDrive * 0.5f)) * tubeWet
 
-        val safeBassGainDb = if (state.bassGainDb.isFinite()) state.bassGainDb else 0.0f
+        // --- Analog-X ---
+        val applyAnalogX = state.isAnalogXEnabled
+        val analogXLevel = safe(state.analogXLevelPercent, 40f).coerceIn(0f, 100f) / 100f
+        val analogXDrive: Float
+        val analogXWet: Float
+        val analogXBias: Float
+        when (state.analogXMode) {
+            "FET Drive" -> {
+                analogXDrive = 2.9f
+                analogXWet = 0.30f + analogXLevel * 0.42f
+                analogXBias = 0.0f
+            }
+            "Vintage Tape" -> {
+                analogXDrive = 1.45f
+                analogXWet = 0.45f + analogXLevel * 0.45f
+                analogXBias = 0.16f
+            }
+            else -> {
+                analogXDrive = 1.9f
+                analogXWet = 0.35f + analogXLevel * 0.45f
+                analogXBias = 0.10f
+            }
+        }
+        val analogXNorm = if (applyAnalogX) (1.0f / tanh(analogXDrive.toDouble()).toFloat()).coerceIn(0.2f, 2.0f) else 1f
+        val analogXBiasTanh = if (applyAnalogX) tanh(analogXBias.toDouble()).toFloat() else 0f
+        val safeTonePct = safe(state.analogXTonePercent, 0f).coerceIn(-50f, 50f)
+        val analogXToneCoeffs = if (applyAnalogX && abs(safeTonePct) > 0.5f) {
+            ObsidianBiquadFilter.computeCoeffs(
+                type = ObsidianBiquadFilter.Type.HIGH_SHELF,
+                centerFreqHz = 3200f,
+                sampleRate = sr,
+                gainDb = (safeTonePct / 50f * 6f).coerceIn(-6f, 6f),
+                q = 0.707f
+            )
+        } else ObsidianBiquadFilter.BYPASS_COEFFS
+
+        val safeBassGainDb = safe(state.bassGainDb)
         val applyBass = state.isBassEnabled && safeBassGainDb > 0.1f
         val bassGain = (safeBassGainDb / 18.0f).coerceIn(0.0f, 1.0f) * 0.5f
 
-        val safeClarityGainDb = if (state.clarityGainDb.isFinite()) state.clarityGainDb else 0.0f
+        val safeClarityGainDb = safe(state.clarityGainDb)
         val applyClarity = state.isClarityEnabled && safeClarityGainDb > 0.1f
         val exciterGain = (safeClarityGainDb / 14.0f).coerceIn(0.0f, 1.0f) * 0.4f
 
-        val safeHaasDelayMs = if (state.haasDelayMs.isFinite()) state.haasDelayMs else 0.0f
+        // --- Spectrum Extension ---
+        val spectrumPct = safe(state.spectrumExtensionPercent, 50f).coerceIn(0f, 100f)
+        val applySpectrumExt = state.isSpectrumExtensionEnabled && spectrumPct > 0.5f
+        val spectrumExtGain = (spectrumPct / 100f) * 0.32f
+        val specExtHpfCoeffs = if (applySpectrumExt) {
+            ObsidianBiquadFilter.computeCoeffs(ObsidianBiquadFilter.Type.HIGH_PASS, 4200f, sr, q = 0.707f)
+        } else ObsidianBiquadFilter.BYPASS_COEFFS
+        val specExtBpfCoeffs = if (applySpectrumExt) {
+            ObsidianBiquadFilter.computeCoeffs(ObsidianBiquadFilter.Type.BAND_PASS, 9500f, sr, q = 0.9f)
+        } else ObsidianBiquadFilter.BYPASS_COEFFS
+
+        // --- Field Surround / Haas ---
+        val safeHaasDelayMs = safe(state.haasDelayMs)
         val applySurround = state.isFieldSurroundEnabled
         val applyCrossfeed = applySurround && safeHaasDelayMs > 1.0f
-        val safeSurroundWidthPct = if (state.surroundWidthPercent.isFinite()) state.surroundWidthPercent else 100.0f
-        val widthScale = (safeSurroundWidthPct / 100.0f).coerceIn(0.0f, 2.0f)
+        val haasDelaySamples = (sr * safeHaasDelayMs.coerceIn(0f, 40f) / 1000f).toInt().coerceIn(1, 8191)
+        val safeSurroundWidthPct = safe(state.surroundWidthPercent, 100.0f)
+        val fieldExtreme = state.fieldSurroundMode == "Extreme"
+        val widthScale = ((safeSurroundWidthPct / 100.0f) * if (fieldExtreme) 1.3f else 1f).coerceIn(0.0f, 2.4f)
         val widthNorm = if (widthScale > 1.0f) 1.0f / (1.0f + (widthScale - 1.0f) * 0.35f) else 1.0f
+        val safeMidPct = safe(state.fieldMidImagePercent, 50f).coerceIn(0f, 100f)
+        val midImageScale = ((0.4f + safeMidPct / 100f * 1.2f) * if (fieldExtreme) 0.9f else 1f).coerceIn(0.2f, 2.0f)
+
+        // --- Differential Surround ---
+        val applyDiffSurround = state.isDifferentialSurroundEnabled
+        val diffDelayMs = safe(state.differentialSurroundDelayMs, 18f).coerceIn(5f, 35f)
+        val diffSurroundDelay = (sr * diffDelayMs / 1000f).toInt().coerceIn(1, 8191)
+        val diffSurroundLevel = (safe(state.differentialSurroundLevelPercent, 50f).coerceIn(0f, 100f) / 100f) * 0.55f
+        val diffEffective = applyDiffSurround && diffSurroundLevel > 0.005f
+
+        // --- Headphone Surround+ ---
+        val applyHsPlus = state.isHeadphoneSurroundPlusEnabled
+        val hsLevel = state.headphoneSurroundPlusLevel.coerceIn(1, 3)
+        val hsPlusMix = when (hsLevel) { 1 -> 0.10f; 3 -> 0.26f; else -> 0.18f }
+        val hsDelayMs = when (hsLevel) { 1 -> 0.18f; 3 -> 0.46f; else -> 0.32f }
+        val hsPlusDelay = (sr * hsDelayMs / 1000f).toInt().coerceIn(1, 511)
+        val hsPlusLpfCoeffs = if (applyHsPlus) {
+            ObsidianBiquadFilter.computeCoeffs(ObsidianBiquadFilter.Type.LOW_PASS, when (hsLevel) { 1 -> 2600f; 3 -> 1800f; else -> 2200f }, sr, q = 0.707f)
+        } else ObsidianBiquadFilter.BYPASS_COEFFS
+
+        // --- Algorithmic Reverb ---
+        val reverbWet = (safe(state.reverbWetPercent, 18f).coerceIn(0f, 100f) / 100f) * 0.9f
+        val reverbDry = safe(state.reverbDryPercent, 85f).coerceIn(0f, 100f) / 100f
+        val applyReverb = state.isReverbEnabled && (reverbWet > 0.001f || abs(reverbDry - 1f) > 0.005f)
+        val reverbRoom = safe(state.reverbRoomSizePercent, 45f).coerceIn(0f, 100f) / 100f
+        val reverbFeedback = (0.70f + reverbRoom * 0.26f).coerceIn(0.5f, 0.96f)
+        val reverbDamp = (safe(state.reverbDampingPercent, 35f).coerceIn(0f, 100f) / 100f) * 0.6f
+        val reverbWidth = safe(state.reverbSoundFieldPercent, 50f).coerceIn(0f, 100f) / 100f
+        val reverbWet1 = reverbWet * (reverbWidth * 0.5f + 0.5f)
+        val reverbWet2 = reverbWet * ((1f - reverbWidth) * 0.5f)
+        val reverbScale = (sr / 44100f).coerceIn(0.25f, REVERB_MAX_SCALE)
+        val combL = intArrayOf(
+            scaledReverbLength(REVERB_BASE_COMB_1, reverbScale, 0),
+            scaledReverbLength(REVERB_BASE_COMB_2, reverbScale, 0),
+            scaledReverbLength(REVERB_BASE_COMB_3, reverbScale, 0),
+            scaledReverbLength(REVERB_BASE_COMB_4, reverbScale, 0)
+        )
+        val combR = intArrayOf(
+            scaledReverbLength(REVERB_BASE_COMB_1, reverbScale, REVERB_STEREO_SPREAD),
+            scaledReverbLength(REVERB_BASE_COMB_2, reverbScale, REVERB_STEREO_SPREAD),
+            scaledReverbLength(REVERB_BASE_COMB_3, reverbScale, REVERB_STEREO_SPREAD),
+            scaledReverbLength(REVERB_BASE_COMB_4, reverbScale, REVERB_STEREO_SPREAD)
+        )
+        val apL = intArrayOf(
+            scaledReverbLength(REVERB_BASE_ALLPASS_1, reverbScale, 0),
+            scaledReverbLength(REVERB_BASE_ALLPASS_2, reverbScale, 0)
+        )
+        val apR = intArrayOf(
+            scaledReverbLength(REVERB_BASE_ALLPASS_1, reverbScale, REVERB_STEREO_SPREAD),
+            scaledReverbLength(REVERB_BASE_ALLPASS_2, reverbScale, REVERB_STEREO_SPREAD)
+        )
 
         val applyDynSystem = state.isDynamicSystemEnabled
         val applyBassProt = applyDynSystem && state.dynamicBassProtection
         val bassDynThresh = if (applyBass) 0.42f else 0.56f
+        val xBassPct = safe(state.dynamicSystemXBassPercent, 0f).coerceIn(0f, 100f)
+        val xClarityPct = safe(state.dynamicSystemXClarityPercent, 0f).coerceIn(0f, 100f)
+        val applyXBassShelf = applyDynSystem && xBassPct > 0.5f
+        val applyXClarityShelf = applyDynSystem && xClarityPct > 0.5f
+        val xBassShelfCoeffs = if (applyXBassShelf) {
+            ObsidianBiquadFilter.computeCoeffs(ObsidianBiquadFilter.Type.LOW_SHELF, 90f, sr, gainDb = xBassPct / 100f * 7f, q = 0.707f)
+        } else ObsidianBiquadFilter.BYPASS_COEFFS
+        val xClarityShelfCoeffs = if (applyXClarityShelf) {
+            ObsidianBiquadFilter.computeCoeffs(ObsidianBiquadFilter.Type.HIGH_SHELF, 6500f, sr, gainDb = xClarityPct / 100f * 6f, q = 0.707f)
+        } else ObsidianBiquadFilter.BYPASS_COEFFS
 
-        val safeLimiterDb = if (state.limiterThresholdDb.isFinite()) state.limiterThresholdDb else -0.5f
+        val applySpeakerOpt = state.isSpeakerOptimizationEnabled
+        val speakerHpfCoeffs = if (applySpeakerOpt) {
+            ObsidianBiquadFilter.computeCoeffs(ObsidianBiquadFilter.Type.HIGH_PASS, 130f, sr, q = 0.707f)
+        } else ObsidianBiquadFilter.BYPASS_COEFFS
+        val speakerPresenceCoeffs = if (applySpeakerOpt) {
+            ObsidianBiquadFilter.computeCoeffs(ObsidianBiquadFilter.Type.PEAKING, 2400f, sr, gainDb = 2.6f, q = 1.1f)
+        } else ObsidianBiquadFilter.BYPASS_COEFFS
+        val speakerAirCoeffs = if (applySpeakerOpt) {
+            ObsidianBiquadFilter.computeCoeffs(ObsidianBiquadFilter.Type.HIGH_SHELF, 8000f, sr, gainDb = 1.6f, q = 0.707f)
+        } else ObsidianBiquadFilter.BYPASS_COEFFS
+
+        // --- Auditory System Protection (Cure crossfeed) ---
+        val applyProtection = state.isAuditoryProtectionEnabled
+        val protectionMix = when (state.auditoryProtectionLevel) {
+            "Slight" -> 0.10f
+            "Aggressive" -> 0.24f
+            else -> 0.16f
+        }
+        val protectionDelayMs = when (state.auditoryProtectionLevel) {
+            "Slight" -> 0.22f
+            "Aggressive" -> 0.45f
+            else -> 0.32f
+        }
+        val protectionDelay = (sr * protectionDelayMs / 1000f).toInt().coerceIn(0, 255)
+        val protectionLpfCoeffs = if (applyProtection) {
+            ObsidianBiquadFilter.computeCoeffs(ObsidianBiquadFilter.Type.LOW_PASS, 1700f, sr, q = 0.55f)
+        } else ObsidianBiquadFilter.BYPASS_COEFFS
+
+        // --- Master Output Gain & Channel Pan ---
+        val safeOutDb = safe(state.outputGainDb, 0f).coerceIn(-12f, 12f)
+        val safePan = safe(state.channelPan, 0f).coerceIn(-1f, 1f)
+        val outputGain = 10.0f.pow(safeOutDb / 20.0f)
+        val outputGainL = (outputGain * (1f - maxOf(0f, safePan))).coerceIn(0f, 4f)
+        val outputGainR = (outputGain * (1f + minOf(0f, safePan))).coerceIn(0f, 4f)
+        val applyOutputGain = abs(safeOutDb) > 0.01f || abs(safePan) > 0.005f
+
+        val safeLimiterDb = safe(state.limiterThresholdDb, -0.5f)
         val limiterCeil = 10.0f.pow(safeLimiterDb.coerceIn(-6.0f, 0.0f) / 20.0f).coerceAtMost(0.985f)
         val limiterKneeStart = limiterCeil * 0.86f
         val limiterKneeSpan = (limiterCeil - limiterKneeStart).coerceAtLeast(0.02f)
         val invLimiterKnee = 1.0f / limiterKneeSpan
 
-        val safeConvolverWetPct = if (state.convolverWetPercent.isFinite()) state.convolverWetPercent else 0.0f
+        val safeConvolverWetPct = safe(state.convolverWetPercent)
         val convolverRequested = state.isConvolverEnabled && safeConvolverWetPct > 0.1f
         val convolverWetRatio = (safeConvolverWetPct * 0.01f).coerceIn(0.0f, 1.0f)
 
@@ -244,6 +525,16 @@ internal object ObsidianDspSnapshotCompiler {
                 !applyClarity &&
                 !applySurround &&
                 !applyDynSystem &&
+                !applyAgc &&
+                !applyFet &&
+                !applyAnalogX &&
+                !applySpectrumExt &&
+                !diffEffective &&
+                !applyHsPlus &&
+                !applyReverb &&
+                !applyProtection &&
+                !applySpeakerOpt &&
+                !applyOutputGain &&
                 safeLimiterDb >= -0.05f &&
                 !convolverRequested
             )
@@ -272,6 +563,10 @@ internal object ObsidianDspSnapshotCompiler {
         val crossfeedC = if (applyCrossfeed) {
             ObsidianBiquadFilter.computeCoeffs(ObsidianBiquadFilter.Type.LOW_PASS, 700f, sr, q = 0.5f)
         } else ObsidianBiquadFilter.BYPASS_COEFFS
+
+        val needStereoScratch = convolverRequested || applyDynSystem || applyReverb || applyHsPlus ||
+            diffEffective || applyCrossfeed || applySurround || applyProtection || applyXBassShelf || applyXClarityShelf ||
+            applyOutputGain || applyTube || applyAnalogX || applyAgc || applyFet || applySpeakerOpt
 
         return CompiledDspSnapshot(
             version = version,
@@ -314,7 +609,63 @@ internal object ObsidianDspSnapshotCompiler {
             limiterKneeSpan = limiterKneeSpan,
             invLimiterKnee = invLimiterKnee,
             convolverRequested = convolverRequested,
-            convolverWetRatio = convolverWetRatio
+            convolverWetRatio = convolverWetRatio,
+            applyAgc = applyAgc,
+            agcTargetRms = agcTargetRms,
+            agcMaxGain = agcMaxGain,
+            agcMaxOutput = agcMaxOutput,
+            agcAttackCoef = agcAttackCoef,
+            agcReleaseCoef = agcReleaseCoef,
+            applyFet = applyFet,
+            fetLut = fetLut,
+            fetAttackCoef = fetAttackCoef,
+            fetReleaseCoef = fetReleaseCoef,
+            applyAnalogX = applyAnalogX,
+            analogXDrive = analogXDrive,
+            analogXWet = analogXWet,
+            analogXBias = analogXBias,
+            analogXNorm = analogXNorm,
+            analogXBiasTanh = analogXBiasTanh,
+            analogXToneCoeffs = analogXToneCoeffs,
+            applySpectrumExt = applySpectrumExt,
+            spectrumExtGain = spectrumExtGain,
+            specExtHpfCoeffs = specExtHpfCoeffs,
+            specExtBpfCoeffs = specExtBpfCoeffs,
+            midImageScale = midImageScale,
+            haasDelaySamples = haasDelaySamples,
+            applyDiffSurround = diffEffective,
+            diffSurroundDelay = diffSurroundDelay,
+            diffSurroundLevel = diffSurroundLevel,
+            applyHsPlus = applyHsPlus,
+            hsPlusDelay = hsPlusDelay,
+            hsPlusMix = hsPlusMix,
+            hsPlusLpfCoeffs = hsPlusLpfCoeffs,
+            applyReverb = applyReverb,
+            reverbFeedback = reverbFeedback,
+            reverbDamp = reverbDamp,
+            reverbWet1 = reverbWet1,
+            reverbWet2 = reverbWet2,
+            reverbDry = reverbDry,
+            reverbCombL = combL,
+            reverbCombR = combR,
+            reverbAllpassL = apL,
+            reverbAllpassR = apR,
+            applyXBassShelf = applyXBassShelf,
+            xBassShelfCoeffs = xBassShelfCoeffs,
+            applyXClarityShelf = applyXClarityShelf,
+            xClarityShelfCoeffs = xClarityShelfCoeffs,
+            applyProtection = applyProtection,
+            protectionMix = protectionMix,
+            protectionDelay = protectionDelay,
+            protectionLpfCoeffs = protectionLpfCoeffs,
+            applySpeakerOpt = applySpeakerOpt,
+            speakerHpfCoeffs = speakerHpfCoeffs,
+            speakerPresenceCoeffs = speakerPresenceCoeffs,
+            speakerAirCoeffs = speakerAirCoeffs,
+            applyOutputGain = applyOutputGain,
+            outputGainL = outputGainL,
+            outputGainR = outputGainR,
+            needStereoScratch = needStereoScratch
         )
     }
 }

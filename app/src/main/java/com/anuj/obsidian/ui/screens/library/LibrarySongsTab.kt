@@ -168,9 +168,6 @@ internal fun LibrarySongsTab(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val isSongListScrolling = remember(songListState) {
-        derivedStateOf { songListState.isScrollInProgress }
-    }
     val currentFilteredRef by rememberUpdatedState(filtered)
     val currentSelectionMode by rememberUpdatedState(isSelectionMode)
     val currentSelectedKeysProvider by rememberUpdatedState(selectedKeysProvider)
@@ -357,9 +354,6 @@ internal fun LibrarySongsTab(
                 }
             }
 
-            val isSongListScrollingProvider = remember(isSongListScrolling) {
-                { isSongListScrolling.value }
-            }
             val songRowKeys = remember(filtered) {
                 val size = filtered.size
                 val seenIds = HashSet<Long>(size.coerceAtLeast(16))
@@ -524,7 +518,6 @@ internal fun LibrarySongsTab(
                             onOptionsClicked = onOpenSongOptions,
                             onSwipePlayNext = onSwipePlayNextSong,
                             onSwipeAddToQueue = onSwipeAddToQueueSong,
-                            isScrollingProvider = isSongListScrollingProvider,
                             trimOffscreenMemory = shouldTrimOffscreenSongArt,
                             modifier = if (isReducedMotion) {
                                 Modifier

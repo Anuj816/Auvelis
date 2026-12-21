@@ -113,6 +113,7 @@ fun LibraryScreen(
     onOpenFolderExplorer: () -> Unit = {},
     onManageFolders: () -> Unit = {},
     onOpenLibraryHealth: () -> Unit = {},
+    onOpenGlobalSearch: () -> Unit = {},
     onModalOrOverlayActiveChanged: (Boolean) -> Unit = {}
 ) {
     // Hoist scroll/category/drill-down state above offscreen gate so swiping between tabs restores exact position
@@ -445,6 +446,7 @@ fun LibraryScreen(
             isSearchActive = isSearchActive,
             searchFilter = searchFilter,
             onToggleSearch = { isSearchActive = !isSearchActive },
+            onOpenGlobalSearch = onOpenGlobalSearch,
             showSortMenu = showSortMenu,
             onShowSortMenuChanged = { showSortMenu = it }
         )
@@ -679,6 +681,13 @@ fun LibraryScreen(
                     onSelectPlaylist = { selectedPlaylist = it },
                     onOpenCreatePlaylistDialog = { showCreatePlaylistDialog = true },
                     onOpenImportPlaylistDialog = { showImportPlaylistDialog = true }
+                )
+            }
+
+            LibraryCategory.ONLINE_PLAYLISTS -> {
+                LibraryOnlinePlaylistsTab(
+                    viewModel = viewModel,
+                    appColors = appColors
                 )
             }
 

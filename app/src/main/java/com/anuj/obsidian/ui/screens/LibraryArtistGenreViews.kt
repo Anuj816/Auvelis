@@ -141,10 +141,6 @@ fun ArtistGrid(
         val effectiveArtistBundle = syncArtistBundle ?: asyncArtistBundle
         val artistKeys = effectiveArtistBundle.first
         val artistSections = effectiveArtistBundle.second
-        val isListScrolling = remember(listState) {
-            androidx.compose.runtime.derivedStateOf { listState.isScrollInProgress }
-        }
-        val isListScrollingProvider = remember(isListScrolling) { { isListScrolling.value } }
         Box(modifier = modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
@@ -167,7 +163,6 @@ fun ArtistGrid(
                         artist = artist,
                         allowRgb565 = allowRgb565,
                         isReducedMotion = isReducedMotion,
-                        isScrollingProvider = isListScrollingProvider,
                         onClick = onArtistClick,
                         modifier = if (isReducedMotion) {
                             Modifier
@@ -201,8 +196,7 @@ fun ArtistRowCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     allowRgb565: Boolean = com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.currentBudget.allowRgb565,
-    isReducedMotion: Boolean = com.anuj.obsidian.ui.animation.isObsidianReducedMotion(),
-    isScrollingProvider: () -> Boolean = { false }
+    isReducedMotion: Boolean = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()
 ) {
     val appColors = ObsidianTheme.colors
     val subtitleText = remember(artist.tracks.size, artist.albumCount) {
@@ -233,8 +227,7 @@ fun ArtistRowCard(
             ArtistRowArtwork(
                 artist = artist,
                 allowRgb565 = allowRgb565,
-                primaryColor = appColors.primary,
-                isScrollingProvider = isScrollingProvider
+                primaryColor = appColors.primary
             )
         }
 
@@ -275,11 +268,9 @@ fun ArtistRowCard(
 private fun ArtistRowArtwork(
     artist: ArtistInfo,
     allowRgb565: Boolean,
-    primaryColor: Color,
-    isScrollingProvider: () -> Boolean
+    primaryColor: Color
 ) {
     val placeholderTint = remember(primaryColor) { primaryColor.copy(alpha = 0.7f) }
-    val deferredTint = remember(primaryColor) { primaryColor.copy(alpha = 0.55f) }
     val representativeTrack = artist.primaryArtTrack
     if (representativeTrack == null || !hasRealArtwork(representativeTrack)) {
         Icon(
@@ -291,47 +282,23 @@ private fun ArtistRowArtwork(
         return
     }
     val context = LocalContext.current
-    val imageLoader = remember(context) { coil.Coil.imageLoader(context) }
     val memKey = remember(representativeTrack.id) { "artist_row_${representativeTrack.id}" }
-    var shouldLoadArt by remember(memKey, imageLoader) {
-        val cached = imageLoader.memoryCache?.get(coil.memory.MemoryCache.Key(memKey)) != null
-        mutableStateOf(cached)
+    val imageRequest = remember(representativeTrack.id, context, allowRgb565, memKey) {
+        ImageRequest.Builder(context)
+            .data(representativeTrack)
+            .memoryCacheKey(memKey)
+            .size(144)
+            .precision(coil.size.Precision.INEXACT)
+            .allowRgb565(allowRgb565)
+            .crossfade(false)
+            .build()
     }
-    val loadNow by remember(memKey, isScrollingProvider) {
-        androidx.compose.runtime.derivedStateOf {
-            shouldLoadArt || !isScrollingProvider()
-        }
-    }
-    if (loadNow && !shouldLoadArt) {
-        SideEffect {
-            shouldLoadArt = true
-        }
-    }
-    if (loadNow) {
-        val imageRequest = remember(representativeTrack.id, context, allowRgb565, memKey) {
-            ImageRequest.Builder(context)
-                .data(representativeTrack)
-                .memoryCacheKey(memKey)
-                .size(144)
-                .precision(coil.size.Precision.INEXACT)
-                .allowRgb565(allowRgb565)
-                .crossfade(false)
-                .build()
-        }
-        AsyncImage(
-            model = imageRequest,
-            contentDescription = artist.name,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-    } else {
-        Icon(
-            imageVector = Icons.Default.Person,
-            contentDescription = null,
-            tint = deferredTint,
-            modifier = Modifier.size(28.dp)
-        )
-    }
+    AsyncImage(
+        model = imageRequest,
+        contentDescription = artist.name,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize()
+    )
 }
 
 @Composable

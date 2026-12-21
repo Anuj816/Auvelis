@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
@@ -71,6 +72,7 @@ enum class LibraryCategory(val label: String) {
     ARTISTS("Artists"),
     GENRES("Genres"),
     PLAYLISTS("Playlists"),
+    ONLINE_PLAYLISTS("Online"),
     FOLDERS("Folders"),
     ANALYTICS("Analytics")
 }
@@ -127,11 +129,16 @@ internal fun LibraryCategoryStripSlot(
                 LibraryCategory.ARTISTS -> artistsCount
                 LibraryCategory.GENRES -> genresCount
                 LibraryCategory.PLAYLISTS -> playlistsCount
+                LibraryCategory.ONLINE_PLAYLISTS -> 0
                 LibraryCategory.FOLDERS -> detectedFoldersCount
                 LibraryCategory.ANALYTICS -> 0
             }
             val isSelected = selectedCategory == cat
-            val label = if (cat == LibraryCategory.ANALYTICS) cat.label else "${cat.label} ($count)"
+            val label = if (cat == LibraryCategory.ANALYTICS || cat == LibraryCategory.ONLINE_PLAYLISTS) {
+                cat.label
+            } else {
+                "${cat.label} ($count)"
+            }
 
             val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
             val containerColor by animateColorAsState(
@@ -209,6 +216,7 @@ internal fun LibrarySummaryTextSlot(
             }.collectAsStateWithLifecycle(initialValue = viewModel.playlists.value.size)
             "Playlists • $count"
         }
+        LibraryCategory.ONLINE_PLAYLISTS -> "Online Playlists"
         LibraryCategory.FOLDERS -> "Folders • $detectedFoldersCount"
         LibraryCategory.ANALYTICS -> "Library Analytics"
     }
@@ -247,6 +255,7 @@ internal fun LibraryStatusAndSortBarSlot(
     isSearchActive: Boolean,
     searchFilter: String,
     onToggleSearch: () -> Unit,
+    onOpenGlobalSearch: () -> Unit,
     showSortMenu: Boolean,
     onShowSortMenuChanged: (Boolean) -> Unit
 ) {
@@ -384,7 +393,7 @@ internal fun LibraryStatusAndSortBarSlot(
                     IconButton(
                         onClick = {
                             overlayState.collapse()
-                            onToggleSearch()
+                            onOpenGlobalSearch()
                         },
                         modifier = Modifier
                             .size(48.dp)
@@ -392,7 +401,24 @@ internal fun LibraryStatusAndSortBarSlot(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Search,
-                            contentDescription = "Search Tracks",
+                            contentDescription = "Search Online",
+                            tint = appColors.textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = {
+                            overlayState.collapse()
+                            onToggleSearch()
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("library_local_filter_toggle")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FilterList,
+                            contentDescription = if (isSearchActive) "Hide Library Filter" else "Filter Library",
                             tint = if (isSearchActive || searchFilter.isNotBlank()) appColors.primary else appColors.textSecondary,
                             modifier = Modifier.size(18.dp)
                         )

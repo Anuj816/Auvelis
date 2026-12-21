@@ -527,6 +527,7 @@ internal fun ObsidianPrimaryContentRow(
                                 onOpenFolderExplorer = { viewModel.setTab(AppTab.FOLDER_EXPLORER) },
                                 onManageFolders = { viewModel.setTab(AppTab.FOLDER_SELECTION) },
                                 onOpenLibraryHealth = { viewModel.setTab(AppTab.LIBRARY_HEALTH) },
+                                onOpenGlobalSearch = onToggleSearch,
                                 onModalOrOverlayActiveChanged = { blocked ->
                                     isLibraryModalBlockingSwipe = blocked
                                 }

@@ -44,7 +44,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -115,7 +114,6 @@ fun ObsidianSongCard(
     onOptionsClicked: (DownloadedTrack) -> Unit,
     onSwipePlayNext: ((DownloadedTrack) -> Unit)? = null,
     onSwipeAddToQueue: ((DownloadedTrack) -> Unit)? = null,
-    isScrollingProvider: () -> Boolean = { false },
     trimOffscreenMemory: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -421,8 +419,7 @@ fun ObsidianSongCard(
                 hasArtwork = hasArtwork,
                 allowRgb565 = allowRgb565,
                 artworkBgColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                rimBorderColor = rimBorderColor,
-                isScrollingProvider = isScrollingProvider
+                rimBorderColor = rimBorderColor
             )
 
             Spacer(modifier = Modifier.width(12.dp))
@@ -543,8 +540,9 @@ fun ObsidianSongCard(
 }
 
 /**
- * Isolated artwork thumbnail leaf composable so reading [isScrollingProvider] during fast list flings
- * only invalidates this 52dp thumbnail slot and never recomposes the surrounding [ObsidianSongCard] row.
+ * Isolated artwork thumbnail leaf so thumbnail state never recomposes the surrounding
+ * [ObsidianSongCard] row. Thumbnails load immediately during flings; Coil's memory/disk
+ * cache and bounded size keep fast-scroll work cheap.
  */
 @Composable
 private fun SongCardArtworkThumbnail(
@@ -552,8 +550,7 @@ private fun SongCardArtworkThumbnail(
     hasArtwork: Boolean,
     allowRgb565: Boolean,
     artworkBgColor: Color,
-    rimBorderColor: Color,
-    isScrollingProvider: () -> Boolean
+    rimBorderColor: Color
 ) {
     if (!hasArtwork) {
         TrackArtworkPlaceholder(
@@ -568,27 +565,11 @@ private fun SongCardArtworkThumbnail(
         "thumb_${track.id}_${track.localFilePath.hashCode()}_${track.albumArtUrl.hashCode()}"
     }
     val imageLoader = remember(context) { Coil.imageLoader(context) }
-    val initiallyCached = remember(memKey, imageLoader) {
-        imageLoader.memoryCache?.get(MemoryCache.Key(memKey)) != null
-    }
-    var shouldLoadArtwork by remember(memKey) {
-        mutableStateOf(initiallyCached)
-    }
     var artLoaded by remember(memKey) {
-        mutableStateOf(initiallyCached)
+        mutableStateOf(imageLoader.memoryCache?.get(MemoryCache.Key(memKey)) != null)
     }
     var artFailed by remember(memKey) {
         mutableStateOf(false)
-    }
-    val loadNow by remember(memKey, isScrollingProvider) {
-        androidx.compose.runtime.derivedStateOf {
-            shouldLoadArtwork || !isScrollingProvider()
-        }
-    }
-    if (loadNow && !shouldLoadArtwork) {
-        SideEffect {
-            shouldLoadArtwork = true
-        }
     }
     Box(
         modifier = Modifier
@@ -601,14 +582,14 @@ private fun SongCardArtworkThumbnail(
             .border(0.75.dp, rimBorderColor, SongCardArtShape),
         contentAlignment = Alignment.Center
     ) {
-        if (!loadNow || artFailed || !artLoaded) {
+        if (artFailed || !artLoaded) {
             TrackArtworkPlaceholder(
                 modifier = Modifier.fillMaxSize(),
                 cornerRadius = 10.dp,
                 iconSize = 22.dp
             )
         }
-        if (loadNow && !artFailed) {
+        if (!artFailed) {
             val imageModel = remember(track.id, track.albumArtUrl, track.localFilePath, memKey, allowRgb565) {
                 ImageRequest.Builder(context)
                     .data(track)

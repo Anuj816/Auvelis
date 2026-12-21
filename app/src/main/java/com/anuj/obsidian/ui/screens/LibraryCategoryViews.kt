@@ -103,10 +103,6 @@ fun AlbumGrid(
         val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState(
             prefetchStrategy = gridPrefetch
         )
-        val isGridScrolling = remember(gridState) {
-            androidx.compose.runtime.derivedStateOf { gridState.isScrollInProgress }
-        }
-        val isGridScrollingProvider = remember(isGridScrolling) { { isGridScrolling.value } }
         androidx.compose.runtime.LaunchedEffect(gridState) {
             androidx.compose.runtime.snapshotFlow { gridState.isScrollInProgress }
                 .distinctUntilChanged()
@@ -182,7 +178,6 @@ fun AlbumGrid(
                         allowRgb565 = allowRgb565,
                         isReducedMotion = isReducedMotion,
                         coilMaxBitmapPx = coilMaxBitmapPx,
-                        isScrollingProvider = isGridScrollingProvider,
                         trimOffscreenMemory = shouldTrimOffscreenAlbumArt,
                         onClick = onAlbumClick,
                         modifier = if (isReducedMotion) {
@@ -228,7 +223,6 @@ fun AlbumCard(
     allowRgb565: Boolean = com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.currentBudget.allowRgb565,
     isReducedMotion: Boolean = com.anuj.obsidian.ui.animation.isObsidianReducedMotion(),
     coilMaxBitmapPx: Int = com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.currentBudget.coilMaxBitmapPx,
-    isScrollingProvider: () -> Boolean = { false },
     trimOffscreenMemory: Boolean = false
 ) {
     val appColors = ObsidianTheme.colors
@@ -265,8 +259,7 @@ fun AlbumCard(
                 hasArt = hasArt,
                 allowRgb565 = allowRgb565,
                 coilMaxBitmapPx = coilMaxBitmapPx,
-                primaryColor = appColors.primary,
-                isScrollingProvider = isScrollingProvider
+                primaryColor = appColors.primary
             )
 
             if (album.isLossless) {
@@ -736,11 +729,9 @@ private fun AlbumCardArtwork(
     hasArt: Boolean,
     allowRgb565: Boolean,
     coilMaxBitmapPx: Int,
-    primaryColor: Color,
-    isScrollingProvider: () -> Boolean
+    primaryColor: Color
 ) {
     val placeholderTint = remember(primaryColor) { primaryColor.copy(alpha = 0.7f) }
-    val deferredTint = remember(primaryColor) { primaryColor.copy(alpha = 0.55f) }
     if (!hasArt) {
         Icon(
             imageVector = Icons.Default.Album,
@@ -751,54 +742,30 @@ private fun AlbumCardArtwork(
         return
     }
     val context = LocalContext.current
-    val imageLoader = remember(context) { coil.Coil.imageLoader(context) }
     val representativeTrack = album.primaryArtTrack
     val memKey = remember(album.title, album.artist) {
         "album_card_${album.title}_${album.artist}"
     }
-    var shouldLoadArt by remember(memKey, imageLoader) {
-        val cached = imageLoader.memoryCache?.get(coil.memory.MemoryCache.Key(memKey)) != null
-        mutableStateOf(cached)
+    val artData: Any = representativeTrack ?: album.coverArtUrl
+    val targetSizePx = coilMaxBitmapPx.coerceAtMost(240)
+    val imageRequest = remember(representativeTrack?.id, album.coverArtUrl, context, targetSizePx, memKey, allowRgb565) {
+        ImageRequest.Builder(context)
+            .data(artData)
+            .memoryCacheKey(memKey)
+            .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+            .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+            .size(targetSizePx)
+            .precision(coil.size.Precision.INEXACT)
+            .allowRgb565(allowRgb565)
+            .crossfade(false)
+            .build()
     }
-    val loadNow by remember(memKey, isScrollingProvider) {
-        androidx.compose.runtime.derivedStateOf {
-            shouldLoadArt || !isScrollingProvider()
-        }
-    }
-    if (loadNow && !shouldLoadArt) {
-        SideEffect {
-            shouldLoadArt = true
-        }
-    }
-    if (loadNow) {
-        val artData: Any = representativeTrack ?: album.coverArtUrl
-        val targetSizePx = coilMaxBitmapPx.coerceAtMost(240)
-        val imageRequest = remember(representativeTrack?.id, album.coverArtUrl, context, targetSizePx, memKey, allowRgb565) {
-            ImageRequest.Builder(context)
-                .data(artData)
-                .memoryCacheKey(memKey)
-                .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
-                .diskCachePolicy(coil.request.CachePolicy.ENABLED)
-                .size(targetSizePx)
-                .precision(coil.size.Precision.INEXACT)
-                .allowRgb565(allowRgb565)
-                .crossfade(false)
-                .build()
-        }
-        AsyncImage(
-            model = imageRequest,
-            contentDescription = album.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-    } else {
-        Icon(
-            imageVector = Icons.Default.Album,
-            contentDescription = null,
-            tint = deferredTint,
-            modifier = Modifier.size(40.dp)
-        )
-    }
+    AsyncImage(
+        model = imageRequest,
+        contentDescription = album.title,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize()
+    )
 }
 
 @Composable
@@ -1098,7 +1065,7 @@ fun PlaylistDetailView(
                             com.anuj.obsidian.ui.components.QueueRowArtworkThumbnail(
                                 track = track,
                                 isPlaying = isCurrentlyPlaying,
-                                isScrollingProvider = { playlistDetailListState.isScrollInProgress }
+                                isScrollingProvider = { false }
                             )
                             Spacer(modifier = Modifier.width(10.dp))
 
