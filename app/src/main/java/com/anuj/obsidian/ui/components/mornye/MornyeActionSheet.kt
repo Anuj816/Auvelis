@@ -1,8 +1,13 @@
 package com.anuj.obsidian.ui.components.mornye
 
+import android.os.Build
+import android.view.Gravity
+import android.view.View
+import android.view.ViewParent
+import android.view.Window
+import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,30 +29,42 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.MornyeTypography
 import com.anuj.obsidian.ui.animation.LocalReducedMotion
+import com.anuj.obsidian.ui.animation.MotionSpec
 
 /** One row in a [MornyeActionSheet] or [MornyeActionMenu]; [destructive] rows render in red (e.g. Delete). */
 @androidx.compose.runtime.Immutable
@@ -221,10 +238,59 @@ fun MornyeActionSheet(
     }
 }
 
+private val MornyeMenuShape = RoundedCornerShape(24.dp)
+
+/** Dark glass fill: a white sheen fading into a deep translucent base over the artwork tint. */
+private val MornyeMenuGlassFill = Brush.verticalGradient(
+    0f to Color.White.copy(alpha = 0.10f),
+    0.55f to Color.Black.copy(alpha = 0.16f),
+    1f to Color.Black.copy(alpha = 0.35f)
+)
+
+/** Resolves the [Window] hosting this Compose [Dialog] content, if any. */
+private fun View.dialogWindow(): Window? {
+    (this as? DialogWindowProvider)?.let { return it.window }
+    var parent: ViewParent? = this.parent
+    while (parent != null) {
+        if (parent is DialogWindowProvider) return parent.window
+        parent = parent.parent
+    }
+    return null
+}
+
 /**
- * Popover presentation of the Mornye action sheet: a frosted floating card anchored to
- * the parent layout's bottom edge (place it inside the trigger's Box), dismissed by
- * outside tap or back press. Same rows, tags and hairline dividers as [MornyeActionSheet].
+ * Enables cross-window backdrop blur on Android 12+ so the popover reads as real glass;
+ * older releases keep the translucent gradient fallback. Also drops the dialog dim and
+ * parks the window at the bottom end, where the More-tools trigger lives.
+ */
+@Composable
+private fun MenuBackdropBlur(radius: Dp = 24.dp) {
+    val view = LocalView.current
+    val radiusPx = with(LocalDensity.current) { radius.roundToPx() }
+    DisposableEffect(view, radiusPx) {
+        val window = view.dialogWindow()
+        val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        window?.let {
+            it.setDimAmount(0f)
+            it.setGravity(Gravity.BOTTOM or Gravity.END)
+            it.setBackgroundDrawableResource(android.R.color.transparent)
+            if (canBlur) {
+                it.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                it.setBackgroundBlurRadius(radiusPx)
+            }
+        }
+        onDispose {
+            if (window != null && canBlur) {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            }
+        }
+    }
+}
+
+/**
+ * Popover presentation of the Mornye action sheet: a frosted floating glass card
+ * (real backdrop blur on Android 12+) dismissed by outside tap or back press.
+ * Same rows, tags and hairline dividers as [MornyeActionSheet].
  */
 @Composable
 fun MornyeActionMenu(
@@ -236,88 +302,123 @@ fun MornyeActionMenu(
     artworkModel: Any? = null,
     actions: List<MornyeSheetAction>
 ) {
+    if (!expanded) return
     val tokens = LocalMornyeTokens.current
     val isReducedMotion = LocalReducedMotion.current
-    val enterProgress = androidx.compose.runtime.remember {
-        Animatable(if (isReducedMotion) 1f else 0f)
-    }
-    LaunchedEffect(expanded, isReducedMotion) {
-        if (!expanded) {
-            enterProgress.snapTo(if (isReducedMotion) 1f else 0f)
-        } else if (isReducedMotion) {
+    val enterProgress = remember { Animatable(if (isReducedMotion) 1f else 0f) }
+    LaunchedEffect(isReducedMotion) {
+        if (isReducedMotion) {
             enterProgress.snapTo(1f)
         } else {
             enterProgress.snapTo(0f)
             enterProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.78f, stiffness = 300f)
+                animationSpec = tween(
+                    durationMillis = MotionSpec.DurationStandard,
+                    easing = MotionSpec.EasingEmphasized
+                )
             )
         }
     }
-    // Opaque frosted card: blur lives inside the popover only, never behind the whole window.
-    val containerAlpha = 0.94f
-    DropdownMenu(
-        expanded = expanded,
+    val liftPx = with(LocalDensity.current) { 12.dp.toPx() }
+    val scaleOrigin = remember { TransformOrigin(pivotFractionX = 0.9f, pivotFractionY = 1f) }
+    // Dark glass needs light text in every theme; the shared header and rows read these tokens.
+    val menuTokens = remember(tokens) {
+        tokens.copy(
+            textPrimary = Color.White,
+            textSecondary = Color.White.copy(alpha = 0.70f),
+            textTertiary = Color.White.copy(alpha = 0.48f),
+            dividerHairline = Color.White.copy(alpha = 0.10f)
+        )
+    }
+    Dialog(
         onDismissRequest = onDismiss,
-        modifier = modifier
-            .width(300.dp)
-            .graphicsLayer {
-                val progress = enterProgress.value
-                alpha = progress
-                translationY = (1f - progress) * 14.dp.toPx()
-                val scale = 0.94f + 0.06f * progress
-                scaleX = scale
-                scaleY = scale
-            },
-        offset = DpOffset(x = 0.dp, y = 6.dp),
-        shape = RoundedCornerShape(30.dp),
-        containerColor = tokens.canvasBase.copy(alpha = containerAlpha),
-        tonalElevation = 0.dp,
-        shadowElevation = 18.dp,
-        border = BorderStroke(0.5.dp, tokens.glassHairlineTop.copy(alpha = 0.16f))
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            if (artworkModel != null) {
-                MornyeSquircleArtwork(
-                    model = artworkModel,
-                    modifier = Modifier
-                        .matchParentSize()
-                        .clip(RoundedCornerShape(30.dp))
-                        .graphicsLayer { alpha = 0.32f }
-                        .blur(26.dp, BlurredEdgeTreatment.Unbounded),
-                    radius = 30.dp
-                )
-            }
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                ) {
-                    MornyeActionHeader(
-                        title = title,
-                        subtitle = subtitle,
-                        artworkModel = artworkModel,
-                        onDismiss = onDismiss
-                    )
-                }
+        MenuBackdropBlur()
+        Box(
+            modifier = Modifier
+                .navigationBarsPadding()
+                .padding(end = 16.dp, bottom = 16.dp)
+        ) {
+            CompositionLocalProvider(LocalMornyeTokens provides menuTokens) {
+                // Enter-only tween: the host drops the menu from composition on dismiss,
+                // so closing is the dialog window dismissal rather than an exit animation.
                 Box(
-                    modifier = Modifier
+                    modifier = modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .height(0.5.dp)
-                        .background(tokens.dividerHairline)
-                )
-                // Bounded action list so the popover stays compact (~6 rows) and scrolls the rest.
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 300.dp)
-                        .verticalScroll(rememberScrollState())
+                        .widthIn(max = 340.dp)
+                        .graphicsLayer {
+                            val progress = enterProgress.value
+                            alpha = progress
+                            translationY = (1f - progress) * liftPx
+                            val scale = 0.95f + 0.05f * progress
+                            scaleX = scale
+                            scaleY = scale
+                            transformOrigin = scaleOrigin
+                        }
+                        .drawWithCache {
+                            val outline = MornyeMenuShape.createOutline(size, layoutDirection, this)
+                            val edge = Brush.linearGradient(
+                                colors = listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
+                                start = Offset.Zero,
+                                end = Offset(size.width, size.height)
+                            )
+                            val stroke = Stroke(width = 1.dp.toPx())
+                            onDrawWithContent {
+                                drawContent()
+                                drawOutline(outline = outline, brush = edge, style = stroke)
+                            }
+                        }
+                        .clip(MornyeMenuShape)
                 ) {
-                    MornyeActionRowItems(actions)
+                    if (artworkModel != null) {
+                        MornyeSquircleArtwork(
+                            model = artworkModel,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .graphicsLayer { alpha = 0.26f }
+                                .blur(24.dp, BlurredEdgeTreatment.Unbounded),
+                            radius = 24.dp
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(MornyeMenuGlassFill)
+                    )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                        ) {
+                            MornyeActionHeader(
+                                title = title,
+                                subtitle = subtitle,
+                                artworkModel = artworkModel,
+                                onDismiss = onDismiss
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .height(0.5.dp)
+                                .background(menuTokens.dividerHairline)
+                        )
+                        // Bounded action list so the popover stays compact (~6 rows) and scrolls the rest.
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 300.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            MornyeActionRowItems(actions)
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                    }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
             }
         }
     }

@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.13.4] - 2026-12-21
+
+### Added
+- Listening habit tracking on the Wrapped analytics screen: current day streak, last-30-day listening time, plays and active days, and a 14-day activity strip, aggregated off the main thread from the timestamped play events already stored.
+- Karaoke-style lyric sweep in the in-player lyric ticker, driven by the synced line timing and your karaoke offset.
+- Pull the lyrics handle down to close the inline lyrics stage.
+- Top Playlists browsing from Deezer charts in the online playlists tab.
+
+### Changed
+- Home page premium polish: one shared section-header style, consistent gutters and card radii, a richer hero card with cached highlight and gradient scrim, and a one-shot staggered entrance that respects reduced motion.
+- Portrait full player matches the reference layout: handle-only header, Lossless pill centered between elapsed and remaining time, system volume row, "Playing on <device>" footer resolved from the real routed audio device, flat transport/action icons, larger artwork and icons, and a single-line progress bar that skips waveform extraction.
+- More Tools menu is now a glass popover: blurred backdrop on Android 12+, gradient glass fill over the artwork tint, hairline edge highlight, and a shorter GPU-only enter animation.
+- Transport prev/next act only on click; holding them no longer auto-skips a category.
+- Up Next hides the implicit library queue when there is no explicit queue and shuffle is off; the queue is no longer capped at 500 entries, and "clear all" resets queue, shuffle order and return state in one place.
+- Artwork preloading warms five tracks and track changes crossfade instead of flashing the previous cover.
+- Low-RAM devices decode smaller artwork and drop the heavy artwork shadow.
+- Deeper Discord Rich Presence recovery: retry backoff capped at two minutes and an immediate retry on a new activity.
+- Deleting a track from the library now deletes the audio file (and its .lrc), including SAF documents.
+
+### Fixed
+- Lyrics appear in the notification and widget only when they are time-synced; untimed lyrics fall back to the artist line.
+- Visualizer snapshot ring widened to 8 slots with more reader retries, reducing stale-frame fallbacks under concurrent reads.
+- V4A effect chain covered by a regression test proving each effect changes the PCM when enabled and is bit-exact bypass when disabled.
+
 ## [2.13.3] - 2026-12-21
 
 ### Changed

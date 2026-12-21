@@ -268,9 +268,8 @@ internal fun FullPlayerTransportBar(
                     role = Role.Button
                     contentDescription = "Previous track"
                 }
-                .circularBounceCombinedClickable(
+                .circularBounceClickable(
                     hapticEnabled = false,
-                    onLongClick = handlePrevLongClick,
                     onClick = handlePrevClick
                 )
                 .testTag("full_player_previous")
@@ -309,9 +308,8 @@ internal fun FullPlayerTransportBar(
                     role = Role.Button
                     contentDescription = "Next track"
                 }
-                .circularBounceCombinedClickable(
+                .circularBounceClickable(
                     hapticEnabled = false,
-                    onLongClick = handleNextLongClick,
                     onClick = handleNextClick
                 )
                 .testTag("full_player_next")

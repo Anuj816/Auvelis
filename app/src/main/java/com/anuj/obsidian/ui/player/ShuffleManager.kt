@@ -80,6 +80,13 @@ class ShuffleManager {
 
     @Volatile
     private var isPlayingFromExplicitQueue = false
+
+    /**
+     * UI materialization marker: true when playback was explicitly chosen by the user
+     * (a non-library playback context or an explicit queue) instead of the implicit library.
+     */
+    @Volatile
+    private var explicitQueueActive = false
     private var savedContextPositionBeforeQueue: Int? = null
     private var savedShufflePositionBeforeQueue: Int? = null
     private var lastPlayedQueueEntry: QueueEntry? = null
@@ -140,6 +147,14 @@ class ShuffleManager {
 
     private fun bumpRevision() {
         queueRevisionCounter.incrementAndGet()
+    }
+
+    // Keeps the UI materialization marker in sync with the active playback source.
+    // Must only be called while holding the ShuffleManager monitor.
+    private fun refreshExplicitQueueMarker() {
+        explicitQueueActive = playbackContext.sourceType != PlaybackSourceType.ALL_SONGS ||
+            explicitQueue.isNotEmpty() ||
+            isPlayingFromExplicitQueue
     }
 
     // -------------------------------------------------------------------------
@@ -248,6 +263,7 @@ class ShuffleManager {
     fun setLibraryTracks(tracks: List<DownloadedTrack>) {
         libraryTracks.clear()
         libraryTracks.addAll(tracks)
+        refreshExplicitQueueMarker()
         if (tracks.isEmpty()) {
             bumpRevision()
             return
@@ -387,6 +403,7 @@ class ShuffleManager {
             shuffledEntries.clear()
             shuffledIndexByEntryId.clear()
         }
+        refreshExplicitQueueMarker()
     }
 
     // -------------------------------------------------------------------------
@@ -462,6 +479,7 @@ class ShuffleManager {
         } else {
             clearShuffledState()
         }
+        refreshExplicitQueueMarker()
         bumpRevision()
     }
 
@@ -566,6 +584,10 @@ class ShuffleManager {
 
     fun isShuffleEnabled(): Boolean = shuffleTraversal.isEnabled
     fun isPlayingFromExplicitQueue(): Boolean = isPlayingFromExplicitQueue
+
+    @Synchronized
+    fun isExplicitQueue(): Boolean = explicitQueueActive
+
     fun getQueueReturnMode(): QueueReturnMode = queueReturnMode
 
     @Synchronized
@@ -725,6 +747,7 @@ class ShuffleManager {
             }
             clearShuffledState()
         }
+        refreshExplicitQueueMarker()
         bumpRevision()
     }
 
@@ -744,6 +767,7 @@ class ShuffleManager {
         } else {
             commitShuffledOrder(emptyList(), mode, position = -1, bumpReshuffle = false)
         }
+        refreshExplicitQueueMarker()
         bumpRevision()
     }
 
@@ -763,6 +787,7 @@ class ShuffleManager {
         } else {
             commitShuffledOrder(emptyList(), advMode, position = -1, bumpReshuffle = false)
         }
+        refreshExplicitQueueMarker()
         bumpRevision()
         if (com.anuj.obsidian.BuildConfig.DEBUG) runCatching { Log.d(TAG, "Shuffle mode set to: $mode") }
     }
@@ -784,6 +809,7 @@ class ShuffleManager {
         )
         if (startEntry != null) {
             rebuildShuffledOrder(startEntry, advMode, smartMode)
+            refreshExplicitQueueMarker()
             bumpRevision()
         }
     }
@@ -796,6 +822,7 @@ class ShuffleManager {
     fun addToExplicitQueue(tracks: List<DownloadedTrack>): List<QueueEntry> {
         val newEntries = tracks.map { it.toQueueEntry() }
         explicitQueue.addAll(newEntries)
+        refreshExplicitQueueMarker()
         bumpRevision()
         return newEntries
     }
@@ -803,6 +830,7 @@ class ShuffleManager {
     @Synchronized
     fun addToExplicitQueueEntries(entries: List<QueueEntry>) {
         explicitQueue.addAll(entries)
+        refreshExplicitQueueMarker()
         bumpRevision()
     }
 
@@ -810,6 +838,7 @@ class ShuffleManager {
     fun addToExplicitQueueNext(tracks: List<DownloadedTrack>): List<QueueEntry> {
         val newEntries = tracks.map { it.toQueueEntry().copy(isPlayNext = true) }
         explicitQueue.addAll(0, newEntries)
+        refreshExplicitQueueMarker()
         bumpRevision()
         return newEntries
     }
@@ -875,6 +904,7 @@ class ShuffleManager {
     fun replaceExplicitQueueEntries(newEntries: List<QueueEntry>) {
         explicitQueue.clear()
         explicitQueue.addAll(newEntries)
+        refreshExplicitQueueMarker()
         bumpRevision()
     }
 
@@ -1052,8 +1082,17 @@ class ShuffleManager {
     @Synchronized
     fun clearAllQueueAndUpcoming() {
         explicitQueue.clear()
+        // Reset shuffle traversal before truncating so the playback context itself is
+        // cleared, not just the shuffled order, and no stale shuffle position survives.
+        clearShuffledState()
         clearUpcomingTracks()
+        isPlayingFromExplicitQueue = false
+        savedContextPositionBeforeQueue = null
+        savedShufflePositionBeforeQueue = null
+        lastPlayedQueueEntry = null
+        playedEntryBackStack.clear()
         excludedAutoplayTrackKeys.clear()
+        refreshExplicitQueueMarker()
         bumpRevision()
     }
 
@@ -1077,6 +1116,7 @@ class ShuffleManager {
         queueReturnMode = QueueReturnMode.RETURN_TO_PREVIOUS
         playedEntryBackStack.clear()
         excludedAutoplayTrackKeys.clear()
+        refreshExplicitQueueMarker()
         // Preserve: activeSmartShuffleMode, libraryTracks, playHistory,
         // fullPlaybackHistory, recentlyPlayedWindow.
         bumpRevision()
@@ -1181,6 +1221,7 @@ class ShuffleManager {
         }
 
         if (uniquelyRemovedIds.isNotEmpty()) {
+            refreshExplicitQueueMarker()
             bumpRevision()
         }
         return uniquelyRemovedIds.size
@@ -1201,6 +1242,7 @@ class ShuffleManager {
     fun removeFromQueue(index: Int): DownloadedTrack? {
         return if (index in explicitQueue.indices) {
             val removed = explicitQueue.removeAt(index).track
+            refreshExplicitQueueMarker()
             bumpRevision()
             removed
         } else null
@@ -1222,6 +1264,7 @@ class ShuffleManager {
             isPlayingFromExplicitQueue = true
             val entry = explicitQueue.removeAt(idx)
             lastPlayedQueueEntry = entry
+            refreshExplicitQueueMarker()
             bumpRevision()
             return true
         }
@@ -1249,6 +1292,7 @@ class ShuffleManager {
             isPlayingFromExplicitQueue = true
             val entry = explicitQueue.removeAt(index)
             lastPlayedQueueEntry = entry
+            refreshExplicitQueueMarker()
             bumpRevision()
             return entry
         }
@@ -1286,6 +1330,7 @@ class ShuffleManager {
         savedContextPositionBeforeQueue = null
         savedShufflePositionBeforeQueue = null
         lastPlayedQueueEntry = null
+        refreshExplicitQueueMarker()
         bumpRevision()
     }
 
@@ -1377,6 +1422,7 @@ class ShuffleManager {
             isPlayingFromExplicitQueue = true
             val entry = explicitQueue.removeAt(0)
             lastPlayedQueueEntry = entry
+            refreshExplicitQueueMarker()
             bumpRevision()
             return entry
         }
@@ -1385,6 +1431,7 @@ class ShuffleManager {
             val stopAfterQueue = queueReturnMode == QueueReturnMode.STOP_PLAYBACK
             isPlayingFromExplicitQueue = false
             handleQueueFinishReturn()
+            refreshExplicitQueueMarker()
             if (stopAfterQueue) {
                 bumpRevision()
                 return null
@@ -1602,6 +1649,7 @@ class ShuffleManager {
         if (!isExplicitEntry && isPlayingFromExplicitQueue) {
             isPlayingFromExplicitQueue = false
             handleQueueFinishReturn()
+            refreshExplicitQueueMarker()
         }
 
         if (playedEntryBackStack.peekLast()?.let { isMatchingEntry(it, entry) } != true) {
@@ -1669,14 +1717,20 @@ class ShuffleManager {
     @Synchronized
     fun insertTrackAtIndex(track: DownloadedTrack, index: Int): Boolean {
         val inserted = ShuffleQueueCategoryHelper.insertTrackAtIndex(explicitQueue, track, index)
-        if (inserted) bumpRevision()
+        if (inserted) {
+            refreshExplicitQueueMarker()
+            bumpRevision()
+        }
         return inserted
     }
 
     @Synchronized
     fun removeTrackAtIndex(index: Int): DownloadedTrack? {
         val removed = ShuffleQueueCategoryHelper.removeTrackAtIndex(explicitQueue, index)
-        if (removed != null) bumpRevision()
+        if (removed != null) {
+            refreshExplicitQueueMarker()
+            bumpRevision()
+        }
         return removed
     }
 
@@ -1697,7 +1751,10 @@ class ShuffleManager {
     @Synchronized
     fun clearQueueAfterIndex(index: Int): List<DownloadedTrack> {
         val removed = ShuffleQueueCategoryHelper.clearQueueAfterIndex(explicitQueue, index)
-        if (removed.isNotEmpty()) bumpRevision()
+        if (removed.isNotEmpty()) {
+            refreshExplicitQueueMarker()
+            bumpRevision()
+        }
         return removed
     }
 

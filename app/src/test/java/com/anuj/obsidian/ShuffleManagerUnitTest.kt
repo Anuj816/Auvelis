@@ -253,6 +253,60 @@ class ShuffleManagerUnitTest {
     }
 
     @Test
+    fun testExplicitQueueMarker_tracksUserChosenContextAndClearsOnLibraryHydration() {
+        val tracks = createMultiCategoryTracks()
+        assertFalse("Fresh manager starts on the implicit library", shuffleManager.isExplicitQueue())
+
+        // Implicit ALL_SONGS library playback stays hidden from Up Next.
+        shuffleManager.setLibraryContext(tracks, startIndex = 0, shuffle = false)
+        assertFalse(shuffleManager.isExplicitQueue())
+
+        // A user-chosen album context is explicit even with shuffle off.
+        shuffleManager.setPlaybackContext(
+            context = PlaybackContext(sourceType = PlaybackSourceType.ALBUM, tracks = tracks),
+            startIndex = 0,
+            shuffle = false
+        )
+        assertTrue(shuffleManager.isExplicitQueue())
+
+        // Enqueuing tracks keeps the marker set.
+        shuffleManager.addToExplicitQueue(listOf(createSampleTrack(999)))
+        assertTrue(shuffleManager.isExplicitQueue())
+
+        // Dropping the queue and re-hydrating the implicit library hides it again.
+        shuffleManager.clearQueue()
+        shuffleManager.setLibraryContext(tracks, startIndex = 0, shuffle = false)
+        assertFalse(shuffleManager.isExplicitQueue())
+    }
+
+    @Test
+    fun testClearAllQueueAndUpcoming_resetsQueueAndShuffleStateButKeepsLibraryContext() {
+        val tracks = createMultiCategoryTracks()
+        shuffleManager.setLibraryContext(tracks, startIndex = 2, shuffle = true)
+        shuffleManager.addToExplicitQueue(listOf(createSampleTrack(999)))
+        shuffleManager.advanceToNextEntry(
+            Player.REPEAT_MODE_OFF,
+            shuffleManager.getPlaybackContext().currentEntry
+        )
+        assertTrue(shuffleManager.isPlayingFromExplicitQueue())
+        assertTrue(shuffleManager.isExplicitQueue())
+
+        shuffleManager.clearAllQueueAndUpcoming()
+
+        assertTrue("Explicit queue must be empty", shuffleManager.getExplicitQueue().isEmpty())
+        assertTrue("Upcoming must be empty", shuffleManager.getUpcomingQueueEntries().isEmpty())
+        assertFalse("Shuffle order/position must be reset", shuffleManager.isShuffleEnabled())
+        assertFalse(shuffleManager.isPlayingFromExplicitQueue())
+        assertFalse(shuffleManager.isExplicitQueue())
+        assertEquals(
+            "Current track must survive the clear",
+            tracks[2].id,
+            shuffleManager.getPlaybackContext().currentTrack?.id
+        )
+        assertTrue("Library context must stay usable", shuffleManager.getPlaybackContext().entries.isNotEmpty())
+    }
+
+    @Test
     fun testShuffleAll_preservesExactQueueEntryIdsWithoutDuplicates() {
         val tracks = createMultiCategoryTracks()
         val context = PlaybackContext(tracks = tracks)

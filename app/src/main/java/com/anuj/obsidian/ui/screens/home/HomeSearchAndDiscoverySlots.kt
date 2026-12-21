@@ -58,7 +58,6 @@ import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.staggeredListItemEnter
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
-import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -327,7 +326,7 @@ internal fun HomeRecentSearchesSlot(
     }
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -336,17 +335,10 @@ internal fun HomeRecentSearchesSlot(
                     imageVector = Icons.Default.History,
                     contentDescription = null,
                     tint = appColors.primary,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(15.dp)
                 )
                 Spacer(modifier = Modifier.width(7.dp))
-                Text(
-                    text = "Recent Searches",
-                    color = appColors.textPrimary,
-                    fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.3).sp
-                )
+                HomeSectionTitle(text = "Recent Searches")
             }
             Surface(
                 shape = CircleShape,
@@ -446,16 +438,12 @@ internal fun HomePopularSearchQueriesSlot(
     appColors: AppThemePalette
 ) {
     val onlineSearchSuggestions by viewModel.onlineSearchSuggestions.collectAsStateWithLifecycle()
-    Column(modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
-        Text(
+    Column(modifier = Modifier.padding(bottom = 4.dp)) {
+        HomeSectionTitle(
             text = "Popular Search Queries",
-            color = appColors.textPrimary,
-            fontFamily = ObsidianTheme.displayFont,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.3).sp
+            modifier = Modifier.padding(top = 16.dp)
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),

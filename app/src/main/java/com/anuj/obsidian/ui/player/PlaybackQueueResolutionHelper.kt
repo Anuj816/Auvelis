@@ -252,6 +252,10 @@ internal object PlaybackQueueResolutionHelper {
             val currentTrack = currentPlayingTrackProvider()
             if (currentTrack == null) return emptyList()
             val isShuffled = shuffleManager.isShuffleEnabled()
+            // The implicit library queue is not materialized in Up Next: only an explicit
+            // queue/context or an active shuffle order is shown. Playback and auto-advance
+            // read their own paths and stay unchanged.
+            val hideImplicitUpcoming = !shuffleManager.isExplicitQueue() && !isShuffled
             val allLib = allLibraryTracksProvider()
             val activeCtx = shuffleManager.getPlaybackContext()
             // Self-heal truncated shuffle pools OR legacy 400-song snapshots when full library is available
@@ -268,10 +272,14 @@ internal object PlaybackQueueResolutionHelper {
             val autoplayMode = autoplayModeProvider()
             // Only wrap around the active context/shuffled traversal when Repeat All is explicitly enabled
             val shouldWrapUpcoming = currentRepeatMode == Player.REPEAT_MODE_ALL
-            val base = shuffleManager.getUpcomingQueueEntries(
-                maxCount = maxCount,
-                includeWrapAround = shouldWrapUpcoming
-            )
+            val base = if (hideImplicitUpcoming) {
+                emptyList()
+            } else {
+                shuffleManager.getUpcomingQueueEntries(
+                    maxCount = maxCount,
+                    includeWrapAround = shouldWrapUpcoming
+                )
+            }
             if (base.size >= maxCount) return base
 
             isShuffledSnapshot = isShuffled
@@ -286,7 +294,7 @@ internal object PlaybackQueueResolutionHelper {
                 }
             }
 
-            if (shouldWrapUpcoming && result.size < maxCount) {
+            if (!hideImplicitUpcoming && shouldWrapUpcoming && result.size < maxCount) {
                 val contextEntries = if (isShuffled) {
                     shuffleManager.getShuffledEntries()
                 } else {

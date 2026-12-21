@@ -47,6 +47,12 @@ data class RewindAnalyticsReport(
     val topTracks: List<WrappedTrackStat> = emptyList(),
     val uniqueTracksCount: Int = 0,
     val uniqueArtistsCount: Int = 0,
+    // Habit metrics derived from stored per-play timestamps (never from library metadata).
+    val currentStreakDays: Int = 0,
+    val listeningDaysLast30: Int = 0,
+    val playsLast30Days: Int = 0,
+    val minutesLast30Days: Long = 0L,
+    val dailyPlaysLast14: List<Int> = emptyList(),
     val hasListeningData: Boolean = totalPlaysRecorded > 0
 )
 
@@ -82,6 +88,7 @@ object ListeningAnalyticsAndFolderManager {
     private const val KEY_LIFETIME_DURATION_MS = "lifetime_duration_ms_v1"
     private const val KEY_LIFETIME_LOSSLESS_PLAYS = "lifetime_lossless_plays_v1"
     private const val MAX_STORED_EVENTS = 3000
+    private const val DAY_MS = 24L * 60L * 60L * 1000L
 
     private val FOLDER_TRACK_COMPARATOR = compareBy<DownloadedTrack>(
         { it.discNumber },
@@ -278,6 +285,74 @@ object ListeningAnalyticsAndFolderManager {
         }
     }
 
+    /**
+     * Day-level habit metrics from timestamped play events: current consecutive-day streak,
+     * trailing 30-day plays/minutes/active days and a 14-day activity strip (oldest first).
+     * Events without a timestamp (legacy records) are ignored rather than guessed.
+     */
+    private data class ListeningHabitSnapshot(
+        val currentStreakDays: Int,
+        val listeningDaysLast30: Int,
+        val playsLast30Days: Int,
+        val minutesLast30Days: Long,
+        val dailyPlaysLast14: List<Int>
+    )
+
+    private fun dayKey(cal: Calendar): Int = cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)
+
+    private fun buildListeningHabitSnapshot(
+        events: List<PlayEventRecord>,
+        nowMs: Long = System.currentTimeMillis()
+    ): ListeningHabitSnapshot {
+        val cal = CALENDAR_THREAD_LOCAL.get() ?: Calendar.getInstance()
+
+        // Map each of the last 14 calendar days to its strip index (0 = oldest) in local time.
+        val last14DayIndex = HashMap<Int, Int>(16)
+        cal.timeInMillis = nowMs
+        for (daysAgo in 0 until 14) {
+            last14DayIndex[dayKey(cal)] = 13 - daysAgo
+            cal.add(Calendar.DAY_OF_YEAR, -1)
+        }
+
+        val playedDayKeys = HashSet<Int>()
+        val last14Plays = IntArray(14)
+        val last30DayKeys = HashSet<Int>()
+        var plays30 = 0
+        var duration30Ms = 0L
+        val cutoff30Ms = nowMs - 30L * DAY_MS
+        for (ev in events) {
+            if (ev.timestamp <= 0L) continue
+            cal.timeInMillis = ev.timestamp
+            val key = dayKey(cal)
+            playedDayKeys.add(key)
+            last14DayIndex[key]?.let { last14Plays[it]++ }
+            if (ev.timestamp >= cutoff30Ms) {
+                plays30++
+                duration30Ms += ev.durationMs
+                last30DayKeys.add(key)
+            }
+        }
+
+        var streak = 0
+        if (playedDayKeys.isNotEmpty()) {
+            cal.timeInMillis = nowMs
+            // An unplayed today does not break the streak until the day is over.
+            if (!playedDayKeys.contains(dayKey(cal))) cal.add(Calendar.DAY_OF_YEAR, -1)
+            while (playedDayKeys.contains(dayKey(cal))) {
+                streak++
+                cal.add(Calendar.DAY_OF_YEAR, -1)
+            }
+        }
+
+        return ListeningHabitSnapshot(
+            currentStreakDays = streak,
+            listeningDaysLast30 = last30DayKeys.size,
+            playsLast30Days = plays30,
+            minutesLast30Days = duration30Ms / 60_000L,
+            dailyPlaysLast14 = last14Plays.toList()
+        )
+    }
+
     fun buildRewindReport(
         context: Context,
         libraryTracks: List<DownloadedTrack>,
@@ -289,6 +364,7 @@ object ListeningAnalyticsAndFolderManager {
         }
         val prefs = context.getSharedPreferences(PREFS_REWIND, Context.MODE_PRIVATE)
         val allEvents = loadAllEventsCached(prefs)
+        val habit = buildListeningHabitSnapshot(allEvents)
 
         val hourly = IntArray(24)
         val artistCounts = HashMap<String, Int>()
@@ -365,6 +441,11 @@ object ListeningAnalyticsAndFolderManager {
                 topTracks = emptyList(),
                 uniqueTracksCount = 0,
                 uniqueArtistsCount = 0,
+                currentStreakDays = habit.currentStreakDays,
+                listeningDaysLast30 = habit.listeningDaysLast30,
+                playsLast30Days = habit.playsLast30Days,
+                minutesLast30Days = habit.minutesLast30Days,
+                dailyPlaysLast14 = habit.dailyPlaysLast14,
                 hasListeningData = false
             )
             cachedRewindLibrarySize = libraryTracks.size
@@ -423,6 +504,11 @@ object ListeningAnalyticsAndFolderManager {
             topTracks = topTracks,
             uniqueTracksCount = trackAccMap.size,
             uniqueArtistsCount = artistCounts.size,
+            currentStreakDays = habit.currentStreakDays,
+            listeningDaysLast30 = habit.listeningDaysLast30,
+            playsLast30Days = habit.playsLast30Days,
+            minutesLast30Days = habit.minutesLast30Days,
+            dailyPlaysLast14 = habit.dailyPlaysLast14,
             hasListeningData = true
         )
         cachedRewindLibrarySize = libraryTracks.size

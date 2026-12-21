@@ -168,18 +168,6 @@ internal fun FullPlayerTopHeaderBar(
                         .background(handleColor, CircleShape)
                 )
             }
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .size(48.dp)
-                    .semantics(mergeDescendants = true) {
-                        role = Role.Button
-                        contentDescription = "Open track tag inspector"
-                    }
-                    .circularBounceClickable(onClick = handleTagInspectorClick)
-                    .testTag("full_player_tag_inspector")
-            ) { }
         }
         return
     }

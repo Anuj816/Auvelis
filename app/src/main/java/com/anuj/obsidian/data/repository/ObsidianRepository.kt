@@ -2,6 +2,7 @@ package com.anuj.obsidian.data.repository
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.data.local.DownloadDao
 import com.anuj.obsidian.data.local.ExtensionDao
@@ -601,10 +602,25 @@ class ObsidianRepository(
         }
     }
 
-    private fun deleteTrackFilesQuietly(track: DownloadedTrack) {
+    private fun deleteTrackFilesQuietly(track: DownloadedTrack, context: Context? = null) {
         try {
-            if (track.localFilePath.isNotBlank() && !track.localFilePath.startsWith("content://")) {
-                val file = File(track.localFilePath)
+            val rawPath = track.localFilePath
+            if (rawPath.startsWith("content://")) {
+                // SAF-imported track: delete the document itself, not just the library row.
+                val uri = Uri.parse(rawPath)
+                context?.let { ctx ->
+                    runCatching {
+                        if (DocumentsContract.isDocumentUri(ctx, uri)) {
+                            DocumentsContract.deleteDocument(ctx.contentResolver, uri)
+                        } else {
+                            ctx.contentResolver.delete(uri, null, null) > 0
+                        }
+                    }
+                }
+                return
+            }
+            if (rawPath.isNotBlank()) {
+                val file = File(rawPath)
                 if (file.exists()) {
                     file.delete()
                 }

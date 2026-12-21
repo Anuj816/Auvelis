@@ -349,6 +349,19 @@ fun AnalyticsScreen(
                         }
                     }
 
+                    // Listening habit & consistency: streak, trailing 30-day window, 14-day activity
+                    if (analytics.currentStreakDays > 0 || analytics.playsLast30Days > 0) {
+                        item(key = "wrapped_listening_habit", contentType = "wrapped_habit") {
+                            ListeningHabitCard(
+                                currentStreakDays = analytics.currentStreakDays,
+                                listeningDaysLast30 = analytics.listeningDaysLast30,
+                                playsLast30Days = analytics.playsLast30Days,
+                                minutesLast30Days = analytics.minutesLast30Days,
+                                dailyPlaysLast14 = analytics.dailyPlaysLast14
+                            )
+                        }
+                    }
+
                     // 2. #1 Most-Heard Track Spotlight
                     analytics.topTrack?.let { (topTrack, topTrackPlays) ->
                         item(key = "wrapped_most_heard_track", contentType = "wrapped_spotlight") {
@@ -620,6 +633,171 @@ private fun WrappedMiniMetric(label: String, value: String, valueColor: androidx
             fontSize = 13.5.sp,
             fontWeight = FontWeight.ExtraBold
         )
+    }
+}
+
+@Composable
+private fun ListeningHabitCard(
+    currentStreakDays: Int,
+    listeningDaysLast30: Int,
+    playsLast30Days: Int,
+    minutesLast30Days: Long,
+    dailyPlaysLast14: List<Int>
+) {
+    val appColors = ObsidianTheme.colors
+    MornyeGlassSurface(
+        color = LocalMornyeTokens.current.glassSurfaceMedium,
+        shape = AnalyticsSpotlightShape20,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("wrapped_listening_habit_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "LISTENING HABIT",
+                    color = appColors.textSecondary,
+                    fontFamily = ObsidianTheme.monoFont,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+                Text(
+                    text = "TRAILING 30 DAYS",
+                    color = appColors.textMuted,
+                    fontFamily = ObsidianTheme.monoFont,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(appColors.goldAccent.copy(alpha = 0.16f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocalFireDepartment,
+                            contentDescription = null,
+                            tint = appColors.goldAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = if (currentStreakDays == 1) "1 day" else "$currentStreakDays days",
+                            color = appColors.textPrimary,
+                            fontFamily = ObsidianTheme.displayFont,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = "CURRENT STREAK",
+                            color = appColors.textMuted,
+                            fontFamily = ObsidianTheme.monoFont,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp
+                        )
+                    }
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = ListeningAnalyticsAndFolderManager.formatListeningDuration(minutesLast30Days),
+                        color = appColors.primary,
+                        fontFamily = ObsidianTheme.monoFont,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "LISTENED",
+                        color = appColors.textMuted,
+                        fontFamily = ObsidianTheme.monoFont,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp
+                    )
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+
+            Row(modifier = Modifier.fillMaxWidth()) {
+                WrappedMiniMetric("PLAYS · 30D", "$playsLast30Days", appColors.textPrimary)
+                Spacer(modifier = Modifier.weight(1f))
+                WrappedMiniMetric("ACTIVE DAYS · 30D", "$listeningDaysLast30", appColors.textPrimary)
+                Spacer(modifier = Modifier.weight(1f))
+                WrappedMiniMetric("TODAY", "${dailyPlaysLast14.lastOrNull() ?: 0}", appColors.secondary)
+            }
+
+            if (dailyPlaysLast14.any { it > 0 }) {
+                val maxDay = (dailyPlaysLast14.maxOrNull() ?: 1).coerceAtLeast(1)
+                val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                // Static bars: no entrance animation, so reduced-motion users see the same chart.
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp)
+                ) {
+                    val slotW = size.width / dailyPlaysLast14.size
+                    val barW = (slotW * 0.62f).coerceAtLeast(3f)
+                    for (i in dailyPlaysLast14.indices) {
+                        val v = dailyPlaysLast14[i]
+                        val x = i * slotW + (slotW - barW) * 0.5f
+                        drawRoundRect(
+                            color = trackColor,
+                            topLeft = Offset(x, 0f),
+                            size = Size(barW, size.height),
+                            cornerRadius = AnalyticsHourlyBarCorner
+                        )
+                        if (v > 0) {
+                            val barH = size.height * (v.toFloat() / maxDay.toFloat()).coerceIn(0.1f, 1f)
+                            drawRoundRect(
+                                color = if (i == dailyPlaysLast14.lastIndex) appColors.goldAccent else appColors.primary,
+                                topLeft = Offset(x, size.height - barH),
+                                size = Size(barW, barH),
+                                cornerRadius = AnalyticsHourlyBarCorner
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "14 DAYS AGO",
+                        color = appColors.textMuted,
+                        fontFamily = ObsidianTheme.monoFont,
+                        fontSize = 10.sp
+                    )
+                    Text(
+                        text = "TODAY",
+                        color = appColors.textMuted,
+                        fontFamily = ObsidianTheme.monoFont,
+                        fontSize = 10.sp
+                    )
+                }
+            }
+        }
     }
 }
 

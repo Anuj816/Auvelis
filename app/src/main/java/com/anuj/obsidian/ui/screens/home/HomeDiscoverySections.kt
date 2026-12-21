@@ -54,7 +54,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -87,14 +89,7 @@ private val TopPickPopGradient = Brush.verticalGradient(
 private val TopPickLosslessGradient = Brush.verticalGradient(
     colors = listOf(Color(0xFFE0244E), Color(0xFF9E1536), Color(0xFF450818))
 )
-private val TopPickTopHighlightSheen = Brush.verticalGradient(
-    colorStops = arrayOf(
-        0f to Color.White.copy(alpha = 0.22f),
-        0.38f to Color.Transparent,
-        1f to Color.Black.copy(alpha = 0.28f)
-    )
-)
-private val TopPickPosterBorder = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.12f))
+private val TopPickPosterBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
 
 @Immutable
 private data class TopPicksSummary(
@@ -310,18 +305,10 @@ internal fun HomeTopPicksSection(
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text(
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HomeSectionTitle(
             text = "Top Picks for You",
-            color = appColors.textPrimary,
-            fontFamily = ObsidianTheme.displayFont,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.45).sp,
-            modifier = Modifier.padding(top = 6.dp)
+            modifier = Modifier.padding(top = 16.dp, bottom = 10.dp)
         )
 
         val onFavoritesMixClick = remember(viewModel) {
@@ -439,7 +426,26 @@ private fun TopPickPosterCard(
                 .fillMaxSize()
                 .clip(ObsidianShapes.Dp24)
                 .background(brush = gradient)
-                .background(brush = TopPickTopHighlightSheen)
+                .drawWithCache {
+                    // Cached per size: a top-left sheen plus a bottom scrim that keeps the
+                    // title/subtitle readable over any poster gradient. Translucent only.
+                    val topLeftHighlight = Brush.radialGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.12f), Color.Transparent),
+                        center = Offset.Zero,
+                        radius = size.minDimension * 0.9f
+                    )
+                    val bottomScrim = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            0.55f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.55f)
+                        )
+                    )
+                    onDrawBehind {
+                        drawRect(brush = topLeftHighlight)
+                        drawRect(brush = bottomScrim)
+                    }
+                }
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -837,10 +843,10 @@ internal fun HomeMadeForYouSection(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 12.dp)
+            .padding(bottom = 12.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -849,17 +855,10 @@ internal fun HomeMadeForYouSection(
                     imageVector = Icons.Default.FlashOn,
                     contentDescription = null,
                     tint = appColors.primary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(15.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Made For You",
-                    color = appColors.textPrimary,
-                    fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.55).sp
-                )
+                HomeSectionTitle(text = "Made For You")
             }
             HomeSongRadioHeaderPill(viewModel = viewModel, appColors = appColors)
         }
@@ -1030,26 +1029,16 @@ private fun HomeDailyMixSlot(
 
     if (dailyMixes.isNotEmpty()) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = "Your Daily Mixes",
-                color = appColors.textPrimary,
-                fontFamily = ObsidianTheme.displayFont,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.3).sp,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
+            HomeSectionTitle(text = "Your Daily Mixes")
             Text(
                 text = "Dynamic mixes clustered from your artists, albums & listening sessions",
                 color = appColors.textSecondary,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
@@ -1081,13 +1070,13 @@ private fun HomeDailyMixSlot(
                     val onMixClick = remember(viewModel, mix) { { viewModel.playDailyMix(mix) } }
                     Surface(
                         onClick = onMixClick,
-                        shape = ObsidianShapes.Dp16,
+                        shape = ObsidianShapes.Dp20,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
                         border = cardBorder,
                         modifier = Modifier
                             .width(172.dp)
                             .defaultMinSize(minHeight = 112.dp)
-                            .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp16)
+                            .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp20)
                             .testTag("home_daily_mix_card_${mix.id}")
                     ) {
                         Column(

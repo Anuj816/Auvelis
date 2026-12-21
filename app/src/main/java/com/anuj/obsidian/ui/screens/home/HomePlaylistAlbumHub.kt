@@ -73,27 +73,23 @@ internal fun HomePlaylistAlbumHub(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 12.dp)
+            .padding(bottom = 12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(top = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                 contentDescription = null,
                 tint = appColors.primary,
-                modifier = Modifier.size(19.dp)
+                modifier = Modifier.size(15.dp)
             )
             Spacer(modifier = Modifier.width(7.dp))
-            Text(
-                text = "Playlists & Albums",
-                color = appColors.textPrimary,
-                fontFamily = ObsidianTheme.displayFont,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.45).sp
-            )
+            HomeSectionTitle(text = "Playlists & Albums")
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HubShelfTabs.forEachIndexed { index, label ->
@@ -217,12 +213,12 @@ private fun HubEntryCard(
 ) {
     val context = LocalContext.current
     Surface(
-        shape = ObsidianShapes.Dp16,
+        shape = ObsidianShapes.Dp20,
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = Modifier
             .width(182.dp)
-            .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp16)
+            .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp20)
             .clickable(onClick = onClick)
     ) {
         Row(

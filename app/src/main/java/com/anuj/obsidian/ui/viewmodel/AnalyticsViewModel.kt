@@ -96,7 +96,12 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
                 losslessPurityPercent = purity,
                 personaTitle = rewind.personaTitle.ifBlank { "Auvelis Harmonic Curator" },
                 personaSubtitle = rewind.personaSubtitle,
-                hourlyDistribution = rewind.hourlyDistribution
+                hourlyDistribution = rewind.hourlyDistribution,
+                currentStreakDays = rewind.currentStreakDays,
+                listeningDaysLast30 = rewind.listeningDaysLast30,
+                playsLast30Days = rewind.playsLast30Days,
+                minutesLast30Days = rewind.minutesLast30Days,
+                dailyPlaysLast14 = rewind.dailyPlaysLast14
             )
         }
 
@@ -172,6 +177,11 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
             personaTitle = rewind.personaTitle,
             personaSubtitle = rewind.personaSubtitle,
             hourlyDistribution = rewind.hourlyDistribution,
+            currentStreakDays = rewind.currentStreakDays,
+            listeningDaysLast30 = rewind.listeningDaysLast30,
+            playsLast30Days = rewind.playsLast30Days,
+            minutesLast30Days = rewind.minutesLast30Days,
+            dailyPlaysLast14 = rewind.dailyPlaysLast14,
             topArtists = topArtists,
             topAlbums = topAlbums,
             topGenres = topGenres,

@@ -117,10 +117,10 @@ private val SearchResultThumbShape = ObsidianShapes.Dp12
 private val BadgeCornerShape = ObsidianShapes.Dp6
 private val SmallBadgeCornerShape = ObsidianShapes.Dp4
 private val ProgressCornerShape = ObsidianShapes.Dp2
-private val ForYouCardShape = ObsidianShapes.Dp14
-private val ForYouArtShape = ObsidianShapes.Dp8
-private val CategoryCardShape = ObsidianShapes.Dp18
-private val CategoryArtShape = ObsidianShapes.Dp14
+private val ForYouCardShape = ObsidianShapes.Dp20
+private val ForYouArtShape = ObsidianShapes.Dp16
+private val CategoryCardShape = ObsidianShapes.Dp20
+private val CategoryArtShape = ObsidianShapes.Dp18
 
 private val RankSilverColor = Color(0xFFC0C0C0)
 private val RankBronzeColor = Color(0xFFCD7F32)
@@ -128,6 +128,29 @@ private val StatusWarningAmber = Color(0xFFFFA726)
 private val StatusWarningAmberBg = StatusWarningAmber.copy(alpha = 0.18f)
 private val StatusFailedCoral = Color(0xFFFF5252)
 private val ForYouMenuScrimColor = Color.Black.copy(alpha = 0.56f)
+
+/**
+ * Shared premium section-header label: 13sp semibold, 0.4sp tracking, secondary tone.
+ * Owners of the header set the surrounding 16dp-top / 10dp-bottom rhythm.
+ */
+@Composable
+internal fun HomeSectionTitle(
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    Text(
+        text = text,
+        color = ObsidianTheme.colors.textSecondary,
+        fontFamily = ObsidianTheme.bodyFont,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.4.sp,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+    )
+}
 
 private fun formatDownloadSpeedMbPerSec(speedKbps: Float): String {
     val tenths = ((speedKbps / 1024f) * 10f).roundToInt().coerceAtLeast(0)
@@ -741,27 +764,17 @@ fun ForYouSubsectionRow(
     val perfBudget = DevicePerformanceManager.currentBudget
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    color = appColors.textPrimary,
-                    fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    letterSpacing = (-0.35).sp
-                )
+                HomeSectionTitle(text = title)
                 if (subtitle.isNotBlank()) {
                     Text(
                         text = subtitle,
                         color = appColors.textSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = 11.5.sp,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
@@ -806,8 +819,6 @@ fun ForYouSubsectionRow(
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(10.dp))
 
         if (tracks.isEmpty()) {
             Surface(
@@ -905,7 +916,10 @@ fun ForYouSubsectionRow(
                                 mutableStateOf(false)
                             }
                             if (!hasForYouArt || forYouArtFailed || !forYouArtLoaded) {
-                                TrackArtworkPlaceholder(modifier = Modifier.fillMaxSize())
+                                TrackArtworkPlaceholder(
+                                    modifier = Modifier.fillMaxSize(),
+                                    cornerRadius = 16.dp
+                                )
                             }
                             if (hasForYouArt && !forYouArtFailed) {
                                 AsyncImage(
@@ -1038,30 +1052,16 @@ fun CategoryArtworkCarousel(
     onPlayItem: (SearchResultItem) -> Unit,
     onDownloadItem: (SearchResultItem) -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp)
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp),
+                .padding(top = 16.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    color = appColors.textPrimary,
-                    fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.4).sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
+                HomeSectionTitle(text = title)
                 Text(
                     text = subtitle,
                     color = appColors.textSecondary,
@@ -1079,8 +1079,6 @@ fun CategoryArtworkCarousel(
                 )
             }
         }
-
-        Spacer(modifier = Modifier.height(12.dp))
 
         val isSkeletonReducedMotion = isObsidianReducedMotion()
         AnimatedContent(
@@ -1182,7 +1180,7 @@ fun CategoryArtworkCard(
             if (!hasCandidateArt || artFailed || !artLoaded) {
                 TrackArtworkPlaceholder(
                     modifier = Modifier.fillMaxSize(),
-                    cornerRadius = 14.dp,
+                    cornerRadius = 18.dp,
                     iconSize = 36.dp
                 )
             }

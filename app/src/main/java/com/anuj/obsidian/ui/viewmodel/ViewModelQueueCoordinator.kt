@@ -243,8 +243,8 @@ internal class ViewModelQueueCoordinator(
         if (state.queueEntries.isNotEmpty() || state.upcomingEntries.isNotEmpty()) {
             captureQueueUndo("Cleared queue & upcoming")
         }
-        queueController.clearExplicitQueue()
-        playerManager.clearQueueAfterCurrentTrack()
+        playerManager.clearAllQueueAndUpcoming()
+        queueController.syncFromPlayer()
         syncPlayerState()
     }
 

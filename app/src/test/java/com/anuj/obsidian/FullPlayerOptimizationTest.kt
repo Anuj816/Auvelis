@@ -211,7 +211,6 @@ class FullPlayerOptimizationTest {
         composeTestRule.onNodeWithTag("artwork_carousel_center").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_play_pause").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_made_by_anuj_logo").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("full_player_tag_inspector").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_previous").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_next").assertIsDisplayed()
         composeTestRule.onNodeWithTag("full_player_action_capsule").assertIsDisplayed()

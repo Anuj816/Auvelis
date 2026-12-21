@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -101,6 +102,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -127,12 +129,14 @@ import com.anuj.obsidian.data.model.PlaylistOnlineTrack
 import com.anuj.obsidian.data.model.TrendingChart
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.LocalReducedMotion
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.components.FormatChip
 import com.anuj.obsidian.ui.components.QualityBadge
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -479,7 +483,7 @@ fun HomeScreen(
                 state = homeListState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 14.dp),
+                    .padding(horizontal = 16.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 4.dp, bottom = 180.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -538,7 +542,7 @@ fun HomeScreen(
                 KeyboardActions(onSearch = { handleExecuteSearch() })
             }
 
-            Column {
+            Column(modifier = Modifier.homeSectionEntrance(0)) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -841,20 +845,24 @@ fun HomeScreen(
         // Top Picks for You — Tall Rounded Gradient Poster Cards (Cupertino Apple Music iOS 18 style)
         if (searchResults.isEmpty() && !isSearching && query.isBlank()) {
             item(key = "home_top_picks_for_you", contentType = "top_picks_for_you") {
-                HomeTopPicksSection(
-                    viewModel = viewModel,
-                    appColors = appColors
-                )
+                Box(modifier = Modifier.homeSectionEntrance(1)) {
+                    HomeTopPicksSection(
+                        viewModel = viewModel,
+                        appColors = appColors
+                    )
+                }
             }
         }
 
         // Expressive Editorial 2x2 Quick-Access Bento Grid (Home Idle State)
         if (searchResults.isEmpty() && !isSearching && query.isBlank()) {
             item(key = "home_quick_bento_grid", contentType = "quick_bento_grid") {
-                HomeQuickBentoGrid(
-                    viewModel = viewModel,
-                    appColors = appColors
-                )
+                Box(modifier = Modifier.homeSectionEntrance(2)) {
+                    HomeQuickBentoGrid(
+                        viewModel = viewModel,
+                        appColors = appColors
+                    )
+                }
             }
         }
 
@@ -890,7 +898,7 @@ fun HomeScreen(
         } else if (scopedSearchResults.isNotEmpty()) {
             item(key = "home_search_results_header", contentType = "section_header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -898,13 +906,8 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = if (selectedSearchScope == HomeSearchScope.ALL) "Search Results" else "${selectedSearchScope.label} Results",
-                            color = appColors.textPrimary,
-                            fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.4).sp
+                        HomeSectionTitle(
+                            text = if (selectedSearchScope == HomeSearchScope.ALL) "Search Results" else "${selectedSearchScope.label} Results"
                         )
                         Text(
                             text = "${scopedSearchResults.size}",
@@ -960,7 +963,7 @@ fun HomeScreen(
         if (searchResults.isEmpty() && !isSearching) {
             // Trending in India (Live synced from Apple Music India RSS & JioSaavn India charts)
             item(key = "discovery_trending_india", contentType = "carousel") {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth().homeSectionEntrance(3)) {
                     HomeRecentSearchesSlot(
                         viewModel = viewModel,
                         appColors = appColors
@@ -980,16 +983,18 @@ fun HomeScreen(
 
             // Featured This Week (Picked dynamically from online lists)
             item(key = "discovery_featured_week", contentType = "carousel") {
-                HomeDiscoveryCarouselSlot(
-                    itemsFlow = viewModel.featuredThisWeek,
-                    title = "Featured This Week",
-                    subtitle = "Live new releases & global highlights",
-                    badgeText = if (isRefreshingHome) "SYNCING..." else "LIVE",
-                    isRefreshingHome = isRefreshingHome,
-                    appColors = appColors,
-                    onPlayItem = onPlayDiscoveryItem,
-                    onDownloadItem = onDownloadDiscoveryItem
-                )
+                Box(modifier = Modifier.homeSectionEntrance(4)) {
+                    HomeDiscoveryCarouselSlot(
+                        itemsFlow = viewModel.featuredThisWeek,
+                        title = "Featured This Week",
+                        subtitle = "Live new releases & global highlights",
+                        badgeText = if (isRefreshingHome) "SYNCING..." else "LIVE",
+                        isRefreshingHome = isRefreshingHome,
+                        appColors = appColors,
+                        onPlayItem = onPlayDiscoveryItem,
+                        onDownloadItem = onDownloadDiscoveryItem
+                    )
+                }
             }
         }
         
@@ -1032,7 +1037,7 @@ fun HomeScreen(
                             contentAlignment = Alignment.BottomCenter
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -1041,18 +1046,10 @@ fun HomeScreen(
                                         imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                                         contentDescription = null,
                                         tint = appColors.primary,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Trending Charts",
-                                        color = appColors.textPrimary,
-                                        fontFamily = ObsidianTheme.displayFont,
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = (-0.45).sp,
-                                        maxLines = 1
-                                    )
+                                    HomeSectionTitle(text = "Trending Charts")
                                 }
                                 Surface(
                                     shape = HomeRefreshChipShape,
@@ -1351,4 +1348,39 @@ private fun HomeSearchResultItemRow(
         onDownload = onDownload,
         onAddToPlaylist = onAddToPlaylist
     )
+}
+
+private const val HomeEntranceSectionCap = 5
+private const val HomeEntranceStaggerMs = 40L
+
+/**
+ * One-shot fade + 12dp rise for the leading home sections. GPU-only (graphicsLayer),
+ * plays once per lazy key, snaps under reduced motion and is skipped unless the
+ * lifecycle is at least STARTED. No layout animation, no per-frame allocation.
+ */
+@Composable
+private fun Modifier.homeSectionEntrance(index: Int): Modifier {
+    if (index >= HomeEntranceSectionCap) return this
+    if (LocalReducedMotion.current ||
+        !androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentState
+            .isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+    ) {
+        return this
+    }
+    var hasEntered by rememberSaveable { mutableStateOf(false) }
+    val progress = remember { Animatable(if (hasEntered) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (hasEntered) return@LaunchedEffect
+        if (index > 0) delay(index * HomeEntranceStaggerMs)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 260, easing = MotionSpec.EasingEmphasizedDecelerate)
+        )
+        hasEntered = true
+    }
+    return graphicsLayer {
+        val p = progress.value
+        alpha = p
+        translationY = (1f - p) * 12.dp.toPx()
+    }
 }

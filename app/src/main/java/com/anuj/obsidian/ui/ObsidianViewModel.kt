@@ -859,7 +859,7 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     fun toggleFavorite(track: DownloadedTrack) = queueCoordinator.toggleFavorite(track)
     fun setFavoriteBatch(tracksToUpdate: List<DownloadedTrack>, isFavorite: Boolean = true) =
         queueCoordinator.setFavoriteBatch(tracksToUpdate, isFavorite)
-    fun deleteTrack(track: DownloadedTrack) { safeViewModelScope.launch { repository.deleteTrack(track) } }
+    fun deleteTrack(track: DownloadedTrack) { safeViewModelScope.launch { repository.deleteTrackFromStorage(track) } }
     fun batchHealTracksFromDoctor(healedTracks: List<DownloadedTrack>, fetchMissingLyrics: Boolean = true) =
         libraryPlaylistCoordinator.batchHealTracksFromDoctor(healedTracks, fetchMissingLyrics)
     fun executeDuplicatePurgePlan(plan: com.anuj.obsidian.data.repository.DuplicatePurgePlan) =

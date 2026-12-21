@@ -4,7 +4,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -35,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
@@ -842,19 +846,56 @@ internal fun FullPlayerPortraitDeck(
                     onDismissQueueUndo = onDismissQueueUndo
                 )
             } else if (stage == 2) {
-                FullPlayerInlineLyricsSection(
-                    track = track,
-                    liveLyricsFlow = liveLyricsFlow,
-                    isFetchingLyricsFlow = isFetchingLyricsFlow,
-                    lyricsStatusHintFlow = lyricsStatusHintFlow,
-                    currentPositionFlow = currentPositionFlow,
-                    isPlaying = isPlaying,
-                    speed = speed,
-                    onFetchOnlineLyrics = onFetchOnlineLyrics,
-                    onSearchCustomLyrics = onSearchCustomLyrics,
-                    onSeek = onSeek,
-                    onDismiss = onToggleInlineLyrics
-                )
+                // Pull the handle down to close lyrics; the list itself keeps its normal scroll.
+                var lyricsPull by remember { mutableFloatStateOf(0f) }
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(26.dp)
+                            .pointerInput(onToggleInlineLyrics) {
+                                detectVerticalDragGestures(
+                                    onDragEnd = {
+                                        if (lyricsPull > 110f) onToggleInlineLyrics()
+                                        lyricsPull = 0f
+                                    },
+                                    onVerticalDrag = { change, delta ->
+                                        change.consume()
+                                        lyricsPull = (lyricsPull + delta).coerceIn(0f, 220f)
+                                    }
+                                )
+                            }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 38.dp, height = 3.5.dp)
+                                .background(Color.White.copy(alpha = 0.30f), CircleShape)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .graphicsLayer {
+                                translationY = lyricsPull * 0.5f
+                                alpha = 1f - (lyricsPull / 440f).coerceIn(0f, 0.35f)
+                            }
+                    ) {
+                        FullPlayerInlineLyricsSection(
+                            track = track,
+                            liveLyricsFlow = liveLyricsFlow,
+                            isFetchingLyricsFlow = isFetchingLyricsFlow,
+                            lyricsStatusHintFlow = lyricsStatusHintFlow,
+                            currentPositionFlow = currentPositionFlow,
+                            isPlaying = isPlaying,
+                            speed = speed,
+                            onFetchOnlineLyrics = onFetchOnlineLyrics,
+                            onSearchCustomLyrics = onSearchCustomLyrics,
+                            onSeek = onSeek,
+                            onDismiss = onToggleInlineLyrics
+                        )
+                    }
+                }
             } else {
                 Column(
                     modifier = Modifier.fillMaxSize(),
@@ -1239,12 +1280,35 @@ private fun FullPlayerVolumeRow(modifier: Modifier = Modifier) {
 
 @Composable
 private fun FullPlayerOutputFooter(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val audioManager = remember(context) {
+        context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
     val usbStatus by UsbDacOutputManager.hardwareStatus.collectAsStateWithLifecycle()
     val btAudioInfo by BluetoothAudioCodecManager.bluetoothAudioInfo.collectAsStateWithLifecycle()
-    val outputName = when {
-        btAudioInfo.isConnected -> btAudioInfo.deviceName?.takeIf { it.isNotBlank() } ?: "Bluetooth audio"
-        usbStatus.isUsbDacConnected -> usbStatus.dacName
-        else -> "this device"
+    // Route changes (unplug, unpair, BT handoff) don't always update the codec flows; refresh on them.
+    var routeRevision by remember { mutableFloatStateOf(0f) }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: Context?, intent: Intent?) {
+                if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) routeRevision += 1f
+            }
+        }
+        val filter = IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY)
+        val registered = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+            } else {
+                context.registerReceiver(receiver, filter)
+            }
+        }.isSuccess
+        onDispose {
+            if (registered) runCatching { context.unregisterReceiver(receiver) }
+        }
+    }
+    // Always resolve the real routed device; the codec flows only decide when to re-read it.
+    val outputName = remember(audioManager, btAudioInfo, usbStatus, routeRevision) {
+        resolveOutputDeviceName(audioManager)
     }
     Row(
         modifier = modifier,
@@ -1266,6 +1330,35 @@ private fun FullPlayerOutputFooter(modifier: Modifier = Modifier) {
             overflow = TextOverflow.Ellipsis
         )
     }
+}
+
+/** Name of the device actually serving media right now, straight from the audio system. */
+private fun resolveOutputDeviceName(audioManager: AudioManager?): String {
+    val am = audioManager ?: return "this device"
+    val routed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        runCatching {
+            val attributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+            am.getAudioDevicesForAttributes(attributes).firstOrNull()
+        }.getOrNull()
+    } else {
+        null
+    } ?: runCatching {
+        am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .filter { it.isSink }
+            .minByOrNull { outputDevicePriority(it.type) }
+    }.getOrNull()
+    return routed?.productName?.toString()?.trim().orEmpty().ifBlank { "this device" }
+}
+
+private fun outputDevicePriority(type: Int): Int = when (type) {
+    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> 0
+    AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_DEVICE -> 1
+    AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> 2
+    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> 9
+    else -> 5
 }
 
 @Composable
