@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.12.4] - 2026-12-21
+
+### Changed
+- Finished the Apple Music-style pass across the remaining screens and sheets: cards, chips, form fields, dialogs and list rows now share frosted `surfaceContainerHigh` containers with 0.75dp hairline borders, accent-tinted selected states, and 48dp touch targets with spring press feedback.
+- Now Playing shows Previous and Next buttons in portrait and landscape, with a skip nudge and the existing long-press category skip preserved; the play/pause button is now a dominant frosted-glass disc.
+- Artwork swipe in Now Playing is full-page: the neighbouring cover pulls in from the edge and settles to centre instead of being clamped, with a rubber-band pull and reduced-motion snap at the ends.
+- Tapping the lossless or audio-spec pill opens a redesigned Tag Inspector that animates out of the album backdrop with hero artwork and the full metadata superset; the USB chip opens the USB DAC inspector.
+- Favourites update instantly across the player, queue, mini player, Home, Library, Search and lists, with serialized atomic database writes, single-pass batch updates, and rollback if a write fails.
+- Sliders, switches and dividers now share one quieter hairline baseline across Settings, DSP and the visualizer sheets, and the mini player and queue rows match the flat hairline styling.
+
 ## [2.12.3] - 2026-12-20
 
 ### Changed
