@@ -161,12 +161,23 @@ internal fun FullPlayerTopHeaderBar(
                     .clickable(onClick = onOpenUsbDacDialog)
                     .testTag("full_player_made_by_anuj_logo")
             ) {
-                Box(
-                    modifier = Modifier
-                        .width(38.dp)
-                        .height(3.5.dp)
-                        .background(handleColor, CircleShape)
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier
+                            .width(38.dp)
+                            .height(3.5.dp)
+                            .background(handleColor, CircleShape)
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = "Made by Anuj",
+                        color = Color.White.copy(alpha = 0.32f),
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.8.sp,
+                        maxLines = 1
+                    )
+                }
             }
         }
         return
