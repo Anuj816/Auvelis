@@ -196,14 +196,15 @@ internal fun ObsidianMiniPlayerSlot(
                 IntOffset(0, round(dy).toInt())
             }
             .graphicsLayer {
-                // Draw-phase read: the bar grows upward and dims slightly as the drag approaches
-                // the hand-off threshold, then the sheet inherits the release height via SharedTransition.
+                // Draw-phase read: as the pull progresses the bar visibly becomes the sheet —
+                // it grows from the dock edge and yields opacity to the sheet rising
+                // underneath instead of merely translating with the finger.
                 val rawExpand = expandProgressProvider()
                 val expand = if (isReducedMotion || !rawExpand.isFinite()) 0f else rawExpand.coerceIn(0f, 1f)
-                val s = 1f + expand * 0.05f
+                val s = 1f + expand * 0.13f
                 scaleX = s
                 scaleY = s
-                alpha = 1f - expand * 0.24f
+                alpha = 1f - expand * 0.16f
                 // Anchor lift at the dock edge so the bar grows upward, not over the nav bar.
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
             },

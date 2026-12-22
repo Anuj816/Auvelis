@@ -127,6 +127,22 @@ class ObsidianWidgetActionReceiver : BroadcastReceiver() {
                             withContext(Dispatchers.Main) {
                                 pm.updateTrackMetadataOnly(saved)
                             }
+                            if (pm.getCurrentTrack()?.id == saved.id) {
+                                // Persisted state is authoritative: re-apply it so a periodic sync
+                                // that captured the pre-save snapshot can't flip the icon back.
+                                ObsidianWidgetProvider.updateToggleControlsImmediate(
+                                    context = appCtx,
+                                    isShuffle = runCatching { pm.isShuffleEnabled() }.getOrDefault(false),
+                                    isFavorite = saved.isFavorite
+                                )
+                            }
+                        } else {
+                            // Save failed: drop the optimistic icon instead of leaving it stuck.
+                            ObsidianWidgetProvider.updateToggleControlsImmediate(
+                                context = appCtx,
+                                isShuffle = runCatching { pm.isShuffleEnabled() }.getOrDefault(false),
+                                isFavorite = currentTrack.isFavorite
+                            )
                         }
                     } finally {
                         runCatching { pendingResult?.finish() }

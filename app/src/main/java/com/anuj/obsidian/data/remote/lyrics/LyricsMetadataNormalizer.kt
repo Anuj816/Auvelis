@@ -398,11 +398,14 @@ object LyricsMetadataNormalizer {
         return relaxed.ifBlank { cleanTitle }
     }
 
+    // Compiled once: normalizeForComparison runs for every candidate during matching.
+    private val NON_ALPHANUMERIC_REGEX = Regex("""[^\p{L}\p{N}\s]""")
+
     fun normalizeForComparison(text: String): String {
         if (text.isBlank()) return ""
         val nfd = Normalizer.normalize(normalizeTypography(text), Normalizer.Form.NFKC)
         return nfd.lowercase(Locale.ROOT)
-            .replace(Regex("""[^\p{L}\p{N}\s]"""), " ")
+            .replace(NON_ALPHANUMERIC_REGEX, " ")
             .replace(MULTI_SPACE_REGEX, " ")
             .trim()
     }

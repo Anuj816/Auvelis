@@ -44,6 +44,13 @@ object AmazonMusicProvider {
 
     private val ASIN_PATTERN = Pattern.compile("\\b(B[0-9A-Z]{9}|[0-9]{10})\\b", Pattern.CASE_INSENSITIVE)
     private val COVER_THUMB_SIZE_REGEX = Regex("\\._[A-Z0-9,._]+_\\.(jpg|png|jpeg)", RegexOption.IGNORE_CASE)
+
+    // Compiled once instead of on every extractASIN call (it runs per search result).
+    private val TRACK_ASIN_PARAM_PATTERN =
+        Pattern.compile("[?&](?:trackAsin|trackasin|trackASIN|asin|ASIN|i)=([A-Za-z0-9]+)", Pattern.CASE_INSENSITIVE)
+    private val TRACK_ASIN_PATH_PATTERN = Pattern.compile("/tracks?/([A-Za-z0-9]+)", Pattern.CASE_INSENSITIVE)
+    private val ALBUM_ASIN_PATH_PATTERN = Pattern.compile("/albums?/([A-Za-z0-9]+)", Pattern.CASE_INSENSITIVE)
+    private val ISO_DURATION_PATTERN = Pattern.compile("PT(?:(\\d+)M)?(?:(\\d+)S)?")
     private val JPG_EXT_REGEX = Regex("\\.jpg$")
     private val EXPLICIT_TAG_REGEX = Regex("\\[explicit\\]", RegexOption.IGNORE_CASE)
 
@@ -220,7 +227,7 @@ object AmazonMusicProvider {
         val trimmed = raw.trim()
 
         // 1. Check for trackAsin parameter first (e.g. ?trackAsin=B00CRMX53S or &trackAsin=B00CRMX53S)
-        val paramPattern = Pattern.compile("[?&](?:trackAsin|trackasin|trackASIN|asin|ASIN|i)=([A-Za-z0-9]+)", Pattern.CASE_INSENSITIVE)
+        val paramPattern = TRACK_ASIN_PARAM_PATTERN
         val paramMatcher = paramPattern.matcher(trimmed)
         if (paramMatcher.find()) {
             val paramVal = paramMatcher.group(1).orEmpty()
@@ -229,7 +236,7 @@ object AmazonMusicProvider {
         }
 
         // 2. Check for explicit /tracks/{asin} path
-        val trackPathPattern = Pattern.compile("/tracks?/([A-Za-z0-9]+)", Pattern.CASE_INSENSITIVE)
+        val trackPathPattern = TRACK_ASIN_PATH_PATTERN
         val trackPathMatcher = trackPathPattern.matcher(trimmed)
         if (trackPathMatcher.find()) {
             val pathVal = trackPathMatcher.group(1).orEmpty()
@@ -238,7 +245,7 @@ object AmazonMusicProvider {
         }
 
         // 3. Check for explicit /albums/{asin} path
-        val albumPathPattern = Pattern.compile("/albums?/([A-Za-z0-9]+)", Pattern.CASE_INSENSITIVE)
+        val albumPathPattern = ALBUM_ASIN_PATH_PATTERN
         val albumPathMatcher = albumPathPattern.matcher(trimmed)
         if (albumPathMatcher.find()) {
             val pathVal = albumPathMatcher.group(1).orEmpty()
@@ -547,7 +554,7 @@ object AmazonMusicProvider {
     private fun parseIsoDuration(iso: String): Int {
         try {
             // PT3M45S format
-            val m = Pattern.compile("PT(?:(\\d+)M)?(?:(\\d+)S)?").matcher(iso)
+            val m = ISO_DURATION_PATTERN.matcher(iso)
             if (m.find()) {
                 val mins = m.group(1)?.toIntOrNull() ?: 0
                 val secs = m.group(2)?.toIntOrNull() ?: 0

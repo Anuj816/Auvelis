@@ -1,11 +1,5 @@
 package com.anuj.obsidian.ui.components.mornye
 
-import android.os.Build
-import android.view.Gravity
-import android.view.View
-import android.view.ViewParent
-import android.view.Window
-import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -36,7 +30,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -54,16 +47,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.MornyeTypography
 import com.anuj.obsidian.ui.animation.LocalReducedMotion
@@ -250,50 +240,10 @@ private val MornyeMenuGlassFill = Brush.verticalGradient(
     1f to Color.Black.copy(alpha = 0.35f)
 )
 
-/** Resolves the [Window] hosting this Compose [Dialog] content, if any. */
-private fun View.dialogWindow(): Window? {
-    (this as? DialogWindowProvider)?.let { return it.window }
-    var parent: ViewParent? = this.parent
-    while (parent != null) {
-        if (parent is DialogWindowProvider) return parent.window
-        parent = parent.parent
-    }
-    return null
-}
-
 /**
- * Enables cross-window backdrop blur on Android 12+ so the popover reads as real glass;
- * older releases keep the translucent gradient fallback. Also drops the dialog dim and
- * parks the window at the bottom end, where the More-tools trigger lives.
- */
-@Composable
-private fun MenuBackdropBlur(radius: Dp = 24.dp) {
-    val view = LocalView.current
-    val radiusPx = with(LocalDensity.current) { radius.roundToPx() }
-    DisposableEffect(view, radiusPx) {
-        val window = view.dialogWindow()
-        val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        window?.let {
-            it.setDimAmount(0f)
-            it.setGravity(Gravity.BOTTOM or Gravity.END)
-            it.setBackgroundDrawableResource(android.R.color.transparent)
-            if (canBlur) {
-                it.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                it.setBackgroundBlurRadius(radiusPx)
-            }
-        }
-        onDispose {
-            if (window != null && canBlur) {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            }
-        }
-    }
-}
-
-/**
- * Popover presentation of the Mornye action sheet: a frosted floating glass card
- * (real backdrop blur on Android 12+) dismissed by outside tap or back press.
- * Same rows, tags and hairline dividers as [MornyeActionSheet].
+ * Popover presentation of the Mornye action sheet: a floating glass card over the
+ * player backdrop, dismissed by outside tap or back press. Same rows, tags and
+ * hairline dividers as [MornyeActionSheet].
  */
 @Composable
 fun MornyeActionMenu(
@@ -346,7 +296,7 @@ fun MornyeActionMenu(
     ) {
             CompositionLocalProvider(LocalMornyeTokens provides menuTokens) {
                 // Enter-only tween: the host drops the menu from composition on dismiss,
-                // so closing is the dialog window dismissal rather than an exit animation.
+                // so there is no exit animation to run.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

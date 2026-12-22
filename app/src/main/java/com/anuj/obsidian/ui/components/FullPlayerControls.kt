@@ -46,6 +46,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -557,6 +558,23 @@ private fun InlineSyncedLyricTextLeaf(
     }
 
     val lineProgressState = remember(parsedData) { mutableFloatStateOf(0f) }
+    // Phase-lock anchor for the sweep: coarse position ticks reset it, VSync frames extrapolate
+    // between ticks (the same trick as the seekbar's smooth playhead), so the fill glides
+    // instead of advancing in steps. [positionMs, anchorNanos]
+    val lyricAnchor = remember(parsedData) {
+        val shiftedInitialMs = ((currentPositionFlow.value * 1000f).toLong() + offsetMsState.value)
+            .coerceAtLeast(0L)
+        longArrayOf(shiftedInitialMs, System.nanoTime())
+    }
+    fun progressForShiftedMs(shiftedMs: Long): Float {
+        val line = parsedData.lines.getOrNull(activeIndexState.intValue)
+        return if (line != null && line.endMs > line.startMs) {
+            ((shiftedMs - line.startMs).toFloat() / (line.endMs - line.startMs).toFloat())
+                .coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+    }
     LaunchedEffect(parsedData, currentPositionFlow, offsetMsState, lifecycleOwner) {
         if (parsedData.lines.isEmpty()) return@LaunchedEffect
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -566,6 +584,8 @@ private fun InlineSyncedLyricTextLeaf(
             ) { posSec, offsetMs -> posSec to offsetMs }
                 .collect { (posSec, offsetMs) ->
                     val shiftedMs = ((posSec * 1000f).toLong() + offsetMs).coerceAtLeast(0L)
+                    lyricAnchor[0] = shiftedMs
+                    lyricAnchor[1] = System.nanoTime()
                     if (parsedData.lines.size > 1) {
                         val idx = SyncedLyricsParser.findActiveLineIndex(parsedData.lines, shiftedMs)
                         if (idx != activeIndexState.intValue) {
@@ -573,14 +593,31 @@ private fun InlineSyncedLyricTextLeaf(
                         }
                     }
                     // Draw-phase progress for the karaoke sweep: only invalidates drawing, never composition.
-                    val line = parsedData.lines.getOrNull(activeIndexState.intValue)
-                    lineProgressState.floatValue = if (line != null && line.endMs > line.startMs) {
-                        ((shiftedMs - line.startMs).toFloat() / (line.endMs - line.startMs).toFloat())
-                            .coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    }
+                    lineProgressState.floatValue = progressForShiftedMs(shiftedMs)
                 }
+        }
+    }
+    LaunchedEffect(parsedData, lifecycleOwner, isPlaying, isReducedMotion) {
+        if (parsedData.lines.isEmpty() || isReducedMotion) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            if (!isPlaying) {
+                lineProgressState.floatValue = progressForShiftedMs(lyricAnchor[0])
+                return@repeatOnLifecycle
+            }
+            while (true) {
+                withFrameNanos { frameNanos ->
+                    val elapsedMs = ((frameNanos - lyricAnchor[1]).coerceAtLeast(0L) / 1_000_000L)
+                        .coerceAtMost(2_000L)
+                    val extrapolatedMs = lyricAnchor[0] + elapsedMs
+                    if (parsedData.lines.size > 1) {
+                        val idx = SyncedLyricsParser.findActiveLineIndex(parsedData.lines, extrapolatedMs)
+                        if (idx != activeIndexState.intValue) {
+                            activeIndexState.intValue = idx
+                        }
+                    }
+                    lineProgressState.floatValue = progressForShiftedMs(extrapolatedMs)
+                }
+            }
         }
     }
 

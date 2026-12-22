@@ -451,7 +451,9 @@ object UnifiedExtractionCoordinator {
                 continue
             }
 
-            val freshTrack = freshExtract.tracks.first()
+            // A "successful" extract can still return zero tracks (live/geo oddities); treat it
+            // like the retryable-error path above instead of crashing on first().
+            val freshTrack = freshExtract.tracks.firstOrNull() ?: break
             if (freshTrack.videoId.isNotBlank()) {
                 candidateStore.putCachedMetadata(
                     videoId = freshTrack.videoId,

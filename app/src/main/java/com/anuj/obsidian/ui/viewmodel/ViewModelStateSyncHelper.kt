@@ -892,6 +892,9 @@ internal class ViewModelStateSyncHelper(
         lyricsFetchJob = scope.launch {
             isFetchingLyricsFlow.value = true
             lyricsStatusHintFlow.value = null
+            // Drop the previous track's override immediately so an open lyrics panel falls
+            // back to the new track instead of showing the old song's lines while loading.
+            currentTrackLyricsFlow.value = ""
             try {
                 if (!forceRefresh && track.lyrics.isNotBlank()) {
                     val cur = playerStateFlow.value.currentTrack

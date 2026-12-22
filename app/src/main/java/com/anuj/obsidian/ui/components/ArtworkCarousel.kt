@@ -850,7 +850,7 @@ private fun CarouselPeekArtworkLeaf(
     }
     if (hasArt && !artFailed) {
         AsyncImage(
-            model = remember(track.id, track.albumArtUrl, track.localFilePath, allowRgb565, cacheKey, decodeSizePx, playbackArtRevision) {
+            model = remember(track.id, track.albumArtUrl, track.localFilePath, allowRgb565, cacheKey, decodeSizePx) {
                 ImageRequest.Builder(context)
                     .data(track)
                     .memoryCacheKey(cacheKey)
@@ -906,9 +906,10 @@ private fun CarouselCenterArtworkLeaf(
     val previousHeroKey = remember(track.id) { prevHeroArtKeyHolder[0] }
     val warmSharedPlaceholder = remember(track.id, currentHeroArtKey, peekDecodeSizePx, playbackArtRevision, imageLoader) {
         val memCache = imageLoader.memoryCache
-        SharedArtworkCacheRegistry.getWarmPlaceholder(track.id)?.takeIf { key ->
-            memCache?.get(key) != null
-        }
+        currentHeroArtKey.takeIf { key -> memCache?.get(key) != null }
+            ?: SharedArtworkCacheRegistry.getWarmPlaceholder(track.id)?.takeIf { key ->
+                memCache?.get(key) != null
+            }
             ?: coil.memory.MemoryCache.Key("peek_art_${track.id}_${track.albumArtUrl.hashCode()}_$peekDecodeSizePx").takeIf { key ->
                 memCache?.get(key) != null
             }
@@ -922,7 +923,15 @@ private fun CarouselCenterArtworkLeaf(
     val resolvedPlaceholderKey = if (isSameDisplayedArt) {
         previousHeroKey ?: currentHeroArtKey
     } else {
-        warmSharedPlaceholder ?: previousHeroKey
+        // Never seed a new track with the previous track's hero: that full-opacity
+        // placeholder is the one-frame flash of the old cover. The new track's own
+        // warm peek/mini art (or nothing) backs the crossfade instead.
+        warmSharedPlaceholder
+    }
+    // Captured once per track identity so later availability revisions cannot rebuild the
+    // in-flight Coil request and restart the image mid-transition.
+    val stablePlaceholderKey = remember(track.id, currentArtSourceIdentity, heroDecodeSizePx) {
+        resolvedPlaceholderKey
     }
     // Keep the crossfade whenever a warm placeholder (often the previous track's cover) backs
     // the new image: snapping it off is what made song changes flash the old artwork.
@@ -930,11 +939,16 @@ private fun CarouselCenterArtworkLeaf(
     val hasCenterArt = remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
         hasRealArtwork(track)
     }
-    var centerArtLoaded by remember(track.id, currentArtSourceIdentity, playbackArtRevision) {
+    var centerArtLoaded by remember(track.id, currentArtSourceIdentity) {
         mutableStateOf(warmSharedPlaceholder != null)
     }
-    var centerArtFailed by remember(track.id, currentArtSourceIdentity, playbackArtRevision) {
+    var centerArtFailed by remember(track.id, currentArtSourceIdentity) {
         mutableStateOf(false)
+    }
+    // A failed first attempt may succeed once the preloader writes the cache file; retrying is
+    // done by re-entering the AsyncImage branch, not by rebuilding a request that already loaded.
+    LaunchedEffect(track.id, playbackArtRevision) {
+        if (centerArtFailed) centerArtFailed = false
     }
     if (!hasCenterArt || centerArtFailed || (!centerArtLoaded && warmSharedPlaceholder == null)) {
         TrackArtworkPlaceholder(
@@ -953,8 +967,7 @@ private fun CarouselCenterArtworkLeaf(
                 allowRgb565,
                 skipCrossfade,
                 heroDecodeSizePx,
-                resolvedPlaceholderKey,
-                playbackArtRevision
+                stablePlaceholderKey
             ) {
                 ImageRequest.Builder(context)
                     .data(track)
@@ -962,7 +975,7 @@ private fun CarouselCenterArtworkLeaf(
                     .allowRgb565(allowRgb565)
                     .precision(coil.size.Precision.INEXACT)
                     .memoryCacheKey(currentHeroArtKey)
-                    .placeholderMemoryCacheKey(resolvedPlaceholderKey)
+                    .placeholderMemoryCacheKey(stablePlaceholderKey)
                     .apply {
                         if (skipCrossfade) {
                             crossfade(false)

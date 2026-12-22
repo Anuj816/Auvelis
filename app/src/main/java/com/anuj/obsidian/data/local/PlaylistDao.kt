@@ -49,6 +49,9 @@ interface PlaylistDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPlaylistOnlineTrack(track: PlaylistOnlineTrack)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPlaylistOnlineTracks(tracks: List<PlaylistOnlineTrack>)
+
     @Query("SELECT * FROM playlist_online_tracks WHERE playlistId = :playlistId ORDER BY orderIndex ASC")
     suspend fun getPlaylistOnlineTracks(playlistId: Long): List<PlaylistOnlineTrack>
 
@@ -83,6 +86,7 @@ interface PlaylistDao {
         clearPlaylistTracks(playlistId)
         clearPlaylistOnlineTracks(playlistId)
         if (localTracks.isNotEmpty()) insertPlaylistTracks(localTracks)
-        onlineTracks.forEach { insertPlaylistOnlineTrack(it) }
+        // One batched statement instead of a per-track insert round trip.
+        if (onlineTracks.isNotEmpty()) insertPlaylistOnlineTracks(onlineTracks)
     }
 }

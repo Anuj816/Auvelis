@@ -641,8 +641,50 @@ class ChaquopyYtDlpEngine(
         }
     }
 
-    override suspend fun extractInfo(url: String, audioQualityId: String): YtDlpExtractResponse =
-        extractInfoInternal(url = url, audioQualityId = audioQualityId, bypassCache = false)
+    private val inFlightExtractions = ConcurrentHashMap<String, CompletableDeferred<YtDlpExtractResponse>>()
+
+    /**
+     * Coalesces identical concurrent player-response extractions (same URL + quality) onto one
+     * yt-dlp call: link resolution and playback fallbacks share the owner's immutable response
+     * instead of opening duplicate network requests for the same video. `extractInfoFresh`
+     * deliberately bypasses this map so recovery always re-resolves.
+     */
+    override suspend fun extractInfo(url: String, audioQualityId: String): YtDlpExtractResponse {
+        val extractionKey = "${url.trim()}\u0000$audioQualityId"
+        var isOwner = false
+        val shared = inFlightExtractions.computeIfAbsent(extractionKey) {
+            isOwner = true
+            CompletableDeferred()
+        }
+        if (!isOwner) {
+            val sharedResult = shared.await()
+            // A cancelled owner must never poison this caller: fall back to an independent extraction.
+            if (sharedResult.errorKind != YtDlpErrorKind.CANCELLED) {
+                return sharedResult
+            }
+            return extractInfoInternal(url = url, audioQualityId = audioQualityId, bypassCache = false)
+        }
+        try {
+            val result = extractInfoInternal(url = url, audioQualityId = audioQualityId, bypassCache = false)
+            shared.complete(result)
+            return result
+        } catch (ce: CancellationException) {
+            // Release waiters with a cancelled response rather than cancelling their coroutines too.
+            shared.complete(
+                YtDlpExtractResponse(
+                    ok = false,
+                    errorKind = YtDlpErrorKind.CANCELLED,
+                    errorMessage = "Extraction cancelled"
+                )
+            )
+            throw ce
+        } catch (t: Throwable) {
+            shared.completeExceptionally(t)
+            throw t
+        } finally {
+            inFlightExtractions.remove(extractionKey, shared)
+        }
+    }
 
     override suspend fun extractInfoFresh(url: String, audioQualityId: String): YtDlpExtractResponse =
         extractInfoInternal(url = url, audioQualityId = audioQualityId, bypassCache = true)

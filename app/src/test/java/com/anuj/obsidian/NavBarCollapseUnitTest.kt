@@ -134,11 +134,12 @@ class NavBarCollapseUnitTest {
 
     @Test
     fun miniPlayerExpandTravelHasFloorAndScalesWithHeight() {
-        assertEquals(260f, miniPlayerExpandTravelPx(0f), 0.001f)
-        assertEquals(260f, miniPlayerExpandTravelPx(Float.NaN), 0.001f)
-        assertEquals(260f, miniPlayerExpandTravelPx(600f), 0.001f)
-        assertEquals(260f, miniPlayerExpandTravelPx(Float.POSITIVE_INFINITY), 0.001f)
-        assertEquals(340f, miniPlayerExpandTravelPx(1000f), 0.001f)
+        assertEquals(220f, miniPlayerExpandTravelPx(0f), 0.001f)
+        assertEquals(220f, miniPlayerExpandTravelPx(Float.NaN), 0.001f)
+        assertEquals(220f, miniPlayerExpandTravelPx(600f), 0.001f)
+        assertEquals(220f, miniPlayerExpandTravelPx(Float.POSITIVE_INFINITY), 0.001f)
+        assertEquals(240f, miniPlayerExpandTravelPx(1000f), 0.001f)
+        assertEquals(43.2f, miniPlayerConversionTriggerPx(1000f), 0.001f)
     }
 
     @Test
@@ -157,8 +158,9 @@ class NavBarCollapseUnitTest {
         val maxPx = 1000f
         val travel = miniPlayerExpandTravelPx(maxPx)
         assertFalse(shouldOpenFullPlayerFromMiniDrag(-travel * 0.2f, 0f, maxPx))
-        assertTrue(shouldOpenFullPlayerFromMiniDrag(-travel * 0.28f, 0f, maxPx))
-        assertTrue(shouldOpenFullPlayerFromMiniDrag(-10f, -420f, maxPx))
+        assertTrue(shouldOpenFullPlayerFromMiniDrag(-travel * 0.22f, 0f, maxPx))
+        assertTrue(shouldOpenFullPlayerFromMiniDrag(-10f, -350f, maxPx))
+        assertFalse(shouldOpenFullPlayerFromMiniDrag(-10f, -300f, maxPx))
         assertFalse(shouldOpenFullPlayerFromMiniDrag(-10f, 420f, maxPx))
     }
 }

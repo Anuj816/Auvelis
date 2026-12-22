@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,15 +61,19 @@ internal fun miniPlayerDockCollapseReserveDp(progress: Float): Float {
  */
 internal fun miniPlayerExpandTravelPx(maxPx: Float): Float {
     val safeMax = if (maxPx.isFinite()) maxPx.coerceAtLeast(1f) else 1f
-    return (safeMax * 0.34f).coerceAtLeast(260f)
+    return (safeMax * 0.24f).coerceAtLeast(220f)
 }
+
+/** Pull distance where the full sheet starts rising under the finger, before release. */
+internal fun miniPlayerConversionTriggerPx(maxPx: Float): Float =
+    miniPlayerExpandTravelPx(maxPx) * 0.18f
 
 internal fun miniPlayerExpandProgress(offsetPx: Float, maxPx: Float): Float =
     if (!offsetPx.isFinite() || offsetPx >= 0f) 0f else ((-offsetPx) / miniPlayerExpandTravelPx(maxPx)).coerceIn(0f, 1f)
 
 internal fun shouldOpenFullPlayerFromMiniDrag(offsetPx: Float, velocityY: Float, maxPx: Float): Boolean {
-    val openThresholdPx = miniPlayerExpandTravelPx(maxPx) * 0.28f
-    return offsetPx <= -openThresholdPx || velocityY <= -420f
+    val openThresholdPx = miniPlayerExpandTravelPx(maxPx) * 0.22f
+    return offsetPx <= -openThresholdPx || velocityY <= -350f
 }
 
 /**
@@ -103,6 +108,8 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
     dockCollapseProgressProvider: (() -> Float)? = null,
     isDockCollapsed: Boolean = false
 ) {
+    // Set once during a pull when the sheet has started its rise; cleared on drag end.
+    val miniConversionStarted = remember { booleanArrayOf(false) }
     SharedTransitionLayout(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -167,20 +174,35 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
                             miniSnapJobProvider()?.cancel()
                             onUpdateMiniSnapJob(null)
                             val curY = miniDragOffsetState.floatValue
-                            val damping = if (curY + deltaY > 0f) 0.22f else 0.86f
-                            miniDragOffsetState.floatValue = (curY + deltaY * damping)
+                            // 1:1 finger follow upward; only the small downward overshoot past
+                            // the dock resists, so the bar never lags behind the thumb.
+                            val unclampedY = curY + deltaY
+                            val nextY = if (unclampedY > 0f) unclampedY * 0.35f else unclampedY
+                            miniDragOffsetState.floatValue = nextY
                                 .coerceIn(-miniPlayerExpandTravelPx(maxPx), 28f)
+                            // Start the conversion while the finger is still moving: the sheet
+                            // rises under the bar instead of popping in only after release.
+                            // A release back below the commit threshold reverses it below.
+                            if (!miniConversionStarted[0] &&
+                                miniDragOffsetState.floatValue <= -miniPlayerConversionTriggerPx(maxPx)
+                            ) {
+                                miniConversionStarted[0] = true
+                                viewModel.showFullPlayer(true)
+                            }
                         },
                         onVerticalDragEnd = { velocityY ->
                             val curY = miniDragOffsetState.floatValue
                             val shouldOpen = shouldOpenFullPlayerFromMiniDrag(curY, velocityY, maxPx)
+                            val conversionStarted = miniConversionStarted[0]
+                            miniConversionStarted[0] = false
                             miniSnapJobProvider()?.cancel()
                             onUpdateMiniSnapJob(null)
                             if (shouldOpen) {
                                 // Hold lifted placement coordinate so SharedTransitionLayout launches artwork/title
                                 // directly from the user's release height without snapping downward first.
-                                viewModel.showFullPlayer(true)
+                                if (!conversionStarted) viewModel.showFullPlayer(true)
                             } else {
+                                if (conversionStarted) viewModel.showFullPlayer(false)
                                 val job = coroutineScope.launch {
                                     miniDragAnimatable.snapTo(curY)
                                     miniDragAnimatable.animateTo(
