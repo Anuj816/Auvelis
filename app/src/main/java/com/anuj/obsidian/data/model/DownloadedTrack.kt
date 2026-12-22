@@ -1,6 +1,7 @@
 package com.anuj.obsidian.data.model
 
 import androidx.compose.runtime.Immutable
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -50,7 +51,10 @@ data class DownloadedTrack(
     val loudnessLufs: Float? = null,
     val truePeakDb: Float? = null,
     val bpm: Float? = null,
-    val musicalKey: String = ""
+    val musicalKey: String = "",
+    // Last observed file mtime (epoch ms); 0 = unknown (legacy rows), scanners fall back once and persist it.
+    @ColumnInfo(defaultValue = "0")
+    val lastModifiedTimestamp: Long = 0L
 ) {
     fun hasPlayableSource(): Boolean {
         val raw = localFilePath.trim()

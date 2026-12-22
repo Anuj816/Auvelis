@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
         com.anuj.obsidian.data.model.PendingScrobbleEntity::class,
         com.anuj.obsidian.data.model.TrackBookmarkEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -605,6 +605,17 @@ abstract class AppDatabase : RoomDatabase() {
                 ensureSchemaVersion12(db)
             }
         }
+        val MIGRATION_12_13 = object : androidx.room.migration.Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                try {
+                    // Existing rows keep the backward-compatible 0 = "unknown mtime" default.
+                    db.execSQL("ALTER TABLE `downloaded_tracks` ADD COLUMN `lastModifiedTimestamp` INTEGER NOT NULL DEFAULT 0")
+                } catch (e: Exception) {
+                    com.anuj.obsidian.ObsidianCrashLogger.logException(e, "AppDatabase.MIGRATION_12_13")
+                    throw e
+                }
+            }
+        }
 
         private fun ensureSchemaVersion12(db: SupportSQLiteDatabase) {
             // v12 is self-contained per the schema-evolution policy: only the new table + index.
@@ -870,7 +881,7 @@ abstract class AppDatabase : RoomDatabase() {
             )
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                 .addCallback(DatabaseCallback(scope) { instanceHolder ?: INSTANCE })
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_6_7, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_6_7, MIGRATION_5_6, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                 // Strict data-safety policy: NEVER silently wipe user data on upgrade OR downgrade.
                 // Upgrades use explicit MIGRATION_x_y definitions; downgrades are unsupported without backup.
                 .fallbackToDestructiveMigration(false)

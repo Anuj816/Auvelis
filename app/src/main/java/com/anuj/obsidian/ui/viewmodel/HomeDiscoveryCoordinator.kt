@@ -11,6 +11,7 @@ import com.anuj.obsidian.ui.visualizer.DevicePerformanceTier
 import com.anuj.obsidian.util.NetworkReachabilityObserver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -25,6 +26,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Single-flight, Mutex-guarded, progressive Home Discovery coordinator extracted from ObsidianViewModel.
@@ -38,6 +40,12 @@ import kotlinx.coroutines.withContext
  *   the selected chart, eliminating cold-online CPU/network spikes.
  * - All SharedPreferences reads, playability normalizations, and stream registrations execute off
  *   the Main thread so scrolling and touch gestures stay 100% responsive.
+ *
+ * Freshness model:
+ * - Every section/chart keeps its own last-successful-refresh timestamp (wall clock, persisted).
+ * - A section is refreshed only when its own timestamp is older than [chartRefreshIntervalMs]
+ *   (default [DEFAULT_CHART_REFRESH_INTERVAL_MS]) or when the user explicitly forces a refresh.
+ * - Failed or empty fetches never advance a timestamp, so the next Home visit retries.
  */
 internal class HomeDiscoveryCoordinator(
     private val scope: CoroutineScope,
@@ -59,37 +67,62 @@ internal class HomeDiscoveryCoordinator(
     private val fetchChart: suspend (String, Boolean) -> List<SearchResultItem> = { id, force -> MusicApiService.fetchLiveTrendingChart(id, force) },
     private val isNetworkAvailableProvider: () -> Boolean = { NetworkReachabilityObserver.isNetworkAvailable },
     private val clockProvider: () -> Long = { System.currentTimeMillis() },
-    private val dayKeyProvider: () -> String = { currentLocalDayKey(System.currentTimeMillis()) },
+    private val chartRefreshIntervalMs: () -> Long = { DEFAULT_CHART_REFRESH_INTERVAL_MS },
     private val onRefreshPersonalizedPool: suspend (Boolean) -> Unit = {}
 ) {
     private val discoveryMutex = Mutex()
-    private val chartRefreshedDayKeys = java.util.concurrent.ConcurrentHashMap<String, String>()
     @Volatile
     private var activeJob: Job? = null
 
-    companion object {
-        private const val PREF_LAST_TRENDING_REFRESH = "last_trending_refresh"
-        private const val PREF_LAST_TRENDING_DAY_KEY = "last_trending_day_key"
-        private const val REFRESH_TTL_MS = 12L * 3600L * 1000L
+    /** Last successful refresh per chart/section key (wall-clock ms). Never advanced by failures. */
+    private val lastSuccessAtMs = ConcurrentHashMap<String, Long>()
 
-        internal fun currentLocalDayKey(epochMs: Long): String {
-            val cal = java.util.Calendar.getInstance()
-            cal.timeInMillis = epochMs
-            return com.anuj.obsidian.util.formatIsoDateYmd(
-                year = cal.get(java.util.Calendar.YEAR),
-                month1Based = cal.get(java.util.Calendar.MONTH) + 1,
-                day = cal.get(java.util.Calendar.DAY_OF_MONTH)
-            )
+    private val _lastUpdatedAt = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val lastUpdatedAt: StateFlow<Map<String, Long>> = _lastUpdatedAt
+
+    init {
+        val prefs = uiPrefsProvider()
+        var restored = false
+        for ((key, value) in prefs.all) {
+            if (key.startsWith(PREF_LAST_REFRESH_PREFIX) && value is Long) {
+                lastSuccessAtMs[key.removePrefix(PREF_LAST_REFRESH_PREFIX)] = value
+                restored = true
+            }
         }
+        if (restored) _lastUpdatedAt.value = lastSuccessAtMs.toMap()
     }
 
-    fun isChartFreshToday(chartId: String): Boolean {
-        val todayKey = dayKeyProvider()
-        return chartRefreshedDayKeys[chartId] == todayKey
+    companion object {
+        internal const val INDIA_CHART_ID = "india_top_50"
+        internal const val GLOBAL_CHART_ID = "global_top_50"
+        internal const val SECTION_FEATURED = "featured_this_week"
+        internal const val SECTION_PERSONALIZED = "personalized_pool"
+
+        /** How often Auvelis checks upstream charts. This is a check interval, not a YouTube publish cadence. */
+        internal const val DEFAULT_CHART_REFRESH_INTERVAL_MS = 60L * 60L * 1000L
+        internal const val PREF_CHART_REFRESH_INTERVAL_MS = "chart_refresh_interval_ms"
+        private const val PREF_LAST_REFRESH_PREFIX = "last_refresh_at_"
     }
 
-    fun markChartRefreshedToday(chartId: String) {
-        chartRefreshedDayKeys[chartId] = dayKeyProvider()
+    /** Optional runtime override (remote config / debug), defaulting to 60 min. */
+    private fun refreshIntervalMs(): Long =
+        uiPrefsProvider().getLong(PREF_CHART_REFRESH_INTERVAL_MS, 0L)
+            .takeIf { it > 0L }
+            ?: chartRefreshIntervalMs()
+
+    fun isChartFresh(key: String): Boolean {
+        val last = lastSuccessAtMs[key] ?: return false
+        val age = clockProvider() - last
+        return age in 0 until refreshIntervalMs()
+    }
+
+    fun lastRefreshMs(key: String): Long? = lastSuccessAtMs[key]
+
+    fun markChartRefreshed(key: String) {
+        val now = clockProvider()
+        lastSuccessAtMs[key] = now
+        _lastUpdatedAt.value = lastSuccessAtMs.toMap()
+        uiPrefsProvider().edit().putLong(PREF_LAST_REFRESH_PREFIX + key, now).apply()
     }
 
     fun isDiscoveryRunning(): Boolean = activeJob?.isActive == true
@@ -127,35 +160,37 @@ internal class HomeDiscoveryCoordinator(
                     existing.cancel()
                 }
 
-                val prefs = uiPrefsProvider()
-                val lastRefresh = prefs.getLong(PREF_LAST_TRENDING_REFRESH, 0L)
-                val lastDayKey = prefs.getString(PREF_LAST_TRENDING_DAY_KEY, "") ?: ""
-                val now = clockProvider()
-                val todayKey = dayKeyProvider()
-                val isDayRollover = lastDayKey != todayKey
-                val isTtlExpired = (now - lastRefresh) >= REFRESH_TTL_MS
-                val hasLoadedData = trendingInIndia.value.isNotEmpty() ||
-                    featuredThisWeek.value.isNotEmpty() ||
-                    trendingCharts.value.any { it.tracks.isNotEmpty() }
+                val selectedChartId = selectedChartIdFlow.value
+                // Each section decides independently from its own timestamp, so one stale chart
+                // never forces every other section to re-fetch.
+                val supportsGlobalPrewarm =
+                    DevicePerformanceManager.getDeviceTier(null) > DevicePerformanceTier.LOW &&
+                        DevicePerformanceManager.runtimeThrottleLevel == 0
+                val refreshIndia = forceRefresh || !isChartFresh(INDIA_CHART_ID)
+                val refreshFeatured = forceRefresh || !isChartFresh(SECTION_FEATURED)
+                val refreshSelected = selectedChartId != INDIA_CHART_ID &&
+                    (forceRefresh || !isChartFresh(selectedChartId))
+                val refreshGlobalPrewarm = supportsGlobalPrewarm &&
+                    selectedChartId != GLOBAL_CHART_ID &&
+                    (forceRefresh || !isChartFresh(GLOBAL_CHART_ID))
+                val refreshPersonalized = forceRefresh || !isChartFresh(SECTION_PERSONALIZED)
 
-                if (!forceRefresh && hasLoadedData && !isDayRollover && !isTtlExpired) {
+                if (!refreshIndia && !refreshFeatured && !refreshSelected &&
+                    !refreshGlobalPrewarm && !refreshPersonalized
+                ) {
                     isRefreshingHome.value = false
                     isChartsLoading.value = false
                     return@withLock null
                 }
 
-                // Bypass memory and HTTP disk caches when forced OR when a new calendar day / TTL rollover occurs.
-                val effectiveForceNetwork = forceRefresh || isDayRollover || isTtlExpired
-                if (effectiveForceNetwork) {
-                    chartRefreshedDayKeys.clear()
-                }
-
                 val launched = scope.launch(Dispatchers.IO) {
                     executeProgressiveDiscovery(
-                        forceRefresh = effectiveForceNetwork,
-                        prefs = prefs,
-                        todayKey = todayKey,
-                        startedAtMs = now
+                        forceRefresh = forceRefresh,
+                        refreshIndia = refreshIndia,
+                        refreshFeatured = refreshFeatured,
+                        refreshSelected = refreshSelected,
+                        refreshGlobalPrewarm = refreshGlobalPrewarm,
+                        refreshPersonalized = refreshPersonalized
                     )
                 }
                 activeJob = launched
@@ -167,13 +202,14 @@ internal class HomeDiscoveryCoordinator(
 
     private suspend fun executeProgressiveDiscovery(
         forceRefresh: Boolean,
-        prefs: SharedPreferences,
-        todayKey: String,
-        startedAtMs: Long
+        refreshIndia: Boolean,
+        refreshFeatured: Boolean,
+        refreshSelected: Boolean,
+        refreshGlobalPrewarm: Boolean,
+        refreshPersonalized: Boolean
     ) {
         isRefreshingHome.value = true
         isChartsLoading.value = true
-        var didFetchFreshData = false
 
         val tier = DevicePerformanceManager.getDeviceTier(null)
         val isPotatoOrLow = tier <= DevicePerformanceTier.LOW || DevicePerformanceManager.runtimeThrottleLevel > 0
@@ -186,21 +222,25 @@ internal class HomeDiscoveryCoordinator(
             // STAGE 1: Visible above-the-fold feeds (India Trending + Featured This Week)
             // Executed with bounded concurrency; normalized & stream-registered OFF the Main thread.
             val (resolvedIndia, resolvedFeatured) = supervisorScope {
-                val indiaDef = async {
-                    stageSemaphore.withPermit {
-                        runCatching { fetchIndiaTrending(forceRefresh) }
-                            .onFailure { if (it is CancellationException) throw it }
-                            .getOrDefault(emptyList())
+                val indiaDef: Deferred<List<SearchResultItem>>? = if (refreshIndia) {
+                    async {
+                        stageSemaphore.withPermit {
+                            runCatching { fetchIndiaTrending(forceRefresh) }
+                                .onFailure { if (it is CancellationException) throw it }
+                                .getOrDefault(emptyList())
+                        }
                     }
-                }
-                val featuredDef = async {
-                    stageSemaphore.withPermit {
-                        runCatching { fetchFeatured(forceRefresh) }
-                            .onFailure { if (it is CancellationException) throw it }
-                            .getOrDefault(emptyList())
+                } else null
+                val featuredDef: Deferred<List<SearchResultItem>>? = if (refreshFeatured) {
+                    async {
+                        stageSemaphore.withPermit {
+                            runCatching { fetchFeatured(forceRefresh) }
+                                .onFailure { if (it is CancellationException) throw it }
+                                .getOrDefault(emptyList())
+                        }
                     }
-                }
-                indiaDef.await() to featuredDef.await()
+                } else null
+                (indiaDef?.await() ?: emptyList()) to (featuredDef?.await() ?: emptyList())
             }
 
             if (settingsFlow.value.offlineMode) return
@@ -220,20 +260,19 @@ internal class HomeDiscoveryCoordinator(
 
             // Publish Stage 1 immediately so the Home screen populates fast without waiting for secondary carousels
             if (normalizedIndia.isNotEmpty()) {
-                didFetchFreshData = true
-                chartRefreshedDayKeys["india_top_50"] = todayKey
+                markChartRefreshed(INDIA_CHART_ID)
                 trendingInIndia.value = normalizedIndia.take(16)
                 if (onlineDailyMixFallback.value.isEmpty() && convertedIndia.isNotEmpty()) {
                     onlineDailyMixFallback.value = convertedIndia.take(10)
                 }
                 trendingCharts.update { charts ->
                     charts.map { chart ->
-                        if (chart.id == "india_top_50") chart.copy(tracks = normalizedIndia) else chart
+                        if (chart.id == INDIA_CHART_ID) chart.copy(tracks = normalizedIndia) else chart
                     }
                 }
             }
             if (normalizedFeatured.isNotEmpty()) {
-                didFetchFreshData = true
+                markChartRefreshed(SECTION_FEATURED)
                 featuredThisWeek.value = normalizedFeatured.take(12)
                 if (convertedFeatured.isNotEmpty()) {
                     onlineDailyMixFallback.update { current ->
@@ -241,10 +280,10 @@ internal class HomeDiscoveryCoordinator(
                     }
                 }
                 if (normalizedIndia.isEmpty()) {
-                    chartRefreshedDayKeys["india_top_50"] = todayKey
+                    // UI fallback only: do NOT advance India's timestamp, its fetch failed.
                     trendingCharts.update { charts ->
                         charts.map { chart ->
-                            if (chart.id == "india_top_50") chart.copy(tracks = normalizedFeatured) else chart
+                            if (chart.id == INDIA_CHART_ID) chart.copy(tracks = normalizedFeatured) else chart
                         }
                     }
                 }
@@ -258,7 +297,7 @@ internal class HomeDiscoveryCoordinator(
 
             // Release primary chart spinner early if the active chart already has tracks
             val activeChartId = selectedChartIdFlow.value
-            if (activeChartId == "india_top_50" && (normalizedIndia.isNotEmpty() || normalizedFeatured.isNotEmpty())) {
+            if (activeChartId == INDIA_CHART_ID && (normalizedIndia.isNotEmpty() || normalizedFeatured.isNotEmpty())) {
                 isChartsLoading.value = false
             }
 
@@ -268,14 +307,14 @@ internal class HomeDiscoveryCoordinator(
 
             // STAGE 2: Currently selected non-India chart (on-demand for others)
             val chartToLoad = selectedChartIdFlow.value
-            val activeChartTracks = if (chartToLoad == "india_top_50") {
-                emptyList()
-            } else {
+            val activeChartTracks = if (refreshSelected && chartToLoad != INDIA_CHART_ID) {
                 stageSemaphore.withPermit {
                     runCatching { fetchChart(chartToLoad, forceRefresh) }
                         .onFailure { if (it is CancellationException) throw it }
                         .getOrDefault(emptyList())
                 }
+            } else {
+                emptyList()
             }
 
             if (settingsFlow.value.offlineMode) return
@@ -291,27 +330,26 @@ internal class HomeDiscoveryCoordinator(
             }
 
             if (normalizedActiveChart.isNotEmpty()) {
-                didFetchFreshData = true
-                val chartToUpdate = selectedChartIdFlow.value
-                chartRefreshedDayKeys[chartToUpdate] = todayKey
+                markChartRefreshed(chartToLoad)
                 trendingCharts.update { charts ->
                     charts.map { chart ->
-                        if (chart.id == chartToUpdate) chart.copy(tracks = normalizedActiveChart) else chart
+                        if (chart.id == chartToLoad) chart.copy(tracks = normalizedActiveChart) else chart
                     }
                 }
             }
 
             // On non-potato devices only, gently pre-warm Global Top 50 after an idle yield
             // (other charts load on demand in selectChart() with per-endpoint caching).
-            if (!isPotatoOrLow &&
+            if (refreshGlobalPrewarm &&
+                !isPotatoOrLow &&
                 !settingsFlow.value.offlineMode &&
                 isNetworkAvailableProvider() &&
-                selectedChartIdFlow.value != "global_top_50"
+                selectedChartIdFlow.value != GLOBAL_CHART_ID
             ) {
                 delay(750L)
                 if (!settingsFlow.value.offlineMode && isNetworkAvailableProvider()) {
                     val globalRaw = stageSemaphore.withPermit {
-                        runCatching { fetchChart("global_top_50", forceRefresh) }
+                        runCatching { fetchChart(GLOBAL_CHART_ID, forceRefresh) }
                             .onFailure { if (it is CancellationException) throw it }
                             .getOrDefault(emptyList())
                     }
@@ -321,19 +359,21 @@ internal class HomeDiscoveryCoordinator(
                             registerPlayableStreams(n)
                             n
                         }
-                        didFetchFreshData = true
-                        chartRefreshedDayKeys["global_top_50"] = todayKey
-                        trendingCharts.update { charts ->
-                            charts.map { chart ->
-                                if (chart.id == "global_top_50") chart.copy(tracks = normGlobal) else chart
+                        if (normGlobal.isNotEmpty()) {
+                            markChartRefreshed(GLOBAL_CHART_ID)
+                            trendingCharts.update { charts ->
+                                charts.map { chart ->
+                                    if (chart.id == GLOBAL_CHART_ID) chart.copy(tracks = normGlobal) else chart
+                                }
                             }
                         }
                     }
                 }
             }
 
-            if (!settingsFlow.value.offlineMode && isNetworkAvailableProvider()) {
+            if (refreshPersonalized && !settingsFlow.value.offlineMode && isNetworkAvailableProvider()) {
                 runCatching { onRefreshPersonalizedPool(forceRefresh) }
+                    .onSuccess { markChartRefreshed(SECTION_PERSONALIZED) }
                     .onFailure { if (it is CancellationException) throw it }
             }
         } catch (e: CancellationException) {
@@ -341,12 +381,6 @@ internal class HomeDiscoveryCoordinator(
         } catch (e: Exception) {
             android.util.Log.w("HomeDiscoveryCoord", "refreshHomeDiscovery failed: ${e.message}")
         } finally {
-            if (didFetchFreshData) {
-                prefs.edit()
-                    .putLong(PREF_LAST_TRENDING_REFRESH, startedAtMs)
-                    .putString(PREF_LAST_TRENDING_DAY_KEY, todayKey)
-                    .apply()
-            }
             isChartsLoading.value = false
             isRefreshingHome.value = false
         }

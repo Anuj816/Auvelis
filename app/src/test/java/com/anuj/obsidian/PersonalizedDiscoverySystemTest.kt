@@ -543,6 +543,80 @@ class PersonalizedDiscoverySystemTest {
         assertFalse("Pre-reset history must no longer bias taste profile after reset", postResetProfile.hasPersonalizedSignals)
     }
 
+    // Candidate pool freshness must never be recorded for a failed provider refresh,
+    // taste-profile changes invalidate the cache, and every fallback path honors negative feedback.
+    @Test
+    fun scenario14_candidatePoolProviderFailureNeverMarkedFreshAndTasteChangesInvalidateCache() = runBlocking {
+        val now = 1_750_000_000_000L
+        val prefs = appContext.getSharedPreferences("discovery_pool_test_${System.nanoTime()}", Context.MODE_PRIVATE)
+        val seedTrack = track(1, "Seed", "Seed Artist")
+        val profile = RecommendationEngine.buildTasteProfile(
+            listOf(history(seedTrack, 5, 5, lastPlayedMs = now - 3_600_000L)),
+            nowMs = now
+        )
+        val onlineItem = SearchResultItem(
+            id = "pool_1",
+            title = "Fresh Online Result",
+            artist = "Tycho",
+            album = "Dive",
+            durationSeconds = 220,
+            coverUrl = "",
+            streamUrl = "https://stream.example.com/pool_1.mp3"
+        )
+        val chartFallback = listOf(track(99, "Fallback Track", "Blocked Artist", online = true))
+        var fetchCount = 0
+        var fail = true
+        val pool = DiscoveryCandidatePoolManager(
+            prefsProvider = { prefs },
+            searchFetcher = {
+                fetchCount++
+                if (fail) throw IOException("Simulated provider outage")
+                listOf(onlineItem)
+            }
+        )
+
+        // 1. Provider outage: chart fallback is still returned, but nothing is recorded as fresh.
+        val failed = pool.refreshCandidatePool(profile, listOf(seedTrack), chartFallback, offlineMode = false, nowMs = now)
+        assertEquals(1, failed.size)
+        assertEquals(0L, prefs.getLong("discovery_pool_fetched_ms_v1", 0L))
+        pool.refreshCandidatePool(profile, listOf(seedTrack), chartFallback, offlineMode = false, nowMs = now + 1_000L)
+        assertEquals("A failed refresh must be retried, not served as a fresh cache", 2, fetchCount)
+
+        // 2. A successful refresh is cached for the same seed signature.
+        fail = false
+        val success = pool.refreshCandidatePool(profile, listOf(seedTrack), chartFallback, offlineMode = false, nowMs = now + 2_000L)
+        assertTrue(success.isNotEmpty())
+        assertEquals(3, fetchCount)
+        pool.refreshCandidatePool(profile, listOf(seedTrack), chartFallback, offlineMode = false, nowMs = now + 3_000L)
+        assertEquals("Unchanged taste profile must reuse the cached pool", 3, fetchCount)
+
+        // 3. A negative-feedback change invalidates the cache even when the queries are identical.
+        val blockedProfile = profile.copy(
+            notInterestedArtists = setOf(MusicSimilarityScorer.extractPrimaryArtistNorm("Tycho"))
+        )
+        val afterBlock = pool.refreshCandidatePool(
+            blockedProfile, listOf(seedTrack), chartFallback, offlineMode = false, nowMs = now + 4_000L
+        )
+        assertEquals("Taste profile change must invalidate the cached pool", 4, fetchCount)
+        assertTrue("Blocked artist must be filtered from every pool path", afterBlock.none { it.artist == "Tycho" })
+
+        // 3b. Song-level negative feedback also invalidates and filters.
+        val blockedSongProfile = blockedProfile.copy(
+            notInterestedSongKeys = setOf(PlayedSongHistory.buildSongKey(onlineItem.title, onlineItem.artist))
+        )
+        val afterSongBlock = pool.refreshCandidatePool(
+            blockedSongProfile, listOf(seedTrack), chartFallback, offlineMode = false, nowMs = now + 5_000L
+        )
+        assertEquals("Song-level negative feedback must invalidate the cached pool", 5, fetchCount)
+        assertTrue("Blocked song must be filtered from every pool path", afterSongBlock.none { it.title == onlineItem.title })
+
+        // 4. Losing all seed signals drops the previous profile's stale candidates.
+        val emptyProfile = RecommendationEngine.buildTasteProfile(emptyList(), nowMs = now)
+        val afterReset = pool.refreshCandidatePool(emptyProfile, emptyList(), emptyList(), offlineMode = false, nowMs = now + 6_000L)
+        assertTrue("Empty seed queries must not keep stale candidates", afterReset.isEmpty())
+        assertTrue(pool.candidates.value.isEmpty())
+    }
+
     // 14. Song Radio builds coherent, smooth, non-repeating sequence around seed track
     @Test
     fun scenario14_songRadio_buildsCoherentSmoothSequenceAroundSeed() {

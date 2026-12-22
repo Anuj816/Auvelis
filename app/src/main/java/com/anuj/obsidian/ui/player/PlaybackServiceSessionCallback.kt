@@ -44,6 +44,17 @@ internal class PlaybackServiceSessionCallback(
         onStateChanged = { onScheduleCoalescedNotificationUpdate() }
     )
 
+    private val appSpecificActions = setOf(
+        ObsidianPlaybackService.ACTION_SHUFFLE,
+        ObsidianPlaybackService.ACTION_REPEAT,
+        ObsidianPlaybackService.ACTION_TOGGLE_FAVORITE,
+        ObsidianPlaybackService.ACTION_FAST_FORWARD,
+        ObsidianPlaybackService.ACTION_REWIND,
+        ObsidianPlaybackService.ACTION_CLOSE_NOTIFICATION,
+        ObsidianPlaybackService.ACTION_CLOSE_APP,
+        ObsidianPlaybackService.ACTION_STOP
+    )
+
     fun cleanup() {
         mediaButtonDispatcher.cleanup()
     }
@@ -89,14 +100,16 @@ internal class PlaybackServiceSessionCallback(
         val connectionResult = super.onConnect(session, controller)
         val trusted = isTrustedLifecycleController(session, controller)
         val sessionCmdBuilder = connectionResult.availableSessionCommands.buildUpon()
-            .add(SessionCommand(ObsidianPlaybackService.ACTION_SHUFFLE, Bundle.EMPTY))
-            .add(SessionCommand(ObsidianPlaybackService.ACTION_REPEAT, Bundle.EMPTY))
-            .add(SessionCommand(ObsidianPlaybackService.ACTION_TOGGLE_FAVORITE, Bundle.EMPTY))
-            .add(SessionCommand(ObsidianPlaybackService.ACTION_FAST_FORWARD, Bundle.EMPTY))
-            .add(SessionCommand(ObsidianPlaybackService.ACTION_REWIND, Bundle.EMPTY))
         if (trusted) {
-            // Only expose destructive stop/close lifecycle commands to trusted app/SystemUI controllers
+            // App-specific commands (shuffle/repeat/favorite/seek/stop/close) are only advertised to
+            // trusted controllers; onCustomCommand enforces the same check at execution time.
             sessionCmdBuilder
+                .add(SessionCommand(ObsidianPlaybackService.ACTION_SHUFFLE, Bundle.EMPTY))
+                .add(SessionCommand(ObsidianPlaybackService.ACTION_REPEAT, Bundle.EMPTY))
+                .add(SessionCommand(ObsidianPlaybackService.ACTION_TOGGLE_FAVORITE, Bundle.EMPTY))
+                .add(SessionCommand(ObsidianPlaybackService.ACTION_FAST_FORWARD, Bundle.EMPTY))
+                .add(SessionCommand(ObsidianPlaybackService.ACTION_REWIND, Bundle.EMPTY))
+                // Only expose destructive stop/close lifecycle commands to trusted app/SystemUI controllers
                 .add(SessionCommand(ObsidianPlaybackService.ACTION_CLOSE_NOTIFICATION, Bundle.EMPTY))
                 .add(SessionCommand(ObsidianPlaybackService.ACTION_CLOSE_APP, Bundle.EMPTY))
                 .add(SessionCommand(ObsidianPlaybackService.ACTION_STOP, Bundle.EMPTY))
@@ -154,6 +167,15 @@ internal class PlaybackServiceSessionCallback(
         args: Bundle
     ): ListenableFuture<SessionResult> {
         val action = customCommand.customAction
+        if (action in appSpecificActions && !isTrustedLifecycleController(session, controller)) {
+            Log.w(
+                "ObsidianPlaybackService",
+                "Rejected unauthorized custom command '$action' from ${controller.packageName} (uid=${controller.uid})"
+            )
+            return SettableFuture.create<SessionResult>().apply {
+                set(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
+            }
+        }
         when (action) {
             ObsidianPlaybackService.ACTION_SHUFFLE -> {
                 val playerManager = ObsidianApplication.getPlayerManagerOrNull()
@@ -192,15 +214,6 @@ internal class PlaybackServiceSessionCallback(
             ObsidianPlaybackService.ACTION_CLOSE_NOTIFICATION,
             ObsidianPlaybackService.ACTION_STOP,
             ObsidianPlaybackService.ACTION_CLOSE_APP -> {
-                if (!isTrustedLifecycleController(session, controller)) {
-                    Log.w(
-                        "ObsidianPlaybackService",
-                        "Rejected unauthorized custom command '$action' from ${controller.packageName} (uid=${controller.uid})"
-                    )
-                    return SettableFuture.create<SessionResult>().apply {
-                        set(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
-                    }
-                }
                 onDismissNotificationAndPause()
                 return SettableFuture.create<SessionResult>().apply {
                     set(SessionResult(SessionResult.RESULT_SUCCESS))

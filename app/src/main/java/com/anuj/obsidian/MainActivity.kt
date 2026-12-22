@@ -55,6 +55,7 @@ import com.anuj.obsidian.ui.components.player.BackgroundVisualizerLayer
 import com.anuj.obsidian.ui.haptics.BindObsidianHapticHostView
 import com.anuj.obsidian.ui.haptics.ObsidianHapticService
 import com.anuj.obsidian.ui.player.ObsidianPlaybackService
+import com.anuj.obsidian.ui.screens.YouTubePlaylistDetailHost
 import com.anuj.obsidian.ui.theme.MyApplicationTheme
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.delay
@@ -974,6 +975,12 @@ fun ObsidianApp(
             ObsidianAppModalOverlays(
                 viewModel = viewModel,
                 primaryTabs = primaryTabs
+            )
+
+            // In-app YouTube playlist browser: browsing state only, playback stays explicit.
+            YouTubePlaylistDetailHost(
+                appColors = appColors,
+                modifier = Modifier.fillMaxSize()
             )
 
             // F4: projectM preset compile-failure Snackbar + Details dialog

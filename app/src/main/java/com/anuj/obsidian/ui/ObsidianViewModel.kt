@@ -419,6 +419,10 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     )
     val trendingCharts: StateFlow<List<TrendingChart>> = _trendingCharts.asStateFlow()
 
+    /** Last successful refresh timestamp per chart id / discovery section, for "Updated X ago" UI. */
+    val chartLastUpdatedAt: StateFlow<Map<String, Long>>
+        get() = homeDiscoveryCoordinator.lastUpdatedAt
+
     internal val _selectedChartId = MutableStateFlow("india_top_50")
     val selectedChartId: StateFlow<String> = _selectedChartId.asStateFlow()
 

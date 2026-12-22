@@ -213,6 +213,17 @@ interface YtDlpEngine {
         audioQualityId: String = "hi_res_96"
     ): YtDlpExtractResponse
 
+    /**
+     * Loads one bounded page of a YouTube playlist through the same extractor as [extractInfo].
+     * Default fakes may ignore paging; the embedded yt-dlp engine honours it.
+     */
+    suspend fun extractPlaylistPage(
+        url: String,
+        startIndex: Int = 1,
+        limit: Int = 50,
+        audioQualityId: String = "hi_res_96"
+    ): YtDlpExtractResponse = extractInfo(url, audioQualityId)
+
     suspend fun extractInfoFresh(
         url: String,
         audioQualityId: String = "hi_res_96"
@@ -649,8 +660,34 @@ class ChaquopyYtDlpEngine(
      * instead of opening duplicate network requests for the same video. `extractInfoFresh`
      * deliberately bypasses this map so recovery always re-resolves.
      */
-    override suspend fun extractInfo(url: String, audioQualityId: String): YtDlpExtractResponse {
-        val extractionKey = "${url.trim()}\u0000$audioQualityId"
+    override suspend fun extractInfo(url: String, audioQualityId: String): YtDlpExtractResponse =
+        extractCoalesced(url = url, audioQualityId = audioQualityId, playlistStart = 0, playlistLimit = 0)
+
+    override suspend fun extractPlaylistPage(
+        url: String,
+        startIndex: Int,
+        limit: Int,
+        audioQualityId: String
+    ): YtDlpExtractResponse = extractCoalesced(
+        url = url,
+        audioQualityId = audioQualityId,
+        playlistStart = startIndex.coerceAtLeast(1),
+        playlistLimit = limit.coerceIn(1, 100)
+    )
+
+    private suspend fun extractCoalesced(
+        url: String,
+        audioQualityId: String,
+        playlistStart: Int,
+        playlistLimit: Int
+    ): YtDlpExtractResponse {
+        // Page 1 identifies with the plain extraction key so link/playback callers still coalesce.
+        val pageKey = if (playlistStart <= 1 && (playlistLimit == 0 || playlistLimit == 50)) {
+            ""
+        } else {
+            "\u0000p$playlistStart:$playlistLimit"
+        }
+        val extractionKey = "${url.trim()}\u0000$audioQualityId$pageKey"
         var isOwner = false
         val shared = inFlightExtractions.computeIfAbsent(extractionKey) {
             isOwner = true
@@ -662,10 +699,22 @@ class ChaquopyYtDlpEngine(
             if (sharedResult.errorKind != YtDlpErrorKind.CANCELLED) {
                 return sharedResult
             }
-            return extractInfoInternal(url = url, audioQualityId = audioQualityId, bypassCache = false)
+            return extractInfoInternal(
+                url = url,
+                audioQualityId = audioQualityId,
+                bypassCache = false,
+                playlistStart = playlistStart,
+                playlistLimit = playlistLimit
+            )
         }
         try {
-            val result = extractInfoInternal(url = url, audioQualityId = audioQualityId, bypassCache = false)
+            val result = extractInfoInternal(
+                url = url,
+                audioQualityId = audioQualityId,
+                bypassCache = false,
+                playlistStart = playlistStart,
+                playlistLimit = playlistLimit
+            )
             shared.complete(result)
             return result
         } catch (ce: CancellationException) {
@@ -692,7 +741,9 @@ class ChaquopyYtDlpEngine(
     private suspend fun extractInfoInternal(
         url: String,
         audioQualityId: String,
-        bypassCache: Boolean
+        bypassCache: Boolean,
+        playlistStart: Int = 0,
+        playlistLimit: Int = 0
     ): YtDlpExtractResponse = withContext(Dispatchers.IO) {
         val cleanUrl = url.trim()
         if (cleanUrl.isBlank()) {
@@ -732,7 +783,9 @@ class ChaquopyYtDlpEngine(
                     cleanUrl,
                     audioQualityId,
                     CancelSignalCallback(cancelFlag),
-                    bypassCache
+                    bypassCache,
+                    playlistStart,
+                    playlistLimit
                 ).toString()
             }
             parseExtractResponse(rawJson)
@@ -866,6 +919,15 @@ class ChaquopyYtDlpEngine(
             ok = ok,
             isPlaylist = obj.optBoolean("is_playlist", false),
             playlistTitle = obj.optString("playlist_title", ""),
+            playlistId = obj.optString("playlist_id", ""),
+            playlistChannel = obj.optString("playlist_channel", ""),
+            playlistDescription = obj.optString("playlist_description", ""),
+            playlistThumbnailUrl = obj.optString("playlist_thumbnail", ""),
+            playlistTrackCount = obj.optInt("playlist_track_count", 0),
+            playlistLastUpdatedEpochSeconds = obj.optLong("playlist_modified_epoch_seconds", 0L),
+            playlistPageStart = obj.optInt("playlist_page_start", 0),
+            playlistHasMore = obj.optBoolean("playlist_has_more", false),
+            playlistEmpty = obj.optBoolean("playlist_empty", false),
             tracks = tracks,
             errorKind = kind,
             errorMessage = errMsg,
@@ -989,6 +1051,7 @@ class ChaquopyYtDlpEngine(
                     isLive = item.optBoolean("is_live", false),
                     isUpcoming = item.optBoolean("is_upcoming", false),
                     availability = item.optString("availability", ""),
+                    playlistIndex = item.optInt("playlist_index", 0),
                     formats = formats
                 )
             )

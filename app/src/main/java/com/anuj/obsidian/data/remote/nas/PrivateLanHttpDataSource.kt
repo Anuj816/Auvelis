@@ -248,7 +248,18 @@ class PrivateLanHttpDataSource(
                         )
                     }
                     val resolvedRedirect = resolveRedirectUri(uri, location)
-                    currentSpec = currentSpec.buildUpon().setUri(resolvedRedirect).build()
+                    val redirectBuilder = currentSpec.buildUpon().setUri(resolvedRedirect)
+                    if (!resolvedRedirect.host.equals(uri.host, ignoreCase = true)) {
+                        // Never forward credentials to a different origin on redirect.
+                        redirectBuilder.setHttpRequestHeaders(
+                            currentSpec.httpRequestHeaders.filterKeys { key ->
+                                !key.equals("Authorization", ignoreCase = true) &&
+                                    !key.equals("Cookie", ignoreCase = true) &&
+                                    !key.equals("Proxy-Authorization", ignoreCase = true)
+                            }
+                        )
+                    }
+                    currentSpec = redirectBuilder.build()
                     redirects++
                     continue
                 }
@@ -276,7 +287,8 @@ class PrivateLanHttpDataSource(
                 val isChunked = parsed.firstHeader("transfer-encoding")
                     ?.contains("chunked", ignoreCase = true) == true
                 val contentLengthHeader = parsed.firstHeader("content-length")?.toLongOrNull()
-                val contentRangeLen = parseContentRangeLength(parsed.firstHeader("content-range"))
+                val contentRange = parseContentRange(parsed.firstHeader("content-range"))
+                val contentRangeLen = contentRange?.let { it.second - it.first + 1L }
                 val responseLength = when {
                     isChunked -> C.LENGTH_UNSET.toLong()
                     contentLengthHeader != null && contentLengthHeader >= 0L -> contentLengthHeader
@@ -290,12 +302,20 @@ class PrivateLanHttpDataSource(
                     bufferedIn
                 }
 
-                // If caller requested an offset > 0 and server ignored Range (responded 200 instead of 206),
-                // skip up to requested position so Media3 seeking still behaves accurately.
-                var bytesToSkip = if (parsed.statusCode == 200 && currentSpec.position > 0L) {
-                    currentSpec.position
-                } else {
-                    0L
+                // If the server ignored Range (200 instead of 206) skip to the requested offset.
+                // A 206 response must actually start at (or before) the requested position.
+                var bytesToSkip = when {
+                    parsed.statusCode == 200 && currentSpec.position > 0L -> currentSpec.position
+                    parsed.statusCode == 206 && contentRange != null -> {
+                        if (contentRange.first > currentSpec.position) {
+                            throw IOException(
+                                "Server returned Content-Range starting at ${contentRange.first} " +
+                                    "but ${currentSpec.position} was requested"
+                            )
+                        }
+                        currentSpec.position - contentRange.first
+                    }
+                    else -> 0L
                 }
                 if (bytesToSkip > 0L) {
                     skipFully(stream, bytesToSkip)
@@ -475,8 +495,8 @@ class PrivateLanHttpDataSource(
             prev2 = prev1
             prev1 = b
         }
-        if (!foundEnd && headerBuf.size() == 0) {
-            throw EOFException("Empty HTTP response from private-LAN host")
+        if (!foundEnd) {
+            throw EOFException("Malformed HTTP response from private-LAN host: header block not terminated")
         }
         val rawHeaders = headerBuf.toString("ISO-8859-1")
         val lines = rawHeaders.split("\r\n")
@@ -517,13 +537,13 @@ class PrivateLanHttpDataSource(
         return if (query.isNullOrEmpty()) path else "$path?$query"
     }
 
-    private fun parseContentRangeLength(headerValue: String?): Long? {
+    private fun parseContentRange(headerValue: String?): Pair<Long, Long>? {
         if (headerValue.isNullOrBlank()) return null
         // Format: bytes <start>-<end>/<total>
         val match = CONTENT_RANGE_REGEX.find(headerValue) ?: return null
         val start = match.groupValues[1].toLongOrNull() ?: return null
         val end = match.groupValues[2].toLongOrNull() ?: return null
-        return if (end >= start) (end - start + 1L) else null
+        return if (end >= start) start to end else null
     }
 
     private fun skipFully(stream: InputStream, bytesToSkip: Long) {

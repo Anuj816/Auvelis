@@ -1154,11 +1154,17 @@ class CompleteDefectRepairRegressionTest {
                 callback.isTrustedLifecycleController(session, trustedSelfController)
             )
 
-            // Untrusted controller sending ACTION_CLOSE_NOTIFICATION, ACTION_STOP, ACTION_CLOSE_APP must be denied
+            // Untrusted controller must be denied every app-specific command, not only the
+            // destructive lifecycle ones (enforced inside onCustomCommand, not just onConnect).
             listOf(
                 ObsidianPlaybackService.ACTION_CLOSE_NOTIFICATION,
                 ObsidianPlaybackService.ACTION_STOP,
-                ObsidianPlaybackService.ACTION_CLOSE_APP
+                ObsidianPlaybackService.ACTION_CLOSE_APP,
+                ObsidianPlaybackService.ACTION_SHUFFLE,
+                ObsidianPlaybackService.ACTION_REPEAT,
+                ObsidianPlaybackService.ACTION_TOGGLE_FAVORITE,
+                ObsidianPlaybackService.ACTION_FAST_FORWARD,
+                ObsidianPlaybackService.ACTION_REWIND
             ).forEach { destructiveAction ->
                 val result = callback.onCustomCommand(
                     session,

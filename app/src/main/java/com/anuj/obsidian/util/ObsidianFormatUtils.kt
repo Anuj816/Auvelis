@@ -177,3 +177,18 @@ fun formatMmSs(totalSeconds: Int): String {
         append(('0'.code + secs % 10).toChar())
     }
 }
+
+/** Subtle freshness label for chart headers: "Updated 12 minutes ago". */
+fun formatUpdatedAgo(lastUpdatedMs: Long, nowMs: Long = System.currentTimeMillis()): String {
+    val elapsedMs = (nowMs - lastUpdatedMs).coerceAtLeast(0L)
+    val minutes = elapsedMs / 60_000L
+    return when {
+        minutes < 1L -> "Updated just now"
+        minutes == 1L -> "Updated 1 minute ago"
+        minutes < 60L -> "Updated $minutes minutes ago"
+        else -> {
+            val hours = minutes / 60L
+            if (hours == 1L) "Updated 1 hour ago" else "Updated $hours hours ago"
+        }
+    }
+}

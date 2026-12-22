@@ -227,6 +227,7 @@ data class YtDlpTrackInfo(
     val isLive: Boolean = false,
     val isUpcoming: Boolean = false,
     val availability: String = "",
+    val playlistIndex: Int = 0,
     val formats: List<YtDlpAudioFormat> = emptyList()
 ) {
     val bestAudioFormat: YtDlpAudioFormat?
@@ -244,6 +245,15 @@ data class YtDlpExtractResponse(
     val ok: Boolean,
     val isPlaylist: Boolean = false,
     val playlistTitle: String = "",
+    val playlistId: String = "",
+    val playlistChannel: String = "",
+    val playlistDescription: String = "",
+    val playlistThumbnailUrl: String = "",
+    val playlistTrackCount: Int = 0,
+    val playlistLastUpdatedEpochSeconds: Long = 0L,
+    val playlistPageStart: Int = 0,
+    val playlistHasMore: Boolean = false,
+    val playlistEmpty: Boolean = false,
     val tracks: List<YtDlpTrackInfo> = emptyList(),
     val errorKind: YtDlpErrorKind = YtDlpErrorKind.NONE,
     val errorMessage: String = "",

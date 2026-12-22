@@ -71,6 +71,10 @@ class DiscoveryCandidatePoolManager(
         lastFetchAtMs = 0L
         lastSeedSignature = ""
         _candidates.value = emptyList()
+        clearPersistedCache()
+    }
+
+    private fun clearPersistedCache() {
         runCatching {
             prefsProvider()?.edit()
                 ?.remove(KEY_CACHED_CANDIDATES)
@@ -98,39 +102,52 @@ class DiscoveryCandidatePoolManager(
         }
 
         val queries = buildTargetedSeedQueries(profile, libraryTracks)
-        val seedSignature = queries.joinToString("|")
+        val seedSignature = buildSeedSignature(queries, profile)
         val isCacheFresh = !forceRefresh &&
             _candidates.value.isNotEmpty() &&
             seedSignature == lastSeedSignature &&
             (nowMs - lastFetchAtMs) in 0L until CACHE_TTL_MS
         if (isCacheFresh) {
-            return@withContext _candidates.value
+            return@withContext filterNotInterested(_candidates.value, profile)
         }
 
         val generation = refreshGeneration.incrementAndGet()
         if (queries.isEmpty()) {
-            val fallback = deduplicateTracks(chartFallbackTracks).take(MAX_POOL_SIZE)
-            if (refreshGeneration.get() == generation && fallback.isNotEmpty()) {
+            val fallback = filterNotInterested(deduplicateTracks(chartFallbackTracks), profile)
+                .take(MAX_POOL_SIZE)
+            if (refreshGeneration.get() == generation) {
                 _candidates.value = fallback
+                lastFetchAtMs = nowMs
+                lastSeedSignature = seedSignature
+                if (fallback.isNotEmpty()) {
+                    persistCache(fallback, nowMs, seedSignature)
+                } else {
+                    clearPersistedCache()
+                }
             }
             return@withContext _candidates.value
         }
 
-        val fetchedItems = coroutineScope {
+        val queryOutcomes = coroutineScope {
             queries.map { query ->
                 async {
                     concurrencySemaphore.withPermit {
                         withTimeoutOrNull(PER_QUERY_TIMEOUT_MS) {
-                            runCatchingCancellable { searchFetcher(query) }.getOrDefault(emptyList())
-                        }.orEmpty()
+                            runCatchingCancellable { searchFetcher(query) }
+                        }
                     }
                 }
-            }.awaitAll().flatten()
+            }.awaitAll()
         }
 
         if (refreshGeneration.get() != generation) {
             return@withContext _candidates.value
         }
+
+        // A timeout yields null and a thrown provider error yields Result.failure; only a real
+        // response (even an empty one) counts as a successful query.
+        val anyQuerySucceeded = queryOutcomes.any { it?.isSuccess == true }
+        val fetchedItems = queryOutcomes.mapNotNull { it?.getOrNull() }.flatten()
 
         val playableItems = fetchedItems.filter { it.title.isNotBlank() && it.hasPlayableStream() }
         if (playableItems.isNotEmpty()) {
@@ -138,20 +155,31 @@ class DiscoveryCandidatePoolManager(
         }
 
         val convertedOnline = playableItems.map { item -> item.toDiscoveryDownloadedTrack() }
-        val combined = deduplicateTracks(convertedOnline + chartFallbackTracks)
-            .filterNot { track ->
-                val primary = MusicSimilarityScorer.extractPrimaryArtistNorm(track.artist)
-                primary.isNotBlank() && primary in profile.notInterestedArtists
-            }
-            .take(MAX_POOL_SIZE)
+        val combined = filterNotInterested(
+            deduplicateTracks(convertedOnline + chartFallbackTracks),
+            profile
+        ).take(MAX_POOL_SIZE)
 
-        if (refreshGeneration.get() == generation && combined.isNotEmpty()) {
-            _candidates.value = combined
-            lastFetchAtMs = nowMs
-            lastSeedSignature = seedSignature
-            persistCache(combined, nowMs, seedSignature)
-        } else if (combined.isEmpty() && _candidates.value.isEmpty() && chartFallbackTracks.isNotEmpty()) {
-            _candidates.value = deduplicateTracks(chartFallbackTracks).take(MAX_POOL_SIZE)
+        if (refreshGeneration.get() == generation) {
+            if (anyQuerySucceeded && combined.isNotEmpty()) {
+                _candidates.value = combined
+                lastFetchAtMs = nowMs
+                lastSeedSignature = seedSignature
+                persistCache(combined, nowMs, seedSignature)
+            } else if (!anyQuerySucceeded) {
+                // Every provider query failed or timed out: keep any useful cached candidates and
+                // never record the failed refresh as fresh/successful. Negative feedback still wins
+                // over cached entries, and chart fallback fills in only when nothing usable remains.
+                val prunedExisting = filterNotInterested(_candidates.value, profile)
+                _candidates.value = when {
+                    prunedExisting.isNotEmpty() -> prunedExisting
+                    combined.isNotEmpty() -> combined
+                    else -> _candidates.value
+                }
+            } else if (combined.isEmpty() && _candidates.value.isEmpty() && chartFallbackTracks.isNotEmpty()) {
+                _candidates.value = filterNotInterested(deduplicateTracks(chartFallbackTracks), profile)
+                    .take(MAX_POOL_SIZE)
+            }
         }
         _candidates.value
     }
@@ -211,6 +239,26 @@ class DiscoveryCandidatePoolManager(
         }
         return ArrayList(map.values)
     }
+
+    private fun filterNotInterested(
+        tracks: List<DownloadedTrack>,
+        profile: TasteProfile
+    ): List<DownloadedTrack> {
+        if (profile.notInterestedArtists.isEmpty() && profile.notInterestedSongKeys.isEmpty()) return tracks
+        return tracks.filterNot { track ->
+            val primary = MusicSimilarityScorer.extractPrimaryArtistNorm(track.artist)
+            val blockedArtist = primary.isNotBlank() && primary in profile.notInterestedArtists
+            val songKey = com.anuj.obsidian.data.model.PlayedSongHistory.buildSongKey(track.title, track.artist)
+            blockedArtist || songKey in profile.notInterestedSongKeys
+        }
+    }
+
+    private fun buildSeedSignature(queries: List<String>, profile: TasteProfile): String =
+        queries.joinToString("|") +
+            "\u0000notA:" +
+            profile.notInterestedArtists.sorted().joinToString(",") +
+            "\u0000notS:" +
+            profile.notInterestedSongKeys.sorted().joinToString(",")
 
     private fun persistCache(tracks: List<DownloadedTrack>, nowMs: Long, signature: String) {
         val prefs = prefsProvider() ?: return

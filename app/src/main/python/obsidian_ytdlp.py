@@ -463,6 +463,23 @@ def _upgrade_thumbnail_url(url: str, vid: str = "") -> str:
     return ""
 
 
+def _playlist_modified_epoch_seconds(info: dict) -> int:
+    for key in ("modified_timestamp", "release_timestamp"):
+        val = info.get(key)
+        if val:
+            try:
+                return int(val)
+            except Exception:
+                pass
+    modified = info.get("modified_date")
+    if modified:
+        try:
+            return int(time.mktime(time.strptime(str(modified), "%Y%m%d")))
+        except Exception:
+            pass
+    return 0
+
+
 def _pick_best_thumbnail(entry: dict) -> str:
     vid = entry.get("id") or ""
     thumbs = entry.get("thumbnails")
@@ -806,6 +823,7 @@ def _serialize_track_info(entry: dict, quality_id: str, include_formats: bool) -
         "is_live": bool(entry.get("is_live") or entry.get("live_status") == "is_live"),
         "is_upcoming": bool(entry.get("live_status") == "is_upcoming"),
         "availability": str(entry.get("availability") or ""),
+        "playlist_index": int(entry.get("playlist_index") or 0),
         "formats": formats,
     }
 
@@ -941,8 +959,12 @@ def extract_info(
     audio_quality_id: str = "hi_res_96",
     cancel_check=None,
     bypass_cache: bool = False,
+    playlist_start: int = 0,
+    playlist_limit: int = 0,
 ) -> str:
     clean_url = (url or "").strip()
+    page_start = max(1, int(playlist_start or 1))
+    page_limit = max(1, min(int(playlist_limit or 50), 100))
     yt_ver, ejs_ver = _get_runtime_versions()
     if not clean_url:
         return json.dumps({
@@ -1012,7 +1034,8 @@ def extract_info(
             })
             if is_playlist_url:
                 opts["extract_flat"] = "in_playlist"
-                opts["playlistend"] = 50
+                opts["playliststart"] = page_start
+                opts["playlistend"] = page_start + page_limit - 1
 
             info = None
             attempt_exc = ""
@@ -1043,15 +1066,46 @@ def extract_info(
                         item = _serialize_track_info(entry, audio_quality_id, include_formats=False)
                         if item["title"] and (item["video_id"] or item["webpage_url"]):
                             tracks.append(item)
+                    total_count = int(info.get("playlist_count") or info.get("n_entries") or 0)
+                    has_more = (
+                        (page_start - 1 + len(tracks)) < total_count
+                        if total_count > 0
+                        else len(tracks) >= page_limit
+                    )
+                    playlist_meta = {
+                        "is_playlist": True,
+                        "playlist_id": str(info.get("id") or ""),
+                        "playlist_title": str(info.get("title") or ""),
+                        "playlist_channel": str(info.get("channel") or info.get("uploader") or ""),
+                        "playlist_description": str(info.get("description") or ""),
+                        "playlist_thumbnail": _pick_best_thumbnail(info),
+                        "playlist_track_count": total_count,
+                        "playlist_modified_epoch_seconds": _playlist_modified_epoch_seconds(info),
+                        "playlist_page_start": page_start,
+                        "playlist_page_size": len(tracks),
+                        "playlist_has_more": has_more,
+                    }
                     if tracks:
                         return json.dumps({
                             "ok": True,
-                            "is_playlist": True,
-                            "playlist_title": str(info.get("title") or ""),
+                            **playlist_meta,
+                            "playlist_empty": False,
                             "extractor_version": yt_ver,
                             "ejs_version": ejs_ver,
                             "client_profile": profile_name,
                             "tracks": tracks,
+                        })
+                    if not info["entries"] and not attempt_logger.errors and (info.get("title") or info.get("id")):
+                        # Genuinely empty public playlist: succeed with an explicit empty flag so
+                        # the UI can say "empty" instead of pretending a failed extraction was empty.
+                        return json.dumps({
+                            "ok": True,
+                            **playlist_meta,
+                            "playlist_empty": True,
+                            "extractor_version": yt_ver,
+                            "ejs_version": ejs_ver,
+                            "client_profile": profile_name,
+                            "tracks": [],
                         })
                     err_text = " | ".join(attempt_logger.errors) or "Playlist contains no accessible tracks"
                     return json.dumps({

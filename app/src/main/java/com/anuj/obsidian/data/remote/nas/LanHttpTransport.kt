@@ -26,6 +26,8 @@ data class LanHttpResponse(
 object LanHttpTransport {
     private const val MAX_HEADER_BYTES = 64 * 1024
     private const val MAX_BODY_BYTES = 16 * 1024 * 1024
+    private const val MAX_REDIRECTS = 5
+    private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
 
     private fun readBoundedStream(input: java.io.InputStream, maxBytes: Int = MAX_BODY_BYTES): ByteArray {
         val out = ByteArrayOutputStream()
@@ -79,28 +81,75 @@ object LanHttpTransport {
         bodyBytes: ByteArray? = null,
         timeoutMs: Int = 10000
     ): LanHttpResponse {
-        val url = URL(urlString)
-        val isHttp = url.protocol.equals("http", ignoreCase = true)
-        val host = url.host.orEmpty()
+        var currentUrl = URL(urlString)
+        var currentMethod = method
+        var currentHeaders = headers
+        var currentBody = bodyBytes
+        var redirects = 0
+        while (true) {
+            val isHttp = currentUrl.protocol.equals("http", ignoreCase = true)
+            val host = currentUrl.host.orEmpty()
 
-        if (isHttp && !isPrivateLanHost(host)) {
-            throw SecurityException("Cleartext HTTP blocked for non-LAN host: $host")
-        }
-
-        if (!isHttp) {
-            return executeUrlConnection(url, method, headers, bodyBytes, timeoutMs)
-        }
-
-        // For LAN HTTP (e.g., 192.168.x.x), try HttpURLConnection first; if blocked by Android's
-        // OS cleartext policy (which cannot express arbitrary RFC1918/ULA subnets in XML), fall
-        // back transparently to verified private-LAN TCP HTTP/1.1.
-        return try {
-            executeUrlConnection(url, method, headers, bodyBytes, timeoutMs)
-        } catch (e: Throwable) {
-            if (e is kotlinx.coroutines.CancellationException || e is VirtualMachineError || e is LinkageError) {
-                throw e
+            if (isHttp && !isPrivateLanHost(host)) {
+                throw SecurityException("Cleartext HTTP blocked for non-LAN host: $host")
             }
-            executeRawLanHttp(url, method, headers, bodyBytes, timeoutMs)
+
+            val response = if (!isHttp) {
+                executeUrlConnection(currentUrl, currentMethod, currentHeaders, currentBody, timeoutMs, followRedirects = false)
+            } else {
+                // For LAN HTTP (e.g., 192.168.x.x), try HttpURLConnection first; if blocked by Android's
+                // OS cleartext policy (which cannot express arbitrary RFC1918/ULA subnets in XML), fall
+                // back transparently to verified private-LAN TCP HTTP/1.1.
+                try {
+                    executeUrlConnection(currentUrl, currentMethod, currentHeaders, currentBody, timeoutMs, followRedirects = false)
+                } catch (e: Throwable) {
+                    if (e is kotlinx.coroutines.CancellationException || e is VirtualMachineError || e is LinkageError) {
+                        throw e
+                    }
+                    executeRawLanHttp(currentUrl, currentMethod, currentHeaders, currentBody, timeoutMs)
+                }
+            }
+
+            val location = response.headers["location"]
+            if (response.code in REDIRECT_CODES && !location.isNullOrBlank()) {
+                if (redirects >= MAX_REDIRECTS) {
+                    throw java.io.IOException("Too many HTTP redirects for $urlString")
+                }
+                val target = resolveRedirect(currentUrl, location)
+                val targetProtocol = target.protocol.orEmpty().lowercase()
+                if (targetProtocol != "http" && targetProtocol != "https") {
+                    throw java.io.IOException("Unsupported HTTP redirect scheme: '$targetProtocol'")
+                }
+                if (targetProtocol == "http" && !isPrivateLanHost(target.host.orEmpty())) {
+                    throw SecurityException("Redirect to non-LAN cleartext host blocked: ${target.host}")
+                }
+                if (!target.host.equals(currentUrl.host, ignoreCase = true)) {
+                    // Never forward credentials to a different origin on redirect.
+                    currentHeaders = currentHeaders.filterKeys { key ->
+                        !key.equals("Authorization", ignoreCase = true) &&
+                            !key.equals("Cookie", ignoreCase = true) &&
+                            !key.equals("Proxy-Authorization", ignoreCase = true)
+                    }
+                }
+                if (response.code == 303 ||
+                    ((response.code == 301 || response.code == 302) && currentMethod.equals("POST", ignoreCase = true))
+                ) {
+                    currentMethod = "GET"
+                    currentBody = null
+                }
+                currentUrl = target
+                redirects++
+                continue
+            }
+            return response
+        }
+    }
+
+    private fun resolveRedirect(base: URL, location: String): URL {
+        return try {
+            URL(base, location)
+        } catch (e: java.net.MalformedURLException) {
+            throw java.io.IOException("Malformed HTTP redirect location '$location'", e)
         }
     }
 
@@ -109,7 +158,8 @@ object LanHttpTransport {
         method: String,
         headers: Map<String, String>,
         bodyBytes: ByteArray?,
-        timeoutMs: Int
+        timeoutMs: Int,
+        followRedirects: Boolean
     ): LanHttpResponse {
         var conn: HttpURLConnection? = null
         try {
@@ -117,7 +167,7 @@ object LanHttpTransport {
                 requestMethod = method
                 connectTimeout = timeoutMs
                 readTimeout = timeoutMs
-                instanceFollowRedirects = true
+                instanceFollowRedirects = followRedirects
                 headers.forEach { (k, v) -> setRequestProperty(k, v) }
                 if (bodyBytes != null) {
                     doOutput = true
@@ -194,6 +244,7 @@ object LanHttpTransport {
             var prev3 = 0
             var prev2 = 0
             var prev1 = 0
+            var foundHeaderEnd = false
             while (true) {
                 val b = input.read()
                 if (b == -1) break
@@ -202,6 +253,7 @@ object LanHttpTransport {
                 }
                 headerBytes.write(b)
                 if (prev3 == '\r'.code && prev2 == '\n'.code && prev1 == '\r'.code && b == '\n'.code) {
+                    foundHeaderEnd = true
                     break
                 }
                 prev3 = prev2
@@ -209,6 +261,9 @@ object LanHttpTransport {
                 prev1 = b
             }
             val headerLines = headerBytes.toString("ISO-8859-1").split("\r\n")
+            if (!foundHeaderEnd || headerLines.isEmpty()) {
+                throw java.io.IOException("Malformed HTTP response from LAN host: header block not terminated")
+            }
             val statusCode = headerLines.firstOrNull()
                 ?.split(" ")
                 ?.getOrNull(1)
@@ -235,21 +290,29 @@ object LanHttpTransport {
         }
     }
 
-    private fun decodeChunked(data: ByteArray): ByteArray {
+    @androidx.annotation.VisibleForTesting
+    internal fun decodeChunked(data: ByteArray): ByteArray {
         val out = ByteArrayOutputStream()
         var idx = 0
-        while (idx < data.size) {
+        while (true) {
             val lineEnd = findCrLf(data, idx)
-            if (lineEnd == -1) break
+            if (lineEnd == -1) throw java.io.IOException("Malformed chunked body: missing chunk size line")
             val sizeHex = String(data, idx, lineEnd - idx, Charsets.US_ASCII).substringBefore(";").trim()
-            val chunkSize = sizeHex.toIntOrNull(16) ?: break
+            val chunkSize = sizeHex.toIntOrNull(16)
+                ?: throw java.io.IOException("Malformed chunked body: invalid chunk size '$sizeHex'")
             idx = lineEnd + 2
-            if (chunkSize <= 0) break
-            val copyLen = chunkSize.coerceAtMost(data.size - idx)
-            out.write(data, idx, copyLen)
-            idx += copyLen + 2
+            if (chunkSize == 0) break
+            if (idx + chunkSize + 2 > data.size) {
+                throw java.io.IOException("Malformed chunked body: truncated chunk ($chunkSize bytes declared)")
+            }
+            out.write(data, idx, chunkSize)
+            idx += chunkSize
+            if (data[idx] != '\r'.code.toByte() || data[idx + 1] != '\n'.code.toByte()) {
+                throw java.io.IOException("Malformed chunked body: missing chunk terminator")
+            }
+            idx += 2
         }
-        return if (out.size() > 0) out.toByteArray() else data
+        return out.toByteArray()
     }
 
     private fun findCrLf(data: ByteArray, start: Int): Int {

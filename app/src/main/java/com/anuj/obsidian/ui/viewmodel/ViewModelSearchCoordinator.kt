@@ -62,8 +62,8 @@ internal class ViewModelSearchCoordinator(
     private val loadLyricsForTrack: (DownloadedTrack) -> Unit,
     private val syncPlayerState: () -> Unit,
     private val showToast: (String, Int) -> Unit,
-    private val isChartFreshToday: (String) -> Boolean = { true },
-    private val markChartRefreshedToday: (String) -> Unit = {}
+    private val isChartFresh: (String) -> Boolean = { true },
+    private val markChartRefreshed: (String) -> Unit = {}
 ) {
     private var defaultOnlineSuggestions: List<String> = emptyList()
     private var searchDebounceJob: Job? = null
@@ -224,21 +224,19 @@ internal class ViewModelSearchCoordinator(
 
     fun selectChart(chartId: String) {
         selectedChartIdFlow.value = chartId
-        // Instant fast-path ONLY if chart is already populated AND refreshed today
+        // Fast path ONLY when the chart is populated AND its last successful refresh is still fresh.
         val existingTracks = trendingChartsFlow.value.firstOrNull { it.id == chartId }?.tracks.orEmpty()
-        val isFreshToday = isChartFreshToday(chartId)
-        if (existingTracks.isNotEmpty() && isFreshToday) {
+        val isFresh = isChartFresh(chartId)
+        val canUseNetwork = !settingsFlow.value.offlineMode && NetworkReachabilityObserver.isNetworkAvailable
+        if (!ChartRefreshPolicy.shouldFetch(existingTracks.size, isFresh, !canUseNetwork)) {
             isChartsLoadingFlow.value = false
             return
         }
-        if (settingsFlow.value.offlineMode || !NetworkReachabilityObserver.isNetworkAvailable) {
-            isChartsLoadingFlow.value = false
-            return
-        }
-        val needsForceNetwork = !isFreshToday
+        val needsForceNetwork = !isFresh
         chartLoadJob?.cancel()
         val chartReqSeq = chartRequestSeq.incrementAndGet()
         chartLoadJob = ObsidianApplication.applicationScope.launch(Dispatchers.Main) {
+            // Keep already-published tracks on screen while a stale chart revalidates.
             isChartsLoadingFlow.value = existingTracks.isEmpty()
             try {
                 val normalizedChartTracks = withContext(Dispatchers.IO) {
@@ -256,7 +254,7 @@ internal class ViewModelSearchCoordinator(
                     return@launch
                 }
                 if (normalizedChartTracks.isNotEmpty()) {
-                    markChartRefreshedToday(chartId)
+                    markChartRefreshed(chartId)
                     if (chartId == "india_top_50" && (trendingInIndiaFlow.value.isEmpty() || needsForceNetwork)) {
                         trendingInIndiaFlow.value = normalizedChartTracks.take(16)
                     }
@@ -527,6 +525,35 @@ internal class ViewModelSearchCoordinator(
     fun importAndPlayPlaylistUrl(url: String, shuffle: Boolean = false) {
         val clean = url.trim()
         if (clean.isBlank()) return
+        val youtubePlaylistLink = com.anuj.obsidian.data.remote.YouTubePlaylistLinks.parse(clean)
+        if (youtubePlaylistLink != null) {
+            // YouTube playlists open the in-app browser instead of touching playback:
+            // opening must never clear the queue, replace the current song, or start audio.
+            val ytEngine = if (ObsidianApplication.isInitialized) {
+                com.anuj.obsidian.data.remote.ytdlp.ChaquopyYtDlpEngine.getInstance(ObsidianApplication.instance)
+            } else null
+            YouTubePlaylistBrowser.open(
+                link = youtubePlaylistLink,
+                scope = viewModelScope,
+                pageSource = if (ytEngine != null) {
+                    com.anuj.obsidian.data.remote.youtubeplaylist.YtDlpYouTubePlaylistPageSource(ytEngine)
+                } else {
+                    com.anuj.obsidian.data.remote.youtubeplaylist.UnavailableYouTubePlaylistPageSource
+                },
+                playback = com.anuj.obsidian.ui.controller.YouTubePlaylistPlaybackBridge(
+                    scope = viewModelScope,
+                    searchPlaybackCoordinator = searchPlaybackCoordinator,
+                    playerManager = playerManager,
+                    queueController = queueController,
+                    playWholePlaylist = { items, shuffleItems -> playWholePlaylist(items, shuffleItems) },
+                    queueAlbum = { items -> queueAlbum(items) },
+                    showFullPlayer = { visible -> showFullPlayer(visible) },
+                    syncPlayerState = { syncPlayerState() },
+                    showToast = { message -> showToast(message, Toast.LENGTH_SHORT) }
+                )
+            )
+            return
+        }
         searchDebounceJob?.cancel()
         currentSearchJob?.cancel()
         val requestSeq = searchRequestSeq.incrementAndGet()
@@ -581,4 +608,13 @@ internal class ViewModelSearchCoordinator(
             }
         }
     }
+}
+
+/**
+ * Freshness gate for chart selection: a populated chart is only skipped while its last
+ * successful refresh is fresh; stale charts revalidate even when old tracks are on screen.
+ */
+internal object ChartRefreshPolicy {
+    fun shouldFetch(existingTrackCount: Int, isFresh: Boolean, offlineOrNoNetwork: Boolean): Boolean =
+        !offlineOrNoNetwork && (existingTrackCount == 0 || !isFresh)
 }

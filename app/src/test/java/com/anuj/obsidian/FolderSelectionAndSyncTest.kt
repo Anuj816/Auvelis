@@ -286,6 +286,41 @@ class FolderSelectionAndSyncTest {
     }
 
     @Test
+    fun syncFolder_inaccessibleFolderReportsIncompleteAndNeverPrunesExistingTracks() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val rootDir = File(context.cacheDir, "revoked_sync_${System.nanoTime()}").apply { mkdirs() }
+        try {
+            val trackDao = db.trackDao()
+            val settingsRepo = SettingsRepository(context, trackDao, scope)
+            val scanner = LibraryScannerRepository(context, trackDao, settingsRepo, scope)
+
+            File(rootDir, "Artist - Song.flac").apply { writeBytes(ByteArray(1024) { 7 }) }
+            scanner.syncFolder(rootDir.absolutePath, context = context, skipPermissionCheckForTesting = true)
+            assertEquals(1, trackDao.getTrackCount())
+
+            // Simulate revoked/unmounted storage: the folder is no longer readable.
+            assertTrue(rootDir.deleteRecursively())
+
+            val result = scanner.syncFolder(
+                folderUriOrPath = rootDir.absolutePath,
+                pruneMissing = true,
+                context = context,
+                skipPermissionCheckForTesting = true
+            )
+            assertFalse("Inaccessible folder must report an incomplete scan", result.isComplete)
+            assertEquals("An incomplete/failed scan must NEVER prune DB entries", 1, trackDao.getTrackCount())
+        } finally {
+            scope.cancel()
+            db.close()
+            rootDir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun deduplicateDatabaseTracks_preservesVirtualCueTracksAndRemovesExactDuplicates() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)

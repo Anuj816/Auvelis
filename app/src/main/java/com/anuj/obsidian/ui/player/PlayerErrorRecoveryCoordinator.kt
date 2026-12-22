@@ -168,10 +168,7 @@ object PlayerErrorRecoveryCoordinator {
     fun classifyPlaybackError(error: PlaybackException): DownloadErrorCategory {
         val status = extractHttpStatusCode(error)
         if (status != null) {
-            return when (status) {
-                401 -> DownloadErrorCategory.HTTP_403
-                else -> DownloadErrorClassifier.classifyHttpStatus(status)
-            }
+            return DownloadErrorClassifier.classifyHttpStatus(status)
         }
         if (extractInvalidContentType(error) != null) {
             return DownloadErrorCategory.INVALID_MEDIA_URL
@@ -209,11 +206,8 @@ object PlayerErrorRecoveryCoordinator {
     }
 
     fun isHttp404Error(error: PlaybackException): Boolean {
-        val status = extractHttpStatusCode(error)
-        if (status == 404) return true
-        return error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
-            error.message?.contains("404") == true ||
-            error.cause?.message?.contains("404") == true
+        // Only an actual 404 counts: ERROR_CODE_IO_BAD_HTTP_STATUS also covers 401/403/410/429/5xx.
+        return extractHttpStatusCode(error) == 404
     }
 
     @OptIn(UnstableApi::class)

@@ -239,6 +239,35 @@ class DownloadRepository(
         }
 
         /**
+         * Publishes [source] to [dest] without ever exposing a partial file: the payload is staged in
+         * a sibling `.part` file on the same filesystem, length-verified, fsynced, then atomically
+         * renamed. Returns true only when [dest] exists with exactly [expectedBytes].
+         */
+        @VisibleForTesting
+        internal fun publishFileAtomically(source: File, dest: File, expectedBytes: Long): Boolean {
+            if (!source.exists() || source.length() != expectedBytes) return false
+            val parent = dest.parentFile ?: return false
+            if (!parent.exists() && !parent.mkdirs()) return false
+            val staging = File(parent, "${dest.name}.${System.nanoTime()}.part")
+            try {
+                source.copyTo(staging, overwrite = true)
+                if (staging.length() != expectedBytes) {
+                    runCatching { staging.delete() }
+                    return false
+                }
+                java.io.FileOutputStream(staging, true).use { it.fd.sync() }
+                if (!staging.renameTo(dest)) {
+                    runCatching { staging.delete() }
+                    return false
+                }
+                return dest.exists() && dest.length() == expectedBytes
+            } catch (t: Throwable) {
+                runCatching { staging.delete() }
+                throw t
+            }
+        }
+
+        /**
          * Explicit Wi-Fi-only download network policy:
          * - Unmetered Wi-Fi and unmetered wired Ethernet are permitted (matches "avoid cellular data").
          * - Cellular connections (including cellular-only VPNs), missing/unknown network states,
@@ -1151,6 +1180,10 @@ class DownloadRepository(
                                 runCatching { tempFinal.delete() }
                                 throw java.io.IOException("Incomplete temporary audio cache write (${tempFinal.length()} / $expectedPublishedBytes bytes)")
                             }
+                        } catch (t: Throwable) {
+                            // Never leave a partial cache file behind for playback to pick up.
+                            runCatching { tempFinal.delete() }
+                            throw t
                         } finally {
                             com.anuj.obsidian.data.remote.unified.TempAudioCacheManager.releaseActiveWrite(tempFinal)
                         }
@@ -1160,6 +1193,7 @@ class DownloadRepository(
                         var publishedViaMediaStore = false
                         var mediaStorePublishedSize = 0L
                         if (destMode == "SYSTEM_MUSIC" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            var mediaUri: Uri? = null
                             try {
                                 val contentValues = ContentValues().apply {
                                     put(android.provider.MediaStore.Audio.Media.DISPLAY_NAME, targetFilename)
@@ -1170,7 +1204,7 @@ class DownloadRepository(
                                     put(android.provider.MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/Auvelis")
                                     put(android.provider.MediaStore.Audio.Media.IS_PENDING, 1)
                                 }
-                                val mediaUri = context.contentResolver.insert(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, contentValues)
+                                mediaUri = context.contentResolver.insert(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, contentValues)
                                 if (mediaUri != null) {
                                     val copiedBytes = context.contentResolver.openOutputStream(mediaUri)?.use { outStream ->
                                         downloadedTempFile.inputStream().use { inStream ->
@@ -1178,12 +1212,21 @@ class DownloadRepository(
                                         }
                                     } ?: -1L
                                     if (copiedBytes != expectedPublishedBytes) {
-                                        runCatching { context.contentResolver.delete(mediaUri, null, null) }
                                         throw java.io.IOException("Incomplete MediaStore stream copy ($copiedBytes / $expectedPublishedBytes bytes)")
                                     }
-                                    contentValues.clear()
-                                    contentValues.put(android.provider.MediaStore.Audio.Media.IS_PENDING, 0)
-                                    context.contentResolver.update(mediaUri, contentValues, null, null)
+                                    // Only un-hide the entry once the full payload is written; a failed
+                                    // finalize must never leave a half-published file visible as completed.
+                                    val finalized = context.contentResolver.update(
+                                        mediaUri,
+                                        ContentValues().apply {
+                                            put(android.provider.MediaStore.Audio.Media.IS_PENDING, 0)
+                                        },
+                                        null,
+                                        null
+                                    )
+                                    if (finalized <= 0) {
+                                        throw java.io.IOException("Failed to finalize MediaStore entry (IS_PENDING not cleared)")
+                                    }
                                     mediaStorePublishedSize = copiedBytes
 
                                     val directPublicFile = File(publicMusicDir, targetFilename)
@@ -1212,20 +1255,23 @@ class DownloadRepository(
                                     publishedViaMediaStore = true
                                 }
                             } catch (e: Throwable) {
+                                if (mediaUri != null) {
+                                    runCatching { context.contentResolver.delete(mediaUri, null, null) }
+                                }
                                 ObsidianCrashLogger.logException(e, "DownloadRepository.startDownload - mediaStorePublish")
                                 Log.w("DownloadRepo", "MediaStore scoped storage publish failed, falling back to direct file: ${e.message}")
                             }
                         }
 
-                        // Direct file write fallback or pre-Q
+                        // Direct file write fallback or pre-Q: stage next to the destination, verify the
+                        // byte count, fsync, then atomically rename so readers never see a partial file.
                         val currentResolved = finalDestinationPath.takeIf { it.isNotBlank() }?.let { File(it) }
                         if (currentResolved == null || !currentResolved.exists() || currentResolved.length() != expectedPublishedBytes) {
                             val targetDestFile = File(musicDir, targetFilename)
                             try {
-                                downloadedTempFile.copyTo(targetDestFile, overwrite = true)
-                                if (targetDestFile.exists() && targetDestFile.length() == expectedPublishedBytes) {
+                                if (publishFileAtomically(downloadedTempFile, targetDestFile, expectedPublishedBytes)) {
                                     finalDestinationPath = targetDestFile.absolutePath
-                                } else {
+                                } else if (targetDestFile.exists() && targetDestFile.length() != expectedPublishedBytes) {
                                     runCatching { targetDestFile.delete() }
                                 }
                             } catch (e: Throwable) {
@@ -1240,10 +1286,9 @@ class DownloadRepository(
                         if (afterDirect == null || !afterDirect.exists() || afterDirect.length() != expectedPublishedBytes) {
                             val appFallbackFile = File(appSpecificMusicDir, targetFilename)
                             try {
-                                downloadedTempFile.copyTo(appFallbackFile, overwrite = true)
-                                if (appFallbackFile.exists() && appFallbackFile.length() == expectedPublishedBytes) {
+                                if (publishFileAtomically(downloadedTempFile, appFallbackFile, expectedPublishedBytes)) {
                                     finalDestinationPath = appFallbackFile.absolutePath
-                                } else {
+                                } else if (appFallbackFile.exists() && appFallbackFile.length() != expectedPublishedBytes) {
                                     runCatching { appFallbackFile.delete() }
                                 }
                             } catch (e: Throwable) {
@@ -1289,14 +1334,23 @@ class DownloadRepository(
                                 } else {
                                     val exportedDoc = treeDoc.createFile(mimeType, targetFilename)
                                     if (exportedDoc != null) {
-                                        val safBytesCopied = context.contentResolver.openOutputStream(exportedDoc.uri)?.use { out ->
-                                            downloadedTempFile.inputStream().use { input ->
-                                                input.copyTo(out).also { out.flush() }
+                                        try {
+                                            val safBytesCopied = context.contentResolver.openOutputStream(exportedDoc.uri)?.use { out ->
+                                                downloadedTempFile.inputStream().use { input ->
+                                                    input.copyTo(out).also { out.flush() }
+                                                }
+                                            } ?: -1L
+                                            val reportedDocLength = runCatching { exportedDoc.length() }.getOrDefault(0L)
+                                            if (safBytesCopied != expectedPublishedBytes ||
+                                                (reportedDocLength > 0L && reportedDocLength != expectedPublishedBytes)
+                                            ) {
+                                                runCatching { exportedDoc.delete() }
+                                                safExportWarning = "Saved to Music/Auvelis; custom SAF export incomplete ($safBytesCopied / $expectedPublishedBytes bytes)"
                                             }
-                                        } ?: -1L
-                                        if (safBytesCopied != expectedPublishedBytes) {
+                                        } catch (copyErr: Throwable) {
+                                            // Never leave a partially written document visible in the user's folder.
                                             runCatching { exportedDoc.delete() }
-                                            safExportWarning = "Saved to Music/Auvelis; custom SAF export incomplete ($safBytesCopied / $expectedPublishedBytes bytes)"
+                                            throw copyErr
                                         }
                                     } else {
                                         safExportWarning = "Saved to Music/Auvelis; unable to create file in custom SAF folder"

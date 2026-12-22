@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.13.7] - 2026-12-22
+
+### Added
+- In-app YouTube playlist browser: pasted/shared playlist links open a detail screen with ordered, filterable, incrementally paged tracks; Play All, Shuffle (displayed order untouched), Add to Queue and per-track playback, all decoupled from the current playback.
+- "Updated X minutes ago" under the selected trending chart.
+- Dedicated last-modified tracking for library files (Room v13 with MIGRATION_12_13).
+
+### Changed
+- Trending charts use per-chart timestamp freshness (60 min default) instead of calendar-day keys; sections refresh independently, visible/selected charts first.
+- Chart caches aligned to a 15-min minimum, forced refresh bypasses memory and HTTP caches, failed/empty fetches keep the last good data, and the YouTube feed is Atom-first with a yt-dlp fallback and privacy-safe logging.
+- Media-session custom commands (shuffle, repeat, favorite, fast-forward, rewind, stop/close) are authorized per command for trusted controllers only.
+- LAN HTTP follows redirects manually with per-hop validation and drops credentials cross-origin; truncated chunked bodies and malformed headers are rejected.
+- Downloads publish atomically (staged `.part`, fsync, rename) and SAF lengths are cross-checked; incomplete files are never reported as completed.
+- Discovery candidate pools invalidate on taste changes, filter negative feedback on every path, and never record a failed refresh as fresh.
+
+### Fixed
+- Library `hasFileChanged()` no longer compares a modification time with the date-added timestamp.
+- HTTP 401 is no longer classified as 403, and only a real HTTP 404 counts as a 404.
+- Concurrent no-op MediaStore scans report incomplete instead of complete, and pruning runs under the scan mutex.
+- Removed the obsolete empty `registerTrackForResolution()` API.
+
 ## [2.13.6] - 2026-12-22
 
 ### Changed

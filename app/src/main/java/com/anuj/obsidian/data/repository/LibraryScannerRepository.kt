@@ -85,9 +85,13 @@ class LibraryScannerRepository(
     ): Boolean {
         val sizeChanged = currentSizeBytes > 0L &&
             abs((currentSizeBytes / (1024f * 1024f)) - existing.fileSizeMb) > 0.01f
-        val modifiedNewer = currentLastModifiedMs > 0L &&
-            existing.dateAddedTimestamp > 0L &&
-            currentLastModifiedMs > existing.dateAddedTimestamp + 2_000L
+        if (currentLastModifiedMs <= 0L) return sizeChanged
+        // Compare mtime with mtime. Legacy rows have no stored mtime yet: fall back to
+        // dateAdded for one scan; the scanners persist the real mtime afterwards.
+        val referenceModifiedMs = existing.lastModifiedTimestamp.takeIf { it > 0L }
+            ?: existing.dateAddedTimestamp
+        val modifiedNewer = referenceModifiedMs > 0L &&
+            currentLastModifiedMs > referenceModifiedMs + 2_000L
         return sizeChanged || modifiedNewer
     }
 
@@ -895,7 +899,8 @@ class LibraryScannerRepository(
                                     genre = "Audio",
                                     providerSource = "Folder: $folderDisplayName",
                                     isFavorite = false,
-                                    dateAddedTimestamp = resolvedDateMs
+                                    dateAddedTimestamp = resolvedDateMs,
+                                    lastModifiedTimestamp = lastModifiedMs.coerceAtLeast(0L)
                                 )
 
                                 val baseNoExt = name.substringBeforeLast(".")
@@ -947,12 +952,17 @@ class LibraryScannerRepository(
                                             val updated = existingTrack.copy(
                                                 fileSizeMb = sizeMb,
                                                 tagsLoaded = false,
-                                                dateAddedTimestamp = if (realDateMs > 0L) realDateMs else scanNowMs
+                                                dateAddedTimestamp = if (realDateMs > 0L) realDateMs else scanNowMs,
+                                                lastModifiedTimestamp = if (lastModifiedMs > 0L) lastModifiedMs else existingTrack.lastModifiedTimestamp
                                             )
                                             repairedOrChangedBatch.add(updated)
                                             existingByPath[uriStr] = updated
                                         } else if (realDateMs > 0L && abs(existingTrack.dateAddedTimestamp - realDateMs) > 2_000L) {
-                                            val repaired = existingTrack.copy(dateAddedTimestamp = realDateMs)
+                                            val repaired = existingTrack.copy(
+                                                dateAddedTimestamp = realDateMs,
+                                                lastModifiedTimestamp = existingTrack.lastModifiedTimestamp.takeIf { it > 0L }
+                                                    ?: lastModifiedMs.coerceAtLeast(0L)
+                                            )
                                             repairedOrChangedBatch.add(repaired)
                                             existingByPath[uriStr] = repaired
                                         }
@@ -1207,7 +1217,13 @@ class LibraryScannerRepository(
         } else emptyList()
 
         if (!isMediaStoreScanning.compareAndSet(false, true)) {
-            return@withContext MediaStoreScanOutcome(addedCount = 0, isComplete = true)
+            // Another scan owns the media store right now: report "not complete" so callers never
+            // treat this no-op as a clean scan and prune the library based on it.
+            return@withContext MediaStoreScanOutcome(
+                addedCount = 0,
+                isComplete = false,
+                errorMessage = "MediaStore scan already in progress"
+            )
         }
 
         scanMutex.withLock {
@@ -1334,12 +1350,17 @@ class LibraryScannerRepository(
                                             fileSizeMb = sizeMb,
                                             durationSeconds = if (durationSec > 0) durationSec else existing.durationSeconds,
                                             tagsLoaded = false,
-                                            dateAddedTimestamp = resolvedDateAddedMs
+                                            dateAddedTimestamp = resolvedDateAddedMs,
+                                            lastModifiedTimestamp = if (dateModifiedMs > 0L) dateModifiedMs else existing.lastModifiedTimestamp
                                         )
                                         modifiedTracks.add(updated)
                                         existingByPath[dataPath] = updated
                                     } else if (timestampNeedsRepair) {
-                                        val repaired = existing.copy(dateAddedTimestamp = realDateAddedMs)
+                                        val repaired = existing.copy(
+                                            dateAddedTimestamp = realDateAddedMs,
+                                            lastModifiedTimestamp = existing.lastModifiedTimestamp.takeIf { it > 0L }
+                                                ?: dateModifiedMs.coerceAtLeast(0L)
+                                        )
                                         modifiedTracks.add(repaired)
                                         existingByPath[dataPath] = repaired
                                     }
@@ -1382,7 +1403,8 @@ class LibraryScannerRepository(
                                     genre = "Audio",
                                     providerSource = "MediaStore",
                                     isFavorite = false,
-                                    dateAddedTimestamp = resolvedDateAddedMs
+                                    dateAddedTimestamp = resolvedDateAddedMs,
+                                    lastModifiedTimestamp = dateModifiedMs.coerceAtLeast(0L)
                                 )
                                 existingByPath[dataPath] = newTrack
                                 discoveredTracks.add(newTrack)
@@ -1513,29 +1535,33 @@ class LibraryScannerRepository(
      * mirrors disk. Only called after a clean MediaStore scan; SAF trees prune in syncFolder.
      */
     internal suspend fun pruneMissingFiles() {
-        val staleIds = ArrayList<Long>()
-        val staleOrphans = ArrayList<DownloadedTrack>()
-        trackDao.forEachTrackPage(500) { page ->
-            for (track in page) {
-                val path = track.localFilePath.trim()
-                if (path.isEmpty() ||
-                    path.startsWith("content://", ignoreCase = true) ||
-                    path.startsWith("http://", ignoreCase = true) ||
-                    path.startsWith("https://", ignoreCase = true)
-                ) {
-                    continue
+        // Serialize with scans: pruning while a scan is inserting rows could delete tracks it has
+        // just discovered but not yet committed.
+        scanMutex.withLock {
+            val staleIds = ArrayList<Long>()
+            val staleOrphans = ArrayList<DownloadedTrack>()
+            trackDao.forEachTrackPage(500) { page ->
+                for (track in page) {
+                    val path = track.localFilePath.trim()
+                    if (path.isEmpty() ||
+                        path.startsWith("content://", ignoreCase = true) ||
+                        path.startsWith("http://", ignoreCase = true) ||
+                        path.startsWith("https://", ignoreCase = true)
+                    ) {
+                        continue
+                    }
+                    val file = File(path)
+                    // Missing parent means an unmounted volume; leave its rows alone
+                    if (file.exists() || file.parentFile?.exists() != true) continue
+                    if (track.id > 0L) staleIds.add(track.id) else staleOrphans.add(track)
                 }
-                val file = File(path)
-                // Missing parent means an unmounted volume; leave its rows alone
-                if (file.exists() || file.parentFile?.exists() != true) continue
-                if (track.id > 0L) staleIds.add(track.id) else staleOrphans.add(track)
             }
-        }
-        if (staleIds.isNotEmpty()) trackDao.deleteTracksByIdsChunked(staleIds)
-        if (staleOrphans.isNotEmpty()) trackDao.deleteTracks(staleOrphans)
-        if (staleIds.isNotEmpty() || staleOrphans.isNotEmpty()) {
-            com.anuj.obsidian.data.local.FastAlbumArtHelper.clearNegativeCaches()
-            Log.i("LibraryScannerRepo", "Pruned ${staleIds.size + staleOrphans.size} missing-file tracks")
+            if (staleIds.isNotEmpty()) trackDao.deleteTracksByIdsChunked(staleIds)
+            if (staleOrphans.isNotEmpty()) trackDao.deleteTracks(staleOrphans)
+            if (staleIds.isNotEmpty() || staleOrphans.isNotEmpty()) {
+                com.anuj.obsidian.data.local.FastAlbumArtHelper.clearNegativeCaches()
+                Log.i("LibraryScannerRepo", "Pruned ${staleIds.size + staleOrphans.size} missing-file tracks")
+            }
         }
     }
 
@@ -1834,12 +1860,17 @@ class LibraryScannerRepository(
                                 val updated = existing.copy(
                                     fileSizeMb = entry.length() / (1024f * 1024f),
                                     tagsLoaded = false,
-                                    dateAddedTimestamp = if (realFileDateMs > 0L) realFileDateMs else localScanNowMs
+                                    dateAddedTimestamp = if (realFileDateMs > 0L) realFileDateMs else localScanNowMs,
+                                    lastModifiedTimestamp = if (fileLastModMs > 0L) fileLastModMs else existing.lastModifiedTimestamp
                                 )
                                 changedExistingTracks.add(updated)
                                 existingByPath[filePath] = updated
                             } else if (realFileDateMs > 0L && abs(existing.dateAddedTimestamp - realFileDateMs) > 2_000L) {
-                                val repaired = existing.copy(dateAddedTimestamp = realFileDateMs)
+                                val repaired = existing.copy(
+                                    dateAddedTimestamp = realFileDateMs,
+                                    lastModifiedTimestamp = existing.lastModifiedTimestamp.takeIf { it > 0L }
+                                        ?: fileLastModMs.coerceAtLeast(0L)
+                                )
                                 changedExistingTracks.add(repaired)
                                 existingByPath[filePath] = repaired
                             }
@@ -1903,7 +1934,8 @@ class LibraryScannerRepository(
                             genre = "Audio",
                             providerSource = "local",
                             isFavorite = false,
-                            dateAddedTimestamp = resolvedFileDateMs
+                            dateAddedTimestamp = resolvedFileDateMs,
+                            lastModifiedTimestamp = file.lastModified().coerceAtLeast(0L)
                         )
 
                         val cueFile = matchedCueByPath[file.absolutePath]
@@ -2234,7 +2266,8 @@ class LibraryScannerRepository(
                     fileLastModifiedMs = docLastModifiedMs,
                     fallbackNowMs = importNowMs,
                     referenceNowMs = importNowMs
-                )
+                ),
+                lastModifiedTimestamp = docLastModifiedMs.coerceAtLeast(0L)
             )
             trackDao.insertTrack(downloadedTrack)
         } catch (e: Throwable) {

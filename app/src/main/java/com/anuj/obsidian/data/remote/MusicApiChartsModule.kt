@@ -66,6 +66,37 @@ internal object MusicApiChartsModule {
     @Volatile
     internal var ytDlpEngineOverrideForTesting: com.anuj.obsidian.data.remote.ytdlp.YtDlpEngine? = null
 
+    /** Test seam for the Atom feed HTTP layer (primary path); null uses the real OkHttp client. */
+    @VisibleForTesting
+    @Volatile
+    internal var youtubeAtomFeedOverrideForTesting:
+        (suspend (playlistId: String, limit: Int, forceRefresh: Boolean) -> YouTubeAtomFeedResult)? = null
+
+    internal data class YouTubeAtomFeedResult(
+        val tracks: List<YtDlpTrackInfo>,
+        val fromHttpCache: Boolean,
+        val httpCode: Int
+    )
+
+    /** Last fetch outcome per playlist, exposed for regression tests and diagnostics only. */
+    internal data class YouTubeChartFetchInfo(
+        val chartId: String,
+        val playlistId: String,
+        val fetchedAtMs: Long,
+        val fromHttpCache: Boolean,
+        val atomEntryCount: Int,
+        val fallbackUsed: Boolean,
+        val validEntryCount: Int,
+        val listChanged: Boolean
+    )
+
+    private val lastYouTubePlaylistVideoIds = ConcurrentHashMap<String, List<String>>()
+    private val lastYouTubeChartFetchInfo = ConcurrentHashMap<String, YouTubeChartFetchInfo>()
+
+    @VisibleForTesting
+    internal fun lastYouTubeChartInfoForTesting(playlistId: String): YouTubeChartFetchInfo? =
+        lastYouTubeChartFetchInfo[playlistId]
+
     private val discoveryRefreshCycle = AtomicInteger(0)
 
     private data class TimedTrackCache(
@@ -118,13 +149,17 @@ internal object MusicApiChartsModule {
         trimMemoryCache()
         inFlightTrackEndpoints.clear()
         inFlightSuggestions.clear()
+        lastYouTubePlaylistVideoIds.clear()
+        lastYouTubeChartFetchInfo.clear()
     }
 
     private fun chartCacheControl(forceRefresh: Boolean): CacheControl =
         if (forceRefresh) {
             CacheControl.FORCE_NETWORK
         } else {
-            CacheControl.Builder().maxAge(30, TimeUnit.MINUTES).build()
+            // Align the OkHttp cache lifetime with ENDPOINT_FRESH_TTL_MS so an expired chart is
+            // actually re-contacted upstream instead of being served from the HTTP cache.
+            CacheControl.Builder().maxAge(15, TimeUnit.MINUTES).build()
         }
 
     private fun currentDailyCycleSeed(incrementCycle: Boolean = false): Int {
@@ -156,13 +191,13 @@ internal object MusicApiChartsModule {
 
         // In-flight single-flight deduplication
         inFlightTrackEndpoints[cacheKey]?.let { existing ->
-            return com.anuj.obsidian.util.runCatchingCancellable { existing.await() }.getOrDefault(trackEndpointCache[cacheKey]?.items.orEmpty())
+            return com.anuj.obsidian.util.runCatchingCancellable { existing.await() }.getOrDefault(emptyList())
         }
 
         val deferred = CompletableDeferred<List<SearchResultItem>>()
         val prior = inFlightTrackEndpoints.putIfAbsent(cacheKey, deferred)
         if (prior != null) {
-            return com.anuj.obsidian.util.runCatchingCancellable { prior.await() }.getOrDefault(trackEndpointCache[cacheKey]?.items.orEmpty())
+            return com.anuj.obsidian.util.runCatchingCancellable { prior.await() }.getOrDefault(emptyList())
         }
 
         return try {
@@ -173,8 +208,9 @@ internal object MusicApiChartsModule {
                 trackEndpointCache[cacheKey] = TimedTrackCache(fresh, System.currentTimeMillis())
                 fresh
             } else {
-                // Stale fallback if network blipped
-                trackEndpointCache[cacheKey]?.items.orEmpty()
+                // Keep the last good payload (and its timestamp) cached; report the failure so
+                // callers never advance their last-successful-refresh timestamp.
+                emptyList()
             }
             deferred.complete(result)
             result
@@ -185,6 +221,18 @@ internal object MusicApiChartsModule {
             inFlightTrackEndpoints.remove(cacheKey, deferred)
         }
     }
+
+    @VisibleForTesting
+    internal suspend fun getOrFetchTrackEndpointForTesting(
+        cacheKey: String,
+        forceRefresh: Boolean,
+        ttlMs: Long = ENDPOINT_FRESH_TTL_MS,
+        loader: suspend () -> List<SearchResultItem>
+    ): List<SearchResultItem> = getOrFetchTrackEndpoint(cacheKey, forceRefresh, ttlMs, loader)
+
+    @VisibleForTesting
+    internal fun chartCacheControlForTesting(forceRefresh: Boolean): CacheControl =
+        chartCacheControl(forceRefresh)
 
     internal fun extractYouTubePlaylistId(playlistUrl: String): String? {
         val raw = playlistUrl.trim()
@@ -285,8 +333,12 @@ internal object MusicApiChartsModule {
         playlistUrl: String,
         limit: Int,
         forceRefresh: Boolean
-    ): List<YtDlpTrackInfo> {
-        val playlistId = extractYouTubePlaylistId(playlistUrl) ?: return emptyList()
+    ): YouTubeAtomFeedResult {
+        val playlistId = extractYouTubePlaylistId(playlistUrl)
+            ?: return YouTubeAtomFeedResult(emptyList(), fromHttpCache = false, httpCode = 0)
+        youtubeAtomFeedOverrideForTesting?.let { override ->
+            return override(playlistId, limit, forceRefresh)
+        }
         val feedUrl = "https://www.youtube.com/feeds/videos.xml?playlist_id=$playlistId"
         val request = Request.Builder()
             .url(feedUrl)
@@ -294,12 +346,18 @@ internal object MusicApiChartsModule {
             .header("Accept", "application/atom+xml,application/xml;q=0.9,*/*;q=0.8")
             .build()
         return apiClient.executeCancellable(request) { response ->
+            // A conditional 304 has both cacheResponse and networkResponse: the network was hit.
+            val fromHttpCache = response.cacheResponse != null && response.networkResponse == null
             if (!response.isSuccessful) {
                 Log.d(TAG, "YouTube chart feed HTTP ${response.code} for playlist $playlistId")
-                return@executeCancellable emptyList()
+                return@executeCancellable YouTubeAtomFeedResult(emptyList(), fromHttpCache, response.code)
             }
             val body = response.body?.string().orEmpty()
-            parseYouTubePlaylistAtomFeed(body, limit.coerceIn(1, 50))
+            YouTubeAtomFeedResult(
+                tracks = parseYouTubePlaylistAtomFeed(body, limit.coerceIn(1, 50)),
+                fromHttpCache = fromHttpCache,
+                httpCode = response.code
+            )
         }
     }
 
@@ -332,44 +390,87 @@ internal object MusicApiChartsModule {
 
     /**
      * Fetches live YouTube Top Chart tracks from YouTube's public Atom playlist feed (~1s, auto-updating),
-     * falling back to embedded credential-free yt-dlp flat-playlist extraction, normalizes titles/artists,
-     * and registers each track's YouTube videoId in [UnifiedTrackCandidateStore] so tapping any trending
-     * song starts playback immediately with zero fallback search latency.
+     * falling back to embedded credential-free yt-dlp flat-playlist extraction when the feed fails or has
+     * no valid entries, normalizes titles/artists, and registers each track's YouTube videoId in
+     * [UnifiedTrackCandidateStore] so tapping any trending song starts playback immediately with zero
+     * fallback search latency.
      */
     internal suspend fun fetchYouTubeTopChartTracks(
         playlistUrl: String,
         limit: Int = 25,
         chartLabel: String = "YouTube Top Charts",
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
+        chartId: String = chartLabel
     ): List<SearchResultItem> {
-        val rawTracks: List<YtDlpTrackInfo> = ytDlpEngineOverrideForTesting?.let { overrideEngine ->
-            fetchYouTubeChartTracksViaYtDlp(overrideEngine, playlistUrl, limit, chartLabel)
-        } ?: run {
-            val feedTracks = com.anuj.obsidian.util.runCatchingCancellable {
+        val playlistId = extractYouTubePlaylistId(playlistUrl).orEmpty()
+        var fallbackUsed = false
+
+        val atomOverride = youtubeAtomFeedOverrideForTesting
+        val feed = when {
+            atomOverride != null -> atomOverride(playlistId, limit, forceRefresh)
+            ytDlpEngineOverrideForTesting != null ->
+                YouTubeAtomFeedResult(emptyList(), fromHttpCache = false, httpCode = 0)
+            else -> com.anuj.obsidian.util.runCatchingCancellable {
                 fetchYouTubePlaylistFeedTracks(playlistUrl, limit, forceRefresh)
             }.onFailure { err ->
                 Log.d(TAG, "YouTube top chart feed note ($chartLabel): ${err.message}")
-            }.getOrDefault(emptyList())
-            if (feedTracks.isNotEmpty()) {
-                feedTracks
+            }.getOrDefault(YouTubeAtomFeedResult(emptyList(), fromHttpCache = false, httpCode = 0))
+        }
+        val atomEntryCount = feed.tracks.size
+        val fromHttpCache = feed.fromHttpCache
+
+        val rawTracks: List<YtDlpTrackInfo> = if (feed.tracks.isNotEmpty()) {
+            feed.tracks
+        } else {
+            val engine = ytDlpEngineOverrideForTesting ?: if (ObsidianApplication.isInitialized) {
+                ChaquopyYtDlpEngine.getInstance(ObsidianApplication.instance)
             } else {
-                val engine = if (ObsidianApplication.isInitialized) {
-                    ChaquopyYtDlpEngine.getInstance(ObsidianApplication.instance)
-                } else {
-                    null
-                }
-                if (engine != null) {
-                    fetchYouTubeChartTracksViaYtDlp(engine, playlistUrl, limit, chartLabel)
-                } else {
-                    emptyList()
-                }
+                null
+            }
+            if (engine != null) {
+                fallbackUsed = true
+                fetchYouTubeChartTracksViaYtDlp(engine, playlistUrl, limit, chartLabel)
+            } else {
+                emptyList()
             }
         }
-        if (rawTracks.isEmpty()) return emptyList()
+
+        // A 200 (or cached body) does not mean the chart changed: only valid entries are published,
+        // and the returned video IDs are compared with the previous successful list.
+        val validTracks = rawTracks
+            .filter { it.videoId.isNotBlank() && it.title.isNotBlank() }
+            .distinctBy { it.videoId }
+        val videoIds = validTracks.map { it.videoId }
+        val listChanged = if (videoIds.isEmpty() || playlistId.isBlank()) {
+            false
+        } else {
+            lastYouTubePlaylistVideoIds.put(playlistId, videoIds) != videoIds
+        }
+        val fetchedAtMs = System.currentTimeMillis()
+        if (playlistId.isNotBlank()) {
+            lastYouTubeChartFetchInfo[playlistId] = YouTubeChartFetchInfo(
+                chartId = chartId,
+                playlistId = playlistId,
+                fetchedAtMs = fetchedAtMs,
+                fromHttpCache = fromHttpCache,
+                atomEntryCount = atomEntryCount,
+                fallbackUsed = fallbackUsed,
+                validEntryCount = validTracks.size,
+                listChanged = listChanged
+            )
+        }
+        Log.i(
+            TAG,
+            "yt-chart chart=$chartId playlist=$playlistId at=$fetchedAtMs " +
+                "source=${if (fromHttpCache) "http-cache" else "network"} " +
+                "atomEntries=$atomEntryCount validEntries=${validTracks.size} " +
+                "fallback=$fallbackUsed listChanged=$listChanged"
+        )
+        if (validTracks.isEmpty()) return emptyList()
         return com.anuj.obsidian.util.runCatchingCancellable {
-            val total = rawTracks.size
+            val total = validTracks.size
             val results = ArrayList<SearchResultItem>(total)
-            for ((index, ytTrack) in rawTracks.withIndex()) {
+            for ((index, ytTrack) in validTracks.withIndex()) {
                 val (item, candidate) = UnifiedTrackCandidateStore
                     .toSearchResultItemAndCandidate(
                         track = ytTrack,
@@ -687,7 +788,8 @@ internal object MusicApiChartsModule {
                         playlistUrl = YT_TOP_SONGS_INDIA_PLAYLIST,
                         limit = 25,
                         chartLabel = "YouTube Top India",
-                        forceRefresh = forceRefresh
+                        forceRefresh = forceRefresh,
+                        chartId = "india_top_50"
                     )
                 }
 
@@ -963,13 +1065,15 @@ internal object MusicApiChartsModule {
                             playlistUrl = YT_TOP_SONGS_GLOBAL_PLAYLIST,
                             limit = 25,
                             chartLabel = "YouTube Top Global",
-                            forceRefresh = forceRefresh
+                            forceRefresh = forceRefresh,
+                            chartId = chartId
                         )
                         "viral_hits" -> fetchYouTubeTopChartTracks(
                             playlistUrl = YT_TOP_MUSIC_VIDEOS_VIRAL_PLAYLIST,
                             limit = 22,
                             chartLabel = "YouTube Trending",
-                            forceRefresh = forceRefresh
+                            forceRefresh = forceRefresh,
+                            chartId = chartId
                         )
                         else -> emptyList()
                     }

@@ -279,6 +279,17 @@ fun HomeScreen(
     val currentChart = remember(trendingCharts, selectedChartId) {
         trendingCharts.find { it.id == selectedChartId } ?: trendingCharts.firstOrNull()
     }
+    val chartLastUpdatedAt by viewModel.chartLastUpdatedAt.collectAsStateWithLifecycle()
+    val currentChartUpdatedAtMs = currentChart?.let { chartLastUpdatedAt[it.id] } ?: 0L
+    var freshnessNowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(currentChartUpdatedAtMs) {
+        if (currentChartUpdatedAtMs > 0L) {
+            while (true) {
+                freshnessNowMs = System.currentTimeMillis()
+                delay(60_000L)
+            }
+        }
+    }
     val scopedSearchKeys = remember(scopedSearchResults) {
         buildUniqueHomeLazyKeys(scopedSearchResults) { "sr_${it.provider}_${it.id}" }
     }
@@ -1197,6 +1208,17 @@ fun HomeScreen(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    if (currentChartUpdatedAtMs > 0L) {
+                                        Text(
+                                            text = com.anuj.obsidian.util.formatUpdatedAgo(
+                                                lastUpdatedMs = currentChartUpdatedAtMs,
+                                                nowMs = freshnessNowMs
+                                            ),
+                                            color = appColors.textMuted.copy(alpha = 0.75f),
+                                            fontSize = 9.5.sp,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
 
                                 Row(

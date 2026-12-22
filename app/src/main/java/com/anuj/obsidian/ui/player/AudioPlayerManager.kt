@@ -575,7 +575,6 @@ class AudioPlayerManager(
         updateNextMediaItemInExoPlayer()
     }
 
-    fun registerTrackForResolution(track: DownloadedTrack) {}
     fun getCachedStreamUrl(id: Long): String? = resolvedStreamUrls["id_$id"]
     
     fun getCurrentTrack(): DownloadedTrack? = synchronized(playerLock) { currentPlayingTrack }
