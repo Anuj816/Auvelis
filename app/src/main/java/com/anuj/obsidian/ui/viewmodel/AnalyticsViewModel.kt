@@ -40,7 +40,8 @@ class AnalyticsViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun refresh() {
-        ListeningAnalyticsAndFolderManager.clearCache()
+        // Rebuild the Wrapped report but keep parsed play events cached.
+        ListeningAnalyticsAndFolderManager.invalidateReportCache()
         _refreshNonce.value = _refreshNonce.value + 1
     }
 

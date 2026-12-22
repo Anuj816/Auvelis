@@ -1,14 +1,18 @@
 package com.anuj.obsidian.ui.screens
 
 import android.content.Intent
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -17,13 +21,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,8 +46,12 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.WrappedPeriod
 import com.anuj.obsidian.data.repository.ListeningAnalyticsAndFolderManager
 import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
+import com.anuj.obsidian.ui.animation.staggeredListItemEnter
 import com.anuj.obsidian.ui.components.FormatChip
 import com.anuj.obsidian.ui.components.mornye.MornyeGlassSurface
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
@@ -44,15 +59,13 @@ import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.viewmodel.AnalyticsViewModel
 import java.util.Locale
 
-private val AnalyticsPillShape14 = ObsidianShapes.Dp14
-private val AnalyticsHeroShape22 = ObsidianShapes.Dp22
-private val AnalyticsSpotlightShape20 = ObsidianShapes.Dp20
-private val AnalyticsCardShape16 = ObsidianShapes.Dp16
-private val AnalyticsThumbShape12 = ObsidianShapes.Dp12
-private val AnalyticsRowThumbShape9 = ObsidianShapes.Dp9
-private val AnalyticsBadgeShape8 = ObsidianShapes.Dp8
-private val AnalyticsBarClipShape3 = ObsidianShapes.Dp3
-private val AnalyticsHourlyBarCorner = CornerRadius(4f, 4f)
+private val AnalyticsPillShape = RoundedCornerShape(DesignTokens.Radius.control)
+private val AnalyticsHeroShape = RoundedCornerShape(DesignTokens.Radius.card)
+private val AnalyticsSpotlightShape = RoundedCornerShape(DesignTokens.Radius.card)
+private val AnalyticsCardShape = RoundedCornerShape(DesignTokens.Radius.card)
+private val AnalyticsThumbShape = RoundedCornerShape(DesignTokens.Radius.chip)
+private val AnalyticsRowThumbShape = RoundedCornerShape(DesignTokens.Radius.chip)
+private val AnalyticsBadgeShape = ObsidianShapes.Dp8
 private val AnalyticsHourlyAxisLabels = listOf("00:00", "06:00", "12:00", "18:00", "23:00")
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,7 +80,7 @@ fun AnalyticsScreen(
     val appColors = ObsidianTheme.colors
     val mornyeTokens = LocalMornyeTokens.current
     val context = LocalContext.current
-    var showAllTopTracks by remember(selectedPeriod) { mutableStateOf(false) }
+    var showAllTopTracks by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         analyticsViewModel.refresh()
@@ -117,7 +130,7 @@ fun AnalyticsScreen(
                             text = "${selectedPeriod.label.uppercase(Locale.ROOT)} · 100% ON-DEVICE",
                             color = appColors.primary,
                             fontFamily = ObsidianTheme.monoFont,
-                            fontSize = 10.sp,
+                            fontSize = DesignTokens.Type.micro,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.8.sp
                         )
@@ -148,7 +161,7 @@ fun AnalyticsScreen(
                             Icon(
                                 imageVector = Icons.Default.Share,
                                 contentDescription = "Share Auvelis Wrapped",
-                                tint = appColors.primary
+                                tint = appColors.textPrimary
                             )
                         }
                     }
@@ -163,56 +176,23 @@ fun AnalyticsScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // Period Selector Pills (Always accessible)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                WrappedPeriod.entries.forEach { period ->
-                    val isSelected = selectedPeriod == period
-                    Surface(
-                        shape = AnalyticsPillShape14,
-                        color = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                        border = BorderStroke(
-                            0.75.dp,
-                            if (isSelected) appColors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 44.dp)
-                            .clickable { analyticsViewModel.selectPeriod(period) }
-                            .testTag("wrapped_period_${period.name.lowercase(Locale.ROOT)}")
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp)
-                        ) {
-                            Text(
-                                text = period.label,
-                                color = if (isSelected) onPrimaryContrast else appColors.textPrimary,
-                                fontFamily = ObsidianTheme.monoFont,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
+            // Period Selector Pills (Always accessible, one animated indicator)
+            WrappedPeriodSelector(
+                selectedPeriod = selectedPeriod,
+                onSelect = analyticsViewModel::selectPeriod
+            )
 
             if (!analytics.hasEnoughData) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(24.dp),
+                        .padding(DesignTokens.Spacing.xxl),
                     contentAlignment = Alignment.Center
                 ) {
                     com.anuj.obsidian.ui.components.ObsidianEmptyState(
                         icon = Icons.Default.Analytics,
                         title = "No ${selectedPeriod.label} Listening History Yet",
-                        subtitle = "Play tracks in Auvelis to build your real total listening time, total heard count, #1 most-heard song, and Top 5 rankings—100% locally on your device.",
+                        subtitle = "Play something in Auvelis and your listening time, top songs, artists and genres appear here - measured on your device, never in the cloud.",
                         actionLabel = "Explore Music Library",
                         actionIcon = Icons.Default.LibraryMusic,
                         onActionClick = onBack,
@@ -220,8 +200,11 @@ fun AnalyticsScreen(
                     )
                 }
             } else {
-                val displayedTracks = remember(analytics.topTracks, showAllTopTracks) {
-                    if (showAllTopTracks) analytics.topTracks else analytics.topTracks.take(5)
+                // Derived, not recomputed per frame: the expansion toggle and period data are the only inputs.
+                val displayedTracks by remember(analytics.topTracks) {
+                    derivedStateOf {
+                        if (showAllTopTracks) analytics.topTracks else analytics.topTracks.take(5)
+                    }
                 }
                 val topArtistEntries = remember(analytics.topArtists) {
                     analytics.topArtists.take(5).map {
@@ -243,28 +226,46 @@ fun AnalyticsScreen(
                         analytics.totalListeningDurationMinutes
                     )
                 }
+                val peakHourShort = remember(analytics.peakListeningHourLabel) {
+                    analytics.peakListeningHourLabel.substringBefore(' ')
+                }
 
                 LazyColumn(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
                         .widthIn(max = 960.dp)
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp)
+                        .padding(horizontal = DesignTokens.Spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.lg),
+                    contentPadding = PaddingValues(
+                        top = DesignTokens.Spacing.sm,
+                        bottom = DesignTokens.Spacing.xxl
+                    )
                 ) {
                     // 1. Hero Wrapped Summary Card
                     item(key = "wrapped_hero_banner", contentType = "wrapped_hero") {
+                        val heroGlow = remember(appColors.primary) {
+                            Brush.verticalGradient(
+                                listOf(appColors.primary.copy(alpha = 0.20f), Color.Transparent)
+                            )
+                        }
                         MornyeGlassSurface(
-                            shape = AnalyticsHeroShape22,
+                            shape = AnalyticsHeroShape,
                             color = mornyeTokens.glassSurfaceHigh,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .staggeredListItemEnter(index = 0)
                                 .testTag("wrapped_hero_card")
                         ) {
+                            // Gradient hero: an accent scrim that fades into the glass.
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .drawBehind { drawRect(heroGlow) }
+                            )
                             Column(
-                                modifier = Modifier.padding(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                                modifier = Modifier.padding(DesignTokens.Spacing.xl),
+                                verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -275,24 +276,27 @@ fun AnalyticsScreen(
                                         text = "YOUR ${selectedPeriod.label.uppercase(Locale.ROOT)} WRAPPED",
                                         color = appColors.primary,
                                         fontFamily = ObsidianTheme.monoFont,
-                                        fontSize = 11.sp,
+                                        fontSize = DesignTokens.Type.caption,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.1.sp
                                     )
                                     if (analytics.personaTitle.isNotBlank()) {
                                         Surface(
                                             color = appColors.primary.copy(alpha = 0.16f),
-                                            shape = AnalyticsBadgeShape8
+                                            shape = CircleShape
                                         ) {
                                             Text(
                                                 text = analytics.personaTitle,
                                                 color = appColors.primary,
                                                 fontFamily = ObsidianTheme.monoFont,
-                                                fontSize = 9.5.sp,
+                                                fontSize = DesignTokens.Type.micro,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                modifier = Modifier.padding(
+                                                    horizontal = DesignTokens.Spacing.sm,
+                                                    vertical = DesignTokens.Spacing.xs
+                                                )
                                             )
                                         }
                                     }
@@ -321,7 +325,7 @@ fun AnalyticsScreen(
                                     Column(horizontalAlignment = Alignment.End) {
                                         Text(
                                             text = "${analytics.totalPlays}",
-                                            color = appColors.goldAccent,
+                                            color = appColors.primary,
                                             fontFamily = ObsidianTheme.monoFont,
                                             fontSize = 32.sp,
                                             fontWeight = FontWeight.ExtraBold
@@ -334,16 +338,27 @@ fun AnalyticsScreen(
                                     }
                                 }
 
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                                HorizontalDivider(color = mornyeTokens.dividerHairline)
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     WrappedMiniMetric("SONGS", "${analytics.uniqueTracksPlayed}", appColors.textPrimary)
                                     WrappedMiniMetric("ARTISTS", "${analytics.uniqueArtistsPlayed}", appColors.textPrimary)
-                                    WrappedMiniMetric("HI-RES", "${analytics.losslessPurityPercent}%", appColors.primary)
-                                    WrappedMiniMetric("PEAK", analytics.peakListeningHourLabel.substringBefore(' '), appColors.secondary)
+                                    WrappedMiniMetric("PEAK", peakHourShort, appColors.textPrimary)
+                                    PurityRing(percent = analytics.losslessPurityPercent)
+                                }
+
+                                if (analytics.personaSubtitle.isNotBlank()) {
+                                    Text(
+                                        text = analytics.personaSubtitle,
+                                        color = appColors.textSecondary,
+                                        fontSize = DesignTokens.Type.caption,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
@@ -357,7 +372,8 @@ fun AnalyticsScreen(
                                 listeningDaysLast30 = analytics.listeningDaysLast30,
                                 playsLast30Days = analytics.playsLast30Days,
                                 minutesLast30Days = analytics.minutesLast30Days,
-                                dailyPlaysLast14 = analytics.dailyPlaysLast14
+                                dailyPlaysLast14 = analytics.dailyPlaysLast14,
+                                modifier = Modifier.staggeredListItemEnter(index = 1)
                             )
                         }
                     }
@@ -368,7 +384,8 @@ fun AnalyticsScreen(
                             MostHeardTrackSpotlightCard(
                                 track = topTrack,
                                 playCount = topTrackPlays,
-                                onPlay = { viewModel.playTrack(topTrack) }
+                                onPlay = { viewModel.playTrack(topTrack) },
+                                modifier = Modifier.staggeredListItemEnter(index = 2)
                             )
                         }
                     }
@@ -377,7 +394,7 @@ fun AnalyticsScreen(
                     item(key = "wrapped_top_highlights", contentType = "wrapped_highlights") {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md)
                         ) {
                             analytics.topArtist?.let { artist ->
                                 WrappedHighlightCard(
@@ -411,7 +428,7 @@ fun AnalyticsScreen(
                                 value = secondValue,
                                 meta = secondMeta,
                                 icon = Icons.Default.AutoAwesome,
-                                accent = appColors.secondary,
+                                accent = appColors.textSecondary,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -433,7 +450,7 @@ fun AnalyticsScreen(
                                     },
                                     color = appColors.textSecondary,
                                     fontFamily = ObsidianTheme.monoFont,
-                                    fontSize = 11.5.sp,
+                                    fontSize = DesignTokens.Type.caption,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.6.sp
                                 )
@@ -446,7 +463,7 @@ fun AnalyticsScreen(
                                             text = if (showAllTopTracks) "Top 5" else "Show All (${analytics.topTracks.size})",
                                             color = appColors.primary,
                                             fontFamily = ObsidianTheme.monoFont,
-                                            fontSize = 11.sp,
+                                            fontSize = DesignTokens.Type.caption,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -456,15 +473,21 @@ fun AnalyticsScreen(
 
                         itemsIndexed(
                             items = displayedTracks,
-                            key = { index, (track, _) ->
-                                if (track.id > 0L) "top_track_${track.id}_$index" else "top_track_${track.title}_${track.artist}_$index"
+                            // Stable across the Top 5 <-> Show All expansion: identity, not position.
+                            key = { _, (track, _) ->
+                                "top_track_${track.id}_${track.title}_${track.artist}"
                             },
-                            contentType = { _, _ -> "wrapped_track_row" }
+                            contentType = { index, _ ->
+                                if (index < 3) "wrapped_track_row_top3" else "wrapped_track_row"
+                            }
                         ) { index, (track, plays) ->
                             TrackStatItem(
                                 rank = index + 1,
                                 track = track,
                                 playCount = plays,
+                                modifier = Modifier.staggeredListItemEnter(
+                                    index = 4 + index
+                                ),
                                 onClick = { viewModel.playTrack(track) }
                             )
                         }
@@ -475,7 +498,8 @@ fun AnalyticsScreen(
                         item(key = "wrapped_top_artists", contentType = "wrapped_ranked_card") {
                             WrappedRankedBarCard(
                                 header = "TOP 5 ARTISTS",
-                                entries = topArtistEntries
+                                entries = topArtistEntries,
+                                modifier = Modifier.staggeredListItemEnter(index = 5)
                             )
                         }
                     }
@@ -485,7 +509,8 @@ fun AnalyticsScreen(
                         item(key = "wrapped_top_albums", contentType = "wrapped_ranked_card") {
                             WrappedRankedBarCard(
                                 header = "TOP 5 ALBUMS",
-                                entries = topAlbumEntries
+                                entries = topAlbumEntries,
+                                modifier = Modifier.staggeredListItemEnter(index = 6)
                             )
                         }
                     }
@@ -495,7 +520,8 @@ fun AnalyticsScreen(
                         item(key = "wrapped_top_genres", contentType = "wrapped_ranked_card") {
                             WrappedRankedBarCard(
                                 header = "TOP 5 GENRES",
-                                entries = topGenreEntries
+                                entries = topGenreEntries,
+                                modifier = Modifier.staggeredListItemEnter(index = 7)
                             )
                         }
                     }
@@ -503,12 +529,24 @@ fun AnalyticsScreen(
                     // 8. 24-Hour Listening Rhythm
                     if (analytics.hourlyDistribution.size == 24 && analytics.hourlyDistribution.any { it > 0 }) {
                         item(key = "wrapped_hourly_rhythm", contentType = "wrapped_hourly_chart") {
+                            val reducedMotion = isObsidianReducedMotion()
+                            // Bars grow once in the draw phase; geometry stays cached, no recomposition per frame.
+                            val growth = remember { Animatable(if (reducedMotion) 1f else 0f) }
+                            LaunchedEffect(reducedMotion) {
+                                if (reducedMotion) {
+                                    growth.snapTo(1f)
+                                } else {
+                                    growth.animateTo(1f, MotionSpec.SpringProgress)
+                                }
+                            }
                             MornyeGlassSurface(
                                 color = LocalMornyeTokens.current.glassSurfaceMedium,
-                                shape = AnalyticsCardShape16,
-                                modifier = Modifier.fillMaxWidth()
+                                shape = AnalyticsCardShape,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .staggeredListItemEnter(index = 8)
                             ) {
-                                Column(modifier = Modifier.padding(16.dp)) {
+                                Column(modifier = Modifier.padding(DesignTokens.Spacing.lg)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -518,7 +556,7 @@ fun AnalyticsScreen(
                                             text = "24-HOUR LISTENING RHYTHM",
                                             color = appColors.textSecondary,
                                             fontFamily = ObsidianTheme.monoFont,
-                                            fontSize = 11.sp,
+                                            fontSize = DesignTokens.Type.caption,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 0.8.sp
                                         )
@@ -526,43 +564,57 @@ fun AnalyticsScreen(
                                             text = "Peak ${analytics.peakListeningHourLabel}",
                                             color = appColors.primary,
                                             fontFamily = ObsidianTheme.monoFont,
-                                            fontSize = 10.5.sp,
+                                            fontSize = DesignTokens.Type.micro,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
-                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Spacer(modifier = Modifier.height(DesignTokens.Spacing.sm))
                                     val barColor = appColors.primary
-                                    val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
-                                    Canvas(
+                                    val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassSoft)
+                                    // Normalize once per data revision; the draw block only reads cached floats.
+                                    val hourlyFractions = remember(analytics.hourlyDistribution) {
+                                        val distribution = analytics.hourlyDistribution
+                                        val maxVal = (distribution.maxOrNull() ?: 1).coerceAtLeast(1)
+                                        FloatArray(24) { hr ->
+                                            val v = distribution[hr]
+                                            if (v <= 0) 0f else (v.toFloat() / maxVal.toFloat()).coerceIn(0.06f, 1f)
+                                        }
+                                    }
+                                    Spacer(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(68.dp)
-                                    ) {
-                                        val maxVal = (analytics.hourlyDistribution.maxOrNull() ?: 1).coerceAtLeast(1)
-                                        val slotW = size.width / 24f
-                                        val barW = (slotW * 0.64f).coerceAtLeast(3f)
-                                        for (hr in 0 until 24) {
-                                            val v = analytics.hourlyDistribution[hr]
-                                            val frac = (v.toFloat() / maxVal.toFloat()).coerceIn(0.06f, 1f)
-                                            val barH = size.height * frac
-                                            val x = hr * slotW + (slotW - barW) * 0.5f
-                                            drawRoundRect(
-                                                color = trackColor,
-                                                topLeft = Offset(x, 0f),
-                                                size = Size(barW, size.height),
-                                                cornerRadius = AnalyticsHourlyBarCorner
-                                            )
-                                            if (v > 0) {
-                                                drawRoundRect(
-                                                    color = barColor,
-                                                    topLeft = Offset(x, size.height - barH),
-                                                    size = Size(barW, barH),
-                                                    cornerRadius = AnalyticsHourlyBarCorner
-                                                )
+                                            .drawWithCache {
+                                                val slotW = size.width / 24f
+                                                val barW = (slotW * 0.64f).coerceAtLeast(3f)
+                                                val inset = (slotW - barW) * 0.5f
+                                                val fullHeight = size.height
+                                                val xs = FloatArray(24) { it * slotW + inset }
+                                                val heights = FloatArray(24) { hourlyFractions[it] * fullHeight }
+                                                val radius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                                                onDrawBehind {
+                                                    val grow = growth.value
+                                                    for (hr in 0 until 24) {
+                                                        drawRoundRect(
+                                                            color = trackColor,
+                                                            topLeft = Offset(xs[hr], 0f),
+                                                            size = Size(barW, fullHeight),
+                                                            cornerRadius = radius
+                                                        )
+                                                        val grownHeight = heights[hr] * grow
+                                                        if (grownHeight > 0f) {
+                                                            drawRoundRect(
+                                                                color = barColor,
+                                                                topLeft = Offset(xs[hr], fullHeight - grownHeight),
+                                                                size = Size(barW, grownHeight),
+                                                                cornerRadius = radius
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                             }
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    )
+                                    Spacer(modifier = Modifier.height(DesignTokens.Spacing.xs))
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
@@ -572,7 +624,7 @@ fun AnalyticsScreen(
                                                 text = label,
                                                 color = appColors.textMuted,
                                                 fontFamily = ObsidianTheme.monoFont,
-                                                fontSize = 10.sp
+                                                fontSize = DesignTokens.Type.micro
                                             )
                                         }
                                     }
@@ -581,11 +633,11 @@ fun AnalyticsScreen(
                         }
                     }
 
-                    // 9. Share Wrapped CTA
+                    // 9. Share Wrapped CTA - the one primary action of the screen.
                     item(key = "wrapped_share_cta", contentType = "wrapped_share_cta") {
                         Button(
                             onClick = shareWrappedSummary,
-                            shape = AnalyticsCardShape16,
+                            shape = AnalyticsCardShape,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = appColors.primary,
                                 contentColor = onPrimaryContrast
@@ -593,6 +645,7 @@ fun AnalyticsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(52.dp)
+                                .staggeredListItemEnter(index = 9)
                                 .testTag("wrapped_share_cta_btn")
                         ) {
                             Icon(
@@ -600,11 +653,11 @@ fun AnalyticsScreen(
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(DesignTokens.Spacing.sm))
                             Text(
                                 text = "Share My ${selectedPeriod.label} Wrapped",
                                 fontFamily = ObsidianTheme.displayFont,
-                                fontSize = 14.sp,
+                                fontSize = DesignTokens.Type.headline,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -616,22 +669,155 @@ fun AnalyticsScreen(
 }
 
 @Composable
-private fun WrappedMiniMetric(label: String, value: String, valueColor: androidx.compose.ui.graphics.Color) {
+private fun WrappedPeriodSelector(
+    selectedPeriod: WrappedPeriod,
+    onSelect: (WrappedPeriod) -> Unit
+) {
+    val appColors = ObsidianTheme.colors
+    val onPrimaryContrast = remember(appColors.primary) { computeContrastOnColor(appColors.primary) }
+    val reducedMotion = isObsidianReducedMotion()
+    val periods = WrappedPeriod.entries
+    val selectedIndex = periods.indexOf(selectedPeriod).coerceAtLeast(0)
+    // One indicator animates between pills; the pills themselves only swap text color.
+    val indicatorPosition by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = if (reducedMotion) snap() else MotionSpec.SpringSmooth,
+        label = "wrapped_period_indicator"
+    )
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = DesignTokens.Spacing.lg, vertical = DesignTokens.Spacing.sm)
+            .height(44.dp)
+    ) {
+        val gap = DesignTokens.Spacing.sm
+        val count = periods.size
+        val pillWidth = (maxWidth - gap * (count - 1).toFloat()) / count.toFloat()
+        Box(
+            modifier = Modifier
+                .width(pillWidth)
+                .fillMaxHeight()
+                // Draw-phase read: the indicator slides without recomposing the row.
+                .graphicsLayer {
+                    translationX = indicatorPosition * (pillWidth + gap).toPx()
+                }
+                .clip(AnalyticsPillShape)
+                .background(appColors.primary)
+        )
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            periods.forEach { period ->
+                val isSelected = period == selectedPeriod
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(AnalyticsPillShape)
+                        .selectable(
+                            selected = isSelected,
+                            role = Role.Tab,
+                            onClick = { onSelect(period) }
+                        )
+                        .testTag("wrapped_period_${period.name.lowercase(Locale.ROOT)}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = period.label,
+                        color = if (isSelected) onPrimaryContrast else appColors.textSecondary,
+                        fontFamily = ObsidianTheme.monoFont,
+                        fontSize = DesignTokens.Type.caption,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WrappedMiniMetric(label: String, value: String, valueColor: Color) {
     val appColors = ObsidianTheme.colors
     Column {
         Text(
             text = label,
             color = appColors.textMuted,
             fontFamily = ObsidianTheme.monoFont,
-            fontSize = 9.5.sp,
+            fontSize = DesignTokens.Type.micro,
             fontWeight = FontWeight.Bold
         )
         Text(
             text = value,
             color = valueColor,
             fontFamily = ObsidianTheme.monoFont,
-            fontSize = 13.5.sp,
+            fontSize = DesignTokens.Type.headline,
             fontWeight = FontWeight.ExtraBold
+        )
+    }
+}
+
+/** Radial Hi-Res share: one arc, geometry cached per size, draw-phase growth. */
+@Composable
+private fun PurityRing(percent: Int) {
+    val appColors = ObsidianTheme.colors
+    val safePercent = percent.coerceIn(0, 100)
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassSoft)
+    val reducedMotion = isObsidianReducedMotion()
+    val growth = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    LaunchedEffect(reducedMotion) {
+        if (reducedMotion) growth.snapTo(1f) else growth.animateTo(1f, MotionSpec.SpringProgress)
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(contentAlignment = Alignment.Center) {
+            Spacer(
+                modifier = Modifier
+                    .size(40.dp)
+                    .drawWithCache {
+                        val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                        val arcSize = Size(size.width - stroke.width, size.height - stroke.width)
+                        val topLeft = Offset(stroke.width / 2f, stroke.width / 2f)
+                        val sweep = safePercent / 100f * 360f
+                        onDrawBehind {
+                            drawArc(
+                                color = trackColor,
+                                startAngle = -90f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = stroke
+                            )
+                            val grownSweep = sweep * growth.value
+                            if (grownSweep > 0f) {
+                                drawArc(
+                                    color = appColors.primary,
+                                    startAngle = -90f,
+                                    sweepAngle = grownSweep,
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = stroke
+                                )
+                            }
+                        }
+                    }
+            )
+            Text(
+                text = "$safePercent%",
+                color = appColors.primary,
+                fontFamily = ObsidianTheme.monoFont,
+                fontSize = DesignTokens.Type.micro,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+        Text(
+            text = "HI-RES",
+            color = appColors.textMuted,
+            fontFamily = ObsidianTheme.monoFont,
+            fontSize = DesignTokens.Type.micro,
+            fontWeight = FontWeight.Bold
         )
     }
 }
@@ -642,19 +828,27 @@ private fun ListeningHabitCard(
     listeningDaysLast30: Int,
     playsLast30Days: Int,
     minutesLast30Days: Long,
-    dailyPlaysLast14: List<Int>
+    dailyPlaysLast14: List<Int>,
+    modifier: Modifier = Modifier
 ) {
     val appColors = ObsidianTheme.colors
+    val listenedLabel = remember(minutesLast30Days) {
+        ListeningAnalyticsAndFolderManager.formatListeningDuration(minutesLast30Days)
+    }
+    val dailyMax = remember(dailyPlaysLast14) {
+        (dailyPlaysLast14.maxOrNull() ?: 1).coerceAtLeast(1)
+    }
+    val hasDailyActivity = remember(dailyPlaysLast14) { dailyPlaysLast14.any { it > 0 } }
     MornyeGlassSurface(
         color = LocalMornyeTokens.current.glassSurfaceMedium,
-        shape = AnalyticsSpotlightShape20,
-        modifier = Modifier
+        shape = AnalyticsSpotlightShape,
+        modifier = modifier
             .fillMaxWidth()
             .testTag("wrapped_listening_habit_card")
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(DesignTokens.Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -665,7 +859,7 @@ private fun ListeningHabitCard(
                     text = "LISTENING HABIT",
                     color = appColors.textSecondary,
                     fontFamily = ObsidianTheme.monoFont,
-                    fontSize = 11.sp,
+                    fontSize = DesignTokens.Type.caption,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp
                 )
@@ -673,7 +867,7 @@ private fun ListeningHabitCard(
                     text = "TRAILING 30 DAYS",
                     color = appColors.textMuted,
                     fontFamily = ObsidianTheme.monoFont,
-                    fontSize = 9.5.sp,
+                    fontSize = DesignTokens.Type.micro,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.6.sp
                 )
@@ -686,18 +880,18 @@ private fun ListeningHabitCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)
                 ) {
                     Box(
                         modifier = Modifier
                             .size(38.dp)
-                            .background(appColors.goldAccent.copy(alpha = 0.16f), CircleShape),
+                            .background(appColors.primary.copy(alpha = 0.16f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.LocalFireDepartment,
                             contentDescription = null,
-                            tint = appColors.goldAccent,
+                            tint = appColors.primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -713,7 +907,7 @@ private fun ListeningHabitCard(
                             text = "CURRENT STREAK",
                             color = appColors.textMuted,
                             fontFamily = ObsidianTheme.monoFont,
-                            fontSize = 9.5.sp,
+                            fontSize = DesignTokens.Type.micro,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.6.sp
                         )
@@ -721,64 +915,74 @@ private fun ListeningHabitCard(
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = ListeningAnalyticsAndFolderManager.formatListeningDuration(minutesLast30Days),
+                        text = listenedLabel,
                         color = appColors.primary,
                         fontFamily = ObsidianTheme.monoFont,
-                        fontSize = 15.sp,
+                        fontSize = DesignTokens.Type.headline,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
                         text = "LISTENED",
                         color = appColors.textMuted,
                         fontFamily = ObsidianTheme.monoFont,
-                        fontSize = 9.5.sp,
+                        fontSize = DesignTokens.Type.micro,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.6.sp
                     )
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            HorizontalDivider(color = LocalMornyeTokens.current.dividerHairline)
 
             Row(modifier = Modifier.fillMaxWidth()) {
                 WrappedMiniMetric("PLAYS · 30D", "$playsLast30Days", appColors.textPrimary)
                 Spacer(modifier = Modifier.weight(1f))
                 WrappedMiniMetric("ACTIVE DAYS · 30D", "$listeningDaysLast30", appColors.textPrimary)
                 Spacer(modifier = Modifier.weight(1f))
-                WrappedMiniMetric("TODAY", "${dailyPlaysLast14.lastOrNull() ?: 0}", appColors.secondary)
+                WrappedMiniMetric("TODAY", "${dailyPlaysLast14.lastOrNull() ?: 0}", appColors.primary)
             }
 
-            if (dailyPlaysLast14.any { it > 0 }) {
-                val maxDay = (dailyPlaysLast14.maxOrNull() ?: 1).coerceAtLeast(1)
-                val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
-                // Static bars: no entrance animation, so reduced-motion users see the same chart.
-                Canvas(
+            if (hasDailyActivity) {
+                val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassSoft)
+                val todayColor = appColors.primary
+                val pastColor = appColors.primary.copy(alpha = 0.55f)
+                // Static bars with cached geometry: reduced-motion users see the same chart, no per-frame work.
+                Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(42.dp)
-                ) {
-                    val slotW = size.width / dailyPlaysLast14.size
-                    val barW = (slotW * 0.62f).coerceAtLeast(3f)
-                    for (i in dailyPlaysLast14.indices) {
-                        val v = dailyPlaysLast14[i]
-                        val x = i * slotW + (slotW - barW) * 0.5f
-                        drawRoundRect(
-                            color = trackColor,
-                            topLeft = Offset(x, 0f),
-                            size = Size(barW, size.height),
-                            cornerRadius = AnalyticsHourlyBarCorner
-                        )
-                        if (v > 0) {
-                            val barH = size.height * (v.toFloat() / maxDay.toFloat()).coerceIn(0.1f, 1f)
-                            drawRoundRect(
-                                color = if (i == dailyPlaysLast14.lastIndex) appColors.goldAccent else appColors.primary,
-                                topLeft = Offset(x, size.height - barH),
-                                size = Size(barW, barH),
-                                cornerRadius = AnalyticsHourlyBarCorner
-                            )
+                        .drawWithCache {
+                            val count = dailyPlaysLast14.size
+                            val slotW = size.width / count
+                            val barW = (slotW * 0.62f).coerceAtLeast(3f)
+                            val inset = (slotW - barW) * 0.5f
+                            val fullHeight = size.height
+                            val xs = FloatArray(count) { it * slotW + inset }
+                            val heights = FloatArray(count) { i ->
+                                val v = dailyPlaysLast14[i]
+                                if (v <= 0) 0f else fullHeight * (v.toFloat() / dailyMax.toFloat()).coerceIn(0.1f, 1f)
+                            }
+                            val radius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                            onDrawBehind {
+                                for (i in 0 until count) {
+                                    drawRoundRect(
+                                        color = trackColor,
+                                        topLeft = Offset(xs[i], 0f),
+                                        size = Size(barW, fullHeight),
+                                        cornerRadius = radius
+                                    )
+                                    if (heights[i] > 0f) {
+                                        drawRoundRect(
+                                            color = if (i == count - 1) todayColor else pastColor,
+                                            topLeft = Offset(xs[i], fullHeight - heights[i]),
+                                            size = Size(barW, heights[i]),
+                                            cornerRadius = radius
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    }
-                }
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -787,13 +991,13 @@ private fun ListeningHabitCard(
                         text = "14 DAYS AGO",
                         color = appColors.textMuted,
                         fontFamily = ObsidianTheme.monoFont,
-                        fontSize = 10.sp
+                        fontSize = DesignTokens.Type.micro
                     )
                     Text(
                         text = "TODAY",
                         color = appColors.textMuted,
                         fontFamily = ObsidianTheme.monoFont,
-                        fontSize = 10.sp
+                        fontSize = DesignTokens.Type.micro
                     )
                 }
             }
@@ -805,7 +1009,8 @@ private fun ListeningHabitCard(
 private fun MostHeardTrackSpotlightCard(
     track: DownloadedTrack,
     playCount: Int,
-    onPlay: () -> Unit
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val appColors = ObsidianTheme.colors
@@ -813,16 +1018,16 @@ private fun MostHeardTrackSpotlightCard(
 
     MornyeGlassSurface(
         color = LocalMornyeTokens.current.glassSurfaceHigh,
-        borderColor = appColors.goldAccent.copy(alpha = 0.42f),
-        shape = AnalyticsSpotlightShape20,
-        modifier = Modifier
+        borderColor = appColors.goldAccent.copy(alpha = DesignTokens.Alpha.glassSoft),
+        shape = AnalyticsSpotlightShape,
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onPlay)
             .testTag("wrapped_most_heard_track_card")
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(DesignTokens.Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -843,38 +1048,41 @@ private fun MostHeardTrackSpotlightCard(
                         text = "#1 MOST-HEARD SONG",
                         color = appColors.goldAccent,
                         fontFamily = ObsidianTheme.monoFont,
-                        fontSize = 10.5.sp,
+                        fontSize = DesignTokens.Type.micro,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.8.sp
                     )
                 }
                 Surface(
                     color = appColors.goldAccent.copy(alpha = 0.16f),
-                    shape = AnalyticsBadgeShape8
+                    shape = AnalyticsBadgeShape
                 ) {
                     Text(
                         text = "$playCount plays · ${estMinutes}m",
                         color = appColors.goldAccent,
                         fontFamily = ObsidianTheme.monoFont,
-                        fontSize = 10.5.sp,
+                        fontSize = DesignTokens.Type.micro,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(
+                            horizontal = DesignTokens.Spacing.sm,
+                            vertical = DesignTokens.Spacing.xxs
+                        )
                     )
                 }
             }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md)
             ) {
                 Box(
                     modifier = Modifier
                         .size(62.dp)
                         .graphicsLayer {
-                            shape = AnalyticsThumbShape12
+                            shape = AnalyticsThumbShape
                             clip = true
                         }
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassSoft)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (com.anuj.obsidian.ui.components.hasRealArtwork(track)) {
@@ -882,6 +1090,8 @@ private fun MostHeardTrackSpotlightCard(
                             model = remember(track.id, track.albumArtUrl, track.localFilePath) {
                                 coil.request.ImageRequest.Builder(context)
                                     .data(track)
+                                    // Same key as the ranked rows so Coil serves one bitmap for both.
+                                    .memoryCacheKey("analytics_${track.id}_${track.albumArtUrl.hashCode()}")
                                     .size(200)
                                     .allowRgb565(true)
                                     .crossfade(false)
@@ -894,7 +1104,7 @@ private fun MostHeardTrackSpotlightCard(
                     } else {
                         com.anuj.obsidian.ui.components.TrackArtworkPlaceholder(
                             modifier = Modifier.fillMaxSize(),
-                            cornerRadius = 12.dp,
+                            cornerRadius = DesignTokens.Radius.chip,
                             iconSize = 26.dp
                         )
                     }
@@ -913,7 +1123,7 @@ private fun MostHeardTrackSpotlightCard(
                     Text(
                         text = track.artist,
                         color = appColors.textSecondary,
-                        fontSize = 13.sp,
+                        fontSize = DesignTokens.Type.body,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -921,7 +1131,7 @@ private fun MostHeardTrackSpotlightCard(
                         Text(
                             text = track.album,
                             color = appColors.textMuted,
-                            fontSize = 11.5.sp,
+                            fontSize = DesignTokens.Type.caption,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -960,16 +1170,16 @@ private fun WrappedHighlightCard(
     val appColors = ObsidianTheme.colors
     MornyeGlassSurface(
         color = LocalMornyeTokens.current.glassSurfaceMedium,
-        shape = AnalyticsCardShape16,
+        shape = AnalyticsCardShape,
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(DesignTokens.Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs)
             ) {
                 Icon(
                     imageVector = icon,
@@ -981,7 +1191,7 @@ private fun WrappedHighlightCard(
                     text = label,
                     color = appColors.textMuted,
                     fontFamily = ObsidianTheme.monoFont,
-                    fontSize = 10.sp,
+                    fontSize = DesignTokens.Type.micro,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.6.sp,
                     maxLines = 1
@@ -991,7 +1201,7 @@ private fun WrappedHighlightCard(
                 text = value,
                 color = appColors.textPrimary,
                 fontFamily = ObsidianTheme.displayFont,
-                fontSize = 15.5.sp,
+                fontSize = DesignTokens.Type.headline,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1000,7 +1210,7 @@ private fun WrappedHighlightCard(
                 text = meta,
                 color = accent,
                 fontFamily = ObsidianTheme.monoFont,
-                fontSize = 11.5.sp,
+                fontSize = DesignTokens.Type.caption,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )
@@ -1011,31 +1221,37 @@ private fun WrappedHighlightCard(
 @Composable
 private fun WrappedRankedBarCard(
     header: String,
-    entries: List<Triple<String, Int, String>>
+    entries: List<Triple<String, Int, String>>,
+    modifier: Modifier = Modifier
 ) {
     val appColors = ObsidianTheme.colors
-    val maxPlays = (entries.firstOrNull()?.second?.toFloat() ?: 1f).coerceAtLeast(1f)
+    // Normalized once per data revision; the bars only read precomputed fractions.
+    val fractions = remember(entries) {
+        val maxPlays = (entries.maxOfOrNull { it.second }?.toFloat() ?: 1f).coerceAtLeast(1f)
+        FloatArray(entries.size) { (entries[it].second / maxPlays).coerceIn(0.05f, 1f) }
+    }
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassSoft)
 
     MornyeGlassSurface(
         color = LocalMornyeTokens.current.glassSurfaceMedium,
-        shape = AnalyticsCardShape16,
-        modifier = Modifier.fillMaxWidth()
+        shape = AnalyticsCardShape,
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(11.dp)
+            modifier = Modifier.padding(DesignTokens.Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md)
         ) {
             Text(
                 text = header,
                 color = appColors.textSecondary,
                 fontFamily = ObsidianTheme.monoFont,
-                fontSize = 11.sp,
+                fontSize = DesignTokens.Type.caption,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp
             )
 
-            entries.forEachIndexed { idx, (name, count, subtitle) ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            entries.forEachIndexed { idx, (name, _, subtitle) ->
+                Column(verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1043,53 +1259,68 @@ private fun WrappedRankedBarCard(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm),
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(
                                 text = "#${idx + 1}",
-                                color = if (idx == 0) appColors.goldAccent else appColors.textMuted,
+                                color = if (idx == 0) appColors.primary else appColors.textMuted,
                                 fontFamily = ObsidianTheme.monoFont,
-                                fontSize = 12.sp,
+                                fontSize = DesignTokens.Type.caption,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = name,
                                 color = appColors.textPrimary,
                                 fontFamily = ObsidianTheme.displayFont,
-                                fontSize = 13.5.sp,
+                                fontSize = DesignTokens.Type.headline,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(DesignTokens.Spacing.sm))
                         Text(
                             text = subtitle,
                             color = appColors.textSecondary,
                             fontFamily = ObsidianTheme.monoFont,
-                            fontSize = 10.5.sp,
+                            fontSize = DesignTokens.Type.micro,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    val targetProgress = (count / maxPlays).coerceIn(0.05f, 1f)
-                    val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
-                        targetValue = targetProgress,
-                        animationSpec = com.anuj.obsidian.ui.animation.MotionSpec.SpringProgress,
-                        label = "wrapped_bar_${header}_$idx"
-                    )
-                    LinearProgressIndicator(
-                        progress = { animatedProgress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(AnalyticsBarClipShape3),
-                        color = if (idx == 0) appColors.primary else appColors.secondary,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                    RankedBar(
+                        fraction = fractions[idx],
+                        activeColor = if (idx == 0) appColors.primary else appColors.primary.copy(alpha = 0.3f),
+                        trackColor = trackColor
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RankedBar(
+    fraction: Float,
+    activeColor: Color,
+    trackColor: Color
+) {
+    // Static bar: geometry is read from the parameters, nothing is allocated per draw.
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+    ) {
+        val radius = CornerRadius(size.height / 2f, size.height / 2f)
+        drawRoundRect(color = trackColor, cornerRadius = radius)
+        val activeWidth = size.width * fraction
+        if (activeWidth > 0f) {
+            drawRoundRect(
+                color = activeColor,
+                size = Size(activeWidth, size.height),
+                cornerRadius = radius
+            )
         }
     }
 }
@@ -1104,10 +1335,19 @@ private fun TrackStatItem(
 ) {
     val context = LocalContext.current
     val appColors = ObsidianTheme.colors
+    val isTop3 = rank <= 3
+    val medalColor = when (rank) {
+        1 -> appColors.goldAccent
+        2 -> appColors.textSecondary
+        3 -> appColors.goldAccent.copy(alpha = 0.62f)
+        else -> appColors.textMuted
+    }
+    val thumbSize = if (isTop3) 46.dp else 38.dp
+
     MornyeGlassSurface(
-        color = if (rank == 1) LocalMornyeTokens.current.glassSurfaceHigh else LocalMornyeTokens.current.glassSurfaceMedium,
-        borderColor = if (rank == 1) appColors.goldAccent.copy(alpha = 0.35f) else null,
-        shape = AnalyticsCardShape16,
+        color = if (isTop3) LocalMornyeTokens.current.glassSurfaceHigh else LocalMornyeTokens.current.glassSurfaceMedium,
+        borderColor = if (rank == 1) appColors.goldAccent.copy(alpha = DesignTokens.Alpha.glassSoft) else null,
+        shape = AnalyticsCardShape,
         modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() }
@@ -1116,21 +1356,34 @@ private fun TrackStatItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(if (isTop3) DesignTokens.Spacing.md else DesignTokens.Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(
+                if (isTop3) DesignTokens.Spacing.md else DesignTokens.Spacing.sm
+            )
         ) {
-            Surface(
-                color = if (rank == 1) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-                shape = CircleShape,
-                modifier = Modifier.size(30.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
+            if (isTop3) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .background(medalColor.copy(alpha = 0.14f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
                         text = "$rank",
-                        color = if (rank == 1) appColors.primary else appColors.textSecondary,
+                        color = medalColor,
                         fontFamily = ObsidianTheme.monoFont,
-                        fontSize = 11.sp,
+                        fontSize = DesignTokens.Type.headline,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            } else {
+                Box(modifier = Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "$rank",
+                        color = appColors.textMuted,
+                        fontFamily = ObsidianTheme.monoFont,
+                        fontSize = DesignTokens.Type.micro,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -1138,12 +1391,12 @@ private fun TrackStatItem(
 
             Box(
                 modifier = Modifier
-                    .size(46.dp)
+                    .size(thumbSize)
                     .graphicsLayer {
-                        shape = AnalyticsRowThumbShape9
+                        shape = AnalyticsRowThumbShape
                         clip = true
                     }
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassSoft)),
                 contentAlignment = Alignment.Center
             ) {
                 if (com.anuj.obsidian.ui.components.hasRealArtwork(track)) {
@@ -1165,8 +1418,8 @@ private fun TrackStatItem(
                 } else {
                     com.anuj.obsidian.ui.components.TrackArtworkPlaceholder(
                         modifier = Modifier.fillMaxSize(),
-                        cornerRadius = 9.dp,
-                        iconSize = 20.dp
+                        cornerRadius = DesignTokens.Radius.chip,
+                        iconSize = if (isTop3) 20.dp else 16.dp
                     )
                 }
             }
@@ -1176,7 +1429,7 @@ private fun TrackStatItem(
                     text = track.title,
                     color = appColors.textPrimary,
                     fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 13.5.sp,
+                    fontSize = if (isTop3) DesignTokens.Type.body else DesignTokens.Type.caption,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1184,24 +1437,26 @@ private fun TrackStatItem(
                 Text(
                     text = track.artist,
                     color = appColors.textSecondary,
-                    fontSize = 11.5.sp,
+                    fontSize = if (isTop3) DesignTokens.Type.caption else DesignTokens.Type.micro,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
             Column(horizontalAlignment = Alignment.End) {
-                val isHiRes = track.sampleRate.contains("96") || track.sampleRate.contains("192")
-                FormatChip(
-                    text = track.format.ifBlank { "AUDIO" },
-                    color = if (isHiRes) appColors.goldAccent else appColors.primary
-                )
-                Spacer(modifier = Modifier.height(3.dp))
+                if (isTop3) {
+                    val isHiRes = track.sampleRate.contains("96") || track.sampleRate.contains("192")
+                    FormatChip(
+                        text = track.format.ifBlank { "AUDIO" },
+                        color = if (isHiRes) appColors.goldAccent else appColors.primary
+                    )
+                    Spacer(modifier = Modifier.height(DesignTokens.Spacing.xxs))
+                }
                 Text(
                     text = "$playCount plays",
-                    color = appColors.primary,
+                    color = if (isTop3) appColors.primary else appColors.textSecondary,
                     fontFamily = ObsidianTheme.monoFont,
-                    fontSize = 11.sp,
+                    fontSize = DesignTokens.Type.micro,
                     fontWeight = FontWeight.Bold
                 )
             }

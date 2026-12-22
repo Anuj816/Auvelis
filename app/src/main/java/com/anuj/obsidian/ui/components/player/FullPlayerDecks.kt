@@ -1139,12 +1139,8 @@ private fun SleekVolumeSlider(
     onFractionChange: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Glide the fill between values so even a one-step volume key press looks smooth.
-    val animatedFraction by animateFloatAsState(
-        targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = spring(dampingRatio = 0.9f, stiffness = 500f),
-        label = "volume_fill"
-    )
+    // No spring here: the thumb and fill must track the finger/system volume instantly.
+    val shownFraction = fraction.coerceIn(0f, 1f)
     Box(
         modifier = modifier
             .height(28.dp)
@@ -1161,40 +1157,33 @@ private fun SleekVolumeSlider(
             }
             .semantics {
                 contentDescription = "Media volume"
-                progressBarRangeInfo = ProgressBarRangeInfo(animatedFraction, 0f..1f)
+                progressBarRangeInfo = ProgressBarRangeInfo(shownFraction, 0f..1f)
                 setProgress { target ->
                     onFractionChange(target.coerceIn(0f, 1f))
                     true
                 }
             }
             .drawBehind {
-                val trackHeight = 5.dp.toPx()
+                // Same single-line language as the song's time teller: rail plus filled span, no knob.
+                val trackHeight = 4.dp.toPx()
                 val centerY = size.height / 2f
                 val radius = trackHeight / 2f
+                val corner = CornerRadius(radius, radius)
                 drawRoundRect(
                     color = Color.White.copy(alpha = 0.16f),
                     topLeft = Offset(0f, centerY - radius),
                     size = Size(size.width, trackHeight),
-                    cornerRadius = CornerRadius(radius, radius)
+                    cornerRadius = corner
                 )
-                val filled = (size.width * animatedFraction).coerceIn(0f, size.width)
+                val filled = (size.width * shownFraction).coerceIn(0f, size.width)
                 if (filled > 0f) {
                     drawRoundRect(
                         color = Color.White.copy(alpha = 0.88f),
                         topLeft = Offset(0f, centerY - radius),
                         size = Size(filled, trackHeight),
-                        cornerRadius = CornerRadius(radius, radius)
+                        cornerRadius = corner
                     )
                 }
-                val thumbRadius = 6.5.dp.toPx()
-                drawCircle(
-                    color = Color.White,
-                    radius = thumbRadius,
-                    center = Offset(
-                        x = filled.coerceIn(thumbRadius, (size.width - thumbRadius).coerceAtLeast(thumbRadius)),
-                        y = centerY
-                    )
-                )
             }
     )
 }

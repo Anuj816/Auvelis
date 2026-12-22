@@ -152,11 +152,11 @@ class DiscordPresenceUnitTest {
             lyricLine(3, 12_000L, 16_000L, "   Third line  ")
         )
         assertEquals(
-            DiscordLyricSnapshot("First line • Second line • Third line", ""),
+            DiscordLyricSnapshot("First line", "Second line"),
             resolveDiscordLyricSnapshot(lines, 500L)
         )
         assertEquals(
-            DiscordLyricSnapshot("Second line • Third line", ""),
+            DiscordLyricSnapshot("Second line", "Third line"),
             resolveDiscordLyricSnapshot(lines, 8_500L)
         )
         // Pause and seek simply resolve at the current position without advancing.
@@ -169,7 +169,7 @@ class DiscordPresenceUnitTest {
     }
 
     @Test
-    fun `lyric resolver combines three lines and keeps fourth as next lyric`() {
+    fun `lyric resolver shows only the active line and keeps the next as next lyric`() {
         val lines = listOf(
             lyricLine(0, 0L, 4_000L, "One"),
             lyricLine(1, 4_000L, 8_000L, "  "),
@@ -179,15 +179,15 @@ class DiscordPresenceUnitTest {
             lyricLine(5, 24_000L, 28_000L, "Five")
         )
         assertEquals(
-            DiscordLyricSnapshot("One • Two • Three", "Four"),
+            DiscordLyricSnapshot("One", "Two"),
             resolveDiscordLyricSnapshot(lines, 500L)
         )
         assertEquals(
-            DiscordLyricSnapshot("Two • Three • Four", "Five"),
+            DiscordLyricSnapshot("Two", "Three"),
             resolveDiscordLyricSnapshot(lines, 8_500L)
         )
         assertEquals(
-            DiscordLyricSnapshot("Four • Five", ""),
+            DiscordLyricSnapshot("Four", "Five"),
             resolveDiscordLyricSnapshot(lines, 20_500L)
         )
     }

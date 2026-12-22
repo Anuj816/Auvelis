@@ -315,7 +315,8 @@ internal fun sanitizeDiscordLyricText(raw: String): String {
 
 private val DISCORD_WHITESPACE_RUN = Regex("\\s+")
 
-private const val DISCORD_LYRIC_COMBINE_LINES = 3
+// One line only: combining lines made Discord cut mid-line and show non-continuing text.
+private const val DISCORD_LYRIC_COMBINE_LINES = 1
 private const val DISCORD_LYRIC_JOINER = " • "
 
 /**

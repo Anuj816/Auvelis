@@ -530,7 +530,9 @@ fun MiniPlayerBar(
                         }
                     }
                     val resolvedPlaceholderKey = remember(currentTrack.id, warmSharedPlaceholder) {
-                        warmSharedPlaceholder ?: previousArtCacheKeySlot[0]
+                        // Never seed a new track with the previous cover - that stale placeholder
+                        // is exactly the mini flash. Warm art for this track, or nothing.
+                        warmSharedPlaceholder
                     }
                     val hasWarmSameTrackArt = warmSharedPlaceholder != null
                     Box(

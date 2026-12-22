@@ -513,8 +513,8 @@ internal fun ObsidianQueueSongRow(
                             // by using a full-coverage modifier that consumes touches
                             DropdownMenu(
                                 expanded = true,
-                                // No-op dismiss keeps the menu open until an action is selected.
-                                onDismissRequest = {},
+                                // Back press and outside taps must close the menu like any popup.
+                                onDismissRequest = { showRowMenu = false },
                                 modifier = Modifier
                                     .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                                     .then(Modifier.clickable {})  // consume clicks to block background

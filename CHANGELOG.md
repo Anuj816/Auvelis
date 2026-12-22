@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.13.8] - 2026-12-22
+
+### Changed
+- Wrapped/Analytics redesigned after the reference Rewind screens: gradient hero with persona pill and radial Hi-Res purity ring, one sliding period indicator, medal-ranked top tracks with compact lower rows, 24-hour and 14-day charts with cached geometry animated in the draw phase, spotlight and highlight cards, and the share action as the single primary CTA.
+- Analytics refreshes invalidate only the derived report; aggregation stays on Dispatchers.Default.
+- Volume slider tracks the finger instantly and is drawn as a single line with filled span (no knob), matching the song time teller.
+- Semantic design tokens added (`DesignTokens`: radii, spacing, type scale, glass/text alpha levels).
+
+### Fixed
+- Discord Rich Presence shows only the full active lyric line instead of a truncated multi-line combination.
+- Mini player artwork no longer flashes the previous cover when changing tracks.
+- The queue row menu can be dismissed with back or an outside tap.
+
 ## [2.13.7] - 2026-12-22
 
 ### Added

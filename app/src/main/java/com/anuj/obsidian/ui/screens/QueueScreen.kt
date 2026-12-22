@@ -788,12 +788,21 @@ fun QueueScreen(
                 exit = fadeOut(com.anuj.obsidian.ui.animation.ObsidianMotion.PlayerFadeExitSpring) +
                     shrinkVertically(animationSpec = MotionSpec.SpringExpandIntSize)
             ) {
-                val matchCount = remember(queueSearchQuery, queueTracks, upcomingTracks) {
-                    if (queueSearchQuery.isBlank()) {
+                // Counting runs off the main thread: with a large queue, countMatches over
+                // every entry per keystroke was blocking composition.
+                val matchCount by androidx.compose.runtime.produceState(
+                    initialValue = queueTracks.size + upcomingTracks.size,
+                    queueSearchQuery,
+                    queueTracks,
+                    upcomingTracks
+                ) {
+                    value = if (queueSearchQuery.isBlank()) {
                         queueTracks.size + upcomingTracks.size
                     } else {
-                        com.anuj.obsidian.ui.components.QueueFilterHelper.countMatches(queueTracks, queueSearchQuery) +
-                            com.anuj.obsidian.ui.components.QueueFilterHelper.countMatches(upcomingTracks, queueSearchQuery)
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            com.anuj.obsidian.ui.components.QueueFilterHelper.countMatches(queueTracks, queueSearchQuery) +
+                                com.anuj.obsidian.ui.components.QueueFilterHelper.countMatches(upcomingTracks, queueSearchQuery)
+                        }
                     }
                 }
                 OutlinedTextField(

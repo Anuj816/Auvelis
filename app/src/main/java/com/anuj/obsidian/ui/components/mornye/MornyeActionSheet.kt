@@ -291,7 +291,7 @@ fun MornyeActionMenu(
         shape = MornyeMenuShape,
         containerColor = Color.Transparent,
         tonalElevation = 0.dp,
-        shadowElevation = 18.dp,
+        shadowElevation = 0.dp,
         modifier = modifier.widthIn(max = 340.dp)
     ) {
             CompositionLocalProvider(LocalMornyeTokens provides menuTokens) {

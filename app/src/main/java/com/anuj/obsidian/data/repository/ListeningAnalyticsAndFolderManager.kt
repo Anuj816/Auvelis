@@ -135,13 +135,21 @@ object ListeningAnalyticsAndFolderManager {
     }
 
     fun clearCache() {
-        cachedRewindReport = null
-        cachedRewindSinceMs = -1L
-        cachedRewindLibrarySize = -1
+        invalidateReportCache()
         synchronized(eventsCacheLock) {
             cachedEventsRawRef = null
             cachedEventsList = null
         }
+    }
+
+    /**
+     * Drops the derived Wrapped report only. Parsed play events stay cached because
+     * [loadAllEventsCached] already re-parses whenever the stored raw JSON changes.
+     */
+    fun invalidateReportCache() {
+        cachedRewindReport = null
+        cachedRewindSinceMs = -1L
+        cachedRewindLibrarySize = -1
     }
 
     private fun parseEventsJson(raw: String): ArrayList<PlayEventRecord> {
@@ -211,9 +219,7 @@ object ListeningAnalyticsAndFolderManager {
         timestampMs: Long = System.currentTimeMillis()
     ) {
         if (track.title.isBlank()) return
-        cachedRewindReport = null
-        cachedRewindSinceMs = -1L
-        cachedRewindLibrarySize = -1
+        invalidateReportCache()
         runCatching {
             val prefs = context.getSharedPreferences(PREFS_REWIND, Context.MODE_PRIVATE)
             val cal = (CALENDAR_THREAD_LOCAL.get() ?: Calendar.getInstance()).apply { timeInMillis = timestampMs }
