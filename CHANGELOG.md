@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.13.6] - 2026-12-22
+
+### Changed
+- Nav dock and its sliding active pill are glass: translucent fill with a top sheen and a hairline edge.
+- Settings surfaces are glass (hero console, rail tabs, section cards, badges) with a refined group card: 24dp radius, 40dp icon tiles, 64dp rows, glass value chips, and a translucent search field.
+- Album artwork slides horizontally between tracks instead of cross-scaling, and paused playback no longer shrinks the artwork.
+- The karaoke lyric ticker hands off cleanly: the outgoing line keeps its fill while sliding away instead of snapping back.
+- Mini player handoff uses only a fade plus a dock-anchored scale, removing competing transforms.
+- YouTube searches with the same query and limit are coalesced, and upcoming tracks warm both mini artwork cache keys so track switches don't reload the thumbnail.
+
 ## [2.13.5] - 2026-12-22
 
 ### Changed

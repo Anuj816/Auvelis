@@ -390,6 +390,8 @@ object ObsidianMotion {
         // while the sheet settles down, so both layers share one vertical gesture language.
         // The mini bar grows upward into the rising sheet (and settles back into the dock on
         // collapse), so the two layers read as one surface turning into the full player.
+        // Fewer competing transforms: fade plus a dock-anchored scale only, so the bar never
+        // fights the sheet's slide and cannot jump between two animated positions.
         val MiniBarEnter: EnterTransition = fadeIn(animationSpec = MotionSpec.TweenQuick) +
             scaleIn(
                 // Grows out of the dock edge as the sheet folds back down into it.
@@ -400,24 +402,8 @@ object ObsidianMotion {
                     visibilityThreshold = 0.001f
                 ),
                 transformOrigin = TransformOrigin(0.5f, 1f)
-            ) +
-            slideInVertically(
-                animationSpec = spring(
-                    dampingRatio = 0.90f,
-                    stiffness = 420f,
-                    visibilityThreshold = IntOffset(1, 1)
-                ),
-                initialOffsetY = { miniHeight -> (miniHeight * 0.45f).toInt() }
             )
-        val MiniBarExit: ExitTransition = fadeOut(animationSpec = MotionSpec.TweenQuick) +
-            slideOutVertically(
-                animationSpec = spring(
-                    dampingRatio = 0.90f,
-                    stiffness = 460f,
-                    visibilityThreshold = IntOffset(1, 1)
-                ),
-                targetOffsetY = { miniHeight -> -(miniHeight * 0.4f).toInt() }
-            )
+        val MiniBarExit: ExitTransition = fadeOut(animationSpec = MotionSpec.TweenQuick)
         // The full sheet rides up from the mini-player dock to the top in one spring, like the
         // reference recording: no crossfade, the handle leads and the home stays visible above.
         // Snappier stiffness keeps the travel under ~0.6s so fewer full-sheet frames are drawn.

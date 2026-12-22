@@ -83,6 +83,8 @@ import coil.request.ImageRequest
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.PlaybackLoadingType
 import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import com.anuj.obsidian.ui.animation.LocalSharedTransitionScope
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
@@ -221,8 +223,9 @@ fun ArtworkCarousel(
     }
 
     // Obsidian signature playing/paused artwork breathing scale (GPU graphicsLayer only; pauses when offscreen/reduced-motion)
+    // No paused shrink: a smaller idle artwork read as a sudden glitch when the player opened.
     val playBreathScale = animateFloatAsState(
-        targetValue = if (isPlaying || isReducedMotion || !isVisible) 1.0f else 0.85f,
+        targetValue = 1.0f,
         animationSpec = if (isReducedMotion || !isVisible) {
             androidx.compose.animation.core.snap()
         } else {
@@ -611,16 +614,24 @@ fun ArtworkCarousel(
                         fadeIn(androidx.compose.animation.core.snap()) togetherWith
                             fadeOut(androidx.compose.animation.core.snap())
                     } else {
-                        (fadeIn(MotionSpec.TweenTrackCrossfade) +
-                            scaleIn(initialScale = 0.94f, animationSpec = MotionSpec.SpringSmooth)) togetherWith
-                            (fadeOut(MotionSpec.tweenQuick(durationMillis = 140, easing = MotionSpec.EasingEmphasizedAccelerate)) +
-                                scaleOut(
-                                    targetScale = 1.03f,
-                                    animationSpec = MotionSpec.tweenQuick(
-                                        durationMillis = 140,
-                                        easing = MotionSpec.EasingEmphasizedAccelerate
-                                    )
-                                ))
+                        // Horizontal handoff: the next cover slides in from the right while the
+                        // previous one glides out left, so track changes read as a page turn.
+                        (slideInHorizontally(
+                            animationSpec = MotionSpec.SpringSmoothIntOffset,
+                            initialOffsetX = { width -> width / 3 }
+                        ) + fadeIn(MotionSpec.TweenTrackCrossfade)) togetherWith
+                            (slideOutHorizontally(
+                                animationSpec = MotionSpec.tweenQuick(
+                                    durationMillis = 180,
+                                    easing = MotionSpec.EasingEmphasizedAccelerate
+                                ),
+                                targetOffsetX = { width -> -width / 3 }
+                            ) + fadeOut(
+                                MotionSpec.tweenQuick(
+                                    durationMillis = 160,
+                                    easing = MotionSpec.EasingEmphasizedAccelerate
+                                )
+                            ))
                     }
                 },
                 label = "carousel_center_art_swap",

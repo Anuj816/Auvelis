@@ -48,6 +48,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -326,18 +328,19 @@ fun ObsidianSlidingBottomNavBar(
     }
 
     val activePillBg = remember(colorScheme.surfaceContainerHigh, appColors.primary) {
-        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), appColors.primary, 0.16f)
+        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.35f), appColors.primary, 0.22f)
     }
     val activePillBorderColor = remember(appColors.primary) {
-        appColors.primary.copy(alpha = 0.30f)
+        lerp(Color.White.copy(alpha = 0.20f), appColors.primary, 0.40f)
     }
     val dockBorder = remember(colorScheme.outlineVariant) {
         BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f))
     }
     // Same fix as the mini-player: tint an opaque palette surface so the dock stays
     // dark glass instead of collapsing to near-white under the accent lerp.
+    // Lower alpha + a drawn sheen makes it read as glass over the page content.
     val dockColor = remember(colorScheme.surfaceContainerHigh, appColors.primary) {
-        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), appColors.primary, 0.10f).copy(alpha = 0.97f)
+        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.58f), appColors.primary, 0.10f)
     }
     val activeSearchBorder = remember(appColors.primary) {
         BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f))
@@ -371,6 +374,16 @@ fun ObsidianSlidingBottomNavBar(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
+                    .drawBehind {
+                        // Glass sheen: light catches the top edge and the base shades off.
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0f to Color.White.copy(alpha = 0.12f),
+                                0.45f to Color.Transparent,
+                                1f to Color.Black.copy(alpha = 0.12f)
+                            )
+                        )
+                    }
                     .padding(horizontal = 5.dp, vertical = 5.dp)
             ) {
                 val slotCount = items.size.coerceAtLeast(1)
@@ -518,6 +531,15 @@ fun ObsidianSlidingBottomNavBar(
                                     clip = true
                                 }
                                 .background(activePillBg)
+                                .drawBehind {
+                                    // Glass edge on the indicator: light catches its top half.
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            0f to Color.White.copy(alpha = 0.16f),
+                                            0.55f to Color.Transparent
+                                        )
+                                    )
+                                }
                                 .border(0.75.dp, activePillBorderColor, ObsidianShapes.Dp22)
                                 .testTag("nav_active_indicator")
                         )

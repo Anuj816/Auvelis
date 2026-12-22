@@ -328,7 +328,7 @@ fun SettingsScreen(
     ) {
         // Unified Obsidian Material 3 Studio Header
         Surface(
-            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             border = BorderStroke(
                 0.75.dp,
                 androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -348,7 +348,7 @@ fun SettingsScreen(
                 ) {
                     Surface(
                         shape = ObsidianShapes.Dp15,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         border = BorderStroke(
                             0.75.dp,
                             androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -509,11 +509,11 @@ fun SettingsScreen(
                             shape = ObsidianShapes.Dp18,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = appColors.primary,
-                                unfocusedBorderColor = androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                                unfocusedBorderColor = androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
                                 focusedTextColor = appColors.textPrimary,
                                 unfocusedTextColor = appColors.textPrimary,
-                                focusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                                unfocusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                                focusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                                unfocusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.38f)
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -543,7 +543,7 @@ fun SettingsScreen(
                                     matchingSearchResults.take(5).forEach { entry ->
                                         Surface(
                                             shape = ObsidianShapes.Dp14,
-                                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                             border = BorderStroke(
                                                 0.75.dp,
                                                 androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -621,7 +621,7 @@ fun SettingsScreen(
                             val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
                             val railContainerColor by animateColorAsState(
                                 targetValue = if (isSelected) appColors.primary.copy(alpha = 0.16f)
-                                else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 animationSpec = colorSpec,
                                 label = "settings_rail_bg_${railTab.name}"
                             )
@@ -762,7 +762,7 @@ fun SettingsScreen(
                     item(key = "settings_hero_console") {
                         Surface(
                             shape = SettingsHeroCardShape,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             border = BorderStroke(
                                 0.75.dp,
                                 androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)

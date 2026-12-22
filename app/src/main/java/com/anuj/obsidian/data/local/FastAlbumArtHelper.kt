@@ -410,18 +410,24 @@ object FastAlbumArtHelper {
                                             .build()
                                     )
                                 }
-                                val miniPeekKeyStr = "mini_peek_${track.id}_${track.albumArtUrl.hashCode()}"
-                                if (memCache?.get(coil.memory.MemoryCache.Key(miniPeekKeyStr)) == null) {
-                                    imageLoader.enqueue(
-                                        coil.request.ImageRequest.Builder(appCtx)
-                                            .data(track)
-                                            .memoryCacheKey(miniPeekKeyStr)
-                                            .size(128)
-                                            .allowRgb565(allowRgb565)
-                                            .precision(coil.size.Precision.INEXACT)
-                                            .crossfade(false)
-                                            .build()
-                                    )
+                                // Warm both the peek and the "now playing" mini keys so promoting this
+                                // track to current never reloads its thumbnail (the 1-frame flash).
+                                for (miniKey in listOf(
+                                    "mini_peek_${track.id}_${track.albumArtUrl.hashCode()}",
+                                    "mini_art_${track.id}_${track.albumArtUrl.hashCode()}"
+                                )) {
+                                    if (memCache?.get(coil.memory.MemoryCache.Key(miniKey)) == null) {
+                                        imageLoader.enqueue(
+                                            coil.request.ImageRequest.Builder(appCtx)
+                                                .data(track)
+                                                .memoryCacheKey(miniKey)
+                                                .size(128)
+                                                .allowRgb565(allowRgb565)
+                                                .precision(coil.size.Precision.INEXACT)
+                                                .crossfade(false)
+                                                .build()
+                                        )
+                                    }
                                 }
                             } else {
                                 val miniKeyStr = "mini_art_${track.id}_${track.albumArtUrl.hashCode()}"

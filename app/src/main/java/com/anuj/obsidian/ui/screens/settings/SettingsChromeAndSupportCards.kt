@@ -77,7 +77,7 @@ internal val SETTINGS_SEARCH_INDEX = listOf(
     SettingsSearchEntry("Donate to Creator (9466142854@fam)", "Support Anuj directly via UPI redirect to 9466142854@fam", SettingsCategoryTab.DONATE_CREATOR, "donate creator support upi fampay anuj 9466142854@fam tip sponsor")
 )
 
-private val SettingsGroupCardShape = ObsidianShapes.Dp22
+private val SettingsGroupCardShape = ObsidianShapes.Dp24
 
 @Composable
 internal fun SettingsTelemetryChip(
@@ -121,10 +121,10 @@ internal fun SettingsCategoryGroupCard(
         SettingsGroupLabel(text = groupTitle, accentColor = groupAccent)
         Surface(
             shape = SettingsGroupCardShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             border = BorderStroke(
                 0.75.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                Color.White.copy(alpha = 0.10f)
             ),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -138,7 +138,7 @@ internal fun SettingsCategoryGroupCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .defaultMinSize(minHeight = 72.dp)
+                            .defaultMinSize(minHeight = 64.dp)
                             .clickable(
                                 role = androidx.compose.ui.semantics.Role.Button,
                                 onClickLabel = "Open ${tab.title}",
@@ -150,10 +150,10 @@ internal fun SettingsCategoryGroupCard(
                         horizontalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
                         Surface(
-                            shape = ObsidianShapes.Dp13,
-                            color = rowAccent.copy(alpha = 0.14f),
-                            border = BorderStroke(0.75.dp, rowAccent.copy(alpha = 0.30f)),
-                            modifier = Modifier.size(42.dp)
+                            shape = ObsidianShapes.Dp12,
+                            color = rowAccent.copy(alpha = 0.12f),
+                            border = BorderStroke(0.75.dp, rowAccent.copy(alpha = 0.24f)),
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -189,7 +189,7 @@ internal fun SettingsCategoryGroupCard(
 
                         Surface(
                             shape = ObsidianShapes.Dp9,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.30f),
                             border = BorderStroke(
                                 0.75.dp,
                                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)

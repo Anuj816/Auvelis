@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -505,14 +506,59 @@ class ChaquopyYtDlpEngine(
         }
     }
 
+    private val inFlightSearches = ConcurrentHashMap<String, CompletableDeferred<YtDlpSearchResponse>>()
+
+    /**
+     * Coalesces identical concurrent YouTube searches (same query + limit) onto one in-flight
+     * yt-dlp call: playback, download and fallback paths share the owner's immutable response
+     * instead of opening duplicate network requests for the same search.
+     */
     override suspend fun searchYouTube(query: String, limit: Int): YtDlpSearchResponse = withContext(Dispatchers.IO) {
         val cleanQuery = query.trim()
         if (cleanQuery.isBlank()) {
             return@withContext YtDlpSearchResponse(ok = true, tracks = emptyList())
         }
+        val boundedLimit = limit.coerceIn(1, 30)
+        val searchKey = "$cleanQuery\u0000$boundedLimit"
+        var isOwner = false
+        val shared = inFlightSearches.computeIfAbsent(searchKey) {
+            isOwner = true
+            CompletableDeferred()
+        }
+        if (!isOwner) {
+            val sharedResult = shared.await()
+            // A cancelled owner must never poison this caller: fall back to an independent search.
+            if (sharedResult.errorKind != YtDlpErrorKind.CANCELLED) {
+                return@withContext sharedResult
+            }
+            return@withContext performYouTubeSearch(cleanQuery, boundedLimit)
+        }
+        try {
+            val result = performYouTubeSearch(cleanQuery, boundedLimit)
+            shared.complete(result)
+            result
+        } catch (ce: CancellationException) {
+            // Release waiters with a cancelled response rather than cancelling their coroutines too.
+            shared.complete(
+                YtDlpSearchResponse(
+                    ok = false,
+                    errorKind = YtDlpErrorKind.CANCELLED,
+                    errorMessage = "Search cancelled"
+                )
+            )
+            throw ce
+        } catch (t: Throwable) {
+            shared.completeExceptionally(t)
+            throw t
+        } finally {
+            inFlightSearches.remove(searchKey, shared)
+        }
+    }
+
+    private suspend fun performYouTubeSearch(cleanQuery: String, boundedLimit: Int): YtDlpSearchResponse {
         val engineStatus = ensureInitialized()
         if (!engineStatus.isAvailable) {
-            return@withContext YtDlpSearchResponse(
+            return YtDlpSearchResponse(
                 ok = false,
                 errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE,
                 errorMessage = engineStatus.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage
@@ -523,7 +569,7 @@ class ChaquopyYtDlpEngine(
         val mod = moduleRef.get()
         if (!_status.value.isAvailable || mod == null) {
             permit.release()
-            return@withContext YtDlpSearchResponse(
+            return YtDlpSearchResponse(
                 ok = false,
                 errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE,
                 errorMessage = _status.value.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage
@@ -534,15 +580,15 @@ class ChaquopyYtDlpEngine(
                 mod.callAttr(
                     "search_youtube",
                     cleanQuery,
-                    limit.coerceIn(1, 30),
+                    boundedLimit,
                     CancelSignalCallback(cancelFlag)
                 ).toString()
             }
-            parseSearchResponse(rawJson)
+            return parseSearchResponse(rawJson)
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
-            YtDlpSearchResponse(
+            return YtDlpSearchResponse(
                 ok = false,
                 errorKind = YtDlpErrorKind.fromCode(null, t.message),
                 errorMessage = t.message ?: "YouTube search failed"

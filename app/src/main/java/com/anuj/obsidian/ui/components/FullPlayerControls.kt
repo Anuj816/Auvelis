@@ -664,7 +664,13 @@ private fun InlineSyncedLyricTextLeaf(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.drawWithContent {
-                        val progress = lineProgressState.floatValue.coerceIn(0f, 1f)
+                        // The outgoing line keeps its full fill while it slides away; only the
+                        // current line follows the clock, so the sweep never snaps backwards.
+                        val progress = if (line == displayText) {
+                            lineProgressState.floatValue.coerceIn(0f, 1f)
+                        } else {
+                            1f
+                        }
                         clipRect(right = size.width * progress) {
                             this@drawWithContent.drawContent()
                         }
