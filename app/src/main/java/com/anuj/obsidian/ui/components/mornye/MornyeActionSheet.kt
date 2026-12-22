@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -57,6 +58,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -332,23 +334,22 @@ fun MornyeActionMenu(
             dividerHairline = Color.White.copy(alpha = 0.10f)
         )
     }
-    Dialog(
+    DropdownMenu(
+        expanded = true,
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        offset = DpOffset(x = 0.dp, y = 6.dp),
+        shape = MornyeMenuShape,
+        containerColor = Color.Transparent,
+        tonalElevation = 0.dp,
+        shadowElevation = 18.dp,
+        modifier = modifier.widthIn(max = 340.dp)
     ) {
-        MenuBackdropBlur()
-        Box(
-            modifier = Modifier
-                .navigationBarsPadding()
-                .padding(end = 16.dp, bottom = 16.dp)
-        ) {
             CompositionLocalProvider(LocalMornyeTokens provides menuTokens) {
                 // Enter-only tween: the host drops the menu from composition on dismiss,
                 // so closing is the dialog window dismissal rather than an exit animation.
                 Box(
-                    modifier = modifier
+                    modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 340.dp)
                         .graphicsLayer {
                             val progress = enterProgress.value
                             alpha = progress
@@ -421,6 +422,5 @@ fun MornyeActionMenu(
                     }
                 }
             }
-        }
     }
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.13.5] - 2026-12-22
+
+### Changed
+- The More Tools popover is anchored at the three-dot trigger again (DropdownMenu) while keeping the glass design: gradient glass fill, hairline edge highlight, blurred artwork tint and the short enter tween.
+- Mini karaoke lyric preview now uses the white design: muted white base line with a bright white sweep.
+- Closing the full player grows the mini player back out of the dock edge (bottom-anchored scale) so the sheet visibly converts into the mini player.
+
 ## [2.13.4] - 2026-12-21
 
 ### Added

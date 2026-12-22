@@ -391,6 +391,16 @@ object ObsidianMotion {
         // The mini bar grows upward into the rising sheet (and settles back into the dock on
         // collapse), so the two layers read as one surface turning into the full player.
         val MiniBarEnter: EnterTransition = fadeIn(animationSpec = MotionSpec.TweenQuick) +
+            scaleIn(
+                // Grows out of the dock edge as the sheet folds back down into it.
+                initialScale = 0.92f,
+                animationSpec = spring(
+                    dampingRatio = 0.90f,
+                    stiffness = 380f,
+                    visibilityThreshold = 0.001f
+                ),
+                transformOrigin = TransformOrigin(0.5f, 1f)
+            ) +
             slideInVertically(
                 animationSpec = spring(
                     dampingRatio = 0.90f,

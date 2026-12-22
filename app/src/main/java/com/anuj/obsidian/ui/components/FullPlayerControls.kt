@@ -627,6 +627,7 @@ private fun InlineSyncedLyricTextLeaf(
         }
     ) { line ->
         val marqueeEnabled = !isReducedMotion && isPlaying
+        val karaokeActive = !isFallbackHint && parsedData.lines.isNotEmpty()
         val fontWeight = if (isFallbackHint || plain) FontWeight.Medium else FontWeight.SemiBold
         val textStyle = LocalTextStyle.current.copy(
             fontSize = if (plain) 15.sp else 13.sp,
@@ -649,15 +650,16 @@ private fun InlineSyncedLyricTextLeaf(
         ) {
             Text(
                 text = line,
-                color = if (isFallbackHint) White64 else White96,
+                // Karaoke preview stays in the app's white design: muted base under a bright sweep.
+                color = if (isFallbackHint || karaokeActive) White64 else White96,
                 style = textStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (!isFallbackHint && parsedData.lines.isNotEmpty()) {
+            if (karaokeActive) {
                 Text(
                     text = line,
-                    color = accentColor,
+                    color = Color.White,
                     style = textStyle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
