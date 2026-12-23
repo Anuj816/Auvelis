@@ -335,14 +335,18 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
 }
 
-// Robolectric runtime jar (SDK 35 = @Config(sdk = [35])) resolved by Gradle so tests never
-// depend on a mid-run Maven download. Version from Robolectric 4.14.1's DefaultSdkProvider.
+// Robolectric runtime jars for every SDK the tests use (@Config sdk 28/33/34/35), resolved by
+// Gradle so tests never depend on a mid-run Maven download. Versions come from Robolectric
+// 4.14.1's DefaultSdkProvider.
 val robolectricDeps by configurations.creating {
   isCanBeConsumed = false
   isCanBeResolved = true
 }
 dependencies {
-  robolectricDeps("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
+  robolectricDeps("org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7") // 28
+  robolectricDeps("org.robolectric:android-all-instrumented:13-robolectric-9030017-i7") // 33
+  robolectricDeps("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") // 34
+  robolectricDeps("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7") // 35
 }
 val copyRobolectricDeps by tasks.registering(Copy::class) {
   from(robolectricDeps)
