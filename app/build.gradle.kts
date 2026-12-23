@@ -201,9 +201,18 @@ android {
   testOptions {
     unitTests {
       isIncludeAndroidResources = true
-      // Robolectric + Compose tests routinely exceed the forked JVM's default heap;
-      // an OOM there poisons AppOpsManager's class init and mass-fails unrelated tests.
-      all { it.maxHeapSize = "2g" }
+      all {
+        // Robolectric + Compose tests routinely exceed the forked JVM's default heap;
+        // an OOM there poisons AppOpsManager's class init and mass-fails unrelated tests.
+        it.maxHeapSize = "2g"
+        // Serve the android-all runtime jar from a Gradle-resolved local directory instead
+        // of downloading it mid-test (a flaky Maven fetch used to fail whole CI runs).
+        it.systemProperty("robolectric.offline", "true")
+        it.systemProperty(
+          "robolectric.dependency.dir",
+          layout.buildDirectory.dir("robolectric-deps").get().asFile.absolutePath
+        )
+      }
     }
   }
 
@@ -324,6 +333,23 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
 
   "ksp"(libs.androidx.room.compiler)
+}
+
+// Robolectric runtime jar (SDK 35 = @Config(sdk = [35])) resolved by Gradle so tests never
+// depend on a mid-run Maven download. Version from Robolectric 4.14.1's DefaultSdkProvider.
+val robolectricDeps by configurations.creating {
+  isCanBeConsumed = false
+  isCanBeResolved = true
+}
+dependencies {
+  robolectricDeps("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
+}
+val copyRobolectricDeps by tasks.registering(Copy::class) {
+  from(robolectricDeps)
+  into(layout.buildDirectory.dir("robolectric-deps"))
+}
+tasks.withType<Test>().configureEach {
+  dependsOn(copyRobolectricDeps)
 }
 
 // =========================================================================================
