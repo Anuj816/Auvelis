@@ -1076,7 +1076,9 @@ def search_albums(query: str, limit: int = 20, cancel_check=None) -> str:
         albums: list[dict] = []
         last_page_error = ""
         # Playlist-filtered page first: it is the shape already proven for playlist search.
-        for sp in ("EgIQAw%253D%253D", "EgIQBQ%253D%253D"):
+        # The album-filtered fallback page accepts any playlist-shaped entry, since there the
+        # server already applied the album filter.
+        for sp, albums_only in (("EgIQAw%253D%253D", True), ("EgIQBQ%253D%253D", False)):
             if _is_cancelled(cancel_check):
                 return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Search cancelled", "albums": []})
             search_expr = f"https://www.youtube.com/results?search_query={quoted}&sp={sp}"
@@ -1090,7 +1092,7 @@ def search_albums(query: str, limit: int = 20, cancel_check=None) -> str:
                 # One filter page failing must not lose the fallback attempt.
                 last_page_error = str(page_exc)
                 continue
-            albums = _collect((result or {}).get("entries") or [], albums_only=True)
+            albums = _collect((result or {}).get("entries") or [], albums_only)
             if albums:
                 break
         if not albums and last_page_error:

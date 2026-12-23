@@ -261,11 +261,16 @@ class ShuffleManager {
 
     @Synchronized
     fun setLibraryTracks(tracks: List<DownloadedTrack>) {
+        // Room re-emits the same library on unrelated invalidations; a revision bump forces
+        // a full upcoming recompute, so only bump when something actually changed.
+        val libraryChanged = libraryTracks != tracks
+        val markerBefore = explicitQueueActive
         libraryTracks.clear()
         libraryTracks.addAll(tracks)
         refreshExplicitQueueMarker()
+        val markerChanged = markerBefore != explicitQueueActive
         if (tracks.isEmpty()) {
-            bumpRevision()
+            if (libraryChanged || markerChanged) bumpRevision()
             return
         }
 
@@ -330,8 +335,10 @@ class ShuffleManager {
                     )
                 }
             }
+            if (newEntries.isNotEmpty() || markerChanged) bumpRevision()
+            return
         }
-        bumpRevision()
+        if (libraryChanged || markerChanged) bumpRevision()
     }
 
     @Synchronized

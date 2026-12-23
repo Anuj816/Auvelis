@@ -255,7 +255,7 @@ fun VisualizerSelectorSheet(
                             text = "Auvelis Visualizer Studio",
                             color = appColors.textPrimary,
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 18.5.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }

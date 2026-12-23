@@ -51,6 +51,7 @@ import com.anuj.obsidian.data.remote.OnlinePlaylistCatalog
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 
@@ -85,7 +86,7 @@ internal fun HomePlaylistAlbumHub(
                 tint = appColors.primary,
                 modifier = Modifier.size(15.dp)
             )
-            Spacer(modifier = Modifier.width(7.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             HomeSectionTitle(text = "Playlists & Albums")
         }
 
@@ -96,7 +97,7 @@ internal fun HomePlaylistAlbumHub(
                 val selected = shelfTab == index
                 Surface(
                     shape = CircleShape,
-                    color = if (selected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                    color = if (selected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                     border = BorderStroke(
                         0.75.dp,
                         if (selected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -110,6 +111,7 @@ internal fun HomePlaylistAlbumHub(
                         color = if (selected) appColors.primary else appColors.textPrimary,
                         fontSize = 13.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        maxLines = 1,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }
@@ -192,12 +194,31 @@ private fun HubShelfRow(content: LazyListScope.() -> Unit) {
 
 @Composable
 private fun HubEmptyText(label: String, appColors: AppThemePalette) {
-    Text(
-        text = label,
-        color = appColors.textMuted,
-        fontSize = 13.sp,
-        modifier = Modifier.padding(vertical = 10.dp)
-    )
+    // Same quiet glass strip as the other Home shelves' empty rows.
+    Surface(
+        shape = ObsidianShapes.Dp12,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                contentDescription = null,
+                tint = appColors.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = label,
+                color = appColors.textSecondary,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
 }
 
 @Composable
@@ -214,7 +235,7 @@ private fun HubEntryCard(
     val context = LocalContext.current
     Surface(
         shape = ObsidianShapes.Dp20,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = Modifier
             .width(182.dp)
@@ -229,7 +250,7 @@ private fun HubEntryCard(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(ObsidianShapes.Dp10)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

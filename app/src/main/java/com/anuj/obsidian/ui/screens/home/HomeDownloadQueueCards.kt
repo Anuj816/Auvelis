@@ -53,8 +53,10 @@ import com.anuj.obsidian.data.model.DownloadTask
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
+import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.staggeredListItemEnter
 import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.util.formatFixed
 
@@ -86,7 +88,7 @@ internal fun HomeDownloadQueueSection(
                 Text(
                     text = "DOWNLOAD QUEUE (${activeTasks.size} active)",
                     color = appColors.textMuted,
-                    fontSize = 13.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp,
                     maxLines = 1,
@@ -102,7 +104,7 @@ internal fun HomeDownloadQueueSection(
                         Text(
                             text = "PARALLEL",
                             color = appColors.secondary,
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Black,
                             maxLines = 1,
                             softWrap = false,
@@ -122,6 +124,7 @@ internal fun HomeDownloadQueueSection(
                         modifier = Modifier
                             .defaultMinSize(minHeight = 48.dp)
                             .clip(ObsidianShapes.Dp8)
+                            .pressSpring(scaleDown = 0.94f, shape = ObsidianShapes.Dp8)
                             .clickable { viewModel.retryAllFailedDownloads() }
                             .padding(horizontal = 6.dp)
                             .testTag("retry_all_failed_btn")
@@ -143,6 +146,7 @@ internal fun HomeDownloadQueueSection(
                         modifier = Modifier
                             .defaultMinSize(minHeight = 48.dp)
                             .clip(ObsidianShapes.Dp8)
+                            .pressSpring(scaleDown = 0.94f, shape = ObsidianShapes.Dp8)
                             .clickable { viewModel.clearCompletedDownloads() }
                             .padding(horizontal = 6.dp)
                             .testTag("clear_completed_btn")
@@ -518,7 +522,7 @@ internal fun BatchDownloadNodeSyncIndicator(
     Surface(
         shape = HomeGlassShape14,
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
         modifier = modifier
             .fillMaxWidth()
             .testTag("batch_download_node_sync_indicator")
@@ -562,7 +566,7 @@ internal fun BatchDownloadNodeSyncIndicator(
                     Text(
                         text = summary.statusHeadline,
                         color = appColors.textPrimary,
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.4.sp,
                         maxLines = 1,
@@ -589,7 +593,7 @@ internal fun BatchDownloadNodeSyncIndicator(
                 Text(
                     text = telemetryBadge,
                     color = accentColor,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     softWrap = false
@@ -600,7 +604,7 @@ internal fun BatchDownloadNodeSyncIndicator(
                 progress = { animatedBatchProgressState.value },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(5.dp)
+                    .height(4.dp)
                     .clip(ObsidianShapes.Dp2)
                     .decentralizedNodePulseOverlay(
                         isPulsing = summary.isPulsing && !isReducedMotion,

@@ -87,6 +87,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -384,6 +385,8 @@ private val StoryThumbShape = RoundedCornerShape(DesignTokens.Radius.chip)
 private val StoryHeroNumberSize = 56.sp
 private val StoryTitleSize = 28.sp
 private val StoryListTitleSize = 24.sp
+/** Tabular figures keep counters from jittering between slides. */
+private val StoryTabularFigures = TextStyle(fontFeatureSettings = "tnum")
 
 /**
  * Full-screen Mornye-style Wrapped story: segmented progress on top, auto-advance,
@@ -870,6 +873,7 @@ private fun StoryTitle(text: String, fontSize: androidx.compose.ui.unit.TextUnit
         fontFamily = ObsidianTheme.displayFont,
         fontSize = fontSize,
         fontWeight = FontWeight.ExtraBold,
+        letterSpacing = (-0.4).sp,
         textAlign = TextAlign.Center,
         maxLines = 3,
         overflow = TextOverflow.Ellipsis
@@ -884,6 +888,8 @@ private fun StoryHeroNumber(text: String) {
         fontFamily = ObsidianTheme.displayFont,
         fontSize = StoryHeroNumberSize,
         fontWeight = FontWeight.ExtraBold,
+        letterSpacing = (-1.2).sp,
+        style = StoryTabularFigures,
         textAlign = TextAlign.Center,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
@@ -896,6 +902,7 @@ private fun StoryDetail(text: String) {
         text = text,
         color = Color.White.copy(alpha = DesignTokens.Alpha.textSecondary),
         fontSize = DesignTokens.Type.body,
+        lineHeight = 18.sp,
         textAlign = TextAlign.Center,
         maxLines = 3,
         overflow = TextOverflow.Ellipsis
@@ -1037,6 +1044,7 @@ private fun StoryFactCell(label: String, value: String, modifier: Modifier = Mod
             fontFamily = ObsidianTheme.displayFont,
             fontSize = 18.sp,
             fontWeight = FontWeight.ExtraBold,
+            style = StoryTabularFigures,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1068,6 +1076,7 @@ private fun StoryFactRow(label: String, value: String) {
             fontFamily = ObsidianTheme.displayFont,
             fontSize = DesignTokens.Type.headline,
             fontWeight = FontWeight.Bold,
+            style = StoryTabularFigures,
             textAlign = TextAlign.End,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

@@ -50,7 +50,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -488,7 +487,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         Text(
                             text = "$explicitQueueCount QUEUED",
                             color = colors.primary,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = ObsidianTheme.monoFont,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -515,7 +514,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                             Text(
                                 text = "Explicit Queue: $explicitQueueCount  ·  Up Next: $upcomingCount",
                                 color = colors.textPrimary,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = ObsidianTheme.monoFont,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,

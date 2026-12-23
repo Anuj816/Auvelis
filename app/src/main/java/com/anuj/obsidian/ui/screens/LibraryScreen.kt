@@ -99,6 +99,7 @@ import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -465,7 +466,7 @@ fun LibraryScreen(
                     viewModel = viewModel,
                     localTrackCount = totalTracksCount,
                     linkedMusicFolders = linkedFoldersForRecovery,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = DesignTokens.Spacing.md, vertical = 6.dp)
                 )
 
         // Search Bar Collapsible View
@@ -477,7 +478,7 @@ fun LibraryScreen(
             OutlinedTextField(
                 value = searchFilter,
                 onValueChange = { viewModel.setLibrarySearchFilter(it) },
-                placeholder = { Text("Filter by title, artist, album...", color = appColors.textMuted, fontSize = 13.sp) },
+                placeholder = { Text("Filter by title, artist, album...", color = appColors.textMuted, fontSize = DesignTokens.Type.body) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = appColors.primary) },
                 trailingIcon = {
                     if (searchFilter.isNotBlank()) {
@@ -487,18 +488,18 @@ fun LibraryScreen(
                     }
                 },
                 singleLine = true,
-                shape = ObsidianShapes.Dp18,
+                shape = ObsidianShapes.Dp14,
                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = appColors.primary,
                     unfocusedBorderColor = androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                     focusedTextColor = appColors.textPrimary,
                     unfocusedTextColor = appColors.textPrimary,
                     focusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                    unfocusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+                    unfocusedContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 4.dp)
+                    .padding(horizontal = DesignTokens.Spacing.md, vertical = DesignTokens.Spacing.xs)
             )
         }
 

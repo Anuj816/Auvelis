@@ -41,6 +41,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.shape.CircleShape
 import com.anuj.obsidian.ui.theme.ObsidianShapes
+import com.anuj.obsidian.ui.theme.DesignTokens
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -343,7 +344,7 @@ fun HomeScreen(
                 onlineTrackToAddToPlaylist = null
             },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
         ) {
             Column(
                 modifier = Modifier
@@ -376,7 +377,7 @@ fun HomeScreen(
                         onValueChange = { newPlaylistName = it },
                         placeholder = { Text("New playlist name...", color = appColors.textMuted, fontSize = 13.sp) },
                         singleLine = true,
-                        shape = ObsidianShapes.Dp12,
+                        shape = ObsidianShapes.Dp14,
                         modifier = Modifier.weight(1f)
                     )
                     Button(
@@ -394,8 +395,8 @@ fun HomeScreen(
                             containerColor = appColors.primary,
                             contentColor = appColors.onPrimary
                         ),
-                        shape = ObsidianShapes.Dp12,
-                        modifier = Modifier.defaultMinSize(minHeight = 52.dp)
+                        shape = ObsidianShapes.Dp14,
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
@@ -430,6 +431,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .defaultMinSize(minHeight = 48.dp)
+                                        .pressSpring(scaleDown = 0.98f)
                                         .clickable {
                                             viewModel.addOnlineTrackToPlaylist(pl.id, track)
                                             showOnlineTrackPlaylistPicker = false
@@ -452,12 +454,13 @@ fun HomeScreen(
                                             color = appColors.textPrimary,
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.Medium,
-                                            maxLines = 1
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = "Playlist",
                                             color = appColors.textSecondary,
-                                            fontSize = 11.sp,
+                                            fontSize = 11.5.sp,
                                             maxLines = 1
                                         )
                                     }
@@ -558,7 +561,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(ObsidianShapes.Dp28)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
                         .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                         .pressSpring(scaleDown = 0.98f, shape = ObsidianShapes.Dp28)
                 ) {
@@ -670,7 +673,7 @@ fun HomeScreen(
                 // Quick Action Buttons Row — Theme-Aware M3 Tonal Pill Capsules
                 val quickActionShape = ObsidianShapes.Dp22
                 val secondaryActionColors = ButtonDefaults.buttonColors(
-                    containerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                    containerColor = colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                     contentColor = appColors.textPrimary
                 )
                 val secondaryActionBorder = remember(colorScheme.outlineVariant) {
@@ -933,10 +936,7 @@ fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .defaultMinSize(minHeight = 48.dp)
-                            .graphicsLayer {
-                                shape = clearChipShape
-                                clip = true
-                            }
+                            .pressSpring(scaleDown = 0.94f, shape = clearChipShape)
                             .clickable(onClick = onClearSearch)
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
@@ -1070,7 +1070,7 @@ fun HomeScreen(
                                 }
                                 Surface(
                                     shape = HomeRefreshChipShape,
-                                    color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                                     tonalElevation = 0.dp,
                                     border = BorderStroke(
                                         0.75.dp,
@@ -1135,7 +1135,7 @@ fun HomeScreen(
                                 targetValue = if (isSelected) {
                                     appColors.primary.copy(alpha = 0.16f)
                                 } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+                                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
                                 },
                                 animationSpec = colorSpec,
                                 label = "home_chart_chip_bg_${chart.id}"
@@ -1150,7 +1150,7 @@ fun HomeScreen(
                                 label = "home_chart_chip_border_${chart.id}"
                             )
                             val chipTextColor by animateColorAsState(
-                                targetValue = if (isSelected) appColors.textPrimary else appColors.textSecondary,
+                                targetValue = if (isSelected) appColors.primary else appColors.textPrimary,
                                 animationSpec = colorSpec,
                                 label = "home_chart_chip_text_${chart.id}"
                             )
@@ -1172,7 +1172,9 @@ fun HomeScreen(
                                         text = chart.title,
                                         color = chipTextColor,
                                         fontSize = 11.5.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -1185,7 +1187,7 @@ fun HomeScreen(
                     if (currentChart != null) {
                         Surface(
                             shape = HomeGlassShape14,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                             tonalElevation = 0.dp,
                             border = BorderStroke(
                                 0.75.dp,
@@ -1254,7 +1256,9 @@ fun HomeScreen(
                                             Text(
                                                 text = "Play All",
                                                 fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -1277,7 +1281,9 @@ fun HomeScreen(
                                         Text(
                                             text = "Get Chart (${currentChart.tracks.size})",
                                             fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }

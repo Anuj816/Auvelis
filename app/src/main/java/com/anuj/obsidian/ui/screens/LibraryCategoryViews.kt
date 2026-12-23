@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.components.mornye.MornyeActionPillButton
 import com.anuj.obsidian.ui.components.mornye.MornyePillStyle
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -68,21 +69,33 @@ internal val CategoryDetailHeaderShape = ObsidianShapes.Dp20
 private val CategoryDetailPlaylistIconShape = ObsidianShapes.Dp16
 private val AlbumDetailCoverShape = ObsidianShapes.Dp14
 
+/** One empty state for every Library grid so Albums, Artists and Genres read as one surface. */
+@Composable
+internal fun LibraryGridEmptyState(message: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(240.dp)
+            .padding(horizontal = DesignTokens.Spacing.xxl),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = message,
+            color = ObsidianTheme.colors.textSecondary,
+            fontSize = DesignTokens.Type.body,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
 @Composable
 fun AlbumGrid(
     albums: List<AlbumInfo>,
     onSelectAlbum: (AlbumInfo) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val appColors = ObsidianTheme.colors
-
     if (albums.isEmpty()) {
-        Box(
-            modifier = modifier.fillMaxWidth().height(240.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("No albums found in library.", color = appColors.textSecondary, fontSize = 14.sp)
-        }
+        LibraryGridEmptyState(message = "No albums found in library.", modifier = modifier)
     } else {
         val staticRenderFlags by remember {
             com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.budgetFlow
@@ -164,8 +177,8 @@ fun AlbumGrid(
                     top = 8.dp,
                     bottom = 8.dp
                 ),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md)
             ) {
                 itemsIndexed(
                     items = albums,
@@ -237,6 +250,7 @@ fun AlbumCard(
                 shape = AlbumCardShape
                 clip = true
             }
+            .pressSpring(scaleDown = 0.97f, shape = AlbumCardShape)
             .clickable(onClick = onClick)
     ) {
         Box(
@@ -247,7 +261,7 @@ fun AlbumCard(
                     shape = AlbumArtShape
                     clip = true
                 }
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)),
             contentAlignment = Alignment.Center
         ) {
             val representativeTrack = album.primaryArtTrack
@@ -281,13 +295,13 @@ fun AlbumCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(DesignTokens.Spacing.sm))
 
         Text(
             text = album.title,
             color = appColors.textPrimary,
             fontFamily = ObsidianTheme.displayFont,
-            fontSize = 15.sp,
+            fontSize = DesignTokens.Type.headline,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             softWrap = false,
@@ -299,18 +313,18 @@ fun AlbumCard(
         Text(
             text = album.artist,
             color = appColors.textSecondary,
-            fontSize = 13.sp,
+            fontSize = DesignTokens.Type.body,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(DesignTokens.Spacing.xs))
 
         Text(
             text = subtitleText,
             color = appColors.textMuted,
-            fontSize = 11.sp,
+            fontSize = DesignTokens.Type.caption,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             softWrap = false,
@@ -420,8 +434,8 @@ fun AlbumDetailView(
                 state = albumDetailListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 14.dp,
-                    end = if (sortedAlbumTracks.size >= 8) 24.dp else 14.dp,
+                    start = DesignTokens.Spacing.md,
+                    end = if (sortedAlbumTracks.size >= 8) 24.dp else DesignTokens.Spacing.md,
                     bottom = 120.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -430,12 +444,12 @@ fun AlbumDetailView(
                 Surface(
                     shape = ObsidianShapes.Dp20,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                     modifier = Modifier
                         .fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(DesignTokens.Spacing.lg),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
@@ -445,7 +459,7 @@ fun AlbumDetailView(
                                     shape = AlbumDetailCoverShape
                                     clip = true
                                 }
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)),
                             contentAlignment = Alignment.Center
                         ) {
                             val representativeTrack = album.primaryArtTrack
@@ -500,14 +514,16 @@ fun AlbumDetailView(
                                 Text(
                                     text = "Released ${album.year}",
                                     color = appColors.textMuted,
-                                    fontSize = 11.5.sp
+                                    fontSize = DesignTokens.Type.caption
                                 )
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "${album.tracks.size} tracks • ${formatSecToTime(album.totalDurationSeconds)} • ${formatFixed(album.totalSizeMb, 1)} MB",
                                 color = appColors.textSecondary,
-                                fontSize = 11.5.sp
+                                fontSize = DesignTokens.Type.caption,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -565,9 +581,9 @@ fun AlbumDetailView(
                         },
                         modifier = Modifier
                             .size(48.dp)
-                            .pressSpring(scaleDown = 0.92f, shape = ObsidianShapes.Dp12)
-                            .clip(ObsidianShapes.Dp12)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                            .pressSpring(scaleDown = 0.92f, shape = CircleShape)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
                     ) {
                         Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queue All", tint = appColors.primary)
                     }
@@ -607,7 +623,7 @@ fun AlbumDetailView(
                     if (showDiscHeader) {
                         val discNum = if (track.discNumber > 0) track.discNumber else 1
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                             shape = ObsidianShapes.Dp6,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
@@ -656,13 +672,13 @@ fun AlbumDetailView(
                             .background(rowBg, CategoryTrackRowShape)
                             .border(0.75.dp, rowBorder, CategoryTrackRowShape)
                             .clickable(onClick = onPlayTrack)
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                            .padding(horizontal = DesignTokens.Spacing.md, vertical = DesignTokens.Spacing.sm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = if (track.trackNumber > 0) "${track.trackNumber}" else "${index + 1}",
                             color = if (isCurrentlyPlaying) appColors.primary else appColors.textMuted,
-                            fontSize = 13.sp,
+                            fontSize = DesignTokens.Type.body,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.width(28.dp)
                         )
@@ -671,7 +687,7 @@ fun AlbumDetailView(
                             Text(
                                 text = track.title,
                                 color = appColors.textPrimary,
-                                fontSize = 15.sp,
+                                fontSize = DesignTokens.Type.headline,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false,
@@ -681,7 +697,7 @@ fun AlbumDetailView(
                             Text(
                                 text = trackMetaText,
                                 color = appColors.textMuted,
-                                fontSize = 11.5.sp,
+                                fontSize = DesignTokens.Type.caption,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -841,7 +857,7 @@ fun PlaylistDetailView(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("+ Add Songs", color = appColors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("+ Add Songs", color = appColors.primary, fontSize = DesignTokens.Type.body, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -864,8 +880,8 @@ fun PlaylistDetailView(
                 state = playlistDetailListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 14.dp,
-                    end = if (playlistTracks.size >= 8) 24.dp else 14.dp,
+                    start = DesignTokens.Spacing.md,
+                    end = if (playlistTracks.size >= 8) 24.dp else DesignTokens.Spacing.md,
                     bottom = 120.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -874,12 +890,12 @@ fun PlaylistDetailView(
                 Surface(
                     shape = CategoryDetailHeaderShape,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                     modifier = Modifier
                         .fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(18.dp),
+                        modifier = Modifier.padding(DesignTokens.Spacing.lg),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         val headerArtTrack = playlistTracks.firstOrNull()
@@ -921,9 +937,11 @@ fun PlaylistDetailView(
                         Text(
                             text = playlist.name,
                             color = appColors.textPrimary,
-                            fontSize = 20.sp,
+                            fontSize = DesignTokens.Type.display,
                             fontWeight = FontWeight.ExtraBold,
-                            textAlign = TextAlign.Center
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
 
                         Spacer(modifier = Modifier.height(4.dp))
@@ -937,7 +955,9 @@ fun PlaylistDetailView(
                         Text(
                             text = "${playlistTracks.size} tracks$formattedTotalTime • Created $formattedCreatedDate",
                             color = appColors.textSecondary,
-                            fontSize = 11.5.sp
+                            fontSize = DesignTokens.Type.caption,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -982,11 +1002,11 @@ fun PlaylistDetailView(
                         },
                         modifier = Modifier
                             .size(48.dp)
-                            .pressSpring(scaleDown = 0.92f, shape = ObsidianShapes.Dp12)
-                            .clip(ObsidianShapes.Dp12)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                            .pressSpring(scaleDown = 0.92f, shape = CircleShape)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
                     ) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = "Delete Playlist", tint = Color(0xFFFF5252))
+                        Icon(Icons.Default.DeleteOutline, contentDescription = "Delete Playlist", tint = com.anuj.obsidian.ui.theme.ErrorRed)
                     }
                 }
 
@@ -1006,21 +1026,21 @@ fun PlaylistDetailView(
                                 text = "No songs in this playlist yet.",
                                 color = appColors.textMuted,
                                 textAlign = TextAlign.Center,
-                                fontSize = 14.sp,
+                                fontSize = DesignTokens.Type.body,
                                 fontWeight = FontWeight.Medium
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(DesignTokens.Spacing.sm))
                             Button(
                                 onClick = { showAddSongsSheet = true },
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = appColors.primary,
                                     contentColor = appColors.onPrimary
                                 ),
-                                shape = ObsidianShapes.Dp10
+                                shape = ObsidianShapes.Dp14
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Select Songs to Add", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("Select Songs to Add", fontWeight = FontWeight.Bold, fontSize = DesignTokens.Type.body)
                             }
                         }
                     }
@@ -1059,7 +1079,7 @@ fun PlaylistDetailView(
                             .background(rowBg, CategoryTrackRowShape)
                             .border(0.75.dp, rowBorder, CategoryTrackRowShape)
                             .clickable { viewModel.playPlaylist(playlist.id, startTrack = track) }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = DesignTokens.Spacing.md, vertical = DesignTokens.Spacing.sm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                             com.anuj.obsidian.ui.components.QueueRowArtworkThumbnail(
@@ -1073,7 +1093,7 @@ fun PlaylistDetailView(
                                 Text(
                                     text = track.title,
                                     color = appColors.textPrimary,
-                                    fontSize = 15.sp,
+                                    fontSize = DesignTokens.Type.headline,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     softWrap = false,
@@ -1083,7 +1103,7 @@ fun PlaylistDetailView(
                                 Text(
                                     text = "${track.artist} • ${formatSecToTime(track.durationSeconds)} • ${track.format}",
                                     color = appColors.textMuted,
-                                    fontSize = 11.sp,
+                                    fontSize = DesignTokens.Type.caption,
                                     maxLines = 1,
                                     softWrap = false,
                                     overflow = TextOverflow.Ellipsis

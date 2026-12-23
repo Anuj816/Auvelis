@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,6 +50,7 @@ import com.anuj.obsidian.data.model.AppSettings
 import com.anuj.obsidian.data.remote.github.GitHubReleaseInfo
 import com.anuj.obsidian.data.remote.github.GitHubUpdateCheckResult
 import com.anuj.obsidian.data.remote.github.GitHubUpdateManager
+import com.anuj.obsidian.ui.components.ObsidianLoadingSpinner
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import kotlinx.coroutines.launch
@@ -166,7 +165,7 @@ private fun SettingsAppUpdatesPanel(
                         Text(
                             text = primaryAbi,
                             color = appColors.primary,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = ObsidianTheme.monoFont,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -238,10 +237,10 @@ private fun SettingsAppUpdatesPanel(
                         .testTag("github_check_updates_btn")
                 ) {
                     if (isChecking) {
-                        CircularProgressIndicator(
+                        ObsidianLoadingSpinner(
                             strokeWidth = 2.dp,
                             color = computeContrastOnColor(appColors.primary),
-                            modifier = Modifier.size(18.dp)
+                            size = 18.dp
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Checking for Updates...", fontWeight = FontWeight.Bold)
@@ -428,7 +427,7 @@ private fun AppUpdateResultCard(
                             Text(
                                 text = asset.name,
                                 color = appColors.textPrimary,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = ObsidianTheme.monoFont,
                                 fontSize = 11.5.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis

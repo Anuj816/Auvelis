@@ -73,6 +73,7 @@ import com.anuj.obsidian.ui.AppTab
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.Dispatchers
@@ -89,7 +90,7 @@ private val TopPickPopGradient = Brush.verticalGradient(
 private val TopPickLosslessGradient = Brush.verticalGradient(
     colors = listOf(Color(0xFFE0244E), Color(0xFF9E1536), Color(0xFF450818))
 )
-private val TopPickPosterBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+private val TopPickPosterBorder = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.10f))
 
 @Immutable
 private data class TopPicksSummary(
@@ -173,7 +174,7 @@ internal fun HomePlayPlaylistUrlDialog(
                 Text(
                     text = "Play Whole Playlist",
                     color = appColors.textPrimary,
-                    fontSize = 17.sp,
+                    fontSize = 17.5.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -211,7 +212,7 @@ internal fun HomePlayPlaylistUrlDialog(
                         focusedTextColor = appColors.textPrimary,
                         unfocusedTextColor = appColors.textPrimary,
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -228,7 +229,7 @@ internal fun HomePlayPlaylistUrlDialog(
                     },
                     enabled = playlistInputUrl.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         contentColor = appColors.primary
                     )
                 ) {
@@ -261,7 +262,7 @@ internal fun HomePlayPlaylistUrlDialog(
                 Text("Cancel", color = appColors.textSecondary)
             }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
         shape = ObsidianShapes.Dp18
     )
 }
@@ -506,7 +507,8 @@ private fun TopPickPosterCard(
                             fontFamily = ObsidianTheme.displayFont,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = subtitle,
@@ -630,7 +632,7 @@ internal fun HomeQuickBentoGrid(
                             text = "Shuffle All",
                             color = appColors.textPrimary,
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false,
@@ -653,7 +655,7 @@ internal fun HomeQuickBentoGrid(
                 onClick = onFavoritesClick,
                 shape = ObsidianShapes.Dp20,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = 76.dp)
@@ -684,7 +686,7 @@ internal fun HomeQuickBentoGrid(
                             text = "Favorites",
                             color = appColors.textPrimary,
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false,
@@ -712,7 +714,7 @@ internal fun HomeQuickBentoGrid(
                 onClick = onFoldersClick,
                 shape = ObsidianShapes.Dp20,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = 76.dp)
@@ -726,7 +728,7 @@ internal fun HomeQuickBentoGrid(
                 ) {
                     Surface(
                         shape = ObsidianShapes.Dp13,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         modifier = Modifier.size(40.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -743,7 +745,7 @@ internal fun HomeQuickBentoGrid(
                             text = "Folders",
                             color = appColors.textPrimary,
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false,
@@ -766,7 +768,7 @@ internal fun HomeQuickBentoGrid(
                 onClick = { playFilesLauncher.launch(arrayOf("audio/*")) },
                 shape = ObsidianShapes.Dp20,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = 76.dp)
@@ -780,7 +782,7 @@ internal fun HomeQuickBentoGrid(
                 ) {
                     Surface(
                         shape = ObsidianShapes.Dp13,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         modifier = Modifier.size(40.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -797,7 +799,7 @@ internal fun HomeQuickBentoGrid(
                             text = "Play Files",
                             color = appColors.textPrimary,
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false,
@@ -857,7 +859,7 @@ internal fun HomeMadeForYouSection(
                     tint = appColors.primary,
                     modifier = Modifier.size(15.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 HomeSectionTitle(text = "Made For You")
             }
             HomeSongRadioHeaderPill(viewModel = viewModel, appColors = appColors)
@@ -1056,7 +1058,7 @@ private fun HomeDailyMixSlot(
                         2 -> appColors.tertiary
                         else -> appColors.goldAccent
                     }
-                    val cardBaseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+                    val cardBaseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
                     val cardBorder = remember(accent) { BorderStroke(0.75.dp, accent.copy(alpha = 0.30f)) }
                     val cardGradient = remember(accent, cardBaseColor) {
                         Brush.verticalGradient(
@@ -1071,7 +1073,7 @@ private fun HomeDailyMixSlot(
                     Surface(
                         onClick = onMixClick,
                         shape = ObsidianShapes.Dp20,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         border = cardBorder,
                         modifier = Modifier
                             .width(172.dp)
@@ -1100,6 +1102,7 @@ private fun HomeDailyMixSlot(
                                         color = accent,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -1131,7 +1134,7 @@ private fun HomeDailyMixSlot(
                             Text(
                                 text = mix.subtitle,
                                 color = appColors.textSecondary,
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )

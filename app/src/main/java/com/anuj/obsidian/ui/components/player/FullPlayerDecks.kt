@@ -85,9 +85,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -881,21 +878,7 @@ internal fun FullPlayerPortraitDeck(
             } else if (stage == 2) {
                 // Pull the handle down to close lyrics; the list itself keeps its normal scroll.
                 var lyricsPull by remember { mutableFloatStateOf(0f) }
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .nestedScroll(object : NestedScrollConnection {
-                            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                                if (source == NestedScrollSource.UserInput) {
-                                    // Finger moving up = reading down: hide the chrome.
-                                    // Only an upward scroll brings it back.
-                                    if (available.y < -3f) lyricsChromeHidden = true
-                                    else if (available.y > 3f) lyricsChromeHidden = false
-                                }
-                                return Offset.Zero
-                            }
-                        })
-                ) {
+                Column(modifier = Modifier.fillMaxSize()) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -939,7 +922,8 @@ internal fun FullPlayerPortraitDeck(
                             onFetchOnlineLyrics = onFetchOnlineLyrics,
                             onSearchCustomLyrics = onSearchCustomLyrics,
                             onSeek = onSeek,
-                            onDismiss = onToggleInlineLyrics
+                            onDismiss = onToggleInlineLyrics,
+                            onReadingDirectionChanged = { readingDown -> lyricsChromeHidden = readingDown }
                         )
                     }
                 }
@@ -1677,7 +1661,8 @@ private fun FullPlayerInlineLyricsSection(
     onFetchOnlineLyrics: () -> Unit,
     onSearchCustomLyrics: (String, String) -> Unit,
     onSeek: (Float, Boolean) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onReadingDirectionChanged: ((Boolean) -> Unit)? = null
 ) {
     // remember() must run unconditionally; only the fallback flows are remembered here.
     val fallbackLyrics = remember { MutableStateFlow("") }
@@ -1701,6 +1686,7 @@ private fun FullPlayerInlineLyricsSection(
         modifier = Modifier
             .fillMaxSize()
             .testTag("full_player_inline_lyrics_panel"),
-        embedded = true
+        embedded = true,
+        onReadingDirectionChanged = onReadingDirectionChanged
     )
 }

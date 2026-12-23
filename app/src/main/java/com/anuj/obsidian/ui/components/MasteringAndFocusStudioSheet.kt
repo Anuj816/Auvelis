@@ -56,7 +56,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -309,7 +308,7 @@ fun MasteringAndFocusStudioSheet(
                                                 Text(
                                                     text = "DR${report.dynamicRangeDrScore}",
                                                     fontSize = 18.sp,
-                                                    fontFamily = FontFamily.Monospace,
+                                                    fontFamily = ObsidianTheme.monoFont,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     color = colors.primary,
                                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -388,10 +387,10 @@ fun MasteringAndFocusStudioSheet(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Text("1 kHz", fontSize = 10.sp, color = colors.textMuted, fontFamily = FontFamily.Monospace)
-                                            Text("8 kHz", fontSize = 10.sp, color = colors.textMuted, fontFamily = FontFamily.Monospace)
-                                            Text("16 kHz (Lossy Shelf)", fontSize = 10.sp, color = colors.textMuted, fontFamily = FontFamily.Monospace)
-                                            Text("${report.nyquistHz / 1000} kHz", fontSize = 10.sp, color = colors.primary, fontFamily = FontFamily.Monospace)
+                                            Text("1 kHz", fontSize = 10.sp, color = colors.textMuted, fontFamily = ObsidianTheme.monoFont)
+                                            Text("8 kHz", fontSize = 10.sp, color = colors.textMuted, fontFamily = ObsidianTheme.monoFont)
+                                            Text("16 kHz (Lossy Shelf)", fontSize = 10.sp, color = colors.textMuted, fontFamily = ObsidianTheme.monoFont)
+                                            Text("${report.nyquistHz / 1000} kHz", fontSize = 10.sp, color = colors.primary, fontFamily = ObsidianTheme.monoFont)
                                         }
                                     }
                                 }
@@ -479,7 +478,7 @@ fun MasteringAndFocusStudioSheet(
                                         Text(
                                             text = "${preset.binauralBeatHz.toInt()} Hz • ${preset.noiseType}",
                                             fontSize = 10.sp,
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = ObsidianTheme.monoFont,
                                             fontWeight = FontWeight.Bold,
                                             color = colors.primary,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -503,7 +502,7 @@ fun MasteringAndFocusStudioSheet(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text("Overlay Master Gain", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                                        Text("${(focusMasterLevel * 100).toInt()}%", fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, color = colors.primary)
+                                        Text("${(focusMasterLevel * 100).toInt()}%", fontSize = 11.5.sp, fontFamily = ObsidianTheme.monoFont, color = colors.primary)
                                     }
                                     Slider(
                                         value = focusMasterLevel,
@@ -519,7 +518,7 @@ fun MasteringAndFocusStudioSheet(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text("Acoustic Noise Bed Blend", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                                        Text("${(focusNoiseBlend * 100).toInt()}%", fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, color = colors.primary)
+                                        Text("${(focusNoiseBlend * 100).toInt()}%", fontSize = 11.5.sp, fontFamily = ObsidianTheme.monoFont, color = colors.primary)
                                     }
                                     Slider(
                                         value = focusNoiseBlend,
@@ -594,7 +593,7 @@ fun MasteringAndFocusStudioSheet(
                                 Text(
                                     text = "Harmonic Continuity: ${arcResult.averageHarmonicScorePercent}% • ${arcResult.bpmSpanLabel} • Keys: ${arcResult.keyJourneyPreview}",
                                     fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = ObsidianTheme.monoFont,
                                     color = colors.primary
                                 )
                             }
@@ -684,7 +683,7 @@ fun MasteringAndFocusStudioSheet(
                                         Text(
                                             text = keyAndBpmBadge,
                                             fontSize = 11.sp,
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = ObsidianTheme.monoFont,
                                             fontWeight = FontWeight.Bold,
                                             color = colors.primary
                                         )
@@ -713,7 +712,7 @@ private fun MasteringMetricCell(label: String, value: String) {
         Text(
             text = value,
             fontSize = 11.5.sp,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = ObsidianTheme.monoFont,
             fontWeight = FontWeight.Bold,
             color = colors.textPrimary
         )

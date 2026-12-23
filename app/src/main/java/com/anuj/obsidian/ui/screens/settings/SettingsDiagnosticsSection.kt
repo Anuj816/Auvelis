@@ -54,7 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +69,7 @@ import com.anuj.obsidian.ui.animation.ObsidianJankMonitor
 import com.anuj.obsidian.ui.components.AudioLatencyDiagnosticPanel
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ErrorRed
+import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.WarningAmber
 import com.anuj.obsidian.ui.theme.getActiveThemePalette
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
@@ -663,7 +663,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                                         text = "At: ${logItem.failingFrame}",
                                         color = activePalette.primary,
                                         fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace
+                                        fontFamily = ObsidianTheme.monoFont
                                     )
                                 }
 
@@ -700,7 +700,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                                         text = "Telemetry: ${logItem.deviceState}",
                                         color = activePalette.textMuted,
                                         fontSize = 10.sp,
-                                        fontFamily = FontFamily.Monospace
+                                        fontFamily = ObsidianTheme.monoFont
                                     )
                                 }
 
@@ -753,7 +753,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                                                 text = logItem.stackTrace,
                                                 color = WarningAmber,
                                                 fontSize = 10.sp,
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = ObsidianTheme.monoFont,
                                                 modifier = Modifier.padding(10.dp)
                                             )
                                         }
@@ -942,7 +942,7 @@ private fun FramePercentilePill(
                 text = "${formatFixed(valueMs, 1)}ms",
                 color = accentColor,
                 fontSize = 11.5.sp,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = ObsidianTheme.monoFont,
                 fontWeight = FontWeight.Bold
             )
         }

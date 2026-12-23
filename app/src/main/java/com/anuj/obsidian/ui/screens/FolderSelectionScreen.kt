@@ -32,6 +32,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.data.repository.FolderSyncResult
 import com.anuj.obsidian.data.repository.LibraryScannerRepository
 import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.components.ObsidianLoadingSpinner
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -188,7 +190,7 @@ fun FolderSelectionScreen(
                         Text(
                             text = if (draftSelection.isEmpty()) "All device folders active" else "${draftSelection.size} folder(s) selected",
                             color = appColors.textSecondary,
-                            fontSize = 11.5.sp
+                            fontSize = DesignTokens.Type.caption
                         )
                     }
                 },
@@ -236,7 +238,7 @@ fun FolderSelectionScreen(
                         "Check folders to sync in your library, or tap the eye icon on any folder to show/hide its songs."
                     },
                     color = appColors.textSecondary,
-                    fontSize = 13.sp,
+                    fontSize = DesignTokens.Type.body,
                     lineHeight = 18.sp
                 )
 
@@ -244,7 +246,7 @@ fun FolderSelectionScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Surface(
                         shape = ObsidianShapes.Dp10,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -257,16 +259,16 @@ fun FolderSelectionScreen(
                             Text(
                                 text = "${hiddenLibraryFolders.size} folder(s) hidden from Library",
                                 color = appColors.textPrimary,
-                                fontSize = 11.5.sp,
+                                fontSize = DesignTokens.Type.caption,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f)
                             )
                             TextButton(
                                 onClick = { viewModel.showAllHiddenFolders() },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                modifier = Modifier.defaultMinSize(minHeight = 36.dp)
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                             ) {
-                                Text("Show All", color = appColors.primary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                Text("Show All", color = appColors.primary, fontSize = DesignTokens.Type.caption, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -289,7 +291,7 @@ fun FolderSelectionScreen(
                             Text(
                                 text = lastSyncBanner.orEmpty(),
                                 color = appColors.textPrimary,
-                                fontSize = 11.5.sp,
+                                fontSize = DesignTokens.Type.caption,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.weight(1f)
                             )
@@ -306,9 +308,9 @@ fun FolderSelectionScreen(
                         .fillMaxWidth()
                         .height(48.dp)
                         .testTag("folder_selection_custom_picker_button"),
-                    shape = ObsidianShapes.Dp12,
+                    shape = ObsidianShapes.Dp14,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         contentColor = appColors.primary
                     )
                 ) {
@@ -336,7 +338,7 @@ fun FolderSelectionScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Filter folders...", fontSize = 11.5.sp, color = appColors.textMuted) },
+                        placeholder = { Text("Filter folders...", fontSize = DesignTokens.Type.caption, color = appColors.textMuted) },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(18.dp)) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
@@ -346,14 +348,14 @@ fun FolderSelectionScreen(
                             }
                         },
                         singleLine = true,
-                        shape = ObsidianShapes.Dp10,
+                        shape = ObsidianShapes.Dp14,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = appColors.primary,
                             unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                             focusedTextColor = appColors.textPrimary,
                             unfocusedTextColor = appColors.textPrimary,
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -372,21 +374,21 @@ fun FolderSelectionScreen(
                         },
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
-                        Text("Select All", color = appColors.primary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Select All", color = appColors.primary, fontSize = DesignTokens.Type.caption, fontWeight = FontWeight.Bold)
                     }
 
                     TextButton(
                         onClick = { draftSelection = emptyList() },
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
-                        Text("All Auto", color = appColors.textSecondary, fontSize = 11.5.sp)
+                        Text("All Auto", color = appColors.textSecondary, fontSize = DesignTokens.Type.caption)
                     }
                 }
             }
 
             if (isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = appColors.primary)
+                    ObsidianLoadingSpinner(size = 28.dp)
                 }
             } else if (filteredFolders.isEmpty() && customOrExternalLinked.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -395,7 +397,9 @@ fun FolderSelectionScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = if (searchQuery.isBlank()) "No audio folders detected automatically." else "No matching folders.",
-                            color = appColors.textSecondary
+                            color = appColors.textSecondary,
+                            fontSize = DesignTokens.Type.body,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(
@@ -423,8 +427,8 @@ fun FolderSelectionScreen(
                                 text = "CUSTOM & SAF FOLDERS",
                                 color = appColors.primary,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.2.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
                                 modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
                             )
                         }
@@ -446,9 +450,9 @@ fun FolderSelectionScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth().clip(ObsidianShapes.Dp12)
-                                    .background(if (!isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                                    .background(if (!isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
                                     .border(0.75.dp, if (!isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp12)
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    .padding(horizontal = DesignTokens.Spacing.md, vertical = DesignTokens.Spacing.sm),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
@@ -463,7 +467,7 @@ fun FolderSelectionScreen(
                                         text = folderName,
                                         color = if (isHiddenThis) appColors.textMuted else appColors.textPrimary,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
+                                        fontSize = DesignTokens.Type.headline,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -473,7 +477,7 @@ fun FolderSelectionScreen(
                                             append(if (isSaf) "System Storage Tree • Linked" else folderUri)
                                         },
                                         color = appColors.textSecondary,
-                                        fontSize = 11.sp,
+                                        fontSize = DesignTokens.Type.caption,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -506,10 +510,10 @@ fun FolderSelectionScreen(
                                     modifier = Modifier.size(48.dp)
                                 ) {
                                     if (isSyncingThis) {
-                                        CircularProgressIndicator(
-                                            color = appColors.primary,
+                                        ObsidianLoadingSpinner(
+                                            size = 18.dp,
                                             strokeWidth = 2.dp,
-                                            modifier = Modifier.size(18.dp)
+                                            trackColor = Color.Transparent
                                         )
                                     } else {
                                         Icon(
@@ -542,10 +546,10 @@ fun FolderSelectionScreen(
                     item(key = "detected_folders_header", contentType = "section_header") {
                         Text(
                             text = "DETECTED DEVICE FOLDERS",
-                            color = appColors.textSecondary,
+                            color = appColors.primary,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.2.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp,
                             modifier = Modifier.padding(top = 10.dp, bottom = 4.dp)
                         )
                     }
@@ -565,7 +569,7 @@ fun FolderSelectionScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth().clip(ObsidianShapes.Dp12)
-                                .background(if (isSelected && !isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                                .background(if (isSelected && !isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
                                 .border(0.75.dp, if (isSelected && !isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp12)
                                 .clickable {
                                     draftSelection = if (isSelected) {
@@ -577,7 +581,7 @@ fun FolderSelectionScreen(
                                             .distinctBy { LibraryScannerRepository.normalizeFolderIdentifier(it.first) }
                                     }
                                 }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = DesignTokens.Spacing.md, vertical = DesignTokens.Spacing.sm),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -592,14 +596,14 @@ fun FolderSelectionScreen(
                                     text = folderDisplayName,
                                     color = if (isHiddenThis) appColors.textMuted else appColors.textPrimary,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
+                                    fontSize = DesignTokens.Type.headline,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = if (isHiddenThis) "Hidden from Library • $songCount songs • $folderPath" else "$songCount songs • $folderPath",
                                     color = appColors.textSecondary,
-                                    fontSize = 11.sp,
+                                    fontSize = DesignTokens.Type.caption,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -635,10 +639,10 @@ fun FolderSelectionScreen(
                                 modifier = Modifier.size(48.dp)
                             ) {
                                 if (isSyncingThis) {
-                                    CircularProgressIndicator(
-                                        color = appColors.primary,
+                                    ObsidianLoadingSpinner(
+                                        size = 18.dp,
                                         strokeWidth = 2.dp,
-                                        modifier = Modifier.size(18.dp)
+                                        trackColor = Color.Transparent
                                     )
                                 } else {
                                     Icon(
@@ -693,16 +697,17 @@ fun FolderSelectionScreen(
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .testTag("folder_selection_apply_button"),
-                            shape = ObsidianShapes.Dp12
+                            shape = ObsidianShapes.Dp14
                         ) {
                             if (isApplyingSelection) {
-                                CircularProgressIndicator(
-                                    color = appColors.onPrimary,
+                                ObsidianLoadingSpinner(
+                                    size = 18.dp,
                                     strokeWidth = 2.dp,
-                                    modifier = Modifier.size(18.dp)
+                                    color = appColors.onPrimary,
+                                    trackColor = Color.Transparent
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Syncing Selected Folders...", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text("Syncing Selected Folders...", fontWeight = FontWeight.Bold, fontSize = DesignTokens.Type.headline)
                             } else {
                                 Icon(Icons.Default.Check, contentDescription = null)
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -713,7 +718,7 @@ fun FolderSelectionScreen(
                                         "Apply & Sync ${draftSelection.size} Folder(s)"
                                     },
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp
+                                    fontSize = DesignTokens.Type.headline
                                 )
                             }
                         }

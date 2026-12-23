@@ -119,6 +119,7 @@ import com.anuj.obsidian.ui.screens.settings.settingsNetworkNasSection
 import com.anuj.obsidian.ui.screens.settings.settingsPlaybackQueueSection
 import com.anuj.obsidian.ui.screens.settings.settingsPresetsEqSection
 import com.anuj.obsidian.ui.screens.settings.settingsThemeVisualizerSection
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.getActiveThemePalette
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
@@ -328,7 +329,7 @@ fun SettingsScreen(
     ) {
         // Unified Obsidian Material 3 Studio Header
         Surface(
-            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
             border = BorderStroke(
                 0.75.dp,
                 androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -342,13 +343,13 @@ fun SettingsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = DesignTokens.Spacing.lg, vertical = DesignTokens.Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md)
                 ) {
                     Surface(
                         shape = ObsidianShapes.Dp15,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         border = BorderStroke(
                             0.75.dp,
                             androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -406,7 +407,7 @@ fun SettingsScreen(
                                     text = headerSection?.title ?: "Settings",
                                     color = appColors.textPrimary,
                                     fontFamily = ObsidianTheme.displayFont,
-                                    fontSize = 20.sp,
+                                    fontSize = DesignTokens.Type.display,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = (-0.35).sp,
                                     maxLines = 1,
@@ -438,7 +439,7 @@ fun SettingsScreen(
                                             },
                                             color = appColors.primary,
                                             fontFamily = ObsidianTheme.bodyFont,
-                                            fontSize = 10.sp,
+                                            fontSize = DesignTokens.Type.micro,
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                     }
@@ -448,7 +449,7 @@ fun SettingsScreen(
                                 text = headerSection?.shortSubtitle ?: "Playback · Shuffle · Queue · DAC · Look & Feel · Library",
                                 color = appColors.textSecondary,
                                 fontFamily = ObsidianTheme.bodyFont,
-                                fontSize = 11.5.sp,
+                                fontSize = DesignTokens.Type.caption,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -478,7 +479,7 @@ fun SettingsScreen(
                                     text = "Search settings (Offline, Shuffle, Queue, EQ, Theme, DAC...)",
                                     color = appColors.textMuted,
                                     fontFamily = ObsidianTheme.bodyFont,
-                                    fontSize = 13.sp,
+                                    fontSize = DesignTokens.Type.body,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -517,7 +518,7 @@ fun SettingsScreen(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 2.dp)
+                                .padding(horizontal = DesignTokens.Spacing.lg, vertical = DesignTokens.Spacing.xxs)
                                 .testTag("settings_search_input")
                         )
 
@@ -529,21 +530,21 @@ fun SettingsScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    .padding(horizontal = DesignTokens.Spacing.lg, vertical = DesignTokens.Spacing.xs),
+                                verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs)
                             ) {
                                 if (matchingSearchResults.isEmpty()) {
                                     Text(
                                         text = "No settings found for \"$searchQuery\"",
                                         color = appColors.textMuted,
-                                        fontSize = 11.5.sp,
+                                        fontSize = DesignTokens.Type.caption,
                                         modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp)
                                     )
                                 } else {
                                     matchingSearchResults.take(5).forEach { entry ->
                                         Surface(
                                             shape = ObsidianShapes.Dp14,
-                                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                                             border = BorderStroke(
                                                 0.75.dp,
                                                 androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -566,13 +567,13 @@ fun SettingsScreen(
                                                     Text(
                                                         text = entry.title,
                                                         color = appColors.textPrimary,
-                                                        fontSize = 13.sp,
+                                                        fontSize = DesignTokens.Type.body,
                                                         fontWeight = FontWeight.Bold
                                                     )
                                                     Text(
                                                         text = entry.subtitle,
                                                         color = appColors.textSecondary,
-                                                        fontSize = 11.sp,
+                                                        fontSize = DesignTokens.Type.caption,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
@@ -585,7 +586,7 @@ fun SettingsScreen(
                                                     Text(
                                                         text = entry.category.chipLabel,
                                                         color = appColors.primary,
-                                                        fontSize = 10.sp,
+                                                        fontSize = DesignTokens.Type.micro,
                                                         fontWeight = FontWeight.Bold,
                                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                                     )
@@ -606,7 +607,7 @@ fun SettingsScreen(
                     exit = if (isReducedMotion) ObsidianMotion.Sheets.ReducedFadeOut else MotionSpec.ExpandPanelExit
                 ) {
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = DesignTokens.Spacing.lg, vertical = DesignTokens.Spacing.xs),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -621,7 +622,7 @@ fun SettingsScreen(
                             val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
                             val railContainerColor by animateColorAsState(
                                 targetValue = if (isSelected) appColors.primary.copy(alpha = 0.16f)
-                                else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                                else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                                 animationSpec = colorSpec,
                                 label = "settings_rail_bg_${railTab.name}"
                             )
@@ -667,7 +668,7 @@ fun SettingsScreen(
                                         text = railTab.chipLabel,
                                         color = railTextColor,
                                         fontFamily = ObsidianTheme.bodyFont,
-                                        fontSize = 13.sp,
+                                        fontSize = DesignTokens.Type.body,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                         maxLines = 1
                                     )
@@ -755,14 +756,14 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("settings_category_hub"),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    contentPadding = PaddingValues(horizontal = DesignTokens.Spacing.lg, vertical = DesignTokens.Spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.lg)
                 ) {
                     // 1. Live Audiophile Signal Path Hero Console
                     item(key = "settings_hero_console") {
                         Surface(
                             shape = SettingsHeroCardShape,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                             border = BorderStroke(
                                 0.75.dp,
                                 androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -812,7 +813,7 @@ fun SettingsScreen(
                                                 text = outputPipelineLabel,
                                                 color = appColors.textPrimary,
                                                 fontFamily = ObsidianTheme.displayFont,
-                                                fontSize = 15.sp,
+                                                fontSize = DesignTokens.Type.headline,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -824,7 +825,7 @@ fun SettingsScreen(
                                                     "$activeDeckLabel Ready · ${activePalette.name}"
                                                 },
                                                 color = appColors.textSecondary,
-                                                fontSize = 11.5.sp,
+                                                fontSize = DesignTokens.Type.caption,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -864,11 +865,11 @@ fun SettingsScreen(
 
                     // 2. Studio Quick Controls (2x2 Bento Glass Grid)
                     item(key = "settings_quick_bento") {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md)) {
                             SettingsGroupLabel("Quick Studio Controls", appColors.primary)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md)
                             ) {
                                 SettingsQuickTile(
                                     title = "Offline Mode",
@@ -899,7 +900,7 @@ fun SettingsScreen(
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md)
                             ) {
                                 SettingsQuickTile(
                                     title = "AutoMix Deck",
@@ -1023,8 +1024,8 @@ fun SettingsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("settings_opened_page_${currentSection.name.lowercase()}"),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    contentPadding = PaddingValues(horizontal = DesignTokens.Spacing.lg, vertical = DesignTokens.Spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.lg)
                 ) {
                     when (currentSection) {
                         SettingsCategoryTab.PLAYBACK_QUEUE -> {

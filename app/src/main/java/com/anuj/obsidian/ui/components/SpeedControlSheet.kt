@@ -37,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -114,7 +113,7 @@ fun SpeedControlSheet(
             Box(
                 modifier = Modifier
                     .padding(top = 10.dp, bottom = 6.dp)
-                    .size(width = 38.dp, height = 4.5.dp)
+                    .size(width = 40.dp, height = 4.dp)
                     .clip(SpeedHandleShape)
                     .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
             )
@@ -214,7 +213,7 @@ fun SpeedControlSheet(
                                 color = if (speedActive) appColors.primary else appColors.textPrimary,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = ObsidianTheme.monoFont
                             )
                         }
                     }
@@ -243,7 +242,7 @@ fun SpeedControlSheet(
                                 color = if (pitchActive) appColors.secondary else appColors.textPrimary,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = ObsidianTheme.monoFont
                             )
                         }
                     }
@@ -317,19 +316,19 @@ fun SpeedControlSheet(
                         text = "0.50x (Slow)",
                         color = appColors.textMuted,
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                     Text(
                         text = "1.00x",
                         color = appColors.textMuted,
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                     Text(
                         text = "2.50x (Fast)",
                         color = appColors.textMuted,
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                 }
             }
@@ -355,7 +354,7 @@ fun SpeedControlSheet(
                         color = appColors.secondary,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                 }
                 Slider(
@@ -382,19 +381,19 @@ fun SpeedControlSheet(
                         text = "0.50x (-1 Oct)",
                         color = appColors.textMuted,
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                     Text(
                         text = "1.00x (Original)",
                         color = appColors.textMuted,
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                     Text(
                         text = "2.00x (+1 Oct)",
                         color = appColors.textMuted,
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                 }
             }
@@ -448,7 +447,7 @@ fun SpeedControlSheet(
                                 text = preset.subtitle,
                                 color = appColors.textSecondary,
                                 fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = ObsidianTheme.monoFont
                             )
                         }
                     }

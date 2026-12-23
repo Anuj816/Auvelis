@@ -14,6 +14,9 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import com.anuj.obsidian.ui.components.mornye.MornyeActionPillButton
+import com.anuj.obsidian.ui.components.mornye.MornyePillStyle
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -61,15 +64,8 @@ fun ArtistGrid(
     onSelectArtist: (ArtistInfo) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val appColors = ObsidianTheme.colors
-
     if (artists.isEmpty()) {
-        Box(
-            modifier = modifier.fillMaxWidth().height(240.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("No artists found in library.", color = appColors.textSecondary, fontSize = 14.sp)
-        }
+        LibraryGridEmptyState(message = "No artists found in library.", modifier = modifier)
     } else {
         val staticRenderFlags by remember {
             com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.budgetFlow
@@ -146,12 +142,12 @@ fun ArtistGrid(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 14.dp,
-                    end = if (artists.size >= 8) 24.dp else 14.dp,
-                    top = 8.dp,
-                    bottom = 8.dp
+                    start = DesignTokens.Spacing.md,
+                    end = if (artists.size >= 8) 24.dp else DesignTokens.Spacing.md,
+                    top = DesignTokens.Spacing.sm,
+                    bottom = DesignTokens.Spacing.sm
                 ),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)
             ) {
                 itemsIndexed(
                     items = artists,
@@ -210,8 +206,9 @@ fun ArtistRowCard(
                 shape = ArtistCardShape
                 clip = true
             }
+            .pressSpring(scaleDown = 0.97f, shape = ArtistCardShape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(horizontal = DesignTokens.Spacing.sm, vertical = DesignTokens.Spacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -221,7 +218,7 @@ fun ArtistRowCard(
                     shape = CircleShape
                     clip = true
                 }
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)),
             contentAlignment = Alignment.Center
         ) {
             ArtistRowArtwork(
@@ -238,7 +235,7 @@ fun ArtistRowCard(
                 text = artist.name,
                 color = appColors.textPrimary,
                 fontFamily = ObsidianTheme.displayFont,
-                fontSize = 15.sp,
+                fontSize = DesignTokens.Type.headline,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 softWrap = false,
@@ -248,7 +245,7 @@ fun ArtistRowCard(
             Text(
                 text = subtitleText,
                 color = appColors.textSecondary,
-                fontSize = 13.sp,
+                fontSize = DesignTokens.Type.body,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -382,8 +379,8 @@ fun ArtistDetailView(
                 state = artistDetailListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 14.dp,
-                    end = if (artist.tracks.size >= 8) 24.dp else 14.dp,
+                    start = DesignTokens.Spacing.md,
+                    end = if (artist.tracks.size >= 8) 24.dp else DesignTokens.Spacing.md,
                     bottom = 120.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -392,19 +389,19 @@ fun ArtistDetailView(
                     Surface(
                         shape = CategoryDetailHeaderShape,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         modifier = Modifier
                             .fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(18.dp),
+                            modifier = Modifier.padding(DesignTokens.Spacing.lg),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Box(
                                 modifier = Modifier
                                     .size(96.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 val representativeTrack = artist.primaryArtTrack
@@ -439,9 +436,11 @@ fun ArtistDetailView(
                             Text(
                                 text = artist.name,
                                 color = appColors.textPrimary,
-                                fontSize = 20.sp,
+                                fontSize = DesignTokens.Type.display,
                                 fontWeight = FontWeight.ExtraBold,
-                                textAlign = TextAlign.Center
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
 
                             Spacer(modifier = Modifier.height(4.dp))
@@ -449,7 +448,9 @@ fun ArtistDetailView(
                             Text(
                                 text = "${artist.tracks.size} tracks • ${artist.albumCount} albums • ${formatSecToTime(artist.totalDurationSeconds)}",
                                 color = appColors.textSecondary,
-                                fontSize = 11.5.sp
+                                fontSize = DesignTokens.Type.caption,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -458,9 +459,13 @@ fun ArtistDetailView(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(
+                        MornyeActionPillButton(
+                            text = "Play Artist",
+                            icon = Icons.Default.PlayArrow,
+                            style = MornyePillStyle.PrimarySolid,
                             onClick = {
                                 artist.tracks.firstOrNull()?.let { firstT ->
                                     viewModel.playTrackFromList(
@@ -472,22 +477,13 @@ fun ArtistDetailView(
                                     )
                                 }
                             },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp12),
-                            shape = ObsidianShapes.Dp12,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = appColors.primary,
-                                contentColor = appColors.onPrimary
-                            )
-                        ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Play Artist", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }
+                            modifier = Modifier.weight(1f)
+                        )
 
-                        FilledTonalButton(
+                        MornyeActionPillButton(
+                            text = "Shuffle",
+                            icon = Icons.Default.Shuffle,
+                            style = MornyePillStyle.SecondaryGlass,
                             onClick = {
                                 if (artist.tracks.isNotEmpty()) {
                                     viewModel.playTrackFromList(
@@ -500,20 +496,8 @@ fun ArtistDetailView(
                                     )
                                 }
                             },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp12),
-                            shape = ObsidianShapes.Dp12,
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
-                                contentColor = appColors.textPrimary
-                            )
-                        ) {
-                            Icon(Icons.Default.Shuffle, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Shuffle", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }
+                            modifier = Modifier.weight(1f)
+                        )
 
                         IconButton(
                             onClick = {
@@ -524,9 +508,9 @@ fun ArtistDetailView(
                             },
                             modifier = Modifier
                                 .size(48.dp)
-                                .pressSpring(scaleDown = 0.92f, shape = ObsidianShapes.Dp12)
-                                .clip(ObsidianShapes.Dp12)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                                .pressSpring(scaleDown = 0.92f, shape = CircleShape)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
                         ) {
                             Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queue All", tint = appColors.primary)
                         }
@@ -589,14 +573,14 @@ fun ArtistDetailView(
                             .background(rowBg, CategoryTrackRowShape)
                             .border(0.75.dp, rowBorder, CategoryTrackRowShape)
                             .clickable(onClick = onPlayTrack)
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                            .padding(horizontal = DesignTokens.Spacing.md, vertical = DesignTokens.Spacing.sm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = track.title,
                                 color = appColors.textPrimary,
-                                fontSize = 15.sp,
+                                fontSize = DesignTokens.Type.headline,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -605,7 +589,9 @@ fun ArtistDetailView(
                             Text(
                                 text = trackMetaText,
                                 color = appColors.textMuted,
-                                fontSize = 11.5.sp
+                                fontSize = DesignTokens.Type.caption,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -646,15 +632,8 @@ fun GenreGrid(
     onSelectGenre: (GenreInfo) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val appColors = ObsidianTheme.colors
-
     if (genres.isEmpty()) {
-        Box(
-            modifier = modifier.fillMaxWidth().height(240.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("No genres found in library.", color = appColors.textSecondary, fontSize = 14.sp)
-        }
+        LibraryGridEmptyState(message = "No genres found in library.", modifier = modifier)
     } else {
         @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
         val genreGridPrefetch = remember {
@@ -727,8 +706,8 @@ fun GenreGrid(
                     top = 8.dp,
                     bottom = 8.dp
                 ),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md)
             ) {
                 itemsIndexed(
                     items = genres,
@@ -787,10 +766,11 @@ fun GenreCard(
                 shape = GenreCardShape
                 clip = true
             }
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), GenreCardShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong), GenreCardShape)
             .border(0.75.dp, cardBorderColor, GenreCardShape)
+            .pressSpring(scaleDown = 0.97f, shape = GenreCardShape)
             .clickable(onClick = onClick)
-            .padding(14.dp)
+            .padding(DesignTokens.Spacing.md)
     ) {
         Box(
             modifier = Modifier
@@ -816,7 +796,7 @@ fun GenreCard(
             text = genre.name,
             color = appColors.textPrimary,
             fontFamily = ObsidianTheme.displayFont,
-            fontSize = 15.sp,
+            fontSize = DesignTokens.Type.headline,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             softWrap = false,
@@ -828,9 +808,10 @@ fun GenreCard(
         Text(
             text = trackCountText,
             color = appColors.textSecondary,
-            fontSize = 13.sp,
+            fontSize = DesignTokens.Type.body,
             maxLines = 1,
-            softWrap = false
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -891,7 +872,9 @@ fun GenreDetailView(
                 text = "Genre: ${genre.name}",
                 color = appColors.textPrimary,
                 fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
@@ -916,8 +899,8 @@ fun GenreDetailView(
                 state = genreDetailListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 14.dp,
-                    end = if (genre.tracks.size >= 8) 24.dp else 14.dp,
+                    start = DesignTokens.Spacing.md,
+                    end = if (genre.tracks.size >= 8) 24.dp else DesignTokens.Spacing.md,
                     bottom = 120.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -925,9 +908,13 @@ fun GenreDetailView(
                 item(key = "genre_detail_header", contentType = "detail_header") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Button(
+                        MornyeActionPillButton(
+                            text = "Play All",
+                            icon = Icons.Default.PlayArrow,
+                            style = MornyePillStyle.PrimarySolid,
                             onClick = {
                                 genre.tracks.firstOrNull()?.let { firstT ->
                                     viewModel.playTrackFromList(
@@ -939,21 +926,13 @@ fun GenreDetailView(
                                     )
                                 }
                             },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            shape = ObsidianShapes.Dp12,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = appColors.primary,
-                                contentColor = appColors.onPrimary
-                            )
-                        ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Play All", fontWeight = FontWeight.Bold)
-                        }
+                            modifier = Modifier.weight(1f)
+                        )
 
-                        FilledTonalButton(
+                        MornyeActionPillButton(
+                            text = "Shuffle",
+                            icon = Icons.Default.Shuffle,
+                            style = MornyePillStyle.SecondaryGlass,
                             onClick = {
                                 if (genre.tracks.isNotEmpty()) {
                                     viewModel.playTrackFromList(
@@ -966,19 +945,8 @@ fun GenreDetailView(
                                     )
                                 }
                             },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp),
-                            shape = ObsidianShapes.Dp12,
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
-                                contentColor = appColors.textPrimary
-                            )
-                        ) {
-                            Icon(Icons.Default.Shuffle, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Shuffle", fontWeight = FontWeight.Bold)
-                        }
+                            modifier = Modifier.weight(1f)
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -1028,14 +996,14 @@ fun GenreDetailView(
                             .background(rowBg, CategoryTrackRowShape)
                             .border(0.75.dp, rowBorder, CategoryTrackRowShape)
                             .clickable(onClick = onPlayTrack)
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                            .padding(horizontal = DesignTokens.Spacing.md, vertical = DesignTokens.Spacing.sm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = track.title,
                                 color = appColors.textPrimary,
-                                fontSize = 15.sp,
+                                fontSize = DesignTokens.Type.headline,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -1044,7 +1012,9 @@ fun GenreDetailView(
                             Text(
                                 text = "${track.artist} • ${formatSecToTime(track.durationSeconds)} • ${track.format}",
                                 color = appColors.textMuted,
-                                fontSize = 11.5.sp
+                                fontSize = DesignTokens.Type.caption,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 

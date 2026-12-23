@@ -188,7 +188,7 @@ fun SelectSongsForQueueSheet(
             Box(
                 modifier = Modifier
                     .padding(vertical = 10.dp)
-                    .size(width = 44.dp, height = 4.dp)
+                    .size(width = 40.dp, height = 4.dp)
                     .graphicsLayer {
                         shape = SheetDragHandleShape
                         clip = true

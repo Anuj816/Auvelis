@@ -77,6 +77,7 @@ import com.anuj.obsidian.ui.components.ObsidianVerticalFastScroller
 import com.anuj.obsidian.ui.components.buildAlphabeticalSections
 import com.anuj.obsidian.ui.components.formatSecToTime
 import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -103,7 +104,7 @@ internal fun RowScope.LibrarySelectionStatusActions(
     Text(
         text = "${selectedKeys.size} selected",
         color = appColors.primary,
-        fontSize = 13.sp,
+        fontSize = DesignTokens.Type.body,
         fontWeight = FontWeight.Bold,
         modifier = Modifier.weight(1f)
     )
@@ -125,7 +126,7 @@ internal fun RowScope.LibrarySelectionStatusActions(
         Text(
             text = if (allSelected) "Clear All" else "Select All",
             color = appColors.primary,
-            fontSize = 11.5.sp,
+            fontSize = DesignTokens.Type.caption,
             fontWeight = FontWeight.Bold
         )
     }
@@ -206,7 +207,7 @@ internal fun LibrarySongsTab(
                             else -> "No tracks in library."
                         },
                         color = appColors.textSecondary,
-                        fontSize = 14.sp
+                        fontSize = DesignTokens.Type.body
                     )
                     if (quickFilter != "ALL" || searchFilter.isNotBlank() || selectedFolderFilter != null || hiddenFoldersCount > 0) {
                         TextButton(
@@ -388,8 +389,8 @@ internal fun LibrarySongsTab(
                     state = songListState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = 10.dp,
-                        end = if (filtered.size >= 8) 20.dp else 10.dp,
+                        start = DesignTokens.Spacing.md,
+                        end = if (filtered.size >= 8) 24.dp else DesignTokens.Spacing.md,
                         top = 2.dp,
                         bottom = 6.dp
                     ),
@@ -562,7 +563,7 @@ internal fun LibrarySongsTab(
                         slideOutVertically(animationSpec = MotionSpec.SpringSmoothIntOffset) { it / 2 },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                        .padding(horizontal = DesignTokens.Spacing.md, vertical = DesignTokens.Spacing.md)
                         .padding(bottom = 102.dp)
                 ) {
                     val hasSelected by remember(selectedKeysProvider) {

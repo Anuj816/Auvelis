@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -306,7 +305,7 @@ fun SonicDossierAndRadioSheet(
                                     Text(
                                         text = "${candidate.similarityPercent}%",
                                         fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = ObsidianTheme.monoFont,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.primary,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -451,7 +450,7 @@ private fun DossierStatPill(label: String, value: String) {
         Text(
             text = value,
             fontSize = 11.5.sp,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = ObsidianTheme.monoFont,
             fontWeight = FontWeight.Bold,
             color = colors.primary
         )

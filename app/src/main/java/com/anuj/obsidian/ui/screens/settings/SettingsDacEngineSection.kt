@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -138,7 +137,7 @@ fun LazyListScope.settingsDacEngineSection(
                             color = colors.primary,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = ObsidianTheme.monoFont,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -165,7 +164,7 @@ fun LazyListScope.settingsDacEngineSection(
                                 color = colors.textPrimary,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = ObsidianTheme.monoFont
                             )
                             Text(
                                 text = if (dualDeckTelemetry.isAutoMixTransitioning) {
@@ -176,7 +175,7 @@ fun LazyListScope.settingsDacEngineSection(
                                 color = colors.primary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = ObsidianTheme.monoFont
                             )
                         }
                         val bpmText = dualDeckTelemetry.detectedBpm.takeIf { it > 0f }
@@ -192,7 +191,7 @@ fun LazyListScope.settingsDacEngineSection(
                             text = "$bpmText  ·  $gainModeText  ·  $cuedText",
                             color = colors.textSecondary,
                             fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = ObsidianTheme.monoFont,
                             maxLines = 1
                         )
                     }
@@ -225,7 +224,7 @@ fun LazyListScope.settingsDacEngineSection(
                                 color = colors.primary,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = ObsidianTheme.monoFont
                             )
                         }
                         Slider(

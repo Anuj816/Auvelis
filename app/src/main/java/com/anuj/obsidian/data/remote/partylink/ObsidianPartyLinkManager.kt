@@ -704,6 +704,7 @@ object ObsidianPartyLinkManager {
                         out.flush()
                         return
                     }
+                    synchronized(pinAttemptsLock) { pinAttempts.remove(attemptIp) }
                     val json = JSONObject().apply { put("token", sessionStreamToken) }
                         .toString().toByteArray(Charsets.UTF_8)
                     val hdr = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${json.size}\r\nConnection: close\r\n\r\n"

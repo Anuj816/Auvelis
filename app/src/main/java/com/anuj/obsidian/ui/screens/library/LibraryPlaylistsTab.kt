@@ -101,6 +101,7 @@ import com.anuj.obsidian.ui.components.OnlinePlaylistBrowserDialog
 import com.anuj.obsidian.ui.components.ObsidianRewindSheet
 import com.anuj.obsidian.ui.components.ObsidianVerticalFastScroller
 import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ErrorRed
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
@@ -207,7 +208,7 @@ internal fun LibraryModalsHost(
                     Text("Cancel", color = appColors.textSecondary)
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
         )
     }
 
@@ -227,12 +228,12 @@ internal fun LibraryModalsHost(
                     Text(
                         "Paste any playlist URL to play the entire playlist seamlessly.",
                         color = appColors.textSecondary,
-                        fontSize = 13.sp
+                        fontSize = DesignTokens.Type.body
                     )
                     OutlinedTextField(
                         value = playlistUrlInput,
                         onValueChange = { playlistUrlInput = it },
-                        placeholder = { Text("https://...", fontSize = 11.5.sp, color = appColors.textMuted) },
+                        placeholder = { Text("https://...", fontSize = DesignTokens.Type.caption, color = appColors.textMuted) },
                         singleLine = true,
                         trailingIcon = {
                             IconButton(
@@ -258,7 +259,7 @@ internal fun LibraryModalsHost(
                             focusedTextColor = appColors.textPrimary,
                             unfocusedTextColor = appColors.textPrimary,
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -275,13 +276,13 @@ internal fun LibraryModalsHost(
                         },
                         enabled = playlistUrlInput.isNotBlank(),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                             contentColor = appColors.primary
                         )
                     ) {
                         Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Shuffle", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Shuffle", fontSize = DesignTokens.Type.caption, fontWeight = FontWeight.SemiBold)
                     }
 
                     Button(
@@ -299,7 +300,7 @@ internal fun LibraryModalsHost(
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Play All", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Play All", fontSize = DesignTokens.Type.caption, fontWeight = FontWeight.Bold)
                     }
                 }
             },
@@ -308,7 +309,7 @@ internal fun LibraryModalsHost(
                     Text("Cancel", color = appColors.textSecondary)
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
             shape = ObsidianShapes.Dp18
         )
     }
@@ -444,7 +445,7 @@ internal fun LibraryModalsHost(
         ModalBottomSheet(
             onDismissRequest = onDismissPlaylistPicker,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
         ) {
             Column(
                 modifier = Modifier
@@ -465,7 +466,7 @@ internal fun LibraryModalsHost(
                         "Pick an existing playlist or create a new one"
                     },
                     color = appColors.textSecondary,
-                    fontSize = 13.sp,
+                    fontSize = DesignTokens.Type.body,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
@@ -479,9 +480,9 @@ internal fun LibraryModalsHost(
                     OutlinedTextField(
                         value = inlineNewPlaylistName,
                         onValueChange = { inlineNewPlaylistName = it },
-                        placeholder = { Text("New playlist name...", color = appColors.textMuted, fontSize = 13.sp) },
+                        placeholder = { Text("New playlist name...", color = appColors.textMuted, fontSize = DesignTokens.Type.body) },
                         singleLine = true,
-                        shape = ObsidianShapes.Dp12,
+                        shape = ObsidianShapes.Dp14,
                         modifier = Modifier.weight(1f)
                     )
                     Button(
@@ -500,12 +501,12 @@ internal fun LibraryModalsHost(
                             containerColor = appColors.primary,
                             contentColor = appColors.onPrimary
                         ),
-                        shape = ObsidianShapes.Dp12,
+                        shape = ObsidianShapes.Dp14,
                         modifier = Modifier.defaultMinSize(minHeight = 52.dp)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Create", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Create", fontWeight = FontWeight.Bold, fontSize = DesignTokens.Type.body)
                     }
                 }
 
@@ -515,13 +516,13 @@ internal fun LibraryModalsHost(
                     Text(
                         text = "No playlists yet. Type a name above to create your first one.",
                         color = appColors.textMuted,
-                        fontSize = 13.sp,
+                        fontSize = DesignTokens.Type.body,
                         modifier = Modifier.padding(vertical = 12.dp)
                     )
                 } else {
                     Surface(
                         shape = ObsidianShapes.Dp16,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -577,7 +578,7 @@ internal fun LibraryModalsHost(
                                     Text(
                                         text = pl.name,
                                         color = appColors.textPrimary,
-                                        fontSize = 15.sp,
+                                        fontSize = DesignTokens.Type.headline,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -721,7 +722,7 @@ internal fun LibraryPlaylistsTab(
         }
         AlertDialog(
             onDismissRequest = { showCreateSmartPlaylistDialog = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
             title = {
                 Text("Create Rule-Based Smart Playlist", color = appColors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             },
@@ -734,11 +735,11 @@ internal fun LibraryPlaylistsTab(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("Select Rule Template:", color = appColors.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Select Rule Template:", color = appColors.textSecondary, fontSize = DesignTokens.Type.caption, fontWeight = FontWeight.SemiBold)
                     presets.forEachIndexed { idx, presetPair ->
                         val label = presetPair.first
                         Surface(
-                            color = if (selectedPresetIdx == idx) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                            color = if (selectedPresetIdx == idx) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                             shape = ObsidianShapes.Dp10,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -751,7 +752,7 @@ internal fun LibraryPlaylistsTab(
                                 text = label,
                                 color = if (selectedPresetIdx == idx) appColors.primary else appColors.textPrimary,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
+                                fontSize = DesignTokens.Type.body,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                             )
                         }
@@ -835,7 +836,7 @@ internal fun LibraryPlaylistsTab(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("New Playlist", fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                        Text("New Playlist", fontWeight = FontWeight.Bold, fontSize = DesignTokens.Type.caption)
                     }
 
                     Button(
@@ -843,13 +844,13 @@ internal fun LibraryPlaylistsTab(
                         modifier = Modifier.weight(1f),
                         shape = ObsidianShapes.Dp16,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                             contentColor = appColors.primary
                         )
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("+ Smart Rules", fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                        Text("+ Smart Rules", fontWeight = FontWeight.Bold, fontSize = DesignTokens.Type.caption)
                     }
                 }
 
@@ -865,11 +866,11 @@ internal fun LibraryPlaylistsTab(
                         modifier = Modifier.weight(1f),
                         shape = ObsidianShapes.Dp14,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                             contentColor = appColors.textPrimary
                         )
                     ) {
-                        Text("Import .M3U / .PLS", fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
+                        Text("Import .M3U / .PLS", fontWeight = FontWeight.SemiBold, fontSize = DesignTokens.Type.caption)
                     }
 
                     Button(
@@ -877,13 +878,13 @@ internal fun LibraryPlaylistsTab(
                         modifier = Modifier.weight(1f),
                         shape = ObsidianShapes.Dp14,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                             contentColor = appColors.primary
                         )
                     ) {
                         Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Stream URL", fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
+                        Text("Stream URL", fontWeight = FontWeight.SemiBold, fontSize = DesignTokens.Type.caption)
                     }
                 }
 
@@ -896,7 +897,7 @@ internal fun LibraryPlaylistsTab(
                 ) {
                     Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Browse Online Playlists", color = appColors.primary, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
+                    Text("Browse Online Playlists", color = appColors.primary, fontWeight = FontWeight.SemiBold, fontSize = DesignTokens.Type.caption)
                 }
                 if (showOnlinePlaylistBrowser) {
                     OnlinePlaylistBrowserDialog(
@@ -1015,7 +1016,7 @@ internal fun LibraryPlaylistsTab(
                                             text = sp.name,
                                             color = appColors.textPrimary,
                                             fontFamily = ObsidianTheme.displayFont,
-                                            fontSize = 15.sp,
+                                            fontSize = DesignTokens.Type.headline,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             softWrap = false,
@@ -1025,7 +1026,7 @@ internal fun LibraryPlaylistsTab(
                                         Text(
                                             text = "$matchingCount matching tracks • Tap to play",
                                             color = appColors.textSecondary,
-                                            fontSize = 13.sp,
+                                            fontSize = DesignTokens.Type.body,
                                             maxLines = 1,
                                             softWrap = false,
                                             overflow = TextOverflow.Ellipsis
@@ -1095,7 +1096,7 @@ internal fun LibraryPlaylistsTab(
                                         text = playlist.name,
                                         color = appColors.textPrimary,
                                         fontFamily = ObsidianTheme.displayFont,
-                                        fontSize = 15.sp,
+                                        fontSize = DesignTokens.Type.headline,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         softWrap = false,
@@ -1105,7 +1106,7 @@ internal fun LibraryPlaylistsTab(
                                         Text(
                                             text = playlist.description,
                                             color = appColors.textSecondary,
-                                            fontSize = 13.sp,
+                                            fontSize = DesignTokens.Type.body,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )

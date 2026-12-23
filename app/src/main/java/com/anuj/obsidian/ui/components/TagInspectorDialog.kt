@@ -46,7 +46,6 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -78,7 +77,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -559,8 +557,8 @@ fun TagInspectorDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(bottom = 6.dp)
                         ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
+                            ObsidianLoadingSpinner(
+                                size = 14.dp,
                                 color = appColors.primary,
                                 strokeWidth = 2.dp
                             )
@@ -893,9 +891,9 @@ fun TagInspectorDialog(
                                     .testTag("fingerprint_identify_btn")
                             ) {
                                 if (isFingerprinting) {
-                                    CircularProgressIndicator(
+                                    ObsidianLoadingSpinner(
                                         color = computeContrastOnColor(appColors.primary),
-                                        modifier = Modifier.size(14.dp),
+                                        size = 14.dp,
                                         strokeWidth = 2.dp
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -1154,8 +1152,8 @@ fun TagInspectorDialog(
                             .testTag("tag_inspector_save")
                     ) {
                         if (isSavingTags) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
+                            ObsidianLoadingSpinner(
+                                size = 14.dp,
                                 color = computeContrastOnColor(appColors.primary),
                                 strokeWidth = 2.dp
                             )
@@ -1255,7 +1253,7 @@ private fun TagInfoRow(
             text = value.ifBlank { "—" },
             color = appColors.textPrimary,
             fontSize = 11.5.sp,
-            fontFamily = if (mono) FontFamily.Monospace else ObsidianTheme.bodyFont,
+            fontFamily = if (mono) ObsidianTheme.monoFont else ObsidianTheme.bodyFont,
             fontWeight = FontWeight.Medium,
             lineHeight = 15.sp,
             modifier = Modifier.weight(1f)

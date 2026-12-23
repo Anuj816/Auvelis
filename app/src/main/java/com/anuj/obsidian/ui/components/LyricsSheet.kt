@@ -92,7 +92,9 @@ fun LyricsPanel(
     onSeek: (Float, Boolean) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    embedded: Boolean = false
+    embedded: Boolean = false,
+    /** Called with true while the user drags the lyrics forward (reading down), false backward. */
+    onReadingDirectionChanged: ((readingDown: Boolean) -> Unit)? = null
 ) {
     if (track == null) return
     if (LyricsSheetRecompositionProbes.enabled) {
@@ -284,19 +286,48 @@ fun LyricsPanel(
     var isUserScrollingManual by remember { mutableStateOf(false) }
     var userManualScrollTimestamp by remember { mutableLongStateOf(0L) }
     var isAutoScrollEnabled by remember { mutableStateOf(true) }
+    var lyricsDragActive by remember { mutableStateOf(false) }
 
     LaunchedEffect(listState.interactionSource) {
         listState.interactionSource.interactions.collect { interaction ->
             when (interaction) {
                 is DragInteraction.Start -> {
                     isUserScrollingManual = true
+                    lyricsDragActive = true
                     userManualScrollTimestamp = System.currentTimeMillis()
                 }
                 is DragInteraction.Stop, is DragInteraction.Cancel -> {
+                    lyricsDragActive = false
                     userManualScrollTimestamp = System.currentTimeMillis()
                 }
             }
         }
+    }
+
+    // Direction comes from the list's actual visible window, only while the user drags:
+    // nested-scroll deltas were unreliable (source enum + sign convention differ per version),
+    // and programmatic karaoke auto-scroll must never toggle the player chrome.
+    val latestReadingDirectionCallback by androidx.compose.runtime.rememberUpdatedState(onReadingDirectionChanged)
+    LaunchedEffect(listState, lyricsDragActive) {
+        val notify = latestReadingDirectionCallback ?: return@LaunchedEffect
+        if (!lyricsDragActive) return@LaunchedEffect
+        var lastIndex = listState.firstVisibleItemIndex
+        var lastOffset = listState.firstVisibleItemScrollOffset
+        var lastNotified: Boolean? = null
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { (index, offset) ->
+                val readingDown = when {
+                    index > lastIndex || (index == lastIndex && offset > lastOffset) -> true
+                    index < lastIndex || (index == lastIndex && offset < lastOffset) -> false
+                    else -> null
+                }
+                if (readingDown != null && readingDown != lastNotified) {
+                    lastNotified = readingDown
+                    notify(readingDown)
+                }
+                lastIndex = index
+                lastOffset = offset
+            }
     }
 
     LaunchedEffect(isUserScrollingManual, userManualScrollTimestamp) {

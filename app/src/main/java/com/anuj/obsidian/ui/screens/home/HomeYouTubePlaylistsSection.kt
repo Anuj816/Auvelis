@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -54,6 +55,8 @@ import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.components.ObsidianLoadingSpinner
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.DesignTokens
+import com.anuj.obsidian.ui.theme.ObsidianShapes
+import com.anuj.obsidian.ui.theme.ObsidianTheme
 
 private data class YtBrowseCategory(val label: String, val query: String?)
 
@@ -140,13 +143,13 @@ internal fun HomeYouTubePlaylistsSection(
                 tint = appColors.primary,
                 modifier = Modifier.size(15.dp)
             )
-            Spacer(modifier = Modifier.width(7.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             HomeSectionTitle(text = if (albumsMode) "YouTube Albums" else "YouTube Playlists")
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "Browse without a link",
                 color = appColors.textMuted,
-                fontSize = 11.sp,
+                fontSize = 11.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -159,61 +162,24 @@ internal fun HomeYouTubePlaylistsSection(
             contentPadding = PaddingValues(end = 16.dp)
         ) {
             items(YtBrowseCategories, key = { it.label }) { item ->
-                val selected = item.label == category.label
-                Surface(
-                    shape = CircleShape,
-                    color = if (selected) {
-                        appColors.primary.copy(alpha = 0.16f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
-                    },
-                    border = BorderStroke(
-                        0.75.dp,
-                        if (selected) appColors.primary.copy(alpha = 0.30f) else Color.White.copy(alpha = DesignTokens.Alpha.hairline)
-                    ),
-                    modifier = Modifier
-                        .pressSpring(scaleDown = 0.94f, shape = CircleShape)
-                        .clickable {
-                            selectedIndex = YtBrowseCategories.indexOf(item).coerceAtLeast(0)
-                        }
-                ) {
-                    Text(
-                        text = item.label,
-                        color = if (selected) appColors.primary else appColors.textPrimary,
-                        fontSize = 11.5.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
-                }
+                YtBrowseChip(
+                    label = item.label,
+                    selected = item.label == category.label,
+                    appColors = appColors,
+                    onClick = { selectedIndex = YtBrowseCategories.indexOf(item).coerceAtLeast(0) }
+                )
             }
             item(key = "yt_browse_albums_toggle") {
-                Surface(
-                    shape = CircleShape,
-                    color = if (albumsMode) {
-                        appColors.primary.copy(alpha = 0.16f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
-                    },
-                    border = BorderStroke(
-                        0.75.dp,
-                        if (albumsMode) appColors.primary.copy(alpha = 0.30f) else Color.White.copy(alpha = DesignTokens.Alpha.hairline)
-                    ),
-                    modifier = Modifier
-                        .pressSpring(scaleDown = 0.94f, shape = CircleShape)
-                        .clickable {
-                            albumsMode = !albumsMode
-                            // Charts has no album equivalent; land on a searchable tab.
-                            if (albumsMode && category.query == null) selectedIndex = 1
-                        }
-                ) {
-                    Text(
-                        text = "Albums",
-                        color = if (albumsMode) appColors.primary else appColors.textPrimary,
-                        fontSize = 11.5.sp,
-                        fontWeight = if (albumsMode) FontWeight.Bold else FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
-                }
+                YtBrowseChip(
+                    label = "Albums",
+                    selected = albumsMode,
+                    appColors = appColors,
+                    onClick = {
+                        albumsMode = !albumsMode
+                        // Charts has no album equivalent; land on a searchable tab.
+                        if (albumsMode && category.query == null) selectedIndex = 1
+                    }
+                )
             }
         }
 
@@ -253,12 +219,32 @@ internal fun HomeYouTubePlaylistsSection(
                 }
             }
             errorMessage != null && results.isEmpty() -> {
-                Text(
-                    text = errorMessage.orEmpty(),
-                    color = appColors.textMuted,
-                    fontSize = 11.5.sp,
+                Surface(
+                    shape = ObsidianShapes.Dp14,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.padding(vertical = 10.dp)
-                )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CloudOff,
+                            contentDescription = null,
+                            tint = appColors.textMuted,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = errorMessage.orEmpty(),
+                            color = appColors.textSecondary,
+                            fontSize = 11.5.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
             else -> {
                 LazyRow(
@@ -286,6 +272,39 @@ internal fun HomeYouTubePlaylistsSection(
 }
 
 @Composable
+private fun YtBrowseChip(
+    label: String,
+    selected: Boolean,
+    appColors: AppThemePalette,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = CircleShape,
+        color = if (selected) {
+            appColors.primary.copy(alpha = 0.16f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
+        },
+        border = BorderStroke(
+            0.75.dp,
+            if (selected) appColors.primary.copy(alpha = 0.30f) else Color.White.copy(alpha = DesignTokens.Alpha.hairline)
+        ),
+        modifier = Modifier
+            .pressSpring(scaleDown = 0.94f, shape = CircleShape)
+            .clickable(onClick = onClick)
+    ) {
+        Text(
+            text = label,
+            color = if (selected) appColors.primary else appColors.textPrimary,
+            fontSize = 11.5.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+        )
+    }
+}
+
+@Composable
 private fun YtPlaylistBrowseCard(
     title: String,
     subtitle: String,
@@ -309,7 +328,7 @@ private fun YtPlaylistBrowseCard(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(DesignTokens.Radius.chip))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -341,6 +360,7 @@ private fun YtPlaylistBrowseCard(
                 Text(
                     text = title,
                     color = appColors.textPrimary,
+                    fontFamily = ObsidianTheme.displayFont,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,

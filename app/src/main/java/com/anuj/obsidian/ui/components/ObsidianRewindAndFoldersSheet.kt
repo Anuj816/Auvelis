@@ -56,7 +56,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -313,7 +312,7 @@ fun ObsidianRewindSheet(
                                         Text(
                                             text = "${trackStat.playCount} plays",
                                             fontSize = 11.5.sp,
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = ObsidianTheme.monoFont,
                                             color = if (idx == 0) colors.goldAccent else colors.primary
                                         )
                                     }
@@ -390,11 +389,11 @@ fun ObsidianRewindSheet(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("00:00", fontSize = 10.sp, color = colors.textMuted, fontFamily = FontFamily.Monospace)
-                                    Text("06:00", fontSize = 10.sp, color = colors.textMuted, fontFamily = FontFamily.Monospace)
-                                    Text("12:00", fontSize = 10.sp, color = colors.textMuted, fontFamily = FontFamily.Monospace)
-                                    Text("18:00", fontSize = 10.sp, color = colors.textMuted, fontFamily = FontFamily.Monospace)
-                                    Text("23:00", fontSize = 10.sp, color = colors.textMuted, fontFamily = FontFamily.Monospace)
+                                    Text("00:00", fontSize = 10.sp, color = colors.textMuted, fontFamily = ObsidianTheme.monoFont)
+                                    Text("06:00", fontSize = 10.sp, color = colors.textMuted, fontFamily = ObsidianTheme.monoFont)
+                                    Text("12:00", fontSize = 10.sp, color = colors.textMuted, fontFamily = ObsidianTheme.monoFont)
+                                    Text("18:00", fontSize = 10.sp, color = colors.textMuted, fontFamily = ObsidianTheme.monoFont)
+                                    Text("23:00", fontSize = 10.sp, color = colors.textMuted, fontFamily = ObsidianTheme.monoFont)
                                 }
                             }
                         }
@@ -436,7 +435,7 @@ fun ObsidianRewindSheet(
                                         Text(
                                             text = "$plays plays",
                                             fontSize = 11.5.sp,
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = ObsidianTheme.monoFont,
                                             color = colors.primary
                                         )
                                     }
@@ -481,7 +480,7 @@ fun ObsidianRewindSheet(
                                         Text(
                                             text = "$plays plays",
                                             fontSize = 11.5.sp,
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = ObsidianTheme.monoFont,
                                             color = colors.secondary
                                         )
                                     }
@@ -526,7 +525,7 @@ private fun RewindMetricTile(
         Text(
             text = displayValue,
             fontSize = 11.5.sp,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = ObsidianTheme.monoFont,
             fontWeight = FontWeight.Bold,
             color = colors.textPrimary
         )
@@ -707,7 +706,7 @@ fun DirectoryFolderBrowserSheet(
                                         Text(
                                             text = "${folder.tracks.size} tracks • ${formatFixed(folder.totalSizeMb, 1)} MB • ${folder.primaryFormatBadge}",
                                             fontSize = 11.sp,
-                                            fontFamily = FontFamily.Monospace,
+                                            fontFamily = ObsidianTheme.monoFont,
                                             color = colors.textSecondary
                                         )
                                     }

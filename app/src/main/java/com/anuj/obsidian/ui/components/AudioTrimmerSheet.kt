@@ -47,7 +47,6 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -85,7 +84,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -588,7 +586,7 @@ fun AudioTrimmerSheet(
                 Column(horizontalAlignment = Alignment.Start) {
                     Text(
                         text = "Start: ${formatTimeMs(startTimeMs)}",
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = ObsidianTheme.monoFont,
                         fontWeight = FontWeight.Bold,
                         color = appColors.textPrimary,
                         fontSize = 11.5.sp
@@ -645,7 +643,7 @@ fun AudioTrimmerSheet(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "End: ${formatTimeMs(endTimeMs)} (${sliceDurationSec}s)",
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = ObsidianTheme.monoFont,
                         fontWeight = FontWeight.Bold,
                         color = appColors.textPrimary,
                         fontSize = 11.5.sp
@@ -864,8 +862,8 @@ fun AudioTrimmerSheet(
                 )
             ) {
                 if (isProcessing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(22.dp),
+                    ObsidianLoadingSpinner(
+                        size = 22.dp,
                         color = Color.White,
                         strokeWidth = 2.5.dp
                     )

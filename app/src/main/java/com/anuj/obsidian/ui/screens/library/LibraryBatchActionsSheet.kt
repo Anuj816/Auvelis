@@ -49,13 +49,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Precision
 import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.screens.formatQueueDuration
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 
@@ -99,7 +102,7 @@ internal fun LibraryBatchActionsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
         contentColor = appColors.textPrimary
     ) {
         Column(
@@ -112,19 +115,19 @@ internal fun LibraryBatchActionsSheet(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SelectionArtCollage(tracks = tracks)
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(DesignTokens.Spacing.lg))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "SELECTED TRACKS",
                         color = appColors.primary,
-                        fontSize = 10.sp,
+                        fontSize = DesignTokens.Type.micro,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.4.sp
+                        letterSpacing = 1.2.sp
                     )
                     Text(
                         text = "$selectedCount ${if (selectedCount == 1) "track" else "tracks"}",
                         color = appColors.textPrimary,
-                        fontSize = 21.sp,
+                        fontSize = DesignTokens.Type.display,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
@@ -134,12 +137,14 @@ internal fun LibraryBatchActionsSheet(
                             "Choose what to do with them"
                         },
                         color = appColors.textSecondary,
-                        fontSize = 11.5.sp
+                        fontSize = DesignTokens.Type.caption,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            SectionLabel("PLAYBACK", topPadding = 18.dp)
+            SectionLabel("PLAYBACK", topPadding = DesignTokens.Spacing.lg)
             BatchActionRow(
                 Icons.Default.PlayArrow, "Play now", "Start playback with all selected tracks",
                 enabled, { withHaptic(onPlayNow) }
@@ -153,7 +158,7 @@ internal fun LibraryBatchActionsSheet(
                 enabled, { withHaptic(onAddToQueue) }
             )
 
-            SectionLabel("ORGANIZE", topPadding = 14.dp)
+            SectionLabel("ORGANIZE", topPadding = DesignTokens.Spacing.md)
             BatchActionRow(
                 Icons.AutoMirrored.Filled.PlaylistAdd, "Add to playlist", "Save these tracks to a playlist",
                 enabled, { withHaptic(onAddToPlaylist) }
@@ -175,7 +180,7 @@ internal fun LibraryBatchActionsSheet(
                 enabled, { withHaptic(onShare) }
             )
 
-            SectionLabel("MANAGE", topPadding = 14.dp)
+            SectionLabel("MANAGE", topPadding = DesignTokens.Spacing.md)
             BatchActionRow(
                 Icons.Default.DeleteOutline,
                 "Remove from library",
@@ -207,7 +212,7 @@ internal fun LibraryBatchActionsSheet(
                     Text("Keep", color = appColors.textSecondary)
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
         )
     }
 }
@@ -217,10 +222,10 @@ private fun SectionLabel(text: String, topPadding: androidx.compose.ui.unit.Dp) 
     Text(
         text = text,
         color = ObsidianTheme.colors.textMuted,
-        fontSize = 10.sp,
+        fontSize = DesignTokens.Type.micro,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.2.sp,
-        modifier = Modifier.padding(top = topPadding, bottom = 6.dp)
+        modifier = Modifier.padding(top = topPadding, bottom = DesignTokens.Spacing.xs)
     )
 }
 
@@ -244,8 +249,8 @@ private fun SelectionArtCollage(tracks: List<DownloadedTrack>) {
                     .padding(start = step * index.toFloat())
                     .size(48.dp)
                     .clip(BatchArtShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
-                    .border(2.dp, MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), BatchArtShape),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
+                    .border(2.dp, MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong), BatchArtShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -279,14 +284,14 @@ private fun SelectionArtCollage(tracks: List<DownloadedTrack>) {
                     .padding(start = step * shown.size.toFloat())
                     .size(48.dp)
                     .clip(BatchArtShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
-                    .border(2.dp, MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), BatchArtShape),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
+                    .border(2.dp, MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong), BatchArtShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "+${tracks.size - shown.size}",
                     color = appColors.primary,
-                    fontSize = 11.5.sp,
+                    fontSize = DesignTokens.Type.caption,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -309,18 +314,20 @@ private fun BatchActionRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp).clip(BatchActionRowShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+            .padding(vertical = DesignTokens.Spacing.xs)
+            .clip(BatchActionRowShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
             .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), BatchActionRowShape)
+            .pressSpring(scaleDown = 0.97f, shape = BatchActionRowShape)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 9.dp)
+            .padding(horizontal = DesignTokens.Spacing.md, vertical = DesignTokens.Spacing.sm)
     ) {
         Box(
             modifier = Modifier
                 .size(36.dp)
                 .background(
                     if (enabled) accent.copy(alpha = if (danger) 0.18f else 0.12f)
-                    else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                    else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                     BatchActionIconShape
                 ),
             contentAlignment = Alignment.Center
@@ -337,14 +344,17 @@ private fun BatchActionRow(
             Text(
                 text = title,
                 color = if (danger && enabled) accent else if (enabled) appColors.textPrimary else appColors.textMuted.copy(alpha = 0.5f),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
+                fontSize = DesignTokens.Type.headline,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
                 color = if (enabled) appColors.textSecondary else appColors.textMuted.copy(alpha = 0.4f),
-                fontSize = 11.5.sp,
-                maxLines = 1
+                fontSize = DesignTokens.Type.caption,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

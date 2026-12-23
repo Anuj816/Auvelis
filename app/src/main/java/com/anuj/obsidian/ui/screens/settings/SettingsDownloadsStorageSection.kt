@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -61,6 +60,7 @@ import com.anuj.obsidian.data.model.AppSettings
 import com.anuj.obsidian.data.model.AvailableAudioQualities
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.components.FormatChip
+import com.anuj.obsidian.ui.components.ObsidianLoadingSpinner
 import com.anuj.obsidian.ui.theme.ErrorRed
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
@@ -670,10 +670,10 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                             modifier = Modifier.size(48.dp)
                                         ) {
                                             if (isSyncingThis) {
-                                                CircularProgressIndicator(
+                                                ObsidianLoadingSpinner(
                                                     color = colors.primary,
                                                     strokeWidth = 2.dp,
-                                                    modifier = Modifier.size(16.dp)
+                                                    size = 16.dp
                                                 )
                                             } else {
                                                 Icon(

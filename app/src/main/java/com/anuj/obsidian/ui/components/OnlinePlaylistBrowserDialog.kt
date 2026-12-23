@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +20,6 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -42,6 +42,7 @@ import com.anuj.obsidian.data.remote.OnlinePlaylist
 import com.anuj.obsidian.data.remote.OnlinePlaylistCatalog
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import kotlinx.coroutines.delay
 
@@ -89,7 +90,7 @@ internal fun OnlinePlaylistBrowserDialog(
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Play Playlists", color = appColors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Play Playlists", color = appColors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             }
         },
         text = {
@@ -97,7 +98,7 @@ internal fun OnlinePlaylistBrowserDialog(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search playlists", fontSize = 11.5.sp, color = appColors.textMuted) },
+                    placeholder = { Text("Search playlists", fontSize = DesignTokens.Type.caption, color = appColors.textMuted) },
                     leadingIcon = {
                         Icon(Icons.Default.Search, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(18.dp))
                     },
@@ -115,7 +116,7 @@ internal fun OnlinePlaylistBrowserDialog(
 
                 when {
                     query.trim().length < 2 -> {
-                        Text("Featured", color = appColors.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Featured", color = appColors.textSecondary, fontSize = DesignTokens.Type.caption, fontWeight = FontWeight.SemiBold)
                         OnlinePlaylistCatalog.featured.forEach { playlist ->
                             OnlinePlaylistRow(playlist = playlist, appColors = appColors) { play(playlist) }
                         }
@@ -124,10 +125,10 @@ internal fun OnlinePlaylistBrowserDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = appColors.primary, strokeWidth = 2.dp)
-                        Text("Searching…", color = appColors.textSecondary, fontSize = 11.5.sp)
+                        ObsidianLoadingSpinner(size = 16.dp, color = appColors.primary, strokeWidth = 2.dp)
+                        Text("Searching…", color = appColors.textSecondary, fontSize = DesignTokens.Type.caption)
                     }
-                    results.isEmpty() -> Text("No playlists found", color = appColors.textSecondary, fontSize = 11.5.sp)
+                    results.isEmpty() -> Text("No playlists found", color = appColors.textSecondary, fontSize = DesignTokens.Type.caption)
                     else -> LazyColumn(
                         modifier = Modifier.heightIn(max = 320.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -145,7 +146,7 @@ internal fun OnlinePlaylistBrowserDialog(
             }
         },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
-        shape = ObsidianShapes.Dp18
+        shape = ObsidianShapes.Dialog
     )
 }
 
@@ -165,10 +166,11 @@ private fun OnlinePlaylistRow(
         shape = ObsidianShapes.Dp14,
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -182,7 +184,7 @@ private fun OnlinePlaylistRow(
                 Text(
                     playlist.title,
                     color = appColors.textPrimary,
-                    fontSize = 13.sp,
+                    fontSize = DesignTokens.Type.body,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -191,7 +193,7 @@ private fun OnlinePlaylistRow(
                     Text(
                         subtitle,
                         color = appColors.textSecondary,
-                        fontSize = 11.sp,
+                        fontSize = DesignTokens.Type.caption,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

@@ -69,6 +69,7 @@ import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.components.ObsidianChoiceChip
 import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 
 @Composable
@@ -156,7 +157,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
 
         Surface(
             shape = ObsidianShapes.Bottom22,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
             border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
@@ -182,7 +183,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                     Text(
                         text = "LIBRARY TOOLS & FILTERS",
                         color = appColors.textMuted,
-                        fontSize = 10.sp,
+                        fontSize = DesignTokens.Type.micro,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.sp
                     )
@@ -198,13 +199,13 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                             modifier = Modifier
-                                .defaultMinSize(minHeight = 32.dp)
+                                .defaultMinSize(minHeight = 48.dp)
                                 .testTag("library_reset_filters_btn")
                         ) {
                             Text(
                                 text = if (hiddenFoldersCount > 0 && activeFilterCount == 0) "Show All Folders" else "Reset Filters",
                                 color = appColors.primary,
-                                fontSize = 11.5.sp,
+                                fontSize = DesignTokens.Type.caption,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -226,7 +227,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         },
                         shape = ObsidianShapes.Dp14,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         modifier = Modifier
                             .defaultMinSize(minWidth = 96.dp, minHeight = 48.dp)
                             .height(48.dp)
@@ -246,7 +247,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                             Text(
                                 text = "Folders",
                                 color = appColors.textPrimary,
-                                fontSize = 13.sp,
+                                fontSize = DesignTokens.Type.body,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 softWrap = false
@@ -261,7 +262,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         },
                         shape = ObsidianShapes.Dp14,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         modifier = Modifier
                             .defaultMinSize(minWidth = 104.dp, minHeight = 48.dp)
                             .height(48.dp)
@@ -281,7 +282,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                             Text(
                                 text = "Explorer",
                                 color = appColors.textPrimary,
-                                fontSize = 13.sp,
+                                fontSize = DesignTokens.Type.body,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
@@ -300,7 +301,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         },
                         shape = ObsidianShapes.Dp14,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .size(48.dp)
@@ -321,7 +322,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                     Surface(
                         onClick = { viewModel.setLibraryFolderFilter(null) },
                         shape = ObsidianShapes.Dp20,
-                        color = if (isAllSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        color = if (isAllSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         border = if (isAllSelected) null else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -330,7 +331,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                             Text(
                                 text = "All ($totalTracksCount)",
                                 color = if (isAllSelected) appColors.onPrimary else appColors.textPrimary,
-                                fontSize = 11.5.sp,
+                                fontSize = DesignTokens.Type.caption,
                                 fontWeight = if (isAllSelected) FontWeight.Bold else FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false,
@@ -346,7 +347,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         },
                         shape = ObsidianShapes.Dp20,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag("library_folder_tree_pill")
@@ -365,7 +366,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                             Text(
                                 text = "Folder Tree (${detectedFolders.size})",
                                 color = appColors.textPrimary,
-                                fontSize = 11.5.sp,
+                                fontSize = DesignTokens.Type.caption,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
@@ -380,7 +381,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         },
                         shape = ObsidianShapes.Dp20,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag("library_rewind_analytics_pill")
@@ -399,7 +400,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                             Text(
                                 text = "Auvelis Wrapped",
                                 color = appColors.textPrimary,
-                                fontSize = 11.5.sp,
+                                fontSize = DesignTokens.Type.caption,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
@@ -414,7 +415,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         },
                         shape = ObsidianShapes.Dp20,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag("library_integrity_doctor_pill")
@@ -433,7 +434,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                             Text(
                                 text = "Library Doctor",
                                 color = appColors.textPrimary,
-                                fontSize = 11.5.sp,
+                                fontSize = DesignTokens.Type.caption,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
@@ -448,7 +449,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                                 viewModel.setLibraryFolderFilter(if (isSelected) null else folderName)
                             },
                             shape = ObsidianShapes.Dp20,
-                            color = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                            color = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                             border = if (isSelected) null else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -467,7 +468,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                                 Text(
                                     text = "$folderName ($trackCount)",
                                     color = if (isSelected) appColors.onPrimary else appColors.textPrimary,
-                                    fontSize = 11.5.sp,
+                                    fontSize = DesignTokens.Type.caption,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                     maxLines = 1,
                                     softWrap = false,
@@ -490,9 +491,9 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         Text(
                             text = if (hiddenFoldersCount > 0) "SHOW/HIDE (${hiddenFoldersCount} hidden)" else "SHOW/HIDE:",
                             color = appColors.textMuted,
-                            fontSize = 10.sp,
+                            fontSize = DesignTokens.Type.micro,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.8.sp
+                            letterSpacing = 1.sp
                         )
                         folderDetails.forEach { folder ->
                             val isVisible = !folder.isHidden
@@ -506,7 +507,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("library_toggle_folder_visibility_${folder.displayName}"),
-                                fontSize = 11.5.sp,
+                                fontSize = DesignTokens.Type.caption,
                                 fontWeight = if (isVisible) FontWeight.SemiBold else FontWeight.Normal,
                                 leadingIcon = {
                                     Icon(
@@ -541,7 +542,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("library_quick_filter_${key.lowercase()}"),
-                                fontSize = 11.5.sp,
+                                fontSize = DesignTokens.Type.caption,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             )
                         }

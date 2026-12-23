@@ -36,12 +36,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.ui.screens.settings.SettingsGroupLabel
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.util.CreatorDonationHelper
@@ -98,8 +98,8 @@ internal fun SettingsTelemetryChip(
             Text(
                 text = label,
                 color = accent,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
+                fontFamily = ObsidianTheme.monoFont,
+                fontSize = DesignTokens.Type.micro,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -121,10 +121,10 @@ internal fun SettingsCategoryGroupCard(
         SettingsGroupLabel(text = groupTitle, accentColor = groupAccent)
         Surface(
             shape = SettingsGroupCardShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
             border = BorderStroke(
                 0.75.dp,
-                Color.White.copy(alpha = 0.10f)
+                Color.White.copy(alpha = DesignTokens.Alpha.hairline)
             ),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -173,7 +173,7 @@ internal fun SettingsCategoryGroupCard(
                                 text = tab.title,
                                 color = appColors.textPrimary,
                                 fontFamily = ObsidianTheme.displayFont,
-                                fontSize = 15.sp,
+                                fontSize = DesignTokens.Type.headline,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
@@ -181,7 +181,7 @@ internal fun SettingsCategoryGroupCard(
                             Text(
                                 text = tab.shortSubtitle,
                                 color = appColors.textSecondary,
-                                fontSize = 11.5.sp,
+                                fontSize = DesignTokens.Type.caption,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -198,7 +198,7 @@ internal fun SettingsCategoryGroupCard(
                             Text(
                                 text = badgeFor(tab),
                                 color = rowAccent,
-                                fontSize = 11.sp,
+                                fontSize = DesignTokens.Type.micro,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -218,7 +218,7 @@ internal fun SettingsCategoryGroupCard(
                         HorizontalDivider(
                             thickness = 0.75.dp,
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                            modifier = Modifier.padding(start = 70.dp, end = 15.dp)
+                            modifier = Modifier.padding(start = 68.dp, end = 15.dp)
                         )
                     }
                 }
@@ -244,7 +244,7 @@ internal fun DonateToCreatorSectionCard(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
             border = BorderStroke(0.75.dp, appColors.goldAccent.copy(alpha = 0.30f)),
             shape = SettingsGroupCardShape,
             modifier = Modifier.fillMaxWidth()
@@ -286,14 +286,14 @@ internal fun DonateToCreatorSectionCard(
                             text = "Direct UPI contribution · Zero ads · Independent audiophile engineering",
                             color = appColors.textSecondary,
                             fontFamily = ObsidianTheme.bodyFont,
-                            fontSize = 11.5.sp
+                            fontSize = DesignTokens.Type.caption
                         )
                     }
                 }
 
                 Surface(
                     shape = ObsidianShapes.Dp14,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                     border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -317,11 +317,11 @@ internal fun DonateToCreatorSectionCard(
                             Text(
                                 text = "CREATOR UPI ID (FAMPAY / UPI)",
                                 color = appColors.textMuted,
-                                fontSize = 10.sp,
+                                fontSize = DesignTokens.Type.micro,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.8.sp
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(DesignTokens.Spacing.xxs))
                             Text(
                                 text = creatorUpiId,
                                 color = appColors.primary,
@@ -348,7 +348,7 @@ internal fun DonateToCreatorSectionCard(
                                 Text(
                                     text = "Copy ID",
                                     color = appColors.primary,
-                                    fontSize = 11.5.sp,
+                                    fontSize = DesignTokens.Type.caption,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -360,9 +360,9 @@ internal fun DonateToCreatorSectionCard(
                     Text(
                         text = "OPTIONAL QUICK AMOUNT (INR)",
                         color = appColors.textMuted,
-                        fontSize = 10.sp,
+                        fontSize = DesignTokens.Type.micro,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.6.sp
+                        letterSpacing = 0.8.sp
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -372,7 +372,7 @@ internal fun DonateToCreatorSectionCard(
                             val isSelected = selectedAmount == amt
                             Surface(
                                 shape = ObsidianShapes.Dp12,
-                                color = if (isSelected) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                                color = if (isSelected) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                                 border = BorderStroke(
                                     0.75.dp,
                                     if (isSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -390,7 +390,7 @@ internal fun DonateToCreatorSectionCard(
                                     Text(
                                         text = "₹$amt",
                                         color = if (isSelected) appColors.primary else appColors.textPrimary,
-                                        fontSize = 13.sp,
+                                        fontSize = DesignTokens.Type.body,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -437,7 +437,7 @@ internal fun DonateToCreatorSectionCard(
                             },
                             color = computeContrastOnColor(appColors.primary),
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 15.sp,
+                            fontSize = DesignTokens.Type.headline,
                             fontWeight = FontWeight.ExtraBold
                         )
                     }

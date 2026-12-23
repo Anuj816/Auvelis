@@ -9,6 +9,7 @@ import com.anuj.obsidian.data.remote.MusicApiService
 import com.anuj.obsidian.data.remote.unified.TempAudioCacheManager
 import com.anuj.obsidian.data.remote.unified.UnifiedExtractionCoordinator
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -23,6 +24,17 @@ class SearchPlaybackCoordinator {
     )
 
     private val streamCache = ConcurrentHashMap<String, CachedStreamEntry>()
+
+    private sealed interface SharedResolution {
+        data class Success(val url: String) : SharedResolution
+        data object RetryIndependently : SharedResolution
+    }
+
+    // Single-flight: concurrent resolutions of the same item (same exclusions) share one in-flight
+    // result instead of running the same provider probes twice. Only successes are shared; a
+    // failure or a cancelled owner is marked RetryIndependently so no caller inherits another
+    // caller's transient error.
+    private val inFlightResolutions = ConcurrentHashMap<String, CompletableDeferred<SharedResolution>>()
 
     @Volatile
     var lastResolutionError: String? = null
@@ -73,6 +85,43 @@ class SearchPlaybackCoordinator {
         item: SearchResultItem,
         excludedUrls: Set<String> = emptySet(),
         excludedProviders: Set<String> = emptySet()
+    ): String? {
+        val normalizedExcludedForKey = excludedUrls.map { it.trim() }.filter { it.isNotBlank() }.sorted()
+        val flightKey = "${item.id}_${item.title}_${item.artist}\u0000" +
+            normalizedExcludedForKey.joinToString(",") + "\u0000" +
+            excludedProviders.map { it.trim().lowercase() }.filter { it.isNotBlank() }.sorted().joinToString(",")
+        var isOwner = false
+        val shared = inFlightResolutions.computeIfAbsent(flightKey) {
+            isOwner = true
+            CompletableDeferred()
+        }
+        if (!isOwner) {
+            val sharedOutcome = shared.await()
+            if (sharedOutcome is SharedResolution.Success) {
+                return sharedOutcome.url
+            }
+        }
+        try {
+            val resolved = resolveStreamUrlInternal(item, excludedUrls, excludedProviders)
+            shared.complete(
+                if (resolved != null) SharedResolution.Success(resolved) else SharedResolution.RetryIndependently
+            )
+            return resolved
+        } catch (ce: CancellationException) {
+            shared.complete(SharedResolution.RetryIndependently)
+            throw ce
+        } catch (t: Throwable) {
+            shared.complete(SharedResolution.RetryIndependently)
+            throw t
+        } finally {
+            inFlightResolutions.remove(flightKey, shared)
+        }
+    }
+
+    private suspend fun resolveStreamUrlInternal(
+        item: SearchResultItem,
+        excludedUrls: Set<String>,
+        excludedProviders: Set<String>
     ): String? = withContext(Dispatchers.IO) {
         lastResolutionError = null
         val normalizedExcluded = excludedUrls.map { it.trim() }.filter { it.isNotBlank() }.toSet()

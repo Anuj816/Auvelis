@@ -55,8 +55,10 @@ import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.components.FastScrollSection
 import com.anuj.obsidian.ui.components.FormatChip
 import com.anuj.obsidian.ui.components.ObsidianChoiceChip
+import com.anuj.obsidian.ui.components.ObsidianLoadingSpinner
 import com.anuj.obsidian.ui.components.ObsidianVerticalFastScroller
 import com.anuj.obsidian.ui.components.buildIndexedAlphabeticalSections
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.viewmodel.FolderBrowserViewModel
 import com.anuj.obsidian.util.formatFixed
@@ -322,7 +324,7 @@ fun FolderHierarchyScreen(
                         Text(
                             text = currentFolderName,
                             color = appColors.primary,
-                            fontSize = 11.5.sp,
+                            fontSize = DesignTokens.Type.caption,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -398,7 +400,7 @@ fun FolderHierarchyScreen(
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 shape = ObsidianShapes.Dp10,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)) {
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -419,7 +421,7 @@ fun FolderHierarchyScreen(
                             text = pair.first,
                             color = if (pair.second == currentPath) appColors.primary else appColors.textSecondary,
                             fontWeight = if (pair.second == currentPath) FontWeight.Bold else FontWeight.Normal,
-                            fontSize = 11.5.sp,
+                            fontSize = DesignTokens.Type.caption,
                             modifier = Modifier
                                 .clip(ObsidianShapes.Dp4)
                                 .clickable { 
@@ -431,7 +433,7 @@ fun FolderHierarchyScreen(
                                 .padding(horizontal = 4.dp, vertical = 2.dp)
                         )
                         if (index < pathSegments.size - 1) {
-                            Text(" / ", color = appColors.textMuted, fontSize = 11.5.sp)
+                            Text(" / ", color = appColors.textMuted, fontSize = DesignTokens.Type.caption)
                         }
                     }
                 }
@@ -447,10 +449,10 @@ fun FolderHierarchyScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp),
-                shape = ObsidianShapes.Dp12,
+                shape = ObsidianShapes.Dp20,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)) {
+                Column(modifier = Modifier.padding(DesignTokens.Spacing.md), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = currentFolderName,
@@ -463,7 +465,9 @@ fun FolderHierarchyScreen(
                         Text(
                             text = "${subfolders.size} subfolders • ${audioFiles.size} tracks in folder",
                             color = appColors.textSecondary,
-                            fontSize = 11.5.sp
+                            fontSize = DesignTokens.Type.caption,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -521,10 +525,10 @@ fun FolderHierarchyScreen(
                             fontWeight = FontWeight.Bold,
                             leadingIcon = {
                                 if (isCurrentFolderSyncing) {
-                                    CircularProgressIndicator(
-                                        color = appColors.primary,
+                                    ObsidianLoadingSpinner(
+                                        size = 14.dp,
                                         strokeWidth = 2.dp,
-                                        modifier = Modifier.size(14.dp)
+                                        trackColor = Color.Transparent
                                     )
                                 } else {
                                     Icon(
@@ -582,7 +586,7 @@ fun FolderHierarchyScreen(
                         ) {
                             Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Play Folder", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Play Folder", fontSize = DesignTokens.Type.body, fontWeight = FontWeight.Bold)
                         }
 
                         FilledTonalButton(
@@ -590,17 +594,17 @@ fun FolderHierarchyScreen(
                                 viewModel.playFolder(currentPath, shuffle = true)
                                 Toast.makeText(context, "Shuffling folder recursively: $currentFolderName", Toast.LENGTH_SHORT).show()
                             },
-                            modifier = Modifier.weight(1f).height(44.dp).pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp10),
+                            modifier = Modifier.weight(1f).height(48.dp).pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp10),
                             shape = ObsidianShapes.Dp10,
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                                 contentColor = appColors.textPrimary
                             ),
                             contentPadding = PaddingValues(horizontal = 8.dp)
                         ) {
                             Icon(Icons.Default.Shuffle, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Shuffle Folder", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text("Shuffle Folder", fontSize = DesignTokens.Type.body, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -610,7 +614,7 @@ fun FolderHierarchyScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Filter items in this folder...", color = appColors.textMuted, fontSize = 11.5.sp) },
+                placeholder = { Text("Filter items in this folder...", color = appColors.textMuted, fontSize = DesignTokens.Type.caption) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -623,12 +627,12 @@ fun FolderHierarchyScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp)
                     .height(50.dp),
-                shape = ObsidianShapes.Dp10,
+                shape = ObsidianShapes.Dp14,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = appColors.primary,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                     focusedTextColor = appColors.textPrimary,
                     unfocusedTextColor = appColors.textPrimary
                 ),
@@ -637,7 +641,7 @@ fun FolderHierarchyScreen(
 
             if (isLoading) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = appColors.primary)
+                    ObsidianLoadingSpinner(size = 28.dp)
                 }
             } else {
                 val hasParent = navigationBackStack.isNotEmpty() || canReadFsParent
@@ -708,7 +712,7 @@ fun FolderHierarchyScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(
                             start = 16.dp,
-                            end = if (totalFolderItems >= 8) 26.dp else 16.dp,
+                            end = if (totalFolderItems >= 8) 24.dp else 16.dp,
                             top = 8.dp,
                             bottom = 8.dp
                         ),
@@ -730,9 +734,10 @@ fun FolderHierarchyScreen(
                                     )
                                     .fillMaxWidth()
                                     .clip(FolderParentRowShape)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), FolderParentRowShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong), FolderParentRowShape)
+                                    .pressSpring(scaleDown = 0.97f, shape = FolderParentRowShape)
                                     .clickable { navigateUp() }
-                                    .padding(12.dp),
+                                    .padding(DesignTokens.Spacing.md),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
@@ -745,7 +750,7 @@ fun FolderHierarchyScreen(
                                 Text(
                                     text = ".. [Parent Folder]",
                                     color = appColors.textSecondary,
-                                    fontSize = 13.sp,
+                                    fontSize = DesignTokens.Type.body,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -777,13 +782,14 @@ fun FolderHierarchyScreen(
                                         shape = FolderItemRowShape
                                         clip = true
                                     }
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), FolderItemRowShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong), FolderItemRowShape)
                                     .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), FolderItemRowShape)
+                                    .pressSpring(scaleDown = 0.97f, shape = FolderItemRowShape)
                                     .clickable {
                                         navigationBackStack.add(currentPath)
                                         currentPath = folder.path
                                     }
-                                    .padding(12.dp),
+                                    .padding(DesignTokens.Spacing.md),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
@@ -821,8 +827,9 @@ fun FolderHierarchyScreen(
                                     Text(
                                         text = folderMeta,
                                         color = appColors.textSecondary,
-                                        fontSize = 11.5.sp,
-                                        maxLines = 1
+                                        fontSize = DesignTokens.Type.caption,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
 
@@ -851,10 +858,10 @@ fun FolderHierarchyScreen(
                                     modifier = Modifier.size(48.dp)
                                 ) {
                                     if (isSubSyncing) {
-                                        CircularProgressIndicator(
-                                            color = appColors.primary,
+                                        ObsidianLoadingSpinner(
+                                            size = 18.dp,
                                             strokeWidth = 2.dp,
-                                            modifier = Modifier.size(18.dp)
+                                            trackColor = Color.Transparent
                                         )
                                     } else {
                                         Icon(
@@ -906,7 +913,7 @@ fun FolderHierarchyScreen(
                             contentType = { _, _ -> "track_node" }
                         ) { _, track ->
                             val isCurrentTrack = currentPlayingId != null && currentPlayingId == track.id
-                            val rowBg = if (isCurrentTrack) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+                            val rowBg = if (isCurrentTrack) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
                             val rowBorder = if (isCurrentTrack) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             Row(
                                 modifier = Modifier
@@ -918,7 +925,7 @@ fun FolderHierarchyScreen(
                                     .background(rowBg, FolderItemRowShape)
                                     .border(0.75.dp, rowBorder, FolderItemRowShape)
                                     .clickable { viewModel.playTrackFromList(track, filteredAudioFiles) }
-                                    .padding(12.dp),
+                                    .padding(DesignTokens.Spacing.md),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
@@ -968,7 +975,7 @@ fun FolderHierarchyScreen(
                                         text = track.title,
                                         color = if (isCurrentTrack) appColors.primary else appColors.textPrimary,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp,
+                                        fontSize = DesignTokens.Type.body,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -976,7 +983,9 @@ fun FolderHierarchyScreen(
                                     Text(
                                         text = "${track.format} • ${sizeTenths / 10}.${sizeTenths % 10} MB • ${formatDuration(track.durationSeconds)}",
                                         color = appColors.textSecondary,
-                                        fontSize = 11.5.sp
+                                        fontSize = DesignTokens.Type.caption,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
 
@@ -1014,7 +1023,7 @@ fun FolderHierarchyScreen(
                                         modifier = Modifier.size(40.dp)
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    Text("No subfolders or audio files in this directory", color = appColors.textSecondary, fontSize = 13.sp)
+                                    Text("No subfolders or audio files in this directory", color = appColors.textSecondary, fontSize = DesignTokens.Type.body)
                                     Spacer(modifier = Modifier.height(12.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Button(
@@ -1027,17 +1036,17 @@ fun FolderHierarchyScreen(
                                         ) {
                                             Icon(Icons.Default.LibraryMusic, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Play files", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                            Text("Play files", fontSize = DesignTokens.Type.body, fontWeight = FontWeight.Bold)
                                         }
                                         FilledTonalButton(
                                             onClick = reloadDirectory,
                                             shape = ObsidianShapes.Dp10,
                                             colors = ButtonDefaults.filledTonalButtonColors(
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                                                 contentColor = appColors.textPrimary
                                             )
                                         ) {
-                                            Text("Refresh", fontSize = 13.sp)
+                                            Text("Refresh", fontSize = DesignTokens.Type.body)
                                         }
                                     }
                                 }
@@ -1072,7 +1081,7 @@ private fun QuickJumpChip(
     Surface(
         shape = FolderParentRowShape,
         border = BorderStroke(0.75.dp, if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
         modifier = Modifier
             .pressSpring(scaleDown = 0.94f, shape = FolderParentRowShape)
             .clickable {
@@ -1085,7 +1094,7 @@ private fun QuickJumpChip(
             text = label,
             color = if (isSelected) ObsidianTheme.colors.primary else ObsidianTheme.colors.textPrimary,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            fontSize = 11.5.sp,
+            fontSize = DesignTokens.Type.caption,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
         )
     }

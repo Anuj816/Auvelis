@@ -22,13 +22,23 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * Max concurrent stream resolutions when queueing a whole album. Matches the lowest device tier's
+ * OkHttp per-host limit (3) so bounded parallelism never queues behind itself on a POTATO device.
+ */
+private const val QUEUE_ALBUM_RESOLVE_CONCURRENCY = 3
 
 internal class ViewModelSearchCoordinator(
     private val viewModelScope: CoroutineScope,
@@ -191,6 +201,16 @@ internal class ViewModelSearchCoordinator(
                     return@launch
                 }
                 searchResultsFlow.value = availableResults
+                // A pasted link is an explicit "play this" intent: start the top result
+                // immediately instead of making the user tap it. Only on explicit searches
+                // (saveHistory), never on the debounced as-you-type pass.
+                val isLinkQuery = query.startsWith("http://", ignoreCase = true) ||
+                    query.startsWith("https://", ignoreCase = true) ||
+                    query.startsWith("spotify:", ignoreCase = true) ||
+                    query.startsWith("deezer:", ignoreCase = true)
+                if (saveHistory && isLinkQuery && availableResults.isNotEmpty()) {
+                    playSearchResult(availableResults.first(), openFullPlayer = false)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -419,15 +439,23 @@ internal class ViewModelSearchCoordinator(
         if (playableCandidates.isEmpty()) return
         ObsidianApplication.applicationScope.launch(Dispatchers.Main) {
             var addedCount = 0
-            for (item in playableCandidates) {
-                val streamUrl = withContext(Dispatchers.IO) {
-                    searchPlaybackCoordinator.resolveStreamUrl(item)
+            // Resolve up to QUEUE_ALBUM_RESOLVE_CONCURRENCY streams at once, but await and enqueue
+            // strictly in list order so queue order, toasts, and cancellation semantics are unchanged.
+            coroutineScope {
+                val resolveSlots = Semaphore(QUEUE_ALBUM_RESOLVE_CONCURRENCY)
+                val resolutions = playableCandidates.map { item ->
+                    async(Dispatchers.IO) {
+                        resolveSlots.withPermit { searchPlaybackCoordinator.resolveStreamUrl(item) }
+                    }
                 }
-                if (!streamUrl.isNullOrBlank()) {
-                    val track = searchPlaybackCoordinator.convertSearchResultToTrack(item, streamUrl)
-                    playerManager.registerDirectStreamUrl(track, streamUrl)
-                    queueController.addToQueueEnd(track)
-                    addedCount++
+                resolutions.forEachIndexed { index, resolution ->
+                    val streamUrl = resolution.await()
+                    if (!streamUrl.isNullOrBlank()) {
+                        val track = searchPlaybackCoordinator.convertSearchResultToTrack(playableCandidates[index], streamUrl)
+                        playerManager.registerDirectStreamUrl(track, streamUrl)
+                        queueController.addToQueueEnd(track)
+                        addedCount++
+                    }
                 }
             }
             if (addedCount > 0) {

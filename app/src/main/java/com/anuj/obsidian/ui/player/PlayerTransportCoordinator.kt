@@ -162,7 +162,8 @@ internal class PlayerTransportCoordinator(
                 recentTrackIds = recentSet,
                 recommendedTrack = recommended,
                 onlineChartTracks = chartCandidates,
-                allowOnlineCharts = allowOnlineCharts
+                allowOnlineCharts = allowOnlineCharts,
+                firstOnly = true
             ).firstOrNull()
         }
         return null

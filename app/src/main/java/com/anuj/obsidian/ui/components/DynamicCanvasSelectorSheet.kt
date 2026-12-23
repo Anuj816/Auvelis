@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlin.math.roundToInt
@@ -92,13 +93,13 @@ fun DynamicCanvasSelectorSheet(
                         Text(
                             text = "Dynamic Canvas Backgrounds",
                             color = appColors.textPrimary,
-                            fontSize = 17.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "Animated Dynamic Canvas & Motion Covers",
                             color = appColors.textSecondary,
-                            fontSize = 11.5.sp
+                            fontSize = DesignTokens.Type.caption
                         )
                     }
                 }
@@ -138,7 +139,7 @@ fun DynamicCanvasSelectorSheet(
                         Text(
                             text = "Render GPU-accelerated animated audio visual canvases behind player",
                             color = appColors.textSecondary,
-                            fontSize = 11.sp
+                            fontSize = DesignTokens.Type.caption
                         )
                     }
                     ObsidianSwitch(
@@ -156,9 +157,9 @@ fun DynamicCanvasSelectorSheet(
             Text(
                 text = "CANVAS OPACITY: ${(safeCanvasAlpha * 100f).roundToInt()}%",
                 color = appColors.primary,
-                fontSize = 11.sp,
+                fontSize = DesignTokens.Type.caption,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.sp
+                letterSpacing = 0.8.sp
             )
             Spacer(modifier = Modifier.height(4.dp))
             Slider(
@@ -179,9 +180,9 @@ fun DynamicCanvasSelectorSheet(
             Text(
                 text = "CANVAS THEMES & PRESETS",
                 color = appColors.textSecondary,
-                fontSize = 11.sp,
+                fontSize = DesignTokens.Type.caption,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp
+                letterSpacing = 0.8.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -229,7 +230,7 @@ fun DynamicCanvasSelectorSheet(
                                 Text(
                                     text = preset.description,
                                     color = appColors.textSecondary,
-                                    fontSize = 11.sp
+                                    fontSize = DesignTokens.Type.caption
                                 )
                             }
                             if (isSelected) {

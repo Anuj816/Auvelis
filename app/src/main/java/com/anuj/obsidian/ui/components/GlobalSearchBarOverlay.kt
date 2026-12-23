@@ -52,7 +52,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -102,6 +101,7 @@ import com.anuj.obsidian.ui.animation.bounceClickable
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.ObsidianShapes
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -109,7 +109,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 private val SearchInputShape = ObsidianShapes.Dp28
 private val SearchCardShape = ObsidianShapes.Dp14
 private val SearchAlbumArtShape = ObsidianShapes.Dp10
-private val SearchFilterChipShape = ObsidianShapes.Dp10
+private val SearchFilterChipShape = ObsidianShapes.Dp20
 private val SearchTrackRowShape = ObsidianShapes.Dp12
 private val SearchTrackArtShape = ObsidianShapes.Dp8
 
@@ -240,7 +240,7 @@ fun GlobalSearchBarOverlay(
                     shape = SearchInputShape,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         focusedBorderColor = appColors.primary,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                         focusedTextColor = appColors.textPrimary,
@@ -259,7 +259,7 @@ fun GlobalSearchBarOverlay(
             val filterEntries = remember { GlobalSearchFilter.entries }
             val colorScheme = MaterialTheme.colorScheme
             val selectedFilterContainer = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
-            val unselectedFilterContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.48f) }
+            val unselectedFilterContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong) }
             val selectedFilterBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.30f) }
             val unselectedFilterBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
             LazyRow(
@@ -360,7 +360,7 @@ fun GlobalSearchBarOverlay(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = appColors.primary, modifier = Modifier.size(36.dp))
+                    ObsidianLoadingSpinner(size = 36.dp, color = appColors.primary)
                 }
                 2 -> Box(
                     modifier = Modifier
@@ -368,27 +368,11 @@ fun GlobalSearchBarOverlay(
                         .padding(horizontal = 24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                            tint = appColors.textMuted,
-                            modifier = Modifier.size(48.dp)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "No results found for '$query'",
-                            color = appColors.textPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Try searching by another title, artist, album, or genre.",
-                            color = appColors.textSecondary,
-                            fontSize = 11.5.sp
-                        )
-                    }
+                    ObsidianEmptyState(
+                        icon = Icons.Default.Search,
+                        title = "No results found for '$query'",
+                        subtitle = "Try searching by another title, artist, album, or genre."
+                    )
                 }
                 else -> LazyColumn(
                     state = resultsListState,
@@ -498,13 +482,17 @@ fun GlobalSearchBarOverlay(
 
 @Composable
 private fun SectionHeader(title: String) {
+    // Same section-label voice as Home's HomeSectionTitle: small, tracked, secondary.
+    // The search field is the page's primary title, so result headers stay quiet.
     Text(
         text = title,
-        color = ObsidianTheme.colors.textPrimary,
+        color = ObsidianTheme.colors.textSecondary,
         fontFamily = ObsidianTheme.displayFont,
-        fontSize = 20.sp,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = (-0.35).sp,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.4.sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(vertical = 4.dp, horizontal = 2.dp)
     )
 }
@@ -563,7 +551,8 @@ private fun ArtistSearchCard(
                 text = "${artist.tracks.size} tracks",
                 color = appColors.textSecondary,
                 fontSize = 11.5.sp,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -596,7 +585,7 @@ private fun AlbumSearchCard(
                         shape = SearchAlbumArtShape
                         clip = true
                     }
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)),
                 contentAlignment = Alignment.Center
             ) {
                 if (album.coverArtUrl.isNotBlank()) {
@@ -669,7 +658,7 @@ private fun TrackSearchRow(
             .testTag("search_track_row_${track.id}")
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -679,7 +668,7 @@ private fun TrackSearchRow(
                         shape = SearchTrackArtShape
                         clip = true
                     }
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)),
                 contentAlignment = Alignment.Center
             ) {
                 if (track.albumArtUrl.isNotBlank()) {
@@ -732,7 +721,8 @@ private fun TrackSearchRow(
                         text = track.format,
                         color = appColors.goldAccent,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
                     )
                 }
             }
@@ -790,7 +780,7 @@ private fun GlobalSearchEmptyState(
                 Surface(
                     onClick = { onSuggestionClick(tag) },
                     shape = SearchFilterChipShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                     border = BorderStroke(
                         0.75.dp,
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)

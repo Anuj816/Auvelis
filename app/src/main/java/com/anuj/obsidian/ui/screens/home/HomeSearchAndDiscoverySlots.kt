@@ -57,6 +57,7 @@ import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.staggeredListItemEnter
 import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -74,7 +75,7 @@ internal fun HomeOfflineBannerSlot(
     Spacer(modifier = Modifier.height(10.dp))
     Surface(
         shape = ObsidianShapes.Dp12,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
         border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
         tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
@@ -107,7 +108,7 @@ internal fun HomeOfflineBannerSlot(
                     Text(
                         text = "Playing & searching local Room DB and device storage only",
                         color = appColors.textSecondary,
-                        fontSize = 11.sp
+                        fontSize = 11.5.sp
                     )
                 }
             }
@@ -121,7 +122,7 @@ internal fun HomeOfflineBannerSlot(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
             ) {
-                Text("Disable", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Disable", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -155,15 +156,15 @@ internal fun HomeAutocompleteSuggestionsSlot(
                     contentType = { _, _ -> "online_search_suggestion" }
                 ) { index, suggestion ->
                     Surface(
-                        shape = HomeGlassShape14,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        shape = HomeGlassShape20,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         border = BorderStroke(
                             0.75.dp,
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                         ),
                         modifier = Modifier
                             .staggeredListItemEnter(index = index)
-                            .pressSpring(scaleDown = 0.94f, shape = HomeGlassShape14)
+                            .pressSpring(scaleDown = 0.94f, shape = HomeGlassShape20)
                             .clickable { onSelectSuggestion(suggestion) }
                     ) {
                         Row(
@@ -205,7 +206,7 @@ internal fun HomeSearchScopeChipsSlot(
     val isReducedMotion = isObsidianReducedMotion()
     val colorScheme = MaterialTheme.colorScheme
     val selectedChipContainer = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
-    val unselectedChipContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.48f) }
+    val unselectedChipContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong) }
     val selectedChipBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.30f) }
     val unselectedChipBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
 
@@ -304,7 +305,8 @@ internal fun HomeSearchScopeChipsSlot(
                                 fontSize = 11.5.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                 maxLines = 1,
-                                softWrap = false
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -337,12 +339,12 @@ internal fun HomeRecentSearchesSlot(
                     tint = appColors.primary,
                     modifier = Modifier.size(15.dp)
                 )
-                Spacer(modifier = Modifier.width(7.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 HomeSectionTitle(text = "Recent Searches")
             }
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .pressSpring(scaleDown = 0.94f, shape = CircleShape)
@@ -367,15 +369,15 @@ internal fun HomeRecentSearchesSlot(
                 contentType = { _, _ -> "recent_search_chip" }
             ) { index, historyItem ->
                 Surface(
-                    shape = HomeGlassShape16,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                    shape = HomeGlassShape20,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                     border = BorderStroke(
                         0.75.dp,
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     ),
                     modifier = Modifier
                         .staggeredListItemEnter(index = index)
-                        .pressSpring(scaleDown = 0.94f, shape = HomeGlassShape16)
+                        .pressSpring(scaleDown = 0.94f, shape = HomeGlassShape20)
                         .clickable {
                             viewModel.onQueryChange(historyItem.query)
                             viewModel.executeSearch()
@@ -389,7 +391,9 @@ internal fun HomeRecentSearchesSlot(
                             text = historyItem.query,
                             color = appColors.textPrimary,
                             fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
@@ -451,14 +455,14 @@ internal fun HomePopularSearchQueriesSlot(
         ) {
             onlineSearchSuggestions.forEach { suggestion ->
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                     border = BorderStroke(
                         0.75.dp,
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                     ),
-                    shape = HomeGlassShape14,
+                    shape = HomeGlassShape20,
                     modifier = Modifier
-                        .pressSpring(scaleDown = 0.94f, shape = HomeGlassShape14)
+                        .pressSpring(scaleDown = 0.94f, shape = HomeGlassShape20)
                         .clickable {
                             viewModel.onQueryChange(suggestion)
                             viewModel.executeSearch()
@@ -478,8 +482,10 @@ internal fun HomePopularSearchQueriesSlot(
                         Text(
                             text = suggestion,
                             color = appColors.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

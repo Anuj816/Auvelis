@@ -40,16 +40,17 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.ImageVector
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import coil.size.Precision
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.animation.pressSpring
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.MornyeMotion
 import com.anuj.obsidian.ui.theme.MornyeTypography
+import com.anuj.obsidian.ui.theme.ObsidianShapes
 
 /** `FLAC • 24-BIT / 96 KHZ • LOSSLESS` style label from a track's stored metadata. */
 fun mornyeQualityLabel(track: DownloadedTrack, routeLabel: String? = null): String {
@@ -123,7 +124,9 @@ fun MornyeCollapsingHeader(
                 style = MornyeTypography.largeScreenTitle.copy(color = tokens.textPrimary),
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 20.dp, bottom = 10.dp)
+                    .padding(start = DesignTokens.Spacing.xl, bottom = 10.dp),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
         if (fraction > 0.02f) {
@@ -224,14 +227,14 @@ fun MornyeAudioQualityPill(
     onClick: (() -> Unit)? = null
 ) {
     val tokens = LocalMornyeTokens.current
-    val shape = RoundedCornerShape(6.dp)
+    val shape = ObsidianShapes.Dp6
     Box(
         modifier = modifier
             .clip(shape)
             .background(tokens.glassSurfaceMedium)
             .border(0.5.dp, tokens.glassHairlineTop, shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = DesignTokens.Spacing.sm, vertical = DesignTokens.Spacing.xs),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -273,11 +276,13 @@ fun MornyeActionPillButton(
     ) {
         if (icon != null) {
             Icon(imageVector = icon, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
-            Spacer(modifier = Modifier.size(8.dp))
+            Spacer(modifier = Modifier.size(DesignTokens.Spacing.sm))
         }
         Text(
             text = text,
-            style = MornyeTypography.rowTitle.copy(color = fg, fontSize = 15.sp)
+            style = MornyeTypography.rowTitle.copy(color = fg, fontSize = DesignTokens.Type.headline),
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
     }
 }

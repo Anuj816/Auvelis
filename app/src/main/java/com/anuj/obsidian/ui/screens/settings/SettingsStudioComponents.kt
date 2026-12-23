@@ -48,6 +48,7 @@ import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.pressScale
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.components.ObsidianSwitch
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
@@ -71,9 +72,9 @@ fun SettingsGroupLabel(
         text = text.uppercase(),
         color = ObsidianTheme.colors.textSecondary,
         fontFamily = ObsidianTheme.bodyFont,
-        fontSize = 11.5.sp,
+        fontSize = DesignTokens.Type.caption,
         fontWeight = FontWeight.ExtraBold,
-        letterSpacing = 1.05.sp,
+        letterSpacing = 0.8.sp,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
@@ -101,9 +102,9 @@ fun SettingsQuickTile(
 
     val containerColor by animateColorAsState(
         targetValue = if (active) {
-            lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), accentColor, 0.14f)
+            lerp(colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong), accentColor, 0.14f)
         } else {
-            colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+            colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
         },
         animationSpec = colorSpec,
         label = "quick_tile_bg_$title"
@@ -151,7 +152,7 @@ fun SettingsQuickTile(
             ) {
                 Surface(
                     shape = ObsidianShapes.Dp11,
-                    color = if (active) accentColor.copy(alpha = 0.16f) else colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                    color = if (active) accentColor.copy(alpha = 0.16f) else colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                     border = BorderStroke(
                         0.75.dp,
                         if (active) accentColor.copy(alpha = 0.30f) else colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -179,7 +180,7 @@ fun SettingsQuickTile(
                     text = title,
                     color = colors.textPrimary,
                     fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 13.sp,
+                    fontSize = DesignTokens.Type.body,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -188,7 +189,7 @@ fun SettingsQuickTile(
                     text = statusText,
                     color = if (active) accentColor else colors.textSecondary,
                     fontFamily = ObsidianTheme.bodyFont,
-                    fontSize = 11.5.sp,
+                    fontSize = DesignTokens.Type.caption,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -213,7 +214,7 @@ fun SettingsStudioSectionHeader(
 
     Surface(
         shape = StudioSectionBannerShape,
-        color = colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+        color = colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
         border = BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -252,9 +253,9 @@ fun SettingsStudioSectionHeader(
                         text = overline.uppercase(),
                         color = colors.textSecondary,
                         fontFamily = ObsidianTheme.bodyFont,
-                        fontSize = 11.sp,
+                        fontSize = DesignTokens.Type.caption,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.75.sp,
+                        letterSpacing = 0.8.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -266,7 +267,7 @@ fun SettingsStudioSectionHeader(
                             border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.30f))
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -280,7 +281,7 @@ fun SettingsStudioSectionHeader(
                                     text = badgeText,
                                     color = accentColor,
                                     fontFamily = ObsidianTheme.bodyFont,
-                                    fontSize = 11.sp,
+                                    fontSize = DesignTokens.Type.micro,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -303,7 +304,7 @@ fun SettingsStudioSectionHeader(
                         text = subtitle,
                         color = colors.textSecondary,
                         fontFamily = ObsidianTheme.bodyFont,
-                        fontSize = 11.5.sp,
+                        fontSize = DesignTokens.Type.caption,
                         lineHeight = 16.sp
                     )
                 }
@@ -328,7 +329,7 @@ fun SettingsStudioCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+            containerColor = colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
         ),
         border = BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -373,7 +374,7 @@ fun SettingsStudioCard(
                                 text = title,
                                 color = colors.textPrimary,
                                 fontFamily = ObsidianTheme.displayFont,
-                                fontSize = 15.sp,
+                                fontSize = DesignTokens.Type.headline,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.2).sp,
                                 modifier = Modifier.semantics { heading() }
@@ -383,7 +384,7 @@ fun SettingsStudioCard(
                                     text = subtitle,
                                     color = colors.textSecondary,
                                     fontFamily = ObsidianTheme.bodyFont,
-                                    fontSize = 11.5.sp,
+                                    fontSize = DesignTokens.Type.caption,
                                     lineHeight = 16.sp
                                 )
                             }
@@ -420,7 +421,7 @@ fun SettingsStudioToggleRow(
     val isReducedMotion = DevicePerformanceManager.currentBudget.isReducedMotion
     val rowBgColor by animateColorAsState(
         targetValue = if (checked) {
-            lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), colors.primary, 0.14f)
+            lerp(colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong), colors.primary, 0.14f)
         } else {
             Color.Transparent
         },
@@ -459,7 +460,7 @@ fun SettingsStudioToggleRow(
                 modifier = Modifier
                     .weight(1f)
                     .padding(end = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(2.5.dp)
+                verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xxs)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -469,7 +470,7 @@ fun SettingsStudioToggleRow(
                         text = title,
                         color = colors.textPrimary,
                         fontFamily = ObsidianTheme.bodyFont,
-                        fontSize = 14.sp,
+                        fontSize = DesignTokens.Type.headline,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = (-0.15).sp,
                         modifier = Modifier.weight(1f, fill = false)
@@ -478,7 +479,7 @@ fun SettingsStudioToggleRow(
                         val badgeFg = remember(colors.primary) { computeContrastOnColor(colors.primary) }
                         val badgeSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
                         val badgeBgColor by animateColorAsState(
-                            targetValue = if (badgeHighlight || checked) colors.primary else colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                            targetValue = if (badgeHighlight || checked) colors.primary else colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                             animationSpec = badgeSpec,
                             label = "studio_toggle_badge_bg"
                         )
@@ -495,7 +496,7 @@ fun SettingsStudioToggleRow(
                                 text = badge,
                                 color = badgeTextColor,
                                 fontFamily = ObsidianTheme.bodyFont,
-                                fontSize = 10.sp,
+                                fontSize = DesignTokens.Type.micro,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -505,7 +506,7 @@ fun SettingsStudioToggleRow(
                 Text(
                     text = description,
                     color = colors.textSecondary,
-                    fontSize = 11.5.sp,
+                    fontSize = DesignTokens.Type.caption,
                     lineHeight = 16.sp
                 )
             }

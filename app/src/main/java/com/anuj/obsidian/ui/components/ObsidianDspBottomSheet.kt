@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -236,7 +235,7 @@ fun ObsidianDspBottomSheet(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(ObsidianShapes.Dp8)
                                     .background(if (isSelected) appColors.primary.copy(alpha = 0.16f) else Color.Transparent)
                                     .clickable { selectedTab = index }
                                     .padding(vertical = 7.dp)

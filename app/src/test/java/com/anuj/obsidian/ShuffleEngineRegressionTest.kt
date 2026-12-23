@@ -540,6 +540,22 @@ class ShuffleEngineRegressionTest {
     }
 
     @Test
+    fun `17b redundant library emission keeps the queue revision stable`() {
+        val tracks = sampleCatalog(8)
+        val sm = ShuffleManager()
+        sm.setLibraryTracks(tracks)
+        val rev = sm.getQueueRevision()
+        sm.setLibraryTracks(tracks)
+        assertEquals(
+            "Identical library re-emission must not bump the queue revision",
+            rev,
+            sm.getQueueRevision()
+        )
+        sm.setLibraryTracks(tracks.dropLast(1))
+        assertTrue("A real library change must bump the queue revision", sm.getQueueRevision() > rev)
+    }
+
+    @Test
     fun `18 legacy truncated 400-song ALL_SONGS context hydrates seamlessly to full unlimited library`() {
         val fullLibrary = sampleCatalog(750)
         val truncated400 = fullLibrary.take(400)

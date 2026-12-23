@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -109,7 +108,7 @@ fun MetadataEnrichmentSheet(
             Box(
                 modifier = Modifier
                     .padding(vertical = 10.dp)
-                    .width(42.dp)
+                    .width(40.dp)
                     .height(4.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
@@ -362,7 +361,7 @@ fun MetadataEnrichmentSheet(
                     modifier = Modifier.fillMaxWidth().height(180.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = appColors.primary, modifier = Modifier.size(32.dp))
+                    ObsidianLoadingSpinner(size = 32.dp, color = appColors.primary)
                 }
             } else if (tracksNeedingEnrichment.isEmpty()) {
                 Box(

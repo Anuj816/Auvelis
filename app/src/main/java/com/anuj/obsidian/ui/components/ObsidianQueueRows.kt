@@ -390,9 +390,6 @@ internal fun ObsidianQueueSongRow(
                                     track.title.contains("explicit version", ignoreCase = true)
                                 )
                     }
-                    val badgeBorderColor = remember(colorScheme.outlineVariant) {
-                        colorScheme.outlineVariant.copy(alpha = 0.35f)
-                    }
                     if (isPlayNext) {
                         Box(
                             modifier = Modifier
@@ -428,22 +425,16 @@ internal fun ObsidianQueueSongRow(
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                     }
+                    // Format/explicit info is secondary metadata, not a state: render it as quiet
+                    // mono text so Play Next / Queued stays the row's only boxed badge.
                     if (isExplicitTrack) {
-                        Box(
-                            modifier = Modifier
-                                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), ObsidianShapes.Dp3)
-                                .border(0.5.dp, badgeBorderColor, ObsidianShapes.Dp3)
-                                .padding(horizontal = 4.dp, vertical = 0.5.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "E",
-                                color = appColors.textPrimary,
-                                fontFamily = ObsidianTheme.monoFont,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        Text(
+                            text = "E",
+                            color = appColors.textMuted,
+                            fontFamily = ObsidianTheme.monoFont,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                         Spacer(modifier = Modifier.width(6.dp))
                     } else {
                         val qualityBadgeLabel = remember(track.format, track.bitrateKbps) {
@@ -456,21 +447,13 @@ internal fun ObsidianQueueSongRow(
                             }
                         }
                         if (qualityBadgeLabel != null) {
-                            Box(
-                                modifier = Modifier
-                                    .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), ObsidianShapes.Dp3)
-                                    .border(0.5.dp, badgeBorderColor, ObsidianShapes.Dp3)
-                                    .padding(horizontal = 4.dp, vertical = 0.5.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = qualityBadgeLabel,
-                                    color = appColors.textSecondary,
-                                    fontFamily = ObsidianTheme.monoFont,
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                            Text(
+                                text = qualityBadgeLabel,
+                                color = appColors.textMuted,
+                                fontFamily = ObsidianTheme.monoFont,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Medium
+                            )
                             Spacer(modifier = Modifier.width(6.dp))
                         }
                     }

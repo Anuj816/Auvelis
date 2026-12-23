@@ -45,6 +45,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,7 +66,6 @@ import com.anuj.obsidian.ui.components.FormatChip
 import com.anuj.obsidian.ui.components.mornye.MornyeGlassSurface
 import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.LocalMornyeTokens
-import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.viewmodel.AnalyticsViewModel
@@ -77,8 +77,10 @@ private val AnalyticsSpotlightShape = RoundedCornerShape(DesignTokens.Radius.car
 private val AnalyticsCardShape = RoundedCornerShape(DesignTokens.Radius.card)
 private val AnalyticsThumbShape = RoundedCornerShape(DesignTokens.Radius.chip)
 private val AnalyticsRowThumbShape = RoundedCornerShape(DesignTokens.Radius.chip)
-private val AnalyticsBadgeShape = ObsidianShapes.Dp8
+private val AnalyticsBadgeShape = CircleShape
 private val AnalyticsHourlyAxisLabels = listOf("00:00", "06:00", "12:00", "18:00", "23:00")
+/** Tabular figures keep counters from jittering as values change. */
+private val TabularFigures = TextStyle(fontFeatureSettings = "tnum")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -331,13 +333,15 @@ fun AnalyticsScreen(
                                             fontFamily = ObsidianTheme.displayFont,
                                             fontSize = 28.sp,
                                             fontWeight = FontWeight.ExtraBold,
+                                            letterSpacing = (-0.5).sp,
+                                            style = TabularFigures,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = "Total Listened (${analytics.totalListeningDurationMinutes} mins)",
                                             color = appColors.textSecondary,
-                                            fontSize = 11.5.sp,
+                                            fontSize = DesignTokens.Type.caption,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -355,13 +359,15 @@ fun AnalyticsScreen(
                                             fontFamily = ObsidianTheme.monoFont,
                                             fontSize = 28.sp,
                                             fontWeight = FontWeight.ExtraBold,
+                                            letterSpacing = (-0.5).sp,
+                                            style = TabularFigures,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = "Total Heard Count",
                                             color = appColors.textSecondary,
-                                            fontSize = 11.5.sp,
+                                            fontSize = DesignTokens.Type.caption,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -679,7 +685,7 @@ fun AnalyticsScreen(
                         OutlinedButton(
                             onClick = { showWrappedStory = true },
                             shape = AnalyticsCardShape,
-                            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.55f)),
+                            border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.55f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = appColors.primary),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -774,7 +780,7 @@ private fun WrappedPeriodSelector(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = DesignTokens.Spacing.lg, vertical = DesignTokens.Spacing.sm)
-            .height(44.dp)
+            .height(48.dp)
     ) {
         val gap = DesignTokens.Spacing.sm
         val count = periods.size
@@ -839,7 +845,8 @@ private fun WrappedMiniMetric(label: String, value: String, valueColor: Color) {
             color = valueColor,
             fontFamily = ObsidianTheme.monoFont,
             fontSize = DesignTokens.Type.headline,
-            fontWeight = FontWeight.ExtraBold
+            fontWeight = FontWeight.ExtraBold,
+            style = TabularFigures
         )
     }
 }
@@ -894,8 +901,9 @@ private fun PurityRing(percent: Int) {
                 text = "$safePercent%",
                 color = appColors.primary,
                 fontFamily = ObsidianTheme.monoFont,
-                fontSize = DesignTokens.Type.micro,
-                fontWeight = FontWeight.ExtraBold
+                fontSize = DesignTokens.Type.caption,
+                fontWeight = FontWeight.ExtraBold,
+                style = TabularFigures
             )
         }
         Text(
@@ -987,7 +995,9 @@ private fun ListeningHabitCard(
                             color = appColors.textPrimary,
                             fontFamily = ObsidianTheme.displayFont,
                             fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.4).sp,
+                            style = TabularFigures
                         )
                         Text(
                             text = "CURRENT STREAK",
@@ -1523,6 +1533,7 @@ private fun WrappedHighlightCard(
                 fontFamily = ObsidianTheme.displayFont,
                 fontSize = DesignTokens.Type.headline,
                 fontWeight = FontWeight.Bold,
+                style = TabularFigures,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

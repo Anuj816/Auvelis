@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -144,8 +143,8 @@ fun DlnaCastSheet(
                         modifier = Modifier.testTag("dlna_scan_button")
                     ) {
                         if (isDiscovering) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
+                            ObsidianLoadingSpinner(
+                                size = 18.dp,
                                 strokeWidth = 2.dp,
                                 color = colors.primary
                             )

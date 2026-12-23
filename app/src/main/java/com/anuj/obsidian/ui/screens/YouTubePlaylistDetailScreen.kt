@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,7 +31,6 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -67,9 +67,13 @@ import coil.request.ImageRequest
 import coil.size.Precision
 import com.anuj.obsidian.data.remote.youtubeplaylist.YouTubePlaylistEntry
 import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.animation.pressSpring
+import com.anuj.obsidian.ui.components.ObsidianEmptyState
 import com.anuj.obsidian.ui.components.ObsidianLoadingSpinner
 import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
+import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.viewmodel.YouTubePlaylistBrowser
 import com.anuj.obsidian.ui.viewmodel.YouTubePlaylistUiState
 import java.text.SimpleDateFormat
@@ -178,12 +182,11 @@ internal fun YouTubePlaylistDetailScreen(
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 if (state.isRefreshing || state.isPreparingPlayback) {
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .padding(end = 12.dp)
-                            .size(16.dp),
+                    ObsidianLoadingSpinner(
+                        size = 16.dp,
                         color = appColors.primary,
-                        strokeWidth = 2.dp
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.padding(end = 12.dp)
                     )
                 }
             }
@@ -279,7 +282,7 @@ internal fun YouTubePlaylistDetailScreen(
                             focusedTextColor = appColors.textPrimary,
                             unfocusedTextColor = appColors.textPrimary,
                             focusedContainerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                            unfocusedContainerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+                            unfocusedContainerColor = colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -333,19 +336,21 @@ internal fun YouTubePlaylistDetailScreen(
                     }
                     state.isEmpty && state.entries.isEmpty() -> {
                         item(key = "playlist_empty") {
-                            PlaylistMessage(
+                            ObsidianEmptyState(
+                                icon = Icons.AutoMirrored.Filled.PlaylistPlay,
                                 title = "This playlist is empty",
                                 subtitle = "YouTube returned no tracks for this playlist.",
-                                appColors = appColors
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp)
                             )
                         }
                     }
                     visible.isEmpty() && state.filterQuery.isNotBlank() -> {
                         item(key = "playlist_no_matches") {
-                            PlaylistMessage(
+                            ObsidianEmptyState(
+                                icon = Icons.Default.Search,
                                 title = "No matching tracks",
                                 subtitle = "Nothing in this playlist matches \"${state.filterQuery.trim()}\".",
-                                appColors = appColors
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp)
                             )
                         }
                     }
@@ -378,7 +383,7 @@ internal fun YouTubePlaylistDetailScreen(
                                 Text(
                                     text = "Scroll for more tracks",
                                     color = appColors.textMuted,
-                                    fontSize = 11.sp
+                                    fontSize = 11.5.sp
                                 )
                             }
                         }
@@ -513,7 +518,11 @@ private fun PlaylistHeader(
 @Composable
 private fun MetaPill(text: String, appColors: AppThemePalette) {
     Surface(
-        color = appColors.surfaceCard,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassSoft),
+        border = BorderStroke(
+            0.75.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+        ),
         shape = ObsidianShapes.Dp8
     ) {
         Text(
@@ -521,6 +530,7 @@ private fun MetaPill(text: String, appColors: AppThemePalette) {
             color = appColors.textSecondary,
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
     }
@@ -541,6 +551,8 @@ private fun PlaylistActionButton(
         shape = ObsidianShapes.Dp14,
         color = if (enabled) appColors.primary.copy(alpha = 0.16f) else appColors.surfaceCard,
         modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp14)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
@@ -559,7 +571,8 @@ private fun PlaylistActionButton(
                 color = if (enabled) appColors.textPrimary else appColors.textMuted,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -584,6 +597,7 @@ private fun PlaylistEntryRow(
                     else -> Color.Transparent
                 }
             )
+            .pressSpring(scaleDown = 0.98f)
             .clickable(enabled = available, onClick = onPlay)
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .testTag("youtube_playlist_row_${entry.stableKey}"),
@@ -592,6 +606,7 @@ private fun PlaylistEntryRow(
         Text(
             text = entry.position.toString(),
             color = appColors.textMuted,
+            fontFamily = ObsidianTheme.monoFont,
             fontSize = 10.sp,
             textAlign = TextAlign.End,
             modifier = Modifier.width(24.dp)
@@ -644,7 +659,7 @@ private fun PlaylistEntryRow(
                 Text(
                     text = entry.displayArtist.ifBlank { "Unknown artist" },
                     color = appColors.textSecondary,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -654,7 +669,8 @@ private fun PlaylistEntryRow(
                         text = " • ${entry.unavailableReason}",
                         color = appColors.textMuted,
                         fontSize = 10.sp,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -701,37 +717,6 @@ private fun PlaylistEntryRow(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun PlaylistMessage(title: String, subtitle: String, appColors: AppThemePalette) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 40.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
-            contentDescription = null,
-            tint = appColors.textMuted,
-            modifier = Modifier.size(30.dp)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = title,
-            color = appColors.textPrimary,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = subtitle,
-            color = appColors.textSecondary,
-            fontSize = 11.5.sp,
-            textAlign = TextAlign.Center
-        )
     }
 }
 
