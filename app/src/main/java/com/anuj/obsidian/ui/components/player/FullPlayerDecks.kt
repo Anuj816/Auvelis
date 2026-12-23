@@ -745,7 +745,7 @@ internal fun FullPlayerPortraitDeck(
     // Kept as a State (not delegated) so the animated value is read in the draw phase only.
     val lyricsChromeAlphaState = animateFloatAsState(
         targetValue = 1f - lyricsChromeHidden,
-        animationSpec = MotionSpec.SpringSmooth,
+        animationSpec = com.anuj.obsidian.ui.animation.MotionSpec.SpringSmooth,
         label = "lyrics_chrome_alpha"
     )
 

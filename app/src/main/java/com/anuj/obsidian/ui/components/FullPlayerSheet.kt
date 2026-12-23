@@ -201,17 +201,17 @@ fun FullPlayerSheet(
     // Slow palette crossfade on song change / swipe: nothing new is rendered instantly.
     val dynamicPrimaryColor by androidx.compose.animation.animateColorAsState(
         targetValue = extractedPrimary,
-        animationSpec = MotionSpec.ColorExtractTween,
+        animationSpec = com.anuj.obsidian.ui.animation.MotionSpec.ColorExtractTween,
         label = "dynamic_primary_color"
     )
     val dynamicSecondaryColor by androidx.compose.animation.animateColorAsState(
         targetValue = extractedSecondary,
-        animationSpec = MotionSpec.ColorExtractTween,
+        animationSpec = com.anuj.obsidian.ui.animation.MotionSpec.ColorExtractTween,
         label = "dynamic_secondary_color"
     )
     val dynamicBackgroundColor by androidx.compose.animation.animateColorAsState(
         targetValue = extractedBackground,
-        animationSpec = MotionSpec.ColorExtractTween,
+        animationSpec = com.anuj.obsidian.ui.animation.MotionSpec.ColorExtractTween,
         label = "dynamic_background_color"
     )
 

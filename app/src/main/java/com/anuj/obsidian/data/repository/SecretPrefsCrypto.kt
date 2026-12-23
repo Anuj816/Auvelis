@@ -17,7 +17,7 @@ import javax.crypto.spec.GCMParameterSpec
  * [readMigrating] returns legacy plaintext unchanged so the caller can re-encrypt it in place,
  * and resolves anything that cannot be decrypted to "" instead of throwing.
  */
-internal class SecretPrefsCrypto(
+class SecretPrefsCrypto(
     private val keyProvider: () -> SecretKey? = { androidKeystoreSecretKey() }
 ) {
     fun encrypt(plaintext: String): String? {
