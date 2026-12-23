@@ -29,14 +29,40 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anuj.obsidian.data.repository.FolderSyncResult
 import com.anuj.obsidian.data.repository.LibraryScannerRepository
 import com.anuj.obsidian.ui.ObsidianViewModel
-import com.anuj.obsidian.ui.components.formatFolderSyncSummary
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+
+internal fun formatFolderSyncSummary(result: FolderSyncResult): String {
+    if (!result.isComplete) {
+        val reason = result.errorMessage?.takeIf { it.isNotBlank() } ?: "Could not read all items"
+        return if (result.hasChanges) {
+            val parts = buildList {
+                if (result.addedCount > 0) add("+${result.addedCount} added")
+                if (result.updatedCount > 0) add("${result.updatedCount} updated")
+                if (result.removedCount > 0) add("${result.removedCount} removed")
+            }
+            "Partial sync for ${result.folderName} (${parts.joinToString(", ")}): $reason"
+        } else {
+            "Sync incomplete for ${result.folderName}: $reason"
+        }
+    }
+    return if (result.hasChanges) {
+        val parts = buildList {
+            if (result.addedCount > 0) add("+${result.addedCount} added")
+            if (result.updatedCount > 0) add("${result.updatedCount} updated")
+            if (result.removedCount > 0) add("${result.removedCount} removed")
+        }
+        "Synced ${result.folderName}: ${parts.joinToString(", ")}"
+    } else {
+        "${result.folderName} is up to date (${result.totalTracksInFolder} songs)"
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

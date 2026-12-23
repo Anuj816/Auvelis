@@ -154,8 +154,8 @@ internal object PlaybackSessionSnapshotHelper {
             }
             shuffleManager.clearQueue()
             if (snapshot.explicitQueueTracks.isNotEmpty()) {
+                val manualIndices = snapshot.explicitQueueManuallyQueuedIndices.toSet()
                 shuffleManager.addToExplicitQueueEntries(
-                    val manualIndices = snapshot.explicitQueueManuallyQueuedIndices.toSet()
                     snapshot.explicitQueueTracks.mapIndexed { index, track ->
                         track.toQueueEntry().copy(
                             isPlayNext = index < snapshot.explicitQueuePlayNextCount,

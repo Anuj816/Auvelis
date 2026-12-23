@@ -217,9 +217,8 @@ fun TagInspectorDialog(
     val isReducedMotion = isObsidianReducedMotion()
     // The 52dp full-size ambient blur is the heaviest effect in this dialog; only pay for it
     // on devices whose budget allows blur passes, and convert the bitmap once per source.
-    val perfBudget by remember {
-        DevicePerformanceManager.budgetFlow.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = DevicePerformanceManager.currentBudget)
+    val perfBudget by DevicePerformanceManager.budgetFlow
+        .collectAsStateWithLifecycle(initialValue = DevicePerformanceManager.currentBudget)
     val ambientBlurModifier = if (perfBudget.enableBlurPasses && !isReducedMotion) {
         Modifier.blur(52.dp, BlurredEdgeTreatment.Unbounded)
     } else {

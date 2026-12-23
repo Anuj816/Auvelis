@@ -661,7 +661,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                                 ) { result ->
                                                     Toast.makeText(
                                                         context,
-                                                        com.anuj.obsidian.ui.components.formatFolderSyncSummary(result),
+                                                        com.anuj.obsidian.ui.screens.formatFolderSyncSummary(result),
                                                         Toast.LENGTH_SHORT
                                                     ).show()
                                                 }
