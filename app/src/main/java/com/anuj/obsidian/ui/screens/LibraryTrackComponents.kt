@@ -144,12 +144,11 @@ fun ObsidianSongCard(
         label = "library_card_border"
     )
     // Hoisted out of the row content so recompositions don't rebuild the same colors per row.
-    val rimBorderColor = remember(MaterialTheme.colorScheme.outlineVariant) {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-    }
-    val artworkBgColor = remember(MaterialTheme.colorScheme.surfaceContainerHigh) {
-        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
-    }
+    // The theme values are read in composition (their getters are composable), not inside remember.
+    val outlineVariantColor = MaterialTheme.colorScheme.outlineVariant
+    val surfaceHighColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val rimBorderColor = remember(outlineVariantColor) { outlineVariantColor.copy(alpha = 0.35f) }
+    val artworkBgColor = remember(surfaceHighColor) { surfaceHighColor.copy(alpha = 0.82f) }
     val latestTrack by rememberUpdatedState(track)
     val latestOnSelectTrack by rememberUpdatedState(onSelectTrack)
     val latestOnLongPressTrack by rememberUpdatedState(onLongPressTrack)

@@ -716,5 +716,5 @@ private fun formatPlaylistUpdated(epochSeconds: Long): String {
     if (epochSeconds <= 0L) return ""
     return runCatching {
         playlistDateFormat.get()?.format(Date(epochSeconds * 1000L))
-    }.getOrDefault("")
+    }.getOrNull().orEmpty()
 }
