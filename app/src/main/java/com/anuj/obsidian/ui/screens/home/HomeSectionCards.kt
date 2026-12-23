@@ -119,9 +119,7 @@ private val SearchResultThumbShape = ObsidianShapes.Dp12
 private val BadgeCornerShape = ObsidianShapes.Dp6
 private val SmallBadgeCornerShape = ObsidianShapes.Dp4
 private val ProgressCornerShape = ObsidianShapes.Dp2
-private val ForYouCardShape = ObsidianShapes.Dp20
 private val ForYouArtShape = ObsidianShapes.Dp16
-private val CategoryCardShape = ObsidianShapes.Dp20
 private val CategoryArtShape = ObsidianShapes.Dp18
 
 private val RankSilverColor = Color(0xFFC0C0C0)
@@ -882,13 +880,11 @@ fun ForYouSubsectionRow(
                         { onTrackClick(track, tracks) }
                     }
                     Column(
+                        // No card-level clip: it sliced the song title under the artwork's
+                        // rounded edge. The artwork box clips itself instead.
                         modifier = Modifier
                             .width(128.dp)
-                            .graphicsLayer {
-                                shape = ForYouCardShape
-                                clip = true
-                            }
-                            .pressSpring(scaleDown = 0.96f, shape = ForYouCardShape)
+                            .pressSpring(scaleDown = 0.96f)
                             .clickable(onClick = onCardClick),
                         horizontalAlignment = Alignment.Start
                     ) {
@@ -1151,13 +1147,11 @@ fun CategoryArtworkCard(
 ) {
     val context = LocalContext.current
     Column(
+        // No card-level clip: the artwork box clips itself, and clipping the whole column
+        // cut the title text at the card's rounded edge.
         modifier = modifier
             .width(148.dp)
-            .graphicsLayer {
-                shape = CategoryCardShape
-                clip = true
-            }
-            .pressSpring(scaleDown = 0.96f, shape = CategoryCardShape)
+            .pressSpring(scaleDown = 0.96f)
             .clickable(onClick = onPlay),
         horizontalAlignment = Alignment.Start
     ) {
