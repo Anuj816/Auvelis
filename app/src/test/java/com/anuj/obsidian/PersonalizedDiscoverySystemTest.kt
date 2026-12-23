@@ -564,12 +564,13 @@ class PersonalizedDiscoverySystemTest {
             streamUrl = "https://stream.example.com/pool_1.mp3"
         )
         val chartFallback = listOf(track(99, "Fallback Track", "Blocked Artist", online = true))
-        var fetchCount = 0
+        // Two seed queries run concurrently, so the counter must be atomic or it loses updates.
+        val fetchCount = java.util.concurrent.atomic.AtomicInteger(0)
         var fail = true
         val pool = DiscoveryCandidatePoolManager(
             prefsProvider = { prefs },
             searchFetcher = {
-                fetchCount++
+                fetchCount.incrementAndGet()
                 if (fail) throw IOException("Simulated provider outage")
                 listOf(onlineItem)
             }
@@ -584,15 +585,15 @@ class PersonalizedDiscoverySystemTest {
         assertEquals(1, failed.size)
         assertEquals(0L, prefs.getLong("discovery_pool_fetched_ms_v1", 0L))
         pool.refreshCandidatePool(profile, listOf(seedTrack), chartFallback, offlineMode = false, nowMs = now + 1_000L)
-        assertEquals("A failed refresh must be retried, not served as a fresh cache", 2 * queriesPerRefresh, fetchCount)
+        assertEquals("A failed refresh must be retried, not served as a fresh cache", 2 * queriesPerRefresh, fetchCount.get())
 
         // 2. A successful refresh is cached for the same seed signature.
         fail = false
         val success = pool.refreshCandidatePool(profile, listOf(seedTrack), chartFallback, offlineMode = false, nowMs = now + 2_000L)
         assertTrue(success.isNotEmpty())
-        assertEquals(3 * queriesPerRefresh, fetchCount)
+        assertEquals(3 * queriesPerRefresh, fetchCount.get())
         pool.refreshCandidatePool(profile, listOf(seedTrack), chartFallback, offlineMode = false, nowMs = now + 3_000L)
-        assertEquals("Unchanged taste profile must reuse the cached pool", 3 * queriesPerRefresh, fetchCount)
+        assertEquals("Unchanged taste profile must reuse the cached pool", 3 * queriesPerRefresh, fetchCount.get())
 
         // 3. A negative-feedback change invalidates the cache even when the queries are identical.
         val blockedProfile = profile.copy(
@@ -601,7 +602,7 @@ class PersonalizedDiscoverySystemTest {
         val afterBlock = pool.refreshCandidatePool(
             blockedProfile, listOf(seedTrack), chartFallback, offlineMode = false, nowMs = now + 4_000L
         )
-        assertEquals("Taste profile change must invalidate the cached pool", 4 * queriesPerRefresh, fetchCount)
+        assertEquals("Taste profile change must invalidate the cached pool", 4 * queriesPerRefresh, fetchCount.get())
         assertTrue("Blocked artist must be filtered from every pool path", afterBlock.none { it.artist == "Tycho" })
 
         // 3b. Song-level negative feedback also invalidates and filters.
@@ -611,7 +612,7 @@ class PersonalizedDiscoverySystemTest {
         val afterSongBlock = pool.refreshCandidatePool(
             blockedSongProfile, listOf(seedTrack), chartFallback, offlineMode = false, nowMs = now + 5_000L
         )
-        assertEquals("Song-level negative feedback must invalidate the cached pool", 5 * queriesPerRefresh, fetchCount)
+        assertEquals("Song-level negative feedback must invalidate the cached pool", 5 * queriesPerRefresh, fetchCount.get())
         assertTrue("Blocked song must be filtered from every pool path", afterSongBlock.none { it.title == onlineItem.title })
 
         // 4. Losing all seed signals drops the previous profile's stale candidates.
