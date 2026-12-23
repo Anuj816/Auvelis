@@ -127,7 +127,6 @@ private val RankBronzeColor = Color(0xFFCD7F32)
 private val StatusWarningAmber = Color(0xFFFFA726)
 private val StatusWarningAmberBg = StatusWarningAmber.copy(alpha = 0.18f)
 private val StatusFailedCoral = Color(0xFFFF5252)
-private val ForYouMenuScrimColor = Color.Black.copy(alpha = 0.56f)
 
 /**
  * Shared premium section-header label: 13sp semibold, 0.4sp tracking, secondary tone.
@@ -955,7 +954,8 @@ fun ForYouSubsectionRow(
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = ForYouMenuScrimColor,
+                                        // Opaque: the album art must not show through the button.
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()
                                             .size(28.dp)
