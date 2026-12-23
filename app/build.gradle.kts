@@ -337,19 +337,24 @@ dependencies {
 
 // Robolectric runtime jars for every SDK the tests use (@Config sdk 28/33/34/35), resolved by
 // Gradle so tests never depend on a mid-run Maven download. Versions come from Robolectric
-// 4.14.1's DefaultSdkProvider.
-val robolectricDeps by configurations.creating {
+// 4.14.1's DefaultSdkProvider. One configuration per SDK: they share module coordinates, so a
+// single configuration would collapse to one version under conflict resolution.
+fun robolectricJarConfig(name: String) = configurations.create(name) {
   isCanBeConsumed = false
   isCanBeResolved = true
 }
+val robolectricDeps28 = robolectricJarConfig("robolectricDeps28")
+val robolectricDeps33 = robolectricJarConfig("robolectricDeps33")
+val robolectricDeps34 = robolectricJarConfig("robolectricDeps34")
+val robolectricDeps35 = robolectricJarConfig("robolectricDeps35")
 dependencies {
-  robolectricDeps("org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7") // 28
-  robolectricDeps("org.robolectric:android-all-instrumented:13-robolectric-9030017-i7") // 33
-  robolectricDeps("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") // 34
-  robolectricDeps("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7") // 35
+  robolectricDeps28("org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7")
+  robolectricDeps33("org.robolectric:android-all-instrumented:13-robolectric-9030017-i7")
+  robolectricDeps34("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+  robolectricDeps35("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
 }
 val copyRobolectricDeps by tasks.registering(Copy::class) {
-  from(robolectricDeps)
+  from(robolectricDeps28, robolectricDeps33, robolectricDeps34, robolectricDeps35)
   into(layout.buildDirectory.dir("robolectric-deps"))
 }
 tasks.withType<Test>().configureEach {
