@@ -42,8 +42,8 @@ android {
     applicationId = "com.anuj.auvelis"
     minSdk = 24
     targetSdk = 35
-    versionCode = 53
-    versionName = "2.13.9"
+    versionCode = 54
+    versionName = "2.14.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("String", "BUNDLED_YTDLP_VERSION", "\"$bundledYtDlpVersion\"")
     buildConfigField("String", "BUNDLED_YTDLP_EJS_VERSION", "\"$bundledYtDlpEjsVersion\"")
@@ -198,7 +198,14 @@ android {
     checkReleaseBuilds = true
   }
 
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      // Robolectric + Compose tests routinely exceed the forked JVM's default heap;
+      // an OOM there poisons AppOpsManager's class init and mass-fails unrelated tests.
+      all { it.maxHeapSize = "2g" }
+    }
+  }
 
   sourceSets {
     getByName("test") {

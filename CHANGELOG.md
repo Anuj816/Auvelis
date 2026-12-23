@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.14.0] - 2026-12-23
+
+### Added
+- YouTube album browsing from Home (Albums toggle on the YouTube shelf; albums open in the existing playlist browser without touching playback).
+- Manually queued songs are marked `QUEUED` and tinted like Play Next, and the marker survives restarts; queue moves clamp to the entry's own section instead of being silently rejected.
+- Shareable Wrapped recap as a PNG card in addition to text, captured with Compose graphics layers and shared through the FileProvider without interrupting playback.
+
+### Changed
+- Premium UI pass across every non-player surface: one radius family, one glass fill, one hairline weight, a coherent type scale with tabular figures, unified empty/loading states, consistent press feedback, ellipsis and touch-target fixes.
+- Launch theme paints the app canvas so cold start and the system splash never flash the stock Material shade.
+- Networking: album stream resolutions run bounded-parallel with ordered enqueue, and concurrent resolutions of the same item share one in-flight result.
+- Fullscreen lyrics: reading direction now comes from the lyrics list's visible window, so scrolling down actually hides the player chrome and scrolling up restores it; karaoke auto-scroll never toggles it.
+
+### Fixed
+- Playback: autoplay exclusions honoured by skip/fill, completion callback before advancing, gapless preview keyed by entry id, shuffle-off adopts the shuffled order (no resurrected cleared tracks), restore applies repeat and autoplay mode and never plays the wrong track, STOP_PLAYBACK respected by upcoming, redundant library revision bumps avoided.
+- PartyLink beacons no longer broadcast the token or PIN; guests only play after authorizing with the entered PIN, and `/authorize` is throttled per IP.
+- NAS/server credentials AES-GCM encrypted with legacy migration; stream URLs are credential-free refs minted fresh at play time; offline pin streams to a temp file and renames atomically.
+- Downloads: startup sweep for orphaned `.part`/zero-byte/`IS_PENDING` rows, atomic temp publish, filename reservation retry, yt-dlp size cap and URL scheme validation.
+- Crash logs redact credentials before persisting; playlist and library imports are size-bounded.
+- YouTube trending refreshes after a restart inside the freshness window, chart waiters survive owner cancellation, and playlist search uses a supported results URL.
+
 ## [2.13.9] - 2026-12-23
 
 ### Changed
