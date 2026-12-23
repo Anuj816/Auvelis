@@ -225,7 +225,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                             overlayState.collapse()
                             onManageFolders()
                         },
-                        shape = ObsidianShapes.Dp14,
+                        shape = ObsidianShapes.Dp20,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         modifier = Modifier
@@ -248,7 +248,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                                 text = "Folders",
                                 color = appColors.textPrimary,
                                 fontSize = DesignTokens.Type.body,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -260,7 +260,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                             overlayState.collapse()
                             onOpenFolderExplorer()
                         },
-                        shape = ObsidianShapes.Dp14,
+                        shape = ObsidianShapes.Dp20,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         modifier = Modifier
@@ -299,7 +299,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                                 Toast.makeText(context, "Scan complete: $count tracks found", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        shape = ObsidianShapes.Dp14,
+                        shape = ObsidianShapes.Dp20,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         modifier = Modifier

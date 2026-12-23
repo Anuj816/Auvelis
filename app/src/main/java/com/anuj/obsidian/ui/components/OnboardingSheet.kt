@@ -103,12 +103,13 @@ import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressScale
 import com.anuj.obsidian.ui.animation.staggeredListItemEnter
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.util.CreatorDonationHelper
 
 private val OnboardingCardShape = ObsidianShapes.Dp28
-private val OnboardingTabPillShape = ObsidianShapes.Dp14
+private val OnboardingTabPillShape = ObsidianShapes.Dp10
 private val OnboardingInnerCardShape = ObsidianShapes.Dp16
 private val OnboardingChipShape = ObsidianShapes.Dp12
 private val OnboardingCtaShape = ObsidianShapes.Dp14
@@ -276,7 +277,7 @@ fun OnboardingDialog(
         Surface(
             shape = OnboardingCardShape,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 520.dp)
@@ -363,7 +364,7 @@ fun OnboardingDialog(
                 // Interactive Top Tab Strip (makes Donate to Creator immediately visible & tappable)
                 Surface(
                     shape = ObsidianShapes.Dp16,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -412,7 +413,7 @@ fun OnboardingDialog(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .defaultMinSize(minHeight = 44.dp)
+                                    .defaultMinSize(minHeight = 48.dp)
                                     .clip(OnboardingTabPillShape)
                                     .clickable {
                                         if (currentStep != tab.index) {
@@ -744,7 +745,7 @@ private fun WelcomeStepContent() {
             highlights.forEachIndexed { idx, item ->
                 Surface(
                     shape = OnboardingInnerCardShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -973,7 +974,7 @@ private fun PermissionStepContent(
                             .coerceIn(0f, 1f)
                     },
                     color = appColors.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)
@@ -982,7 +983,7 @@ private fun PermissionStepContent(
             } else {
                 LinearProgressIndicator(
                     color = appColors.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)
@@ -1081,7 +1082,7 @@ private fun BrowseLayoutStepContent(
                 val cardBgTarget = if (isSelected) {
                     appColors.primary.copy(alpha = 0.16f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
                 }
                 val cardBg by if (isReducedMotion) {
                     remember(cardBgTarget) { mutableStateOf(cardBgTarget) }
@@ -1210,7 +1211,7 @@ private fun DonateCreatorStepContent(
         // Copyable UPI Pill
         Surface(
             shape = OnboardingInnerCardShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
             border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
             modifier = Modifier
                 .fillMaxWidth()
@@ -1281,7 +1282,7 @@ private fun DonateCreatorStepContent(
                 val chipBgTarget = if (isSelected) {
                     appColors.primary.copy(alpha = 0.16f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
                 }
                 val chipBg by if (isReducedMotion) {
                     remember(chipBgTarget) { mutableStateOf(chipBgTarget) }
@@ -1301,7 +1302,7 @@ private fun DonateCreatorStepContent(
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .defaultMinSize(minHeight = 44.dp)
+                        .defaultMinSize(minHeight = 48.dp)
                         .clip(OnboardingChipShape)
                         .clickable { onSelectAmount(if (isSelected) null else amt) }
                         .testTag("onboarding_donate_amount_$amt")

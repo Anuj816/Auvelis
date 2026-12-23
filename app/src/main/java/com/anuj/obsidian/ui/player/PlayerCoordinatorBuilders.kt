@@ -576,8 +576,7 @@ internal fun AudioPlayerManager.performRelease() {
         usbDeviceObserverJob = null
 
         resolvedStreamUrls.clear()
-        resolutionsToCancel = activeResolutions.values.toList()
-        activeResolutions.clear()
+        resolutionsToCancel = emptyList()
         pendingTransitionRequestId.set(0L)
         trackEndAdvanceGate.reset()
         primary

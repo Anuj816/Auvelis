@@ -69,7 +69,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.QueueEntry
@@ -78,6 +77,7 @@ import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.safePerform
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import com.anuj.obsidian.util.TrackShareHelper
@@ -1027,14 +1027,14 @@ fun ObsidianInlineQueueView(
                             text = "No upcoming songs in queue",
                             color = appColors.textPrimary,
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 15.sp,
+                            fontSize = DesignTokens.Type.headline,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Play a playlist, album, or enable ∞ Autoplay to continue playing automatically.",
                             color = appColors.textSecondary,
-                            fontSize = 13.sp,
+                            fontSize = DesignTokens.Type.body,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -1053,14 +1053,14 @@ fun ObsidianInlineQueueView(
                             text = "No songs match \"${searchQuery.trim()}\"",
                             color = appColors.textPrimary,
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 15.sp,
+                            fontSize = DesignTokens.Type.headline,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Try searching another song title, artist, or album in your active queue.",
                             color = appColors.textSecondary,
-                            fontSize = 13.sp,
+                            fontSize = DesignTokens.Type.body,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -1375,7 +1375,7 @@ fun ObsidianInlineQueueView(
 
             Surface(
                 shape = ObsidianShapes.Dp22,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                 border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.30f)),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1409,7 +1409,7 @@ fun ObsidianInlineQueueView(
                         text = "$selectedCount selected",
                         color = appColors.textPrimary,
                         fontFamily = ObsidianTheme.displayFont,
-                        fontSize = 13.sp,
+                        fontSize = DesignTokens.Type.body,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1436,7 +1436,7 @@ fun ObsidianInlineQueueView(
                         Text(
                             text = if (allSelected) "None" else "All",
                             color = accentColor,
-                            fontSize = 13.sp,
+                            fontSize = DesignTokens.Type.body,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -1513,7 +1513,7 @@ fun ObsidianInlineQueueView(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = if (selectedCount > 0) "Delete ($selectedCount)" else "Delete",
-                            fontSize = 13.sp,
+                            fontSize = DesignTokens.Type.body,
                             fontWeight = FontWeight.Bold
                         )
                     }

@@ -21,6 +21,7 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.player.PrefetchStatus
 import com.anuj.obsidian.ui.player.PrefetchTrackState
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 
@@ -65,7 +66,7 @@ internal fun PrefetchBadgeChip(prefetchState: PrefetchTrackState) {
         }
         PrefetchStatus.QUEUED -> Triple(
             "QUEUED #${prefetchState.queueOrder}",
-            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
             appColors.textSecondary
         )
         PrefetchStatus.FAILED -> return
@@ -78,7 +79,7 @@ internal fun PrefetchBadgeChip(prefetchState: PrefetchTrackState) {
         Text(
             text = label,
             color = textColor,
-            fontSize = 10.sp,
+            fontSize = DesignTokens.Type.micro,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
@@ -153,7 +154,7 @@ internal fun QueueHeaderMetaSubtitle(
         },
         color = accentColor,
         fontFamily = ObsidianTheme.monoFont,
-        fontSize = 10.sp,
+        fontSize = DesignTokens.Type.micro,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.5.sp,
         maxLines = 1,

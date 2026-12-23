@@ -122,6 +122,7 @@ import com.anuj.obsidian.ui.components.SelectSongsForQueueSheet
 import com.anuj.obsidian.ui.player.PrefetchStatus
 import com.anuj.obsidian.ui.player.PrefetchTrackState
 import com.anuj.obsidian.ui.components.mornye.MornyeAudioQualityPill
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -199,7 +200,7 @@ private fun QueueActionChip(
     val activeContainer = remember(colors.primary) { colors.primary.copy(alpha = 0.16f) }
     val activeBorder = remember(colors.primary) { colors.primary.copy(alpha = 0.30f) }
     val neutralContainer = remember(colorScheme.surfaceContainerHigh) {
-        colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+        colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
     }
     val neutralBorder = remember(colorScheme.outlineVariant) {
         colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -437,7 +438,7 @@ fun QueueScreen(
 
             val outlineVariant = MaterialTheme.colorScheme.outlineVariant
             val neutralChipBorderColor = remember(outlineVariant) { outlineVariant.copy(alpha = 0.35f) }
-            val neutralChipColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+            val neutralChipColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -558,7 +559,7 @@ fun QueueScreen(
                             DropdownMenu(
                                 expanded = true,
                                 onDismissRequest = { showOptionsMenu = false },
-                                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
                             ) {
                             if (currentTrack != null) {
                                 DropdownMenuItem(
@@ -812,7 +813,7 @@ fun QueueScreen(
                         Text(
                             text = "Filter ${queueTracks.size + upcomingTracks.size} queued songs by title, artist, album...",
                             color = appColors.textMuted,
-                            fontSize = 13.sp,
+                            fontSize = DesignTokens.Type.body,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -833,7 +834,7 @@ fun QueueScreen(
                                     text = "$matchCount",
                                     color = appColors.primary,
                                     fontFamily = ObsidianTheme.monoFont,
-                                    fontSize = 11.5.sp,
+                                    fontSize = DesignTokens.Type.caption,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(end = 2.dp)
                                 )
@@ -892,8 +893,8 @@ fun QueueScreen(
     if (showRemoveQueueCompletelyDialog) {
         AlertDialog(
             onDismissRequest = { showRemoveQueueCompletelyDialog = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
-            shape = ObsidianShapes.Dp22,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+            shape = ObsidianShapes.Dialog,
             title = {
                 Text(
                     text = "Remove Queue Completely",
@@ -905,7 +906,7 @@ fun QueueScreen(
                 Text(
                     text = "This will clear the entire playback queue, upcoming context, current track, shuffle state, and saved resume session, and reset the notification and playback service. Your library, playlists, and listening/track history will be preserved. Continue?",
                     color = appColors.textSecondary,
-                    fontSize = 13.sp
+                    fontSize = DesignTokens.Type.body
                 )
             },
             confirmButton = {

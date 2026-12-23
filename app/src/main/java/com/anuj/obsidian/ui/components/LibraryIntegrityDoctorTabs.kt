@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +53,7 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.repository.DuplicatePurgePlan
 import com.anuj.obsidian.data.repository.LibraryHealthAuditReport
 import com.anuj.obsidian.data.repository.LibraryIntegrityDoctorEngine
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.util.formatFixed
@@ -66,7 +66,6 @@ private val ProgressClipShape = ObsidianShapes.Dp4
 private val DoctorCardShape16 = ObsidianShapes.Dp16
 private val DoctorCardShape14 = ObsidianShapes.Dp14
 private val DoctorCardShape12 = ObsidianShapes.Dp12
-private val DoctorChipShape10 = ObsidianShapes.Dp10
 private val DoctorBadgeShape8 = ObsidianShapes.Dp8
 
 internal fun computeAuthenticityRows(libraryTracks: List<DownloadedTrack>): List<Triple<DownloadedTrack, String, Int>> =
@@ -139,8 +138,9 @@ internal fun LibraryDoctorHealthTab(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "AUDIOPHILE VAULT HEALTH SCORE",
-                                fontSize = 10.sp,
+                                fontSize = DesignTokens.Type.micro,
                                 fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.sp,
                                 color = colors.primary
                             )
                             Spacer(modifier = Modifier.height(4.dp))
@@ -152,7 +152,7 @@ internal fun LibraryDoctorHealthTab(
                             )
                             Text(
                                 text = "Audited EBU R128 loudness, Camelot keys, bitrate hierarchy & path integrity",
-                                fontSize = 11.5.sp,
+                                fontSize = DesignTokens.Type.caption,
                                 color = colors.textSecondary
                             )
                         }
@@ -162,8 +162,8 @@ internal fun LibraryDoctorHealthTab(
                         ) {
                             Text(
                                 text = "${auditReport.healthScorePercent}%",
-                                fontSize = 20.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontSize = DesignTokens.Type.display,
+                                fontFamily = ObsidianTheme.monoFont,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = colors.primary,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
@@ -215,7 +215,7 @@ internal fun LibraryDoctorHealthTab(
 
         item(key = "diag_health_maintenance_card", contentType = "health_maintenance_card") {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                 shape = DoctorCardShape16,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
@@ -227,13 +227,13 @@ internal fun LibraryDoctorHealthTab(
                 ) {
                     Text(
                         text = "One-Tap Smart Maintenance & Tag Healer",
-                        fontSize = 14.sp,
+                        fontSize = DesignTokens.Type.headline,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     )
                     Text(
                         text = "Synthesizes missing EBU R128 loudness (LUFS / True-Peak), BPM, Camelot harmonic keys, repairs blank Artist/Album fields, and queues online synced lyrics enrichment.",
-                        fontSize = 11.5.sp,
+                        fontSize = DesignTokens.Type.caption,
                         color = colors.textSecondary
                     )
 
@@ -354,7 +354,7 @@ internal fun LibraryDoctorDuplicatesTab(
     ) {
         if (auditReport.duplicateClusters.isEmpty()) {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                 shape = DoctorCardShape16,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
@@ -375,14 +375,14 @@ internal fun LibraryDoctorDuplicatesTab(
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = "Zero Redundant Duplicates Detected",
-                        fontSize = 15.sp,
+                        fontSize = DesignTokens.Type.headline,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Every song in your Auvelis vault is unique with no redundant lower-bitrate copies.",
-                        fontSize = 11.5.sp,
+                        fontSize = DesignTokens.Type.body,
                         color = colors.textSecondary,
                         textAlign = TextAlign.Center
                     )
@@ -442,7 +442,7 @@ internal fun LibraryDoctorDuplicatesTab(
                         LibraryIntegrityDoctorEngine.formatFidelityBadge(cluster.referenceMaster)
                     }
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         shape = DoctorCardShape14,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier
@@ -457,7 +457,7 @@ internal fun LibraryDoctorDuplicatesTab(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = cluster.canonicalTitle,
-                                        fontSize = 14.sp,
+                                        fontSize = DesignTokens.Type.headline,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.textPrimary,
                                         maxLines = 1,
@@ -465,7 +465,7 @@ internal fun LibraryDoctorDuplicatesTab(
                                     )
                                     Text(
                                         text = cluster.canonicalArtist,
-                                        fontSize = 11.5.sp,
+                                        fontSize = DesignTokens.Type.caption,
                                         color = colors.textSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -484,8 +484,8 @@ internal fun LibraryDoctorDuplicatesTab(
                                 ) {
                                     Text(
                                         text = "CLEAN • ${formatFixed(cluster.reclaimableSizeMb, 1)} MB",
-                                        fontSize = 10.sp,
-                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = DesignTokens.Type.micro,
+                                        fontFamily = ObsidianTheme.monoFont,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = colors.primary,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -503,14 +503,14 @@ internal fun LibraryDoctorDuplicatesTab(
                                 Text(
                                     text = "KEEP MASTER: $referenceBadge",
                                     fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = ObsidianTheme.monoFont,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.primary
                                 )
                                 Text(
                                     text = "Score ${cluster.referenceFidelityScore}",
-                                    fontSize = 10.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = DesignTokens.Type.micro,
+                                    fontFamily = ObsidianTheme.monoFont,
                                     color = colors.textSecondary
                                 )
                             }
@@ -528,13 +528,13 @@ internal fun LibraryDoctorDuplicatesTab(
                                     Text(
                                         text = "REDUNDANT: $copyBadge",
                                         fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = ObsidianTheme.monoFont,
                                         color = colors.textMuted
                                     )
                                     Text(
                                         text = "-${formatFixed(copy.fileSizeMb.coerceAtLeast(2.5f), 1)} MB",
-                                        fontSize = 10.sp,
-                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = DesignTokens.Type.micro,
+                                        fontFamily = ObsidianTheme.monoFont,
                                         color = colors.secondary
                                     )
                                 }
@@ -563,7 +563,7 @@ internal fun LibraryDoctorTagsTab(
     ) {
         if (auditReport.diagnosticIssues.isEmpty()) {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                 shape = DoctorCardShape16,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
@@ -584,14 +584,14 @@ internal fun LibraryDoctorTagsTab(
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = "100% Complete Acoustic & Metadata Tags",
-                        fontSize = 15.sp,
+                        fontSize = DesignTokens.Type.headline,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "All tracks have EBU R128 loudness, BPM, Camelot harmonic keys, artwork, and valid paths.",
-                        fontSize = 11.5.sp,
+                        fontSize = DesignTokens.Type.body,
                         color = colors.textSecondary,
                         textAlign = TextAlign.Center
                     )
@@ -614,8 +614,8 @@ internal fun LibraryDoctorTagsTab(
                         "${issue.track.artist} • ${issue.diagnosticBadges.joinToString(" • ")}"
                     }
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
-                        shape = DoctorCardShape12,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+                        shape = DoctorCardShape14,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -630,7 +630,7 @@ internal fun LibraryDoctorTagsTab(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = issue.track.title,
-                                    fontSize = 13.sp,
+                                    fontSize = DesignTokens.Type.body,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.textPrimary,
                                     maxLines = 1,
@@ -675,8 +675,8 @@ internal fun LibraryDoctorTagsTab(
                                 ) {
                                     Text(
                                         text = "HEAL",
-                                        fontSize = 10.sp,
-                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = DesignTokens.Type.micro,
+                                        fontFamily = ObsidianTheme.monoFont,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = colors.primary,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -736,7 +736,7 @@ internal fun LibraryDoctorAuthenticityTab(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
             shape = DoctorCardShape14,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier
@@ -752,14 +752,14 @@ internal fun LibraryDoctorAuthenticityTab(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Spectral Bit-Depth & Filterbank Audit",
-                        fontSize = 13.sp,
+                        fontSize = DesignTokens.Type.body,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     )
                     Text(
                         text = "$verifiedLosslessCount Verified Lossless · $suspectedCount Transcode/Unreadable",
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = ObsidianTheme.monoFont,
                         color = colors.textSecondary
                     )
                 }
@@ -791,7 +791,7 @@ internal fun LibraryDoctorAuthenticityTab(
                         contentColor = colors.onPrimary
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    shape = DoctorChipShape10,
+                    shape = DoctorCardShape14,
                     modifier = Modifier.testTag("share_authenticity_report_btn")
                 ) {
                     Text(
@@ -824,8 +824,8 @@ internal fun LibraryDoctorAuthenticityTab(
                     else -> colors.secondary
                 }
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
-                    shape = DoctorCardShape12,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+                    shape = DoctorCardShape14,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -840,7 +840,7 @@ internal fun LibraryDoctorAuthenticityTab(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = track.title,
-                                fontSize = 13.sp,
+                                fontSize = DesignTokens.Type.body,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.textPrimary,
                                 maxLines = 1,
@@ -848,8 +848,8 @@ internal fun LibraryDoctorAuthenticityTab(
                             )
                             Text(
                                 text = "${track.artist} · ${track.format} ${track.bitDepth}/${track.sampleRate} · ~${kbps} kbps",
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontSize = DesignTokens.Type.micro,
+                                fontFamily = ObsidianTheme.monoFont,
                                 color = colors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -862,8 +862,8 @@ internal fun LibraryDoctorAuthenticityTab(
                         ) {
                             Text(
                                 text = verdict,
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontSize = DesignTokens.Type.micro,
+                                fontFamily = ObsidianTheme.monoFont,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = badgeColor,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -882,15 +882,15 @@ internal fun DoctorStatCell(label: String, value: String) {
     Column {
         Text(
             text = label,
-            fontSize = 10.sp,
+            fontSize = DesignTokens.Type.micro,
             fontWeight = FontWeight.Bold,
             color = colors.textSecondary
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = value,
-            fontSize = 11.5.sp,
-            fontFamily = FontFamily.Monospace,
+            fontSize = DesignTokens.Type.caption,
+            fontFamily = ObsidianTheme.monoFont,
             fontWeight = FontWeight.Bold,
             color = colors.textPrimary
         )
@@ -908,7 +908,7 @@ internal fun DuplicatePurgeReviewDialog(
     val remainingCount = (plan.redundantTracksToDelete.size - previewTracks.size).coerceAtLeast(0)
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
         title = {
             Text(
                 text = "Review Duplicates Before Removing",
@@ -921,13 +921,13 @@ internal fun DuplicatePurgeReviewDialog(
                 Text(
                     text = "Removing ${plan.redundantTracksToDelete.size} redundant cop${if (plan.redundantTracksToDelete.size == 1) "y" else "ies"} (~${formatFixed(plan.reclaimedSizeMb, 1)} MB). All ${plan.upgradedMastersToSave.size} highest-fidelity Reference Master${if (plan.upgradedMastersToSave.size == 1) "" else "s"} will be kept.",
                     color = colors.textSecondary,
-                    fontSize = 13.sp
+                    fontSize = DesignTokens.Type.body
                 )
                 previewTracks.forEach { tr ->
                     Text(
                         text = "• ${tr.title} — ${tr.artist} (${LibraryIntegrityDoctorEngine.formatFidelityBadge(tr)})",
                         color = colors.textPrimary,
-                        fontSize = 11.5.sp,
+                        fontSize = DesignTokens.Type.caption,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -936,7 +936,7 @@ internal fun DuplicatePurgeReviewDialog(
                     Text(
                         text = "+ $remainingCount more duplicate track${if (remainingCount == 1) "" else "s"}",
                         color = colors.textSecondary,
-                        fontSize = 11.5.sp,
+                        fontSize = DesignTokens.Type.caption,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

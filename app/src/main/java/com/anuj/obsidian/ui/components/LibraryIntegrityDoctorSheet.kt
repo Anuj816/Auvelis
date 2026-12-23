@@ -48,6 +48,7 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.repository.DuplicatePurgePlan
 import com.anuj.obsidian.data.repository.LibraryHealthAuditReport
 import com.anuj.obsidian.data.repository.LibraryIntegrityDoctorEngine
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.util.formatFixed
@@ -105,7 +106,7 @@ fun LibraryIntegrityDoctorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -146,7 +147,7 @@ fun LibraryIntegrityDoctorSheet(
                         )
                         Text(
                             text = "${auditReport.totalTracks} Tracks • ${formatFixed(auditReport.totalLibrarySizeMb, 1)} MB • ${auditReport.healthGradeBadge}",
-                            fontSize = 11.5.sp,
+                            fontSize = DesignTokens.Type.caption,
                             color = colors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -171,10 +172,10 @@ fun LibraryIntegrityDoctorSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth().clip(ObsidianShapes.Dp14)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
                     .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp14)
                     .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs)
             ) {
                 val tabs = remember(auditReport.duplicateClusters.size, auditReport.diagnosticIssues.size) {
                     listOf(
@@ -228,7 +229,7 @@ fun LibraryIntegrityDoctorSheet(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = msg,
-                            fontSize = 11.5.sp,
+                            fontSize = DesignTokens.Type.caption,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.textPrimary
                         )

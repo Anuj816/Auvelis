@@ -3,5 +3,10 @@
     <style name="Theme.Obsidian" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- Match the app canvas (#0A0B0E) so cold start and the system splash
+             never flash the stock Material shade before the first Compose frame. -->
+        <item name="android:windowBackground">#FF0A0B0E</item>
+        <item name="android:colorBackground">#FF0A0B0E</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

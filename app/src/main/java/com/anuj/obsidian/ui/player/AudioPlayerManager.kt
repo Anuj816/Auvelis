@@ -55,7 +55,6 @@ import kotlinx.coroutines.launch
 import com.anuj.obsidian.util.safeLaunch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.StateFlow
@@ -296,7 +295,6 @@ class AudioPlayerManager(
     internal var isReleased = false
 
     internal val resolvedStreamUrls = ConcurrentHashMap<String, String>()
-    internal val activeResolutions = ConcurrentHashMap<Long, Deferred<String>>()
 
     internal fun cacheResolvedStreamUrl(key: String, url: String) =
         streamAndPositionHelper.cacheResolvedStreamUrl(key, url)
