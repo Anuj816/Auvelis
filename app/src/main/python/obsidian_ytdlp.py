@@ -886,6 +886,91 @@ def search_youtube(query: str, limit: int = 18, cancel_check=None) -> str:
         _CANCEL_TLS.cancel_check = None
 
 
+def search_playlists(query: str, limit: int = 20, cancel_check=None) -> str:
+    """Searches YouTube Music for public playlists matching a query (no link needed).
+
+    Uses the flat Music search extractor and returns only playlist-shaped entries with
+    their canonical IDs so the app can open them in the playlist browser.
+    """
+    clean_query = (query or "").strip()
+    if not clean_query:
+        return json.dumps({"ok": True, "playlists": []})
+    if _is_cancelled(cancel_check):
+        return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Search cancelled", "playlists": []})
+
+    _ensure_certifi_bundle()
+    logger = _SilentLogger()
+    bounded_limit = max(1, min(int(limit), 30))
+
+    _CANCEL_TLS.cancel_check = cancel_check
+    try:
+        from yt_dlp import YoutubeDL
+        opts = _base_ydl_opts(logger)
+        opts.update({
+            "extract_flat": "in_playlist",
+            "skip_download": True,
+            "ignoreerrors": True,
+            "noplaylist": False,
+        })
+        # Music search returns songs/albums/playlists/artists mixed; keep playlist entries only.
+        search_expr = f"ytmsearch{bounded_limit}:{clean_query}"
+        with YoutubeDL(opts) as ydl:
+            _install_cancellation_guard(ydl, cancel_check)
+            if _is_cancelled(cancel_check):
+                return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Search cancelled", "playlists": []})
+            result = ydl.extract_info(search_expr, download=False)
+            entries = (result or {}).get("entries") or []
+            playlists: list[dict] = []
+            seen: set[str] = set()
+            for entry in entries:
+                if _is_cancelled(cancel_check):
+                    return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Search cancelled", "playlists": []})
+                if not isinstance(entry, dict):
+                    continue
+                raw_id = str(entry.get("id") or "").strip()
+                if not raw_id:
+                    continue
+                # Browse IDs come prefixed with VL; the shareable list ID drops it.
+                playlist_id = raw_id[2:] if raw_id.startswith("VL") and len(raw_id) > 2 else raw_id
+                is_playlist_entry = (
+                    entry.get("_type") in ("playlist", "multi_video")
+                    or playlist_id.startswith(("PL", "OLAK", "UU"))
+                )
+                if not is_playlist_entry or playlist_id in seen:
+                    continue
+                title = str(entry.get("title") or "").strip()
+                if not title:
+                    continue
+                seen.add(playlist_id)
+                try:
+                    track_count = int(entry.get("playlist_count") or entry.get("entry_count") or 0)
+                except (TypeError, ValueError):
+                    track_count = 0
+                playlists.append({
+                    "playlist_id": playlist_id,
+                    "title": title,
+                    "channel": str(entry.get("channel") or entry.get("uploader") or "").strip(),
+                    "track_count": track_count,
+                    "thumbnail_url": _pick_best_thumbnail(entry),
+                    "webpage_url": f"https://music.youtube.com/playlist?list={playlist_id}",
+                })
+            return json.dumps({"ok": True, "playlists": playlists})
+    except _CancelledDownloadError:
+        return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Search cancelled", "playlists": []})
+    except Exception as exc:
+        if _is_cancelled(cancel_check):
+            return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Search cancelled", "playlists": []})
+        err_text = " | ".join(logger.errors) or str(exc)
+        return json.dumps({
+            "ok": False,
+            "error_code": _classify_error_code(err_text),
+            "error_message": _sanitize_error_text(err_text),
+            "playlists": [],
+        })
+    finally:
+        _CANCEL_TLS.cancel_check = None
+
+
 def fetch_playlist_tracks(url: str, limit: int = 30, cancel_check=None) -> str:
     """
     Fetches lightweight track metadata from a public YouTube or YouTube Music playlist

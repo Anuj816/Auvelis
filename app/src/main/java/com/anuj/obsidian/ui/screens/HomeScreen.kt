@@ -1027,6 +1027,12 @@ fun HomeScreen(
                     appColors = appColors
                 )
             }
+            item(key = "home_youtube_playlists", contentType = "youtube_playlists") {
+                HomeYouTubePlaylistsSection(
+                    viewModel = viewModel,
+                    appColors = appColors
+                )
+            }
         }
 
         // If search results are empty & not currently searching, display TRENDING CHARTS section

@@ -205,6 +205,10 @@ interface YtDlpEngine {
 
     suspend fun searchYouTube(query: String, limit: Int = 18): YtDlpSearchResponse
 
+    /** Searches public YouTube playlists by text query (for browse-without-a-link surfaces). */
+    suspend fun searchPlaylists(query: String, limit: Int = 20): YtDlpPlaylistSearchResponse =
+        YtDlpPlaylistSearchResponse(ok = false, errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE)
+
     suspend fun fetchPlaylistTracks(playlistUrl: String, limit: Int = 30): YtDlpSearchResponse =
         YtDlpSearchResponse(ok = false, errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE)
 
@@ -607,6 +611,52 @@ class ChaquopyYtDlpEngine(
         }
     }
 
+    override suspend fun searchPlaylists(query: String, limit: Int): YtDlpPlaylistSearchResponse =
+        withContext(Dispatchers.IO) {
+            val cleanQuery = query.trim()
+            if (cleanQuery.isBlank()) {
+                return@withContext YtDlpPlaylistSearchResponse(ok = true, playlists = emptyList())
+            }
+            val boundedLimit = limit.coerceIn(1, 30)
+            val engineStatus = ensureInitialized()
+            if (!engineStatus.isAvailable) {
+                return@withContext YtDlpPlaylistSearchResponse(
+                    ok = false,
+                    errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE,
+                    errorMessage = engineStatus.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage
+                )
+            }
+            val permit = runtimeGate.acquireReadPermit()
+            val mod = moduleRef.get()
+            if (!_status.value.isAvailable || mod == null) {
+                permit.release()
+                return@withContext YtDlpPlaylistSearchResponse(
+                    ok = false,
+                    errorKind = YtDlpErrorKind.RUNTIME_UNAVAILABLE,
+                    errorMessage = _status.value.lastError ?: YtDlpErrorKind.RUNTIME_UNAVAILABLE.userMessage
+                )
+            }
+            try {
+                val rawJson = runCancellablePythonCall(heldReadPermit = permit) { cancelFlag ->
+                    mod.callAttr(
+                        "search_playlists",
+                        cleanQuery,
+                        boundedLimit,
+                        CancelSignalCallback(cancelFlag)
+                    ).toString()
+                }
+                parsePlaylistSearchResponse(rawJson)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                YtDlpPlaylistSearchResponse(
+                    ok = false,
+                    errorKind = YtDlpErrorKind.fromCode(null, t.message),
+                    errorMessage = t.message ?: "Playlist search failed"
+                )
+            }
+        }
+
     override suspend fun fetchPlaylistTracks(playlistUrl: String, limit: Int): YtDlpSearchResponse = withContext(Dispatchers.IO) {
         val cleanUrl = playlistUrl.trim()
         if (cleanUrl.isBlank()) {
@@ -897,6 +947,41 @@ class ChaquopyYtDlpEngine(
         return YtDlpSearchResponse(
             ok = ok,
             tracks = tracks,
+            errorKind = if (ok) YtDlpErrorKind.NONE else YtDlpErrorKind.fromCode(errCode, errMsg),
+            errorMessage = errMsg
+        )
+    }
+
+    internal fun parsePlaylistSearchResponse(rawJson: String): YtDlpPlaylistSearchResponse {
+        val obj = JSONObject(rawJson)
+        val ok = obj.optBoolean("ok", false)
+        val errCode = obj.optString("error_code", "")
+        val errMsg = obj.optString("error_message", "")
+        val arr = obj.optJSONArray("playlists")
+        val playlists = ArrayList<YtDlpPlaylistInfo>()
+        val seen = HashSet<String>()
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i) ?: continue
+                val playlistId = item.optString("playlist_id", "").trim()
+                val title = item.optString("title", "").trim()
+                if (playlistId.isBlank() || title.isBlank() || !seen.add(playlistId)) continue
+                playlists.add(
+                    YtDlpPlaylistInfo(
+                        playlistId = playlistId,
+                        title = title,
+                        channel = item.optString("channel", "").trim(),
+                        trackCount = item.optInt("track_count", 0),
+                        thumbnailUrl = item.optString("thumbnail_url", "").trim(),
+                        webpageUrl = item.optString("webpage_url", "").trim()
+                            .ifBlank { "https://music.youtube.com/playlist?list=$playlistId" }
+                    )
+                )
+            }
+        }
+        return YtDlpPlaylistSearchResponse(
+            ok = ok,
+            playlists = playlists,
             errorKind = if (ok) YtDlpErrorKind.NONE else YtDlpErrorKind.fromCode(errCode, errMsg),
             errorMessage = errMsg
         )

@@ -610,21 +610,33 @@ fun ObsidianInlineQueueView(
             )
         }
     }
+    // Keep the previous result on screen while a new filter computes; resetting to empty on
+    // every keystroke flashed "No songs match" for large queues.
+    var previousAsyncPair by remember { mutableStateOf(EmptyFilteredQueuePair) }
+    var isAsyncFilterPending by remember { mutableStateOf(false) }
     val asyncFilteredPair by produceState(
-        initialValue = EmptyFilteredQueuePair,
+        initialValue = previousAsyncPair,
         localQueue,
         localUpcoming,
         searchQuery,
         useAsyncQueueFilter
     ) {
-        value = if (!useAsyncQueueFilter) {
-            EmptyFilteredQueuePair
+        if (!useAsyncQueueFilter) {
+            isAsyncFilterPending = false
+            value = EmptyFilteredQueuePair
         } else {
-            withContext(Dispatchers.Default) {
-                Pair(
-                    QueueFilterHelper.filterIndexed(localQueue, searchQuery),
-                    QueueFilterHelper.filterIndexed(localUpcoming, searchQuery)
-                )
+            isAsyncFilterPending = true
+            try {
+                val computed = withContext(Dispatchers.Default) {
+                    Pair(
+                        QueueFilterHelper.filterIndexed(localQueue, searchQuery),
+                        QueueFilterHelper.filterIndexed(localUpcoming, searchQuery)
+                    )
+                }
+                previousAsyncPair = computed
+                value = computed
+            } finally {
+                isAsyncFilterPending = false
             }
         }
     }
@@ -1009,7 +1021,7 @@ fun ObsidianInlineQueueView(
                     }
                 }
             }
-        } else if (isSearchFiltering && filteredQueueIndexed.isEmpty() && filteredUpcomingIndexed.isEmpty()) {
+        } else if (isSearchFiltering && !isAsyncFilterPending && filteredQueueIndexed.isEmpty() && filteredUpcomingIndexed.isEmpty()) {
             item(key = "queue_search_empty_state", contentType = "queue_search_empty_state") {
                 Box(
                     modifier = Modifier

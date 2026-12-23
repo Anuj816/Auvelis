@@ -73,6 +73,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+// SimpleDateFormat is not thread-safe, so one formatter per thread instead of per header draw.
+private val playlistDateFormat = object : ThreadLocal<SimpleDateFormat>() {
+    override fun initialValue(): SimpleDateFormat =
+        SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+}
+
 /**
  * Full-screen in-app YouTube playlist browser. Purely a browsing surface: it only calls back into
  * playback when the user presses Play all / Shuffle / Queue or taps a track row.
@@ -709,6 +715,6 @@ private fun PlaylistMessage(title: String, subtitle: String, appColors: AppTheme
 private fun formatPlaylistUpdated(epochSeconds: Long): String {
     if (epochSeconds <= 0L) return ""
     return runCatching {
-        SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(epochSeconds * 1000L))
+        playlistDateFormat.get()?.format(Date(epochSeconds * 1000L))
     }.getOrDefault("")
 }

@@ -1,7 +1,14 @@
 package com.anuj.obsidian.ui.screens
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
@@ -18,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -239,7 +247,8 @@ fun AnalyticsScreen(
                     verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.lg),
                     contentPadding = PaddingValues(
                         top = DesignTokens.Spacing.sm,
-                        bottom = DesignTokens.Spacing.xxl
+                        // Clear the mini player + nav dock overlays so the share CTA is never hidden.
+                        bottom = 120.dp
                     )
                 ) {
                     // 1. Hero Wrapped Summary Card
@@ -278,7 +287,10 @@ fun AnalyticsScreen(
                                         fontFamily = ObsidianTheme.monoFont,
                                         fontSize = DesignTokens.Type.caption,
                                         fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.1.sp
+                                        letterSpacing = 1.1.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
                                     )
                                     if (analytics.personaTitle.isNotBlank()) {
                                         Surface(
@@ -307,33 +319,46 @@ fun AnalyticsScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.Bottom
                                 ) {
-                                    Column {
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = formattedDuration,
                                             color = appColors.textPrimary,
                                             fontFamily = ObsidianTheme.displayFont,
-                                            fontSize = 32.sp,
-                                            fontWeight = FontWeight.ExtraBold
+                                            fontSize = 28.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = "Total Listened (${analytics.totalListeningDurationMinutes} mins)",
                                             color = appColors.textSecondary,
-                                            fontSize = 12.sp
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
 
-                                    Column(horizontalAlignment = Alignment.End) {
+                                    Spacer(modifier = Modifier.width(DesignTokens.Spacing.md))
+
+                                    Column(
+                                        horizontalAlignment = Alignment.End,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
                                         Text(
                                             text = "${analytics.totalPlays}",
                                             color = appColors.primary,
                                             fontFamily = ObsidianTheme.monoFont,
-                                            fontSize = 32.sp,
-                                            fontWeight = FontWeight.ExtraBold
+                                            fontSize = 28.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = "Total Heard Count",
                                             color = appColors.textSecondary,
-                                            fontSize = 12.sp
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -374,6 +399,17 @@ fun AnalyticsScreen(
                                 minutesLast30Days = analytics.minutesLast30Days,
                                 dailyPlaysLast14 = analytics.dailyPlaysLast14,
                                 modifier = Modifier.staggeredListItemEnter(index = 1)
+                            )
+                        }
+                    }
+
+                    // 1b. Most played, one by one - Mornye Wrapped story treatment, embedded as a card.
+                    if (analytics.topTracks.isNotEmpty()) {
+                        item(key = "wrapped_most_played_story", contentType = "wrapped_story") {
+                            MostPlayedStoryCard(
+                                tracks = analytics.topTracks.take(10),
+                                onPlay = { played -> viewModel.playTrack(played) },
+                                modifier = Modifier.staggeredListItemEnter(index = 2)
                             )
                         }
                     }
@@ -1152,6 +1188,239 @@ private fun MostHeardTrackSpotlightCard(
                         imageVector = Icons.Default.PlayArrow,
                         contentDescription = "Play most-heard song"
                     )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Most-played tracks one by one, after Mornye's Wrapped top-track slide: segmented story
+ * progress on top, eyebrow, big centered artwork, large title, artist, and a plays/minutes
+ * pill. Prev/next chevrons (and tapping a segment) move through the ranking; the track
+ * itself plays on artwork/play tap. Manual only - no auto-advance timer in an embedded card.
+ */
+@Composable
+private fun MostPlayedStoryCard(
+    tracks: List<Pair<DownloadedTrack, Int>>,
+    onPlay: (DownloadedTrack) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (tracks.isEmpty()) return
+    val context = LocalContext.current
+    val appColors = ObsidianTheme.colors
+    val reducedMotion = isObsidianReducedMotion()
+    var index by rememberSaveable(tracks) { mutableIntStateOf(0) }
+    var direction by remember { mutableIntStateOf(1) }
+    val clampedIndex = index.coerceIn(0, tracks.lastIndex)
+    val track = tracks[clampedIndex].first
+    val accent = if (clampedIndex == 0) appColors.goldAccent else appColors.primary
+
+    fun goTo(target: Int) {
+        val next = target.coerceIn(0, tracks.lastIndex)
+        if (next == clampedIndex) return
+        direction = if (next > clampedIndex) 1 else -1
+        index = next
+    }
+
+    MornyeGlassSurface(
+        color = LocalMornyeTokens.current.glassSurfaceHigh,
+        borderColor = accent.copy(alpha = 0.35f),
+        shape = AnalyticsSpotlightShape,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("wrapped_most_played_story_card")
+    ) {
+        BoxWithConstraints(modifier = Modifier.padding(DesignTokens.Spacing.lg)) {
+            val artSize = (maxWidth * 0.62f).coerceIn(132.dp, 200.dp)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                // Story progress segments: tap a segment to jump to that rank.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs)
+                ) {
+                    tracks.forEachIndexed { segmentIndex, _ ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(28.dp)
+                                .clickable { goTo(segmentIndex) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(3.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (segmentIndex <= clampedIndex) accent
+                                        else Color.White.copy(alpha = 0.18f)
+                                    )
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = "#${clampedIndex + 1} MOST PLAYED",
+                    color = accent,
+                    fontFamily = ObsidianTheme.monoFont,
+                    fontSize = DesignTokens.Type.micro,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp
+                )
+
+                AnimatedContent(
+                    targetState = clampedIndex,
+                    transitionSpec = {
+                        if (reducedMotion) {
+                            (fadeIn(snap()) togetherWith fadeOut(snap()))
+                                .using(SizeTransform(clip = false) { _, _ -> snap() })
+                        } else {
+                            val slideIn = slideInHorizontally(MotionSpec.SpringSmoothIntOffset) { width ->
+                                if (direction >= 0) width / 3 else -width / 3
+                            }
+                            val slideOut = slideOutHorizontally(MotionSpec.SpringSmoothIntOffset) { width ->
+                                if (direction >= 0) -width / 3 else width / 3
+                            }
+                            ((slideIn + fadeIn(MotionSpec.TweenQuick)) togetherWith
+                                (slideOut + fadeOut(MotionSpec.TweenQuick)))
+                                .using(SizeTransform(clip = false) { _, _ -> snap() })
+                        }
+                    },
+                    label = "wrapped_most_played_story",
+                    modifier = Modifier.fillMaxWidth()
+                ) { page ->
+                    val pageTrack = tracks[page].first
+                    val pagePlays = tracks[page].second
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(artSize)
+                                .clip(AnalyticsSpotlightShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassSoft))
+                                .border(0.75.dp, Color.White.copy(alpha = DesignTokens.Alpha.hairline), AnalyticsSpotlightShape)
+                                .clickable { onPlay(pageTrack) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (com.anuj.obsidian.ui.components.hasRealArtwork(pageTrack)) {
+                                AsyncImage(
+                                    model = remember(pageTrack.id, pageTrack.albumArtUrl, pageTrack.localFilePath) {
+                                        coil.request.ImageRequest.Builder(context)
+                                            .data(pageTrack)
+                                            // Same key as spotlight/ranked rows: one shared bitmap.
+                                            .memoryCacheKey("analytics_${pageTrack.id}_${pageTrack.albumArtUrl.hashCode()}")
+                                            .size(400)
+                                            .allowRgb565(true)
+                                            .crossfade(false)
+                                            .build()
+                                    },
+                                    contentDescription = pageTrack.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                com.anuj.obsidian.ui.components.TrackArtworkPlaceholder(
+                                    modifier = Modifier.fillMaxSize(),
+                                    cornerRadius = DesignTokens.Radius.card,
+                                    iconSize = 44.dp
+                                )
+                            }
+                        }
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xxs)
+                        ) {
+                            Text(
+                                text = pageTrack.title.ifBlank { "Unknown Track" },
+                                color = appColors.textPrimary,
+                                fontFamily = ObsidianTheme.displayFont,
+                                fontSize = DesignTokens.Type.display,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            Text(
+                                text = pageTrack.artist.ifBlank { "Unknown Artist" },
+                                color = appColors.textSecondary,
+                                fontSize = DesignTokens.Type.body,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
+                        Surface(color = accent.copy(alpha = 0.16f), shape = CircleShape) {
+                            Text(
+                                text = "$pagePlays plays · ${((pageTrack.durationSeconds.coerceAtLeast(60).toLong() * pagePlays) / 60L).coerceAtLeast(1L)} mins",
+                                color = accent,
+                                fontFamily = ObsidianTheme.monoFont,
+                                fontSize = DesignTokens.Type.caption,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(
+                                    horizontal = DesignTokens.Spacing.md,
+                                    vertical = DesignTokens.Spacing.xs
+                                )
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = { goTo(clampedIndex - 1) },
+                        enabled = clampedIndex > 0,
+                        modifier = Modifier.size(48.dp).testTag("wrapped_story_prev_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowLeft,
+                            contentDescription = "Previous most played song",
+                            tint = if (clampedIndex > 0) appColors.textPrimary else appColors.textMuted
+                        )
+                    }
+                    Text(
+                        text = "${clampedIndex + 1} of ${tracks.size}",
+                        color = appColors.textMuted,
+                        fontFamily = ObsidianTheme.monoFont,
+                        fontSize = DesignTokens.Type.micro,
+                        fontWeight = FontWeight.Bold
+                    )
+                    FilledIconButton(
+                        onClick = { onPlay(track) },
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = appColors.primary,
+                            contentColor = computeContrastOnColor(appColors.primary)
+                        ),
+                        modifier = Modifier.size(48.dp).testTag("wrapped_story_play_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = "Play ${track.title}"
+                        )
+                    }
+                    IconButton(
+                        onClick = { goTo(clampedIndex + 1) },
+                        enabled = clampedIndex < tracks.lastIndex,
+                        modifier = Modifier.size(48.dp).testTag("wrapped_story_next_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowRight,
+                            contentDescription = "Next most played song",
+                            tint = if (clampedIndex < tracks.lastIndex) appColors.textPrimary else appColors.textMuted
+                        )
+                    }
                 }
             }
         }

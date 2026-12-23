@@ -3,6 +3,7 @@ package com.anuj.obsidian.data.repository
 import android.content.Context
 import android.net.Uri
 import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.data.repository.discovery.MusicSimilarityScorer
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -373,9 +374,14 @@ object ListeningAnalyticsAndFolderManager {
         val habit = buildListeningHabitSnapshot(allEvents)
 
         val hourly = IntArray(24)
+        // Counts are keyed by normalized identity so casing/spacing/feature credits don't split
+        // one song or artist into several; display names keep the first-seen original casing.
         val artistCounts = HashMap<String, Int>()
+        val artistDisplayNames = HashMap<String, String>()
         val albumCounts = HashMap<String, Int>()
+        val albumDisplayNames = HashMap<String, String>()
         val genreCounts = HashMap<String, Int>()
+        val genreDisplayNames = HashMap<String, String>()
         data class TrackAccumulator(
             var trackId: Long,
             val title: String,
@@ -397,19 +403,36 @@ object ListeningAnalyticsAndFolderManager {
             if (ev.isLossless) eventLosslessCount++
             hourly[ev.hour]++
 
-            artistCounts[ev.artist] = (artistCounts[ev.artist] ?: 0) + 1
+            val primaryArtistNorm = MusicSimilarityScorer.extractPrimaryArtistNorm(ev.artist)
+                .ifBlank { MusicSimilarityScorer.normalizeToken(ev.artist) }
+            if (primaryArtistNorm.isNotBlank()) {
+                artistCounts[primaryArtistNorm] = (artistCounts[primaryArtistNorm] ?: 0) + 1
+                val primaryArtistName = RecommendationEngine.splitArtists(ev.artist)
+                    .firstOrNull()?.trim().orEmpty()
+                if (primaryArtistName.isNotBlank()) {
+                    artistDisplayNames.putIfAbsent(primaryArtistNorm, primaryArtistName)
+                }
+            }
             if (ev.album.isNotBlank() && !ev.album.equals("Single", ignoreCase = true) && !ev.album.equals("Unknown Album", ignoreCase = true)) {
-                albumCounts[ev.album] = (albumCounts[ev.album] ?: 0) + 1
+                val albumKey = "$primaryArtistNorm::${MusicSimilarityScorer.normalizeToken(ev.album)}"
+                albumCounts[albumKey] = (albumCounts[albumKey] ?: 0) + 1
+                albumDisplayNames.putIfAbsent(albumKey, ev.album.trim())
             }
             if (ev.genre.isNotBlank() &&
                 !ev.genre.equals("Unknown", ignoreCase = true) &&
                 !ev.genre.equals("Lossless Studio", ignoreCase = true) &&
                 !ev.genre.equals("Lossless Master", ignoreCase = true)
             ) {
-                genreCounts[ev.genre] = (genreCounts[ev.genre] ?: 0) + 1
+                val genreKey = MusicSimilarityScorer.normalizeToken(ev.genre)
+                if (genreKey.isNotBlank()) {
+                    genreCounts[genreKey] = (genreCounts[genreKey] ?: 0) + 1
+                    genreDisplayNames.putIfAbsent(genreKey, ev.genre.trim())
+                }
             }
 
-            val songKey = "${ev.title.lowercase(Locale.ROOT)}::${ev.artist.lowercase(Locale.ROOT)}"
+            // Canonical identity strips promo suffixes, collapses whitespace/punctuation and
+            // separates recording variants, so re-tagged copies of one song count together.
+            val songKey = MusicSimilarityScorer.canonicalTrackIdentity(ev.title, ev.artist, ev.album)
             val acc = trackAccMap.getOrPut(songKey) {
                 TrackAccumulator(
                     trackId = ev.trackId,
@@ -503,9 +526,12 @@ object ListeningAnalyticsAndFolderManager {
             personaTitle = personaTitle,
             personaSubtitle = personaSubtitle,
             hourlyDistribution = hourly.toList(),
-            topArtists = artistCounts.entries.sortedByDescending { it.value }.take(5).map { it.key to it.value },
-            topAlbums = albumCounts.entries.sortedByDescending { it.value }.take(5).map { it.key to it.value },
-            topGenres = genreCounts.entries.sortedByDescending { it.value }.take(5).map { it.key to it.value },
+            topArtists = artistCounts.entries.sortedByDescending { it.value }.take(5)
+                .map { (key, plays) -> (artistDisplayNames[key] ?: key) to plays },
+            topAlbums = albumCounts.entries.sortedByDescending { it.value }.take(5)
+                .map { (key, plays) -> (albumDisplayNames[key] ?: key) to plays },
+            topGenres = genreCounts.entries.sortedByDescending { it.value }.take(5)
+                .map { (key, plays) -> (genreDisplayNames[key] ?: key) to plays },
             peakHourLabel = peakHourLabel,
             topTracks = topTracks,
             uniqueTracksCount = trackAccMap.size,

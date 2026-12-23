@@ -208,7 +208,7 @@ class DiscordPresenceUnitTest {
     fun `lyric resolver parses synced lrc`() {
         val lrc = "[00:01.00]Hello\n[00:05.00]World"
         assertEquals(
-            DiscordLyricSnapshot("Hello • World", ""),
+            DiscordLyricSnapshot("Hello", "World"),
             resolveDiscordLyricSnapshot(lrc, 2_000L)
         )
         assertEquals(
@@ -224,7 +224,7 @@ class DiscordPresenceUnitTest {
             lyricLine(1, 20_000L, 28_000L, "Verse")
         )
         assertEquals(
-            DiscordLyricSnapshot("Intro • Verse", ""),
+            DiscordLyricSnapshot("Intro", "Verse"),
             resolveDiscordLyricSnapshot(lines, 10_499L)
         )
         assertEquals(DiscordLyricSnapshot(), resolveDiscordLyricSnapshot(lines, 10_500L))

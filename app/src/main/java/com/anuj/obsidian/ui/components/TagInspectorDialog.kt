@@ -94,6 +94,7 @@ import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.theme.ObsidianShapes
+import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import kotlinx.coroutines.Dispatchers
@@ -212,6 +213,17 @@ fun TagInspectorDialog(
     val canShowRemoteArt = !hasEmbeddedArt && hasRealArtwork(track)
 
     val isReducedMotion = isObsidianReducedMotion()
+    // The 52dp full-size ambient blur is the heaviest effect in this dialog; only pay for it
+    // on devices whose budget allows blur passes, and convert the bitmap once per source.
+    val perfBudget = remember { DevicePerformanceManager.currentBudget }
+    val ambientBlurModifier = if (perfBudget.enableBlurPasses && !isReducedMotion) {
+        Modifier.blur(52.dp, BlurredEdgeTreatment.Unbounded)
+    } else {
+        Modifier
+    }
+    val ambientImageBitmap = remember(details.artworkBitmap) {
+        details.artworkBitmap?.asImageBitmap()
+    }
     val enterProgress = remember { Animatable(if (isReducedMotion) 1f else 0f) }
     LaunchedEffect(isReducedMotion) {
         if (isReducedMotion) {
@@ -288,16 +300,16 @@ fun TagInspectorDialog(
                                 )
                             )
                     )
-                    val ambientBitmap = details.artworkBitmap
+                    val ambientBitmap = ambientImageBitmap
                     if (ambientBitmap != null) {
                         Image(
-                            bitmap = ambientBitmap.asImageBitmap(),
+                            bitmap = ambientBitmap,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .matchParentSize()
                                 .graphicsLayer { alpha = 0.22f }
-                                .blur(52.dp, BlurredEdgeTreatment.Unbounded)
+                                .then(ambientBlurModifier)
                         )
                     } else if (canShowRemoteArt) {
                         AsyncImage(
@@ -315,7 +327,7 @@ fun TagInspectorDialog(
                             modifier = Modifier
                                 .matchParentSize()
                                 .graphicsLayer { alpha = 0.20f }
-                                .blur(52.dp, BlurredEdgeTreatment.Unbounded)
+                                .then(ambientBlurModifier)
                         )
                     }
 
@@ -388,10 +400,10 @@ fun TagInspectorDialog(
                                     .testTag("tag_info_hero_art")
                             ) {
                             Box(contentAlignment = Alignment.Center) {
-                                val heroBitmap = details.artworkBitmap
+                                val heroBitmap = ambientImageBitmap
                                 if (heroBitmap != null) {
                                     Image(
-                                        bitmap = heroBitmap.asImageBitmap(),
+                                        bitmap = heroBitmap,
                                         contentDescription = "Embedded Artwork",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
@@ -654,10 +666,10 @@ fun TagInspectorDialog(
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
-                            val artBitmap = details.artworkBitmap
+                            val artBitmap = ambientImageBitmap
                             if (artBitmap != null) {
                                 Image(
-                                    bitmap = artBitmap.asImageBitmap(),
+                                    bitmap = artBitmap,
                                     contentDescription = "Embedded Artwork",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()

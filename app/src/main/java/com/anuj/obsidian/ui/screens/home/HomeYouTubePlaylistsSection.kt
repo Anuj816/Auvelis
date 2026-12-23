@@ -1,0 +1,327 @@
+package com.anuj.obsidian.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.anuj.obsidian.ObsidianApplication
+import com.anuj.obsidian.data.remote.OnlinePlaylistCatalog
+import com.anuj.obsidian.data.remote.ytdlp.ChaquopyYtDlpEngine
+import com.anuj.obsidian.data.remote.ytdlp.YtDlpPlaylistInfo
+import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.animation.pressSpring
+import com.anuj.obsidian.ui.components.ObsidianLoadingSpinner
+import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.DesignTokens
+
+private data class YtBrowseCategory(val label: String, val query: String?)
+
+private val YtBrowseCategories = listOf(
+    YtBrowseCategory("Charts", null),
+    YtBrowseCategory("Top Hits", "top hits 2026"),
+    YtBrowseCategory("Bollywood", "bollywood hits"),
+    YtBrowseCategory("Lofi", "lofi beats"),
+    YtBrowseCategory("Rock", "classic rock anthems"),
+    YtBrowseCategory("EDM", "edm dance mix"),
+    YtBrowseCategory("Chill", "chill vibes"),
+    YtBrowseCategory("Workout", "workout mix"),
+    YtBrowseCategory("Jazz", "jazz essentials")
+)
+
+/**
+ * Browse public YouTube playlists straight from Home - no link pasting needed.
+ * The Charts tab is instant (bundled); other tabs search on tap and open the
+ * existing playlist browser, which owns playback only when the user asks for it.
+ */
+@Composable
+internal fun HomeYouTubePlaylistsSection(
+    viewModel: ObsidianViewModel,
+    appColors: AppThemePalette
+) {
+    var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
+    val category = YtBrowseCategories.getOrElse(selectedIndex) { YtBrowseCategories[0] }
+    var results by remember { mutableStateOf<List<YtDlpPlaylistInfo>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    val searchCache = remember { mutableMapOf<String, List<YtDlpPlaylistInfo>>() }
+    val context = LocalContext.current
+
+    LaunchedEffect(category.query) {
+        val query = category.query ?: run {
+            results = emptyList()
+            errorMessage = null
+            isLoading = false
+            return@LaunchedEffect
+        }
+        searchCache[query]?.let { cached ->
+            results = cached
+            errorMessage = null
+            isLoading = false
+            return@LaunchedEffect
+        }
+        isLoading = true
+        errorMessage = null
+        val engine = if (ObsidianApplication.isInitialized) {
+            runCatching {
+                ChaquopyYtDlpEngine.getInstance(ObsidianApplication.instance)
+            }.getOrNull()
+        } else {
+            null
+        }
+        if (engine == null) {
+            errorMessage = "YouTube browsing is unavailable right now"
+            isLoading = false
+            return@LaunchedEffect
+        }
+        val response = engine.searchPlaylists(query, limit = 20)
+        if (response.ok) {
+            results = response.playlists
+            if (response.playlists.isNotEmpty()) {
+                searchCache[query] = response.playlists
+            } else {
+                errorMessage = "No playlists found"
+            }
+        } else {
+            errorMessage = response.errorMessage.ifBlank { "Could not load playlists" }
+        }
+        isLoading = false
+    }
+
+    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+        Row(modifier = Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                contentDescription = null,
+                tint = appColors.primary,
+                modifier = Modifier.size(15.dp)
+            )
+            Spacer(modifier = Modifier.width(7.dp))
+            HomeSectionTitle(text = "YouTube Playlists")
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Browse without a link",
+                color = appColors.textMuted,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(end = 16.dp)
+        ) {
+            items(YtBrowseCategories, key = { it.label }) { item ->
+                val selected = item.label == category.label
+                Surface(
+                    shape = CircleShape,
+                    color = if (selected) {
+                        appColors.primary.copy(alpha = 0.16f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
+                    },
+                    border = BorderStroke(
+                        0.75.dp,
+                        if (selected) appColors.primary.copy(alpha = 0.30f) else Color.White.copy(alpha = DesignTokens.Alpha.hairline)
+                    ),
+                    modifier = Modifier
+                        .pressSpring(scaleDown = 0.94f, shape = CircleShape)
+                        .clickable {
+                            selectedIndex = YtBrowseCategories.indexOf(item).coerceAtLeast(0)
+                        }
+                ) {
+                    Text(
+                        text = item.label,
+                        color = if (selected) appColors.primary else appColors.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        when {
+            category.query == null -> {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(end = 24.dp)
+                ) {
+                    items(OnlinePlaylistCatalog.featured, key = { "yt_chart_${it.id}" }) { playlist ->
+                        YtPlaylistBrowseCard(
+                            title = playlist.title,
+                            subtitle = listOf(playlist.provider, playlist.owner)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" • "),
+                            thumbnailUrl = "",
+                            appColors = appColors,
+                            onClick = { viewModel.importAndPlayPlaylistUrl(playlist.playUrl, shuffle = false) }
+                        )
+                    }
+                }
+            }
+            isLoading && results.isEmpty() -> {
+                Row(
+                    modifier = Modifier.padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ObsidianLoadingSpinner(size = 14.dp, color = appColors.primary, strokeWidth = 1.8.dp)
+                    Text(
+                        text = "Finding playlists…",
+                        color = appColors.textSecondary,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+            errorMessage != null && results.isEmpty() -> {
+                Text(
+                    text = errorMessage.orEmpty(),
+                    color = appColors.textMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(vertical = 10.dp)
+                )
+            }
+            else -> {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(end = 24.dp)
+                ) {
+                    items(results, key = { "ytpl_${it.playlistId}" }) { playlist ->
+                        YtPlaylistBrowseCard(
+                            title = playlist.title,
+                            subtitle = listOfNotNull(
+                                playlist.channel.takeIf { it.isNotBlank() },
+                                playlist.trackCount.takeIf { it > 0 }?.let { "$it tracks" }
+                            ).joinToString(" • ").ifBlank { "YouTube playlist" },
+                            thumbnailUrl = playlist.thumbnailUrl,
+                            appColors = appColors,
+                            onClick = {
+                                viewModel.importAndPlayPlaylistUrl(playlist.webpageUrl, shuffle = false)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun YtPlaylistBrowseCard(
+    title: String,
+    subtitle: String,
+    thumbnailUrl: String,
+    appColors: AppThemePalette,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val cardShape = RoundedCornerShape(DesignTokens.Radius.card)
+    Surface(
+        shape = cardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+        border = BorderStroke(0.75.dp, Color.White.copy(alpha = DesignTokens.Alpha.hairline)),
+        modifier = Modifier
+            .width(216.dp)
+            .pressSpring(scaleDown = 0.96f, shape = cardShape)
+            .clickable(onClick = onClick)
+    ) {
+        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(DesignTokens.Radius.chip))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                    contentDescription = null,
+                    tint = appColors.primary.copy(alpha = 0.75f),
+                    modifier = Modifier.size(20.dp)
+                )
+                if (thumbnailUrl.isNotBlank()) {
+                    val request = remember(thumbnailUrl) {
+                        ImageRequest.Builder(context)
+                            .data(thumbnailUrl)
+                            .memoryCacheKey("home_ytpl_$thumbnailUrl")
+                            .size(160)
+                            .precision(coil.size.Precision.INEXACT)
+                            .crossfade(false)
+                            .build()
+                    }
+                    AsyncImage(
+                        model = request,
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    color = appColors.textPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(1.dp))
+                Text(
+                    text = subtitle,
+                    color = appColors.textSecondary,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}

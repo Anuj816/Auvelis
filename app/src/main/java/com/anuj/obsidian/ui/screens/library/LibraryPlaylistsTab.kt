@@ -629,6 +629,47 @@ internal fun LibraryPlaylistsTab(
     )
     var showCreateSmartPlaylistDialog by remember { mutableStateOf(false) }
     var playlistToExport by remember { mutableStateOf<Playlist?>(null) }
+    var playlistPendingDelete by remember { mutableStateOf<Playlist?>(null) }
+    var smartPlaylistPendingDelete by remember {
+        mutableStateOf<com.anuj.obsidian.data.model.SmartPlaylistEntity?>(null)
+    }
+
+    playlistPendingDelete?.let { pending ->
+        AlertDialog(
+            onDismissRequest = { playlistPendingDelete = null },
+            title = { Text("Delete playlist?", fontWeight = FontWeight.Bold) },
+            text = { Text("\"${pending.name}\" will be permanently deleted. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    playlistPendingDelete = null
+                    viewModel.deletePlaylist(pending)
+                }) {
+                    Text("Delete", color = ErrorRed)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { playlistPendingDelete = null }) { Text("Cancel") }
+            }
+        )
+    }
+    smartPlaylistPendingDelete?.let { pending ->
+        AlertDialog(
+            onDismissRequest = { smartPlaylistPendingDelete = null },
+            title = { Text("Delete smart playlist?", fontWeight = FontWeight.Bold) },
+            text = { Text("\"${pending.name}\" will be permanently deleted. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    smartPlaylistPendingDelete = null
+                    viewModel.deleteSmartPlaylist(pending)
+                }) {
+                    Text("Delete", color = ErrorRed)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { smartPlaylistPendingDelete = null }) { Text("Cancel") }
+            }
+        )
+    }
 
     val m3uImportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -947,7 +988,7 @@ internal fun LibraryPlaylistsTab(
                             val matchingCount = smartPlaylistCounts[sp.id] ?: 0
                             val onPlaySmart = remember(viewModel, sp) { { viewModel.playSmartPlaylist(sp, shuffle = false) } }
                             val onShuffleSmart = remember(viewModel, sp) { { viewModel.playSmartPlaylist(sp, shuffle = true) } }
-                            val onDeleteSmart = remember(viewModel, sp) { { viewModel.deleteSmartPlaylist(sp) } }
+                            val onDeleteSmart = remember(viewModel, sp) { { smartPlaylistPendingDelete = sp } }
                             Surface(
                                 modifier = Modifier
                                     .then(
@@ -1080,7 +1121,7 @@ internal fun LibraryPlaylistsTab(
                                     ) {
                                         Text("M3U8", color = appColors.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                     }
-                                    IconButton(onClick = { viewModel.deletePlaylist(playlist) }) {
+                                    IconButton(onClick = { playlistPendingDelete = playlist }) {
                                         Icon(
                                             imageVector = Icons.Default.Delete,
                                             contentDescription = "Delete Playlist",

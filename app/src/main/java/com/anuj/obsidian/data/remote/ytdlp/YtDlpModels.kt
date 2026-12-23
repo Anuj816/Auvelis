@@ -241,6 +241,23 @@ data class YtDlpSearchResponse(
     val errorMessage: String = ""
 )
 
+/** One public playlist found by searching, before opening it in the playlist browser. */
+data class YtDlpPlaylistInfo(
+    val playlistId: String,
+    val title: String,
+    val channel: String = "",
+    val trackCount: Int = 0,
+    val thumbnailUrl: String = "",
+    val webpageUrl: String = ""
+)
+
+data class YtDlpPlaylistSearchResponse(
+    val ok: Boolean,
+    val playlists: List<YtDlpPlaylistInfo> = emptyList(),
+    val errorKind: YtDlpErrorKind = YtDlpErrorKind.NONE,
+    val errorMessage: String = ""
+)
+
 data class YtDlpExtractResponse(
     val ok: Boolean,
     val isPlaylist: Boolean = false,

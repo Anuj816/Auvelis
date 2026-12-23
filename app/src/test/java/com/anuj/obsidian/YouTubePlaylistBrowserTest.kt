@@ -73,7 +73,7 @@ class YouTubePlaylistBrowserTest {
         val link = YouTubePlaylistLinks.parse("https://www.youtube.com/watch?v=vid00000001&list=PLabc123")!!
         val controller = controllerWith(FakePageSource(mapOf(1 to page(1, listOf(entry(1))))))
 
-        controller.open(link, backgroundScope, FakePlayback())
+        controller.open(link, this, FakePlayback())
         advanceUntilIdle()
 
         assertTrue(controller.state.value.isOpen)
@@ -90,7 +90,7 @@ class YouTubePlaylistBrowserTest {
             FakePageSource(mapOf(1 to page(1, listOf(entry(1), entry(2)), hasMore = false)))
         )
 
-        controller.open(link(), backgroundScope, playback)
+        controller.open(link(), this, playback)
         advanceUntilIdle()
 
         assertTrue(controller.state.value.isOpen)
@@ -106,7 +106,7 @@ class YouTubePlaylistBrowserTest {
             FakePageSource(mapOf(1 to page(1, listOf(entry(3), entry(1), entry(2)))))
         )
 
-        controller.open(link(), backgroundScope, FakePlayback())
+        controller.open(link(), this, FakePlayback())
         advanceUntilIdle()
 
         assertEquals(listOf(1, 2, 3), controller.state.value.entries.map { it.position })
@@ -120,7 +120,7 @@ class YouTubePlaylistBrowserTest {
         val controller = controllerWith(
             FakePageSource(mapOf(1 to page(1, listOf(entry(1), entry(2), entry(3)))))
         )
-        controller.open(link(), backgroundScope, playback)
+        controller.open(link(), this, playback)
         advanceUntilIdle()
 
         controller.playEntry(controller.state.value.entries[1])
@@ -143,7 +143,7 @@ class YouTubePlaylistBrowserTest {
             )
         )
         val controller = controllerWith(source)
-        controller.open(link(), backgroundScope, playback)
+        controller.open(link(), this, playback)
         advanceUntilIdle()
 
         controller.playAll()
@@ -160,7 +160,7 @@ class YouTubePlaylistBrowserTest {
         val controller = controllerWith(
             FakePageSource(mapOf(1 to page(1, listOf(entry(1), entry(2), entry(3)))))
         )
-        controller.open(link(), backgroundScope, playback)
+        controller.open(link(), this, playback)
         advanceUntilIdle()
         val before = controller.state.value.entries.map { it.stableKey }
 
@@ -177,7 +177,7 @@ class YouTubePlaylistBrowserTest {
         val controller = controllerWith(
             FakePageSource(mapOf(1 to page(1, listOf(entry(1), entry(2)))))
         )
-        controller.open(link(), backgroundScope, playback)
+        controller.open(link(), this, playback)
         advanceUntilIdle()
 
         controller.addToQueue()
@@ -204,7 +204,7 @@ class YouTubePlaylistBrowserTest {
                 )
             )
         )
-        controller.open(link(), backgroundScope, playback)
+        controller.open(link(), this, playback)
         advanceUntilIdle()
 
         assertEquals(3, controller.state.value.entries.size)
@@ -227,7 +227,7 @@ class YouTubePlaylistBrowserTest {
             )
         )
         val controller = controllerWith(source)
-        controller.open(link(), backgroundScope, FakePlayback())
+        controller.open(link(), this, FakePlayback())
         advanceUntilIdle()
         assertEquals(50, controller.state.value.entries.size)
 
@@ -247,7 +247,7 @@ class YouTubePlaylistBrowserTest {
             )
         )
         val controller = controllerWith(source)
-        controller.open(link(), backgroundScope, FakePlayback())
+        controller.open(link(), this, FakePlayback())
         advanceUntilIdle()
 
         source.gate = CompletableDeferred()
@@ -268,7 +268,7 @@ class YouTubePlaylistBrowserTest {
             pageSourceProvider = { FakePageSource(mapOf(1 to page(1, listOf(entry(1), entry(2))))) },
             cache = cache
         )
-        first.open(link(), backgroundScope, FakePlayback())
+        first.open(link(), this, FakePlayback())
         advanceUntilIdle()
         first.close()
 
@@ -279,7 +279,7 @@ class YouTubePlaylistBrowserTest {
             cache = cache,
             nowMillis = { Long.MAX_VALUE / 2 }
         )
-        failing.open(link(), backgroundScope, FakePlayback())
+        failing.open(link(), this, FakePlayback())
 
         // Cached rows are visible before the refresh finishes.
         assertEquals(2, failing.state.value.entries.size)
@@ -298,7 +298,7 @@ class YouTubePlaylistBrowserTest {
         val emptyController = controllerWith(
             FakePageSource(mapOf(1 to page(1, emptyList(), hasMore = false, isEmpty = true)))
         )
-        emptyController.open(link(), backgroundScope, FakePlayback())
+        emptyController.open(link(), this, FakePlayback())
         advanceUntilIdle()
         assertTrue(emptyController.state.value.isEmpty)
         assertNull(emptyController.state.value.errorMessage)
@@ -306,7 +306,7 @@ class YouTubePlaylistBrowserTest {
         val failedController = controllerWith(
             FakePageSource(mapOf(1 to YouTubePlaylistLoadResult.Failure("Extraction failed")))
         )
-        failedController.open(link("PLfailed"), backgroundScope, FakePlayback())
+        failedController.open(link("PLfailed"), this, FakePlayback())
         advanceUntilIdle()
         assertFalse(failedController.state.value.isEmpty)
         assertNotNull(failedController.state.value.errorMessage)
@@ -319,7 +319,7 @@ class YouTubePlaylistBrowserTest {
         source.gate = CompletableDeferred()
         val controller = controllerWith(source)
 
-        controller.open(link(), backgroundScope, FakePlayback())
+        controller.open(link(), this, FakePlayback())
         advanceUntilIdle()
         assertEquals(listOf(1), source.requestedPages)
 

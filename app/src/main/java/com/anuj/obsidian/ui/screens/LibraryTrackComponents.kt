@@ -143,6 +143,13 @@ fun ObsidianSongCard(
         animationSpec = if (isReducedMotion) snap() else ObsidianMotion.Micro.ColorShift,
         label = "library_card_border"
     )
+    // Hoisted out of the row content so recompositions don't rebuild the same colors per row.
+    val rimBorderColor = remember(MaterialTheme.colorScheme.outlineVariant) {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+    }
+    val artworkBgColor = remember(MaterialTheme.colorScheme.surfaceContainerHigh) {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+    }
     val latestTrack by rememberUpdatedState(track)
     val latestOnSelectTrack by rememberUpdatedState(onSelectTrack)
     val latestOnLongPressTrack by rememberUpdatedState(onLongPressTrack)
@@ -447,12 +454,11 @@ fun ObsidianSongCard(
                 )
             }
 
-            val rimBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
             SongCardArtworkThumbnail(
                 track = track,
                 hasArtwork = hasArtwork,
                 allowRgb565 = allowRgb565,
-                artworkBgColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                artworkBgColor = artworkBgColor,
                 rimBorderColor = rimBorderColor
             )
 
