@@ -532,7 +532,7 @@ class ShuffleEngineRegressionTest {
             assertEquals(650, restoredManager.getShuffledList().size)
             assertEquals(649, restoredManager.getUpcomingQueueEntries().size)
             assertEquals(260, restoredManager.getExplicitQueue().size)
-            assertEquals(260, restoredManager.getExplicitQueue().count { it.isManuallyQueued })
+            assertEquals(260, restoredManager.getExplicitQueueEntries().count { it.isManuallyQueued })
             assertEquals(snapshot.shuffledTrackIds, restoredManager.getShuffledList().map { it.id })
         } finally {
             restoredManager.release()

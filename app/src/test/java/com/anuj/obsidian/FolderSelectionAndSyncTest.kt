@@ -8,7 +8,7 @@ import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.repository.FolderSyncResult
 import com.anuj.obsidian.data.repository.LibraryScannerRepository
 import com.anuj.obsidian.data.repository.SettingsRepository
-import com.anuj.obsidian.ui.components.formatFolderSyncSummary
+import com.anuj.obsidian.ui.screens.formatFolderSyncSummary
 import com.anuj.obsidian.ui.viewmodel.ViewModelLibraryFlows
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
