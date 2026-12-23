@@ -86,7 +86,7 @@ fun PlayerSleepTimerModal(
                         Text(
                             text = if (sleepTimerMinutes == -1) "ACTIVE: TRACK END" else "ACTIVE: ${sleepTimerMinutes}m",
                             color = appColors.primary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
@@ -125,7 +125,7 @@ fun PlayerSleepTimerModal(
                         Text(
                             text = "End of Current Track",
                             color = if (sleepTimerMinutes == -1) appColors.primary else appColors.textPrimary,
-                            fontSize = 13.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
@@ -138,7 +138,7 @@ fun PlayerSleepTimerModal(
                         Text(
                             text = "ON",
                             color = appColors.primary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                     }
@@ -172,7 +172,7 @@ fun PlayerSleepTimerModal(
                                 .defaultMinSize(minHeight = 48.dp)
                                 .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp10)
                         ) {
-                            Text("+${addMins} Min", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("+${addMins} Min", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -202,7 +202,7 @@ fun PlayerSleepTimerModal(
                         Text(
                             text = estimatedStopLabel,
                             color = appColors.primary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(top = 2.dp)
                         )
@@ -236,7 +236,7 @@ fun PlayerSleepTimerModal(
             Text(
                 text = "Quick Presets",
                 color = appColors.textSecondary,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(modifier = Modifier.height(6.dp))
@@ -258,7 +258,7 @@ fun PlayerSleepTimerModal(
                             onSetSleepTimer(min)
                             onDismiss()
                         },
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }

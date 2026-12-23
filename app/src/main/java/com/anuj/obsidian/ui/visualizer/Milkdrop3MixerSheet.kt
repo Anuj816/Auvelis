@@ -299,7 +299,7 @@ fun Milkdrop3MixerSheet(
                                 Text(
                                     text = presetA?.name ?: "None",
                                     color = Color.White,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -353,7 +353,7 @@ fun Milkdrop3MixerSheet(
                                 Text(
                                     text = presetB?.name ?: "None",
                                     color = Color.White,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -475,8 +475,8 @@ fun Milkdrop3MixerSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "Blend Ratio (A ↔ B)", color = Color.White, fontSize = 12.sp)
-                        Text(text = "${(liveRatio * 100).toInt()}%", color = Color(0xFF00E5FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(text = "Blend Ratio (A ↔ B)", color = Color.White, fontSize = 11.5.sp)
+                        Text(text = "${(liveRatio * 100).toInt()}%", color = Color(0xFF00E5FF), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                     Slider(
                         value = liveRatio,
@@ -493,8 +493,8 @@ fun Milkdrop3MixerSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "Morph Cycle Duration", color = Color.White, fontSize = 12.sp)
-                        Text(text = "${blendDuration.toInt()}s", color = Color(0xFF00E5FF), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(text = "Morph Cycle Duration", color = Color.White, fontSize = 11.5.sp)
+                        Text(text = "${blendDuration.toInt()}s", color = Color(0xFF00E5FF), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                     Slider(
                         value = blendDuration,
@@ -514,7 +514,7 @@ fun Milkdrop3MixerSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text(text = "Procedural Plasma Seed", color = Color.White, fontSize = 12.sp)
+                            Text(text = "Procedural Plasma Seed", color = Color.White, fontSize = 11.5.sp)
                             Text(text = "Seed: ${com.anuj.obsidian.util.formatFixed(plasmaSeed, 2)}", color = Color(0xFF88A0C0), fontSize = 10.sp)
                         }
 
@@ -538,7 +538,7 @@ fun Milkdrop3MixerSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text(text = "Beat Auto-Switch Drop Surge", color = Color.White, fontSize = 12.sp)
+                            Text(text = "Beat Auto-Switch Drop Surge", color = Color.White, fontSize = 11.5.sp)
                             Text(text = "Surges Layer B on intense audio transients", color = Color(0xFF88A0C0), fontSize = 10.sp)
                         }
                         com.anuj.obsidian.ui.components.ObsidianSwitch(
@@ -556,7 +556,7 @@ fun Milkdrop3MixerSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text(text = "Lock Blend Direction", color = Color.White, fontSize = 12.sp)
+                            Text(text = "Lock Blend Direction", color = Color.White, fontSize = 11.5.sp)
                             Text(text = "Holds current blend ratio static without oscillation", color = Color(0xFF88A0C0), fontSize = 10.sp)
                         }
                         com.anuj.obsidian.ui.components.ObsidianSwitch(

@@ -192,7 +192,7 @@ fun ParametricEqSection(
                             Text(
                                 text = "PARAMETRIC EQ",
                                 color = appColors.textPrimary,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.4.sp
                             )
@@ -451,7 +451,7 @@ private fun ParametricBandCard(
                         text = band.type.label,
                         color = typeAccent,
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                     )

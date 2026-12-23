@@ -181,7 +181,7 @@ fun ObsidianHeader(
                                         text = statusPillText,
                                         color = appColors.primary,
                                         fontFamily = ObsidianTheme.monoFont,
-                                        fontSize = 9.5.sp,
+                                        fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.55.sp,
                                         maxLines = 1
@@ -345,7 +345,7 @@ fun ErrorBoundary(
                     color = errColors.textPrimary,
                     fontFamily = ObsidianTheme.displayFont,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 19.sp,
+                    fontSize = 20.sp,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -449,7 +449,7 @@ fun CrashLoopScreen(
                 Text(
                     text = "Exception: $errorText",
                     color = errScheme.error,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontFamily = FontFamily.Monospace
                 )
             }
@@ -469,7 +469,7 @@ fun CrashLoopScreen(
                     Text(
                         text = resetFeedbackMessage,
                         color = if (isResetError) errScheme.onErrorContainer else errColors.primary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         lineHeight = 18.sp
                     )
                 }

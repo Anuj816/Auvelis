@@ -302,12 +302,12 @@ internal fun YouTubePlaylistDetailScreen(
                                 Text(
                                     text = state.errorMessage.orEmpty(),
                                     color = colorScheme.onErrorContainer,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     modifier = Modifier.weight(1f)
                                 )
                                 if (state.canRetry) {
                                     TextButton(onClick = onRetry) {
-                                        Text("Retry", color = appColors.primary, fontSize = 12.sp)
+                                        Text("Retry", color = appColors.primary, fontSize = 11.5.sp)
                                     }
                                 }
                             }
@@ -455,7 +455,7 @@ private fun PlaylistHeader(
                     Text(
                         text = state.channel,
                         color = appColors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -478,7 +478,7 @@ private fun PlaylistHeader(
                     Text(
                         text = "Updated $updated",
                         color = appColors.textMuted,
-                        fontSize = 10.5.sp
+                        fontSize = 10.sp
                     )
                 }
             }
@@ -488,7 +488,7 @@ private fun PlaylistHeader(
             Text(
                 text = state.description,
                 color = appColors.textSecondary,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 maxLines = if (descriptionExpanded) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable { onToggleDescription() }
@@ -544,7 +544,7 @@ private fun PlaylistActionButton(
             Text(
                 text = label,
                 color = if (enabled) appColors.textPrimary else appColors.textMuted,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )
@@ -579,7 +579,7 @@ private fun PlaylistEntryRow(
         Text(
             text = entry.position.toString(),
             color = appColors.textMuted,
-            fontSize = 10.5.sp,
+            fontSize = 10.sp,
             textAlign = TextAlign.End,
             modifier = Modifier.width(24.dp)
         )
@@ -640,7 +640,7 @@ private fun PlaylistEntryRow(
         Text(
             text = formatDuration(entry.track.durationSeconds),
             color = appColors.textMuted,
-            fontSize = 10.5.sp
+            fontSize = 10.sp
         )
         Box {
             IconButton(

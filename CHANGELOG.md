@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.13.9] - 2026-12-23
+
+### Changed
+- One radius family app-wide (10 chip / 14 control / 20 card / 28 sheet, with 2-6 only for fine detail) behind the existing shape names, so every screen shares the same geometry.
+- Type scale collapsed from 23 ad-hoc sizes to about a dozen: half-steps folded into their neighbours and 12sp/19sp aligned to the caption/display tokens (582 sites, each shift <= 1sp).
+- Queue rows dropped the redundant quick-remove button (still available in the row menu), giving the track title 48dp more room.
+
 ## [2.13.8] - 2026-12-22
 
 ### Changed

@@ -911,7 +911,7 @@ private fun PermissionStepContent(
             ) {
                 Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Fix Permission in Android Settings", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Text("Fix Permission in Android Settings", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -934,7 +934,7 @@ private fun PermissionStepContent(
             ) {
                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(5.dp))
-                Text("Scan Device", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Scan Device", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
             }
             OutlinedButton(
                 onClick = onPickFolder,
@@ -956,7 +956,7 @@ private fun PermissionStepContent(
                 Spacer(modifier = Modifier.width(5.dp))
                 Text(
                     text = linkedFolderName ?: "Pick Folder",
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1002,7 +1002,7 @@ private fun PermissionStepContent(
             Text(
                 text = scanStatusMessage ?: "$indexedTrackCount track${if (indexedTrackCount == 1) "" else "s"} ready in your library.",
                 color = appColors.primary,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
             )
@@ -1199,7 +1199,7 @@ private fun DonateCreatorStepContent(
 
         Text(
             text = "Auvelis is crafted independently by Anuj with zero ads and zero paywalls. Completely optional — every contribution helps keep updates fast and free.",
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
             color = appColors.textSecondary,
             textAlign = TextAlign.Center,
             lineHeight = 18.sp
@@ -1229,7 +1229,7 @@ private fun DonateCreatorStepContent(
                     Text(
                         text = "CREATOR UPI ID (FAMPAY / UPI)",
                         color = appColors.textMuted,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 0.7.sp
                     )
@@ -1357,7 +1357,7 @@ private fun DonateCreatorStepContent(
                     },
                     color = appColors.primary,
                     fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 13.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
             }

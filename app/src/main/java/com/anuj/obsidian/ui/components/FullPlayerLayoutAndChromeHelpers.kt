@@ -171,7 +171,7 @@ internal fun computeFullPlayerLayoutMetrics(
             isShortLandscape = isShortLandscape,
             needsVerticalScrollFallback = false,
             titleFontSize = if (isShortLandscape) 17.sp else 20.sp,
-            subtitleFontSize = if (isShortLandscape) 11.5.sp else 12.5.sp,
+            subtitleFontSize = if (isShortLandscape) 11.5.sp else 13.sp,
             playBtnSize = if (isShortLandscape) 74.dp else 88.dp,
             playIconSize = if (isShortLandscape) 34.dp else 40.dp,
             sideBtnSize = if (isShortLandscape) 52.dp else 62.dp,
@@ -195,7 +195,7 @@ internal fun computeFullPlayerLayoutMetrics(
                 isCompactHeight -> 20.sp
                 else -> 23.sp
             },
-            subtitleFontSize = if (isUltraCompactHeight) 12.5.sp else 13.5.sp,
+            subtitleFontSize = if (isUltraCompactHeight) 13.sp else 13.sp,
             playBtnSize = when {
                 isUltraCompactHeight -> 62.dp
                 isCompactHeight -> 68.dp

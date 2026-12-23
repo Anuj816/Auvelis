@@ -73,7 +73,7 @@ fun CoachMarkTooltip(
                 Text(
                     text = text,
                     color = appColors.textPrimary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f, fill = false)
                 )

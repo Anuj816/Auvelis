@@ -223,7 +223,7 @@ fun SearchResultCard(
                     text = "$rank",
                     color = rankColor,
                     fontFamily = ObsidianTheme.monoFont,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Black,
                     maxLines = 1,
                     softWrap = false
@@ -305,7 +305,7 @@ fun SearchResultCard(
             Text(
                 text = subtitleText,
                 color = appColors.textSecondary,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -672,7 +672,7 @@ fun DownloadTaskCard(
                     Text(
                         text = statusText,
                         color = statusColor,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = if (isWithoutTags || task.status == DownloadStatus.FAILED) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
@@ -695,7 +695,7 @@ fun DownloadTaskCard(
                                 Text(
                                     text = "Retry Tag",
                                     color = StatusWarningAmber,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     softWrap = false,
@@ -720,7 +720,7 @@ fun DownloadTaskCard(
                                 Text(
                                     text = "Retry",
                                     color = appColors.secondary,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     softWrap = false,
@@ -736,7 +736,7 @@ fun DownloadTaskCard(
                     Text(
                         text = formatDownloadSpeedMbPerSec(task.speedKbps),
                         color = appColors.secondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         softWrap = false
@@ -810,7 +810,7 @@ fun ForYouSubsectionRow(
                         Text(
                             text = actionLabel,
                             color = appColors.primary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false
@@ -841,7 +841,7 @@ fun ForYouSubsectionRow(
                     Text(
                         text = emptyText,
                         color = appColors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -1065,7 +1065,7 @@ fun CategoryArtworkCarousel(
                 Text(
                     text = subtitle,
                     color = appColors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Normal,
                     maxLines = 1,
                     softWrap = false,
@@ -1250,7 +1250,7 @@ fun CategoryArtworkCard(
             text = item.title,
             color = appColors.textPrimary,
             fontFamily = ObsidianTheme.displayFont,
-            fontSize = 13.5.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             softWrap = false,

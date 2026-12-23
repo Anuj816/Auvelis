@@ -506,7 +506,7 @@ fun CustomMilkdropBrowserSheet(
                     Text(
                         discoveryError ?: "",
                         modifier = Modifier.padding(12.dp),
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         color = Color(0xFFFF6B6B)
                     )
                 }

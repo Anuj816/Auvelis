@@ -128,12 +128,12 @@ fun LazyListScope.settingsDiagnosticsSection(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Device Hardware:", color = activePalette.textSecondary, fontSize = 12.5.sp)
+                    Text("Device Hardware:", color = activePalette.textSecondary, fontSize = 13.sp)
                     Text(
                         "${Build.MANUFACTURER} ${Build.MODEL}",
                         color = activePalette.primary,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.5.sp
+                        fontSize = 13.sp
                     )
                 }
 
@@ -141,12 +141,12 @@ fun LazyListScope.settingsDiagnosticsSection(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Android System Release:", color = activePalette.textSecondary, fontSize = 12.5.sp)
+                    Text("Android System Release:", color = activePalette.textSecondary, fontSize = 13.sp)
                     Text(
                         "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
                         color = activePalette.textPrimary,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.5.sp
+                        fontSize = 13.sp
                     )
                 }
 
@@ -154,12 +154,12 @@ fun LazyListScope.settingsDiagnosticsSection(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Playback Engine:", color = activePalette.textSecondary, fontSize = 12.5.sp)
+                    Text("Playback Engine:", color = activePalette.textSecondary, fontSize = 13.sp)
                     Text(
                         "MediaSessionService + Media3 ExoPlayer",
                         color = activePalette.secondary,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.5.sp
+                        fontSize = 13.sp
                     )
                 }
 
@@ -167,13 +167,13 @@ fun LazyListScope.settingsDiagnosticsSection(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Native Visualizer Engine:", color = activePalette.textSecondary, fontSize = 12.5.sp)
+                    Text("Native Visualizer Engine:", color = activePalette.textSecondary, fontSize = 13.sp)
                     val projectMLoaded = com.anuj.obsidian.ui.visualizer.ProjectMNative.isLoaded
                     Text(
                         if (projectMLoaded) "projectM v4.1.7 C++ (-O3 Hardware Scaled)" else "projectM unavailable (native lib not loaded)",
                         color = if (projectMLoaded) activePalette.goldAccent else activePalette.textSecondary,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.5.sp
+                        fontSize = 13.sp
                     )
                 }
 
@@ -188,12 +188,12 @@ fun LazyListScope.settingsDiagnosticsSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Background Audio Power:", color = activePalette.textSecondary, fontSize = 12.5.sp)
+                    Text("Background Audio Power:", color = activePalette.textSecondary, fontSize = 13.sp)
                     Text(
                         text = if (isBatteryUnrestricted) "Unrestricted (Doze Exempt)" else "Optimized (May Throttle)",
                         color = if (isBatteryUnrestricted) activePalette.primary else WarningAmber,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.5.sp
+                        fontSize = 13.sp
                     )
                 }
 
@@ -219,7 +219,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                     ) {
                         Text(
                             text = "Set Battery to Unrestricted (Anti-Crackle)",
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -249,7 +249,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Open Source Licenses & LGPL Notice", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Open Source Licenses & LGPL Notice", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
 
                 if (showLicensesDialog) {
@@ -272,7 +272,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                                 Text(
                                     text = licenseText,
                                     color = activePalette.textSecondary,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     lineHeight = 18.sp
                                 )
                             }
@@ -298,7 +298,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                         Text(
                             text = "Database & Background Playback Policy",
                             color = activePalette.textPrimary,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
@@ -343,7 +343,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                         ) {
                             Text(
                                 text = "Open Battery Optimization Settings",
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -473,7 +473,7 @@ fun LazyListScope.settingsDiagnosticsSection(
             Text(
                 text = "RECURRING CRASH SIGNATURES (${recurringCrashGroups.size})",
                 color = activePalette.textPrimary,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp
             )
@@ -514,7 +514,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                         Text(
                             text = group.exceptionType,
                             color = activePalette.textPrimary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -530,7 +530,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                     Text(
                         text = group.sampleMessage,
                         color = WarningAmber,
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -543,7 +543,7 @@ fun LazyListScope.settingsDiagnosticsSection(
         Text(
             text = "RECORDED EXCEPTION & PLAYBACK LOGS (${crashLogs.size})",
             color = activePalette.textPrimary,
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp
         )
@@ -580,7 +580,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                     Text(
                         text = "The Media3 ExoPlayer engine & MediaSessionService are operating cleanly. Errors captured during playback or prior native exits will appear here automatically.",
                         color = activePalette.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -752,7 +752,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                                             Text(
                                                 text = logItem.stackTrace,
                                                 color = WarningAmber,
-                                                fontSize = 10.5.sp,
+                                                fontSize = 10.sp,
                                                 fontFamily = FontFamily.Monospace,
                                                 modifier = Modifier.padding(10.dp)
                                             )
@@ -819,12 +819,12 @@ private fun LiveFrameJankProfilerCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Display Target:", color = activePalette.textSecondary, fontSize = 12.5.sp)
+            Text("Display Target:", color = activePalette.textSecondary, fontSize = 13.sp)
             Text(
                 text = "${report.refreshRateHz.roundToInt()} Hz (Budget ${formatFixed(report.frameBudgetMs, 1)} ms)",
                 color = activePalette.textPrimary,
                 fontWeight = FontWeight.Bold,
-                fontSize = 12.5.sp
+                fontSize = 13.sp
             )
         }
 
@@ -848,19 +848,19 @@ private fun LiveFrameJankProfilerCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Last Window (${report.sampledFrames} frames):", color = activePalette.textSecondary, fontSize = 12.sp)
+                Text("Last Window (${report.sampledFrames} frames):", color = activePalette.textSecondary, fontSize = 11.5.sp)
                 Text(
                     text = "${report.jankyFrames} janky (${formatFixed(report.jankPercent, 1)}%) · Avg ${formatFixed(report.avgFrameMs, 1)} ms",
                     color = statusColor,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp
+                    fontSize = 11.5.sp
                 )
             }
         } else {
             Text(
                 text = "Scroll lists or scrub playback to capture a 90-frame JankStats sample window.",
                 color = activePalette.textSecondary,
-                fontSize = 12.sp
+                fontSize = 11.5.sp
             )
         }
 
@@ -868,12 +868,12 @@ private fun LiveFrameJankProfilerCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Render Budget:", color = activePalette.textSecondary, fontSize = 12.sp)
+            Text("Render Budget:", color = activePalette.textSecondary, fontSize = 11.5.sp)
             Text(
                 text = "${budget.tier.name} · ${if (budget.targetFps == 0) "Native VSYNC" else "${budget.targetFps} FPS"} · GL ${budget.glMaxEdgePx.toInt()}px",
                 color = activePalette.textPrimary,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp
+                fontSize = 11.5.sp
             )
         }
 
@@ -882,7 +882,7 @@ private fun LiveFrameJankProfilerCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Adaptive Throttle:", color = activePalette.textSecondary, fontSize = 12.sp)
+            Text("Adaptive Throttle:", color = activePalette.textSecondary, fontSize = 11.5.sp)
             Text(
                 text = when (throttleLevel) {
                     0 -> "Level 0 (Nominal)"
@@ -891,7 +891,7 @@ private fun LiveFrameJankProfilerCard(
                 },
                 color = if (throttleLevel == 0) activePalette.primary else WarningAmber,
                 fontWeight = FontWeight.Bold,
-                fontSize = 12.sp
+                fontSize = 11.5.sp
             )
         }
 
@@ -908,7 +908,7 @@ private fun LiveFrameJankProfilerCard(
                     contentColor = activePalette.primary
                 )
             ) {
-                Text("Reset Adaptive Throttle", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Reset Adaptive Throttle", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -941,7 +941,7 @@ private fun FramePercentilePill(
             Text(
                 text = "${formatFixed(valueMs, 1)}ms",
                 color = accentColor,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold
             )
@@ -984,13 +984,13 @@ fun RecurringCrashGroupsSection(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Occurrences: ${group.count}", color = activePalette.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Occurrences: ${group.count}", color = activePalette.primary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                             val lastSeenStr = remember(group.lastTimestamp) {
                                 (CRASH_GROUP_DATE_FORMAT.get()
                                     ?: java.text.SimpleDateFormat("MMM dd, HH:mm", java.util.Locale.getDefault()))
                                     .format(Date(group.lastTimestamp))
                             }
-                            Text("Last seen: $lastSeenStr", color = activePalette.textSecondary, fontSize = 12.sp)
+                            Text("Last seen: $lastSeenStr", color = activePalette.textSecondary, fontSize = 11.5.sp)
                         }
                     }
                 }

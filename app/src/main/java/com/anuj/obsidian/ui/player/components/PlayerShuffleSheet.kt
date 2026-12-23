@@ -81,7 +81,7 @@ fun PlayerShuffleSheet(
         ) {
             Text(
                 text = "Smart Shuffle & Queue Mix",
-                fontSize = 19.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = appColors.textPrimary,
                 modifier = Modifier.padding(vertical = 4.dp)

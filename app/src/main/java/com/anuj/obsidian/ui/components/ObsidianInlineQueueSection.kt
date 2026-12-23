@@ -1015,7 +1015,7 @@ fun ObsidianInlineQueueView(
                         Text(
                             text = "Play a playlist, album, or enable ∞ Autoplay to continue playing automatically.",
                             color = appColors.textSecondary,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -1041,7 +1041,7 @@ fun ObsidianInlineQueueView(
                         Text(
                             text = "Try searching another song title, artist, or album in your active queue.",
                             color = appColors.textSecondary,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -1390,7 +1390,7 @@ fun ObsidianInlineQueueView(
                         text = "$selectedCount selected",
                         color = appColors.textPrimary,
                         fontFamily = ObsidianTheme.displayFont,
-                        fontSize = 13.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1417,7 +1417,7 @@ fun ObsidianInlineQueueView(
                         Text(
                             text = if (allSelected) "None" else "All",
                             color = accentColor,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -1494,7 +1494,7 @@ fun ObsidianInlineQueueView(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = if (selectedCount > 0) "Delete ($selectedCount)" else "Delete",
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }

@@ -184,7 +184,7 @@ fun QualityBadge(
             text = displayText,
             color = colors.textPrimary,
             fontFamily = ObsidianTheme.bodyFont,
-            fontSize = if (compact) 9.5.sp else 10.sp,
+            fontSize = if (compact) 10.sp else 10.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = (-0.1).sp,
             maxLines = 1
@@ -209,7 +209,7 @@ fun FormatChip(
             text = text,
             color = color,
             fontFamily = ObsidianTheme.bodyFont,
-            fontSize = 9.5.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.1).sp,
             maxLines = 1

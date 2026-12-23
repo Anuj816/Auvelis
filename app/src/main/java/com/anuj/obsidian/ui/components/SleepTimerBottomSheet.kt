@@ -151,7 +151,7 @@ fun SleepTimerBottomSheet(
             Text(
                 text = "Smoothly fades out audio and pauses playback upon expiry",
                 color = appColors.textSecondary,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 modifier = Modifier.padding(top = 4.dp)
             )
 
@@ -192,7 +192,7 @@ fun SleepTimerBottomSheet(
                     Text(
                         text = if (endOfTrackSelected) "ON" else "STOP AFTER SONG",
                         color = if (endOfTrackSelected) appColors.primary else appColors.textSecondary,
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -221,7 +221,7 @@ fun SleepTimerBottomSheet(
                                 .defaultMinSize(minHeight = 48.dp)
                                 .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp12)
                         ) {
-                            Text("+${addMins} Min", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("+${addMins} Min", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -268,7 +268,7 @@ fun SleepTimerBottomSheet(
                                         text = "${mins} Min",
                                         color = if (isSelected) appColors.primary else appColors.textPrimary,
                                         fontFamily = ObsidianTheme.bodyFont,
-                                        fontSize = 13.5.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
                                     )
                                 }
@@ -305,7 +305,7 @@ fun SleepTimerBottomSheet(
                         Text(
                             text = estimatedStopLabel,
                             color = appColors.primary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(top = 2.dp)
                         )

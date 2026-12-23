@@ -591,7 +591,7 @@ fun AudioTrimmerSheet(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         color = appColors.textPrimary,
-                        fontSize = 12.sp
+                        fontSize = 11.5.sp
                     )
                     Row(modifier = Modifier.padding(top = 4.dp)) {
                         FilledTonalButton(
@@ -638,7 +638,7 @@ fun AudioTrimmerSheet(
                     Text(
                         text = if (isPreviewPlaying) "Pause" else "Preview",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
+                        fontSize = 11.5.sp
                     )
                 }
 
@@ -648,7 +648,7 @@ fun AudioTrimmerSheet(
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
                         color = appColors.textPrimary,
-                        fontSize = 12.sp
+                        fontSize = 11.5.sp
                     )
                     Row(modifier = Modifier.padding(top = 4.dp)) {
                         FilledTonalButton(
@@ -787,7 +787,7 @@ fun AudioTrimmerSheet(
                                 text = "Grant",
                                 fontWeight = FontWeight.Bold,
                                 color = appColors.primary,
-                                fontSize = 12.sp
+                                fontSize = 11.5.sp
                             )
                         }
                     }

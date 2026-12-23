@@ -147,7 +147,7 @@ private fun SettingsAppUpdatesPanel(
                             text = "INSTALLED AUVELIS VERSION",
                             color = appColors.primary,
                             fontFamily = ObsidianTheme.monoFont,
-                            fontSize = 10.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.8.sp
                         )
@@ -167,7 +167,7 @@ private fun SettingsAppUpdatesPanel(
                             text = primaryAbi,
                             color = appColors.primary,
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 10.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
@@ -347,7 +347,7 @@ private fun AppUpdateResultCard(
                         text = if (isUpdateAvailable) "UPDATE AVAILABLE" else "UP TO DATE",
                         color = accent,
                         fontFamily = ObsidianTheme.monoFont,
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.8.sp
                     )
@@ -368,7 +368,7 @@ private fun AppUpdateResultCard(
                             text = "BETA",
                             color = appColors.secondary,
                             fontFamily = ObsidianTheme.monoFont,
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
@@ -384,7 +384,7 @@ private fun AppUpdateResultCard(
                     "You are running the latest version (v$currentVersion)."
                 },
                 color = appColors.textSecondary,
-                fontSize = 12.sp
+                fontSize = 11.5.sp
             )
 
             if (release.body.isNotBlank()) {
@@ -399,7 +399,7 @@ private fun AppUpdateResultCard(
                 Text(
                     text = release.body.take(900),
                     color = appColors.textPrimary,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     maxLines = 12,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -422,7 +422,7 @@ private fun AppUpdateResultCard(
                                 text = "PACKAGE FOR THIS DEVICE",
                                 color = appColors.primary,
                                 fontFamily = ObsidianTheme.monoFont,
-                                fontSize = 9.5.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(

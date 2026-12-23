@@ -677,7 +677,7 @@ private fun ObsidianNavTabContentLeaf(
         text = item.label,
         color = contentTint,
         fontFamily = ObsidianTheme.bodyFont,
-        fontSize = 10.5.sp,
+        fontSize = 10.sp,
         letterSpacing = 0.1.sp,
         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
         maxLines = 1,

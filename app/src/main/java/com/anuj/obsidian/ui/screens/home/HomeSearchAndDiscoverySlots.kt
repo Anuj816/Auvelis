@@ -301,7 +301,7 @@ internal fun HomeSearchScopeChipsSlot(
                             Text(
                                 text = "${scope.label}$countSuffix",
                                 color = chipTextColor,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
@@ -388,7 +388,7 @@ internal fun HomeRecentSearchesSlot(
                         Text(
                             text = historyItem.query,
                             color = appColors.textPrimary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Spacer(modifier = Modifier.width(6.dp))

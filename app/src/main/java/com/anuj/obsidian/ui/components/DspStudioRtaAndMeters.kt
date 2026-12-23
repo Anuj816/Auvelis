@@ -790,7 +790,7 @@ private fun DspStudioLoudnessReadout(
             Text(
                 text = formatSignedHundredths(phaseCorrelation),
                 color = if (phaseCorrelation >= 0f) appColors.primary else appColors.secondary,
-                fontSize = 9.5.sp,
+                fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold
             )

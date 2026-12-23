@@ -347,7 +347,7 @@ fun TagInspectorDialog(
                                 Text(
                                     text = "SONG INFO",
                                     color = appColors.textMuted,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     letterSpacing = 1.2.sp
                                 )
@@ -456,7 +456,7 @@ fun TagInspectorDialog(
                                 text = artist.ifBlank { track.artist.ifBlank { "Unknown Artist" } },
                                 color = appColors.textSecondary,
                                 fontFamily = ObsidianTheme.bodyFont,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -503,7 +503,7 @@ fun TagInspectorDialog(
                                 text = "$formatLabel · $bitDepthLabel / $sampleRateLabel · $bitrateValue kbps",
                                 color = appColors.textSecondary,
                                 fontFamily = ObsidianTheme.bodyFont,
-                                fontSize = 10.5.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
@@ -763,7 +763,7 @@ fun TagInspectorDialog(
                         Text(
                             text = if (isEmbeddingArt) "Embedding..." else "Embed / Replace Art",
                             color = if (isEmbeddingArt) appColors.textMuted else appColors.textPrimary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -808,7 +808,7 @@ fun TagInspectorDialog(
                                     Text(
                                         text = "AcoustID & MusicBrainz Spectrum",
                                         color = appColors.textSecondary,
-                                        fontSize = 10.5.sp
+                                        fontSize = 10.sp
                                     )
                                 }
                             }
@@ -896,9 +896,9 @@ fun TagInspectorDialog(
                                         strokeWidth = 2.dp
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Scanning...", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Scanning...", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                                 } else {
-                                    Text("Auto-Identify", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Auto-Identify", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -1013,7 +1013,7 @@ fun TagInspectorDialog(
                                 Text(
                                     text = msg,
                                     color = appColors.textPrimary,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     lineHeight = 16.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -1094,7 +1094,7 @@ fun TagInspectorDialog(
                                 .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp12)
                                 .testTag("tag_inspector_save_copy")
                         ) {
-                            Text("Save Tagged Copy", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Save Tagged Copy", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                     }
@@ -1157,11 +1157,11 @@ fun TagInspectorDialog(
                                 strokeWidth = 2.dp
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Saving...", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Saving...", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         } else {
                             Icon(imageVector = Icons.Default.Save, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Save Tags", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Save Tags", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

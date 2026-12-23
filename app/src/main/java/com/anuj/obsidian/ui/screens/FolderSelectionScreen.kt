@@ -162,7 +162,7 @@ fun FolderSelectionScreen(
                         Text(
                             text = if (draftSelection.isEmpty()) "All device folders active" else "${draftSelection.size} folder(s) selected",
                             color = appColors.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = 11.5.sp
                         )
                     }
                 },
@@ -231,7 +231,7 @@ fun FolderSelectionScreen(
                             Text(
                                 text = "${hiddenLibraryFolders.size} folder(s) hidden from Library",
                                 color = appColors.textPrimary,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f)
                             )
@@ -240,7 +240,7 @@ fun FolderSelectionScreen(
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                 modifier = Modifier.defaultMinSize(minHeight = 36.dp)
                             ) {
-                                Text("Show All", color = appColors.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Show All", color = appColors.primary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -263,7 +263,7 @@ fun FolderSelectionScreen(
                             Text(
                                 text = lastSyncBanner.orEmpty(),
                                 color = appColors.textPrimary,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.weight(1f)
                             )
@@ -310,7 +310,7 @@ fun FolderSelectionScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Filter folders...", fontSize = 12.sp, color = appColors.textMuted) },
+                        placeholder = { Text("Filter folders...", fontSize = 11.5.sp, color = appColors.textMuted) },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(18.dp)) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
@@ -346,14 +346,14 @@ fun FolderSelectionScreen(
                         },
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
-                        Text("Select All", color = appColors.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Select All", color = appColors.primary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
 
                     TextButton(
                         onClick = { draftSelection = emptyList() },
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                     ) {
-                        Text("All Auto", color = appColors.textSecondary, fontSize = 12.sp)
+                        Text("All Auto", color = appColors.textSecondary, fontSize = 11.5.sp)
                     }
                 }
             }

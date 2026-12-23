@@ -320,7 +320,7 @@ fun FolderHierarchyScreen(
                         Text(
                             text = currentFolderName,
                             color = appColors.primary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -417,7 +417,7 @@ fun FolderHierarchyScreen(
                             text = pair.first,
                             color = if (pair.second == currentPath) appColors.primary else appColors.textSecondary,
                             fontWeight = if (pair.second == currentPath) FontWeight.Bold else FontWeight.Normal,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             modifier = Modifier
                                 .clip(ObsidianShapes.Dp4)
                                 .clickable { 
@@ -429,7 +429,7 @@ fun FolderHierarchyScreen(
                                 .padding(horizontal = 4.dp, vertical = 2.dp)
                         )
                         if (index < pathSegments.size - 1) {
-                            Text(" / ", color = appColors.textMuted, fontSize = 12.sp)
+                            Text(" / ", color = appColors.textMuted, fontSize = 11.5.sp)
                         }
                     }
                 }
@@ -461,7 +461,7 @@ fun FolderHierarchyScreen(
                         Text(
                             text = "${subfolders.size} subfolders • ${audioFiles.size} tracks in folder",
                             color = appColors.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = 11.5.sp
                         )
                     }
 
@@ -580,7 +580,7 @@ fun FolderHierarchyScreen(
                         ) {
                             Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Play Folder", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Play Folder", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
 
                         FilledTonalButton(
@@ -598,7 +598,7 @@ fun FolderHierarchyScreen(
                         ) {
                             Icon(Icons.Default.Shuffle, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Shuffle Folder", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Shuffle Folder", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -608,7 +608,7 @@ fun FolderHierarchyScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Filter items in this folder...", color = appColors.textMuted, fontSize = 12.sp) },
+                placeholder = { Text("Filter items in this folder...", color = appColors.textMuted, fontSize = 11.5.sp) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -950,7 +950,7 @@ fun FolderHierarchyScreen(
                                         text = track.title,
                                         color = if (isCurrentTrack) appColors.primary else appColors.textPrimary,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 13.5.sp,
+                                        fontSize = 13.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1009,7 +1009,7 @@ fun FolderHierarchyScreen(
                                         ) {
                                             Icon(Icons.Default.LibraryMusic, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("Play files", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                            Text("Play files", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                         }
                                         FilledTonalButton(
                                             onClick = reloadDirectory,
@@ -1019,7 +1019,7 @@ fun FolderHierarchyScreen(
                                                 contentColor = appColors.textPrimary
                                             )
                                         ) {
-                                            Text("Refresh", fontSize = 12.5.sp)
+                                            Text("Refresh", fontSize = 13.sp)
                                         }
                                     }
                                 }

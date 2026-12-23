@@ -322,7 +322,7 @@ fun SongRecognitionModal(
                 Text(
                     text = "Auvelis uses your microphone only while this screen is open to sample ambient music for identification. Playback visualizers use internal audio and never require microphone access.",
                     color = Color(0xFFB0BAC5),
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(14.dp))
@@ -345,7 +345,7 @@ fun SongRecognitionModal(
                     Text(
                         text = recognitionState.errorMessage,
                         color = Color.LightGray,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -423,7 +423,7 @@ fun SongRecognitionModal(
                             Text(
                                 text = "${matched.artist} • ${matched.album}",
                                 color = appColors.textSecondary,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

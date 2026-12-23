@@ -197,7 +197,7 @@ fun UsbDacInspectorDialog(
                     Text(
                         text = dacInfo.hardwareRoutingStatus,
                         color = appColors.textSecondary,
-                        fontSize = 12.5.sp
+                        fontSize = 13.sp
                     )
                 }
             }
@@ -347,7 +347,7 @@ fun UsbDacInspectorDialog(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Measure Latency & Hi-Res Buffers",
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -372,11 +372,11 @@ private fun SpecRow(label: String, value: String, isHighlight: Boolean = false) 
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = label, color = appColors.textSecondary, fontSize = 12.5.sp)
+            Text(text = label, color = appColors.textSecondary, fontSize = 13.sp)
             Text(
                 text = value,
                 color = if (isHighlight) appColors.secondary else appColors.textPrimary,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace
             )

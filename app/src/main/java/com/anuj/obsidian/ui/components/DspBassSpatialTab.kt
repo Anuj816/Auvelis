@@ -133,8 +133,8 @@ internal fun BassAndSpatialTab(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("BASS GAIN", color = appColors.textSecondary, fontSize = 12.sp)
-                            Text("${if (dspState.bassGainDb >= 0f) "+" else ""}${formatFixed(dspState.bassGainDb, 1)} dB", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("BASS GAIN", color = appColors.textSecondary, fontSize = 11.5.sp)
+                            Text("${if (dspState.bassGainDb >= 0f) "+" else ""}${formatFixed(dspState.bassGainDb, 1)} dB", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                         }
                         Slider(
                             value = dspState.bassGainDb.let { if (it.isFinite()) it.coerceIn(0f, 18f) else 0f },
@@ -234,8 +234,8 @@ internal fun BassAndSpatialTab(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("SURROUND SOUNDSTAGE WIDTH", color = appColors.textSecondary, fontSize = 12.sp)
-                            Text("${formatFixed(dspState.surroundWidthPercent, 0)} %", color = appColors.secondary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("SURROUND SOUNDSTAGE WIDTH", color = appColors.textSecondary, fontSize = 11.5.sp)
+                            Text("${formatFixed(dspState.surroundWidthPercent, 0)} %", color = appColors.secondary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                         }
                         Slider(
                             value = dspState.surroundWidthPercent.let { if (it.isFinite()) it.coerceIn(50f, 200f) else 100f },
@@ -255,8 +255,8 @@ internal fun BassAndSpatialTab(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("HAAS DIFFERENTIAL DELAY", color = appColors.textSecondary, fontSize = 12.sp)
-                            Text("${formatFixed(dspState.haasDelayMs, 1)} ms", color = appColors.secondary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("HAAS DIFFERENTIAL DELAY", color = appColors.textSecondary, fontSize = 11.5.sp)
+                            Text("${formatFixed(dspState.haasDelayMs, 1)} ms", color = appColors.secondary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                         }
                         Slider(
                             value = dspState.haasDelayMs.let { if (it.isFinite()) it.coerceIn(5f, 35f) else 12f },
@@ -322,8 +322,8 @@ internal fun BassAndSpatialTab(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("CLARITY BOOST", color = appColors.textSecondary, fontSize = 12.sp)
-                            Text("${if (dspState.clarityGainDb >= 0f) "+" else ""}${formatFixed(dspState.clarityGainDb, 1)} dB", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("CLARITY BOOST", color = appColors.textSecondary, fontSize = 11.5.sp)
+                            Text("${if (dspState.clarityGainDb >= 0f) "+" else ""}${formatFixed(dspState.clarityGainDb, 1)} dB", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                         }
                         Slider(
                             value = dspState.clarityGainDb.let { if (it.isFinite()) it.coerceIn(0f, 14f) else 0f },

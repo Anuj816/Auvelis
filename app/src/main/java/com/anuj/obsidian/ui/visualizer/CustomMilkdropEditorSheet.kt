@@ -398,7 +398,7 @@ fun CustomMilkdropEditorSheet(
                                         .background(swatchBrush)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(themeName, color = if (isSelected) appColors.textPrimary else appColors.textSecondary, fontSize = 12.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                                Text(themeName, color = if (isSelected) appColors.textPrimary else appColors.textSecondary, fontSize = 11.5.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
                             }
                         }
                     }
@@ -428,7 +428,7 @@ fun CustomMilkdropEditorSheet(
                             label = label,
                             selected = waveMode == mode,
                             onClick = { waveMode = mode },
-                            fontSize = 12.sp
+                            fontSize = 11.5.sp
                         )
                     }
                 }
@@ -442,8 +442,8 @@ fun CustomMilkdropEditorSheet(
                 // Warp Amount
                 Column {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Spatial Mesh Warp", color = appColors.textSecondary, fontSize = 12.5.sp)
-                        Text(formatFixed(warpAmount, 2), color = appColors.primary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Spatial Mesh Warp", color = appColors.textSecondary, fontSize = 13.sp)
+                        Text(formatFixed(warpAmount, 2), color = appColors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                     Slider(
                         value = warpAmount.let { if (it.isFinite()) it.coerceIn(0.0f, 1.8f) else 0.4f },
@@ -456,8 +456,8 @@ fun CustomMilkdropEditorSheet(
                 // Warp Bass Multiplier
                 Column {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Bass Warp Pulse", color = appColors.textSecondary, fontSize = 12.5.sp)
-                        Text(formatFixed(warpBass, 2), color = appColors.primary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Bass Warp Pulse", color = appColors.textSecondary, fontSize = 13.sp)
+                        Text(formatFixed(warpBass, 2), color = appColors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                     Slider(
                         value = warpBass.let { if (it.isFinite()) it.coerceIn(0.0f, 1.2f) else 0.2f },
@@ -470,8 +470,8 @@ fun CustomMilkdropEditorSheet(
                 // Zoom Base
                 Column {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Camera Zoom Velocity", color = appColors.textSecondary, fontSize = 12.5.sp)
-                        Text(formatFixed(zoomBase, 3), color = appColors.primary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Camera Zoom Velocity", color = appColors.textSecondary, fontSize = 13.sp)
+                        Text(formatFixed(zoomBase, 3), color = appColors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                     Slider(
                         value = zoomBase.let { if (it.isFinite()) it.coerceIn(0.92f, 1.12f) else 1.0f },
@@ -484,8 +484,8 @@ fun CustomMilkdropEditorSheet(
                 // Rotational Speed
                 Column {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Vortex Spin Speed", color = appColors.textSecondary, fontSize = 12.5.sp)
-                        Text(formatFixed(rotSpeed, 3), color = appColors.primary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Vortex Spin Speed", color = appColors.textSecondary, fontSize = 13.sp)
+                        Text(formatFixed(rotSpeed, 3), color = appColors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                     Slider(
                         value = rotSpeed.let { if (it.isFinite()) it.coerceIn(-0.08f, 0.08f) else 0.0f },
@@ -498,8 +498,8 @@ fun CustomMilkdropEditorSheet(
                 // Decay
                 Column {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Motion Trail Persistence (Decay)", color = appColors.textSecondary, fontSize = 12.5.sp)
-                        Text(formatFixed(decay, 2), color = appColors.primary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Motion Trail Persistence (Decay)", color = appColors.textSecondary, fontSize = 13.sp)
+                        Text(formatFixed(decay, 2), color = appColors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                     Slider(
                         value = decay.let { if (it.isFinite()) it.coerceIn(0.88f, 0.99f) else 0.96f },
@@ -512,8 +512,8 @@ fun CustomMilkdropEditorSheet(
                 // Shape Sides & Geometry
                 Column {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Central Geometric Halo Sides", color = appColors.textSecondary, fontSize = 12.5.sp)
-                        Text("$shapeSides Sides", color = appColors.primary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                        Text("Central Geometric Halo Sides", color = appColors.textSecondary, fontSize = 13.sp)
+                        Text("$shapeSides Sides", color = appColors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                     Slider(
                         value = shapeSides.toFloat().coerceIn(3f, 32f),

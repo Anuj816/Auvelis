@@ -113,7 +113,7 @@ fun LazyListScope.settingsPresetsEqSection(
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Flat", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Flat", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             ) {
@@ -182,7 +182,7 @@ fun LazyListScope.settingsPresetsEqSection(
                         Text(
                             text = freqLabel,
                             color = colors.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontFamily = ObsidianTheme.bodyFont,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.width(48.dp)
@@ -259,7 +259,7 @@ fun LazyListScope.settingsPresetsEqSection(
                                     ) {
                                         Text(
                                             text = preset.iconEmoji,
-                                            fontSize = 19.sp
+                                            fontSize = 20.sp
                                         )
                                         if (isSelected) {
                                             Surface(

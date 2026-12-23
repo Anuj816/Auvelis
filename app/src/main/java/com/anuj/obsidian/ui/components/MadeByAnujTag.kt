@@ -87,7 +87,7 @@ fun MadeByAnujPill(
                 text = stringResource(R.string.made_by_anuj),
                 color = if (compact) appColors.textPrimary.copy(alpha = 0.88f) else appColors.textPrimary,
                 fontFamily = ObsidianTheme.bodyFont,
-                fontSize = if (compact) 9.5.sp else 11.sp,
+                fontSize = if (compact) 10.sp else 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = if (compact) 0.25.sp else 0.35.sp,
                 maxLines = 1,

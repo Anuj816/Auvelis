@@ -292,7 +292,7 @@ internal fun FullPlayerTopHeaderBar(
                     Text(
                         text = headerBadgeLabel,
                         color = Color.White,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.8.sp,
                         fontFamily = ObsidianTheme.monoFont,

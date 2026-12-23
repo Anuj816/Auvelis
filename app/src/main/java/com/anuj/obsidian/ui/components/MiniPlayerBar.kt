@@ -651,7 +651,7 @@ fun MiniPlayerBar(
                                 text = animTrack.artist.ifBlank { "Unknown Artist" },
                                 color = colors.textSecondary,
                                 fontFamily = ObsidianTheme.bodyFont,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier

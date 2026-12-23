@@ -236,13 +236,13 @@ internal fun LibraryHealthOverviewTab(
                     Text(
                         text = "Non-Destructive Tag & Acoustic Repair",
                         color = colors.textPrimary,
-                        fontSize = 14.5.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "Fills missing artist/album placeholders, EBU R128 loudness, BPM, and Camelot keys without deleting any files.",
                         color = colors.textSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         lineHeight = 18.sp
                     )
                     Button(
@@ -302,7 +302,7 @@ private fun HealthSummaryTile(
                 Text(
                     text = value,
                     color = accentColor,
-                    fontSize = 19.sp,
+                    fontSize = 20.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -358,13 +358,13 @@ internal fun LibraryHealthUnavailableTab(
                     Text(
                         text = "Remove ${selectedTracks.size} unavailable track entr${if (selectedTracks.size == 1) "y" else "ies"} from your Auvelis library? Audio files on storage are not touched.",
                         color = colors.textSecondary,
-                        fontSize = 12.5.sp
+                        fontSize = 13.sp
                     )
                     preview.forEach { tr ->
                         Text(
                             text = "• ${tr.title} — ${tr.artist}",
                             color = colors.textPrimary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -373,7 +373,7 @@ internal fun LibraryHealthUnavailableTab(
                         Text(
                             text = "+ $extraCount more track${if (extraCount == 1) "" else "s"}",
                             color = colors.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -429,7 +429,7 @@ internal fun LibraryHealthUnavailableTab(
             ) {
                 Text(
                     text = if (selectedIds.size == unavailableTracks.size) "Clear All" else "Select All (${unavailableTracks.size})",
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -438,7 +438,7 @@ internal fun LibraryHealthUnavailableTab(
                 shape = ObsidianShapes.Dp10,
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
             ) {
-                Text("Re-check Files", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Re-check Files", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -483,7 +483,7 @@ internal fun LibraryHealthUnavailableTab(
                             Text(
                                 text = track.title,
                                 color = colors.textPrimary,
-                                fontSize = 13.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
@@ -491,7 +491,7 @@ internal fun LibraryHealthUnavailableTab(
                             Text(
                                 text = "${track.artist} · File missing or storage access lost",
                                 color = WarningAmber,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -588,7 +588,7 @@ internal fun LibraryHealthArtAndTagsTab(
                         Text(
                             text = item.label,
                             color = if (isSelected) colors.primary else colors.textPrimary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -632,7 +632,7 @@ internal fun LibraryHealthArtAndTagsTab(
                                 Text(
                                     text = issue.track.title,
                                     color = colors.textPrimary,
-                                    fontSize = 13.5.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -640,7 +640,7 @@ internal fun LibraryHealthArtAndTagsTab(
                                 Text(
                                     text = "${issue.track.artist.ifBlank { "Unknown Artist" }} · ${issue.diagnosticBadges.joinToString(" · ")}",
                                     color = colors.textSecondary,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -735,7 +735,7 @@ internal fun LibraryHealthDuplicatesTab(
             ) {
                 Text(
                     text = if (selectedCopyIds.size == allRedundantIds.size) "Clear Selection" else "Select All Redundant (${allRedundantIds.size})",
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -779,7 +779,7 @@ internal fun LibraryHealthDuplicatesTab(
                         Text(
                             text = cluster.canonicalTitle,
                             color = colors.textPrimary,
-                            fontSize = 14.5.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -787,7 +787,7 @@ internal fun LibraryHealthDuplicatesTab(
                         Text(
                             text = "${cluster.canonicalArtist} · KEEP MASTER: $masterBadge",
                             color = colors.primary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -817,7 +817,7 @@ internal fun LibraryHealthDuplicatesTab(
                                     Text(
                                         text = "Candidate: $copyBadge",
                                         color = colors.textPrimary,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontFamily = FontFamily.Monospace
                                     )
                                     Text(
@@ -902,7 +902,7 @@ private fun HealthEmptyStateCard(
             Text(
                 text = title,
                 color = colors.textPrimary,
-                fontSize = 15.5.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )

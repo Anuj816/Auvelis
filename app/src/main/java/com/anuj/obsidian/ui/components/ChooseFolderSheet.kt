@@ -227,7 +227,7 @@ fun ChooseFolderSheet(
                     "${draftSelection.size} folder(s) selected for sync. Tap the eye icon on any folder to show or hide it in Library."
                 },
                 color = appColors.textSecondary,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 modifier = Modifier.padding(vertical = 4.dp)
             )
 
@@ -255,7 +255,7 @@ fun ChooseFolderSheet(
                         Text(
                             text = "${hiddenLibraryFolders.size} folder(s) hidden from Library",
                             color = appColors.textPrimary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
                         )
@@ -264,7 +264,7 @@ fun ChooseFolderSheet(
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                             modifier = Modifier.defaultMinSize(minHeight = 36.dp)
                         ) {
-                            Text("Show All", color = appColors.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Show All", color = appColors.primary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -294,7 +294,7 @@ fun ChooseFolderSheet(
                         Text(
                             text = lastSyncBanner.orEmpty(),
                             color = appColors.textPrimary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.weight(1f),
                             maxLines = 2,
@@ -332,7 +332,7 @@ fun ChooseFolderSheet(
                     Text(
                         text = if (isIndexingCustomFolder) "Syncing..." else "+ Custom Folder",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         maxLines = 1
                     )
                 }
@@ -362,7 +362,7 @@ fun ChooseFolderSheet(
                     Text(
                         text = "Browse Hierarchy",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         maxLines = 1
                     )
                 }
@@ -374,7 +374,7 @@ fun ChooseFolderSheet(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search folders...", fontSize = 12.5.sp, color = appColors.textMuted) },
+                placeholder = { Text("Search folders...", fontSize = 13.sp, color = appColors.textMuted) },
                 leadingIcon = {
                     Icon(Icons.Default.Search, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(18.dp))
                 },
@@ -420,7 +420,7 @@ fun ChooseFolderSheet(
                     Text(
                         text = "Select All",
                         color = appColors.primary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .clickable {
@@ -433,11 +433,11 @@ fun ChooseFolderSheet(
                             .padding(horizontal = 6.dp, vertical = 6.dp)
                             .testTag("choose_folder_select_all_button")
                     )
-                    Text(text = "•", color = appColors.textMuted, fontSize = 12.sp)
+                    Text(text = "•", color = appColors.textMuted, fontSize = 11.5.sp)
                     Text(
                         text = "All Folders",
                         color = appColors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
                             .clickable { draftSelection = emptyList() }

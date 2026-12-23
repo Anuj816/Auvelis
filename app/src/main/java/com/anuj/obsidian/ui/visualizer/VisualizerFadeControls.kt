@@ -185,7 +185,7 @@ fun VisualizerFadeControls(
             text = "Visualizer Master Opacity",
             style = MaterialTheme.typography.labelSmall,
             color = appColors.textSecondary,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold
         )
 

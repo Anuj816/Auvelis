@@ -246,13 +246,13 @@ fun ObsidianPartyLinkSheet(
                                 Text(
                                     text = "Anyone on the same Wi-Fi/hotspot can discover and join while hosting is active.",
                                     color = colors.textMuted,
-                                    fontSize = 10.5.sp
+                                    fontSize = 10.sp
                                 )
                                 if (hostPin.isNotBlank()) {
                                     Text(
                                         text = "Room PIN: $hostPin",
                                         color = colors.primary,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -349,7 +349,7 @@ fun ObsidianPartyLinkSheet(
                     Text(
                         text = "No other Auvelis Party Link hosts detected on this Wi-Fi network yet. Tap 'Host LAN Party' on one device and open this sheet on another device on the same Wi-Fi/hotspot.",
                         color = colors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         modifier = Modifier.padding(14.dp)
                     )
                 }
@@ -391,7 +391,7 @@ fun ObsidianPartyLinkSheet(
                                     Text(
                                         text = "♪ ${room.trackTitle} • ${room.trackArtist}",
                                         color = colors.primary,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -408,7 +408,7 @@ fun ObsidianPartyLinkSheet(
                                     Spacer(Modifier.width(4.dp))
                                     Text(
                                         text = if (isJoined) "Synced" else "Join Sync",
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }

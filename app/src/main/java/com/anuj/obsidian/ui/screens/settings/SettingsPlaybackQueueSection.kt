@@ -196,7 +196,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                 Text(
                                     text = "Transition Crossfade",
                                     color = colors.textSecondary,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
@@ -206,7 +206,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                         "${formatFixed(settings.crossfadeDurationSec, 1)}s"
                                     },
                                     color = if (settings.crossfadeDurationSec <= 0f) colors.primary else colors.goldAccent,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -260,7 +260,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                             text = "END-OF-LIST PLAYBACK POLICY",
                             color = colors.primary,
                             fontFamily = ObsidianTheme.monoFont,
-                            fontSize = 10.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp
                         )
@@ -290,7 +290,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                     Text(
                                         text = mode.title,
                                         color = if (isSel) computeContrastOnColor(colors.primary) else colors.textPrimary,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -315,7 +315,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                             text = "INACTIVITY AUTO-PAUSE TIMEOUT",
                             color = colors.primary,
                             fontFamily = ObsidianTheme.monoFont,
-                            fontSize = 10.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp
                         )
@@ -341,7 +341,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                     Text(
                                         text = label,
                                         color = if (isSel) computeContrastOnColor(colors.primary) else colors.textPrimary,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -378,7 +378,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         text = "SMART MIX ALGORITHM",
                         color = colors.primary,
                         fontFamily = ObsidianTheme.monoFont,
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp
                     )
@@ -407,7 +407,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                     Text(
                                         text = label,
                                         color = if (isSel) computeContrastOnColor(colors.primary) else colors.textPrimary,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -419,7 +419,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         text = "CATEGORY SHUFFLE SCOPE",
                         color = colors.primary,
                         fontFamily = ObsidianTheme.monoFont,
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
                         modifier = Modifier.padding(top = 6.dp)
@@ -450,7 +450,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                         Text(
                                             text = mode.title,
                                             color = if (isSelected) colors.primary else colors.textPrimary,
-                                            fontSize = 13.5.sp,
+                                            fontSize = 13.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
                                         )
                                         Text(
@@ -590,7 +590,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("settings_dedup_queue_btn")
                             ) {
-                                Text("Remove Duplicate Queue Tracks", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Remove Duplicate Queue Tracks", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -600,7 +600,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     text = "WHEN QUEUE FINISHES",
                     color = colors.primary,
                     fontFamily = ObsidianTheme.monoFont,
-                    fontSize = 10.5.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
                 )
@@ -630,7 +630,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                     Text(
                                         text = qMode.title,
                                         color = if (isSelected) colors.primary else colors.textPrimary,
-                                        fontSize = 13.5.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
                                     )
                                     Text(
@@ -701,13 +701,13 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                 Text(
                                     text = "Fade-Out Duration",
                                     color = colors.textSecondary,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
                                     text = "${formatFixed(settings.headsetFadeOutDurationSec, 1)}s",
                                     color = colors.primary,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -786,7 +786,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                                 Text(
                                     text = "${mins}m",
                                     color = if (isSel) computeContrastOnColor(colors.primary) else colors.textPrimary,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -806,7 +806,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 Text(
                     text = "Personalisation stays strictly local on your device. Resetting clears learned taste weights, exploration tuning, and \"Not interested\" filters without deleting your downloaded music or listening history.",
                     color = colors.textSecondary,
-                    fontSize = 12.sp
+                    fontSize = 11.5.sp
                 )
                 OutlinedButton(
                     onClick = { showResetPersonalizationDialog = true },
@@ -825,7 +825,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = "Reset Personalisation",
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }

@@ -216,7 +216,7 @@ fun AudioTroubleshootingContent(
                         Text(
                             text = "Active route, sample rate & enabled audio effects",
                             color = colors.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = 11.5.sp
                         )
                     }
                 }
@@ -292,7 +292,7 @@ fun AudioTroubleshootingContent(
                             "Enabled Effects & Modifiers (${snapshot.activeEffects.size})"
                         },
                         color = colors.textPrimary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -373,13 +373,13 @@ private fun TroubleshootKeyValueRow(
         Text(
             text = label,
             color = colors.textSecondary,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
             modifier = Modifier.padding(end = 10.dp)
         )
         Text(
             text = value,
             color = highlightColor ?: colors.textPrimary,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
             fontFamily = FontFamily.Monospace,
             maxLines = 2,

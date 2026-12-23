@@ -128,7 +128,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                 Text(
                     text = "Audit your entire music library for unreadable files, missing covers or ID3 tags, and duplicate candidates. You review every item before removing anything.",
                     color = colors.textSecondary,
-                    fontSize = 12.sp
+                    fontSize = 11.5.sp
                 )
                 Button(
                     onClick = onOpenLibraryHealth,
@@ -144,7 +144,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                 ) {
                     Icon(Icons.Default.HealthAndSafety, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Open Library Health", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text("Open Library Health", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -158,7 +158,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                     Text(
                         text = "Output Audio Format",
                         color = colors.textSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(
@@ -211,7 +211,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                     Text(
                         text = "Filename Naming Format",
                         color = colors.textSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
 
@@ -251,7 +251,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                     Text(
                                         text = preset,
                                         color = colors.primary,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -276,7 +276,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                     Text(
                         text = "Default Download Stream Quality",
                         color = colors.textSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     AvailableAudioQualities.forEach { quality ->
@@ -344,7 +344,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                     Text(
                         text = "Concurrent Download Streams (${settings.downloadConcurrentThreads})",
                         color = colors.textSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(
@@ -400,7 +400,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                     Text(
                         text = "Save Destination Mode",
                         color = colors.textSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     Row(
@@ -464,7 +464,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                         Text(
                             text = "Custom Song Download Directory",
                             color = colors.textPrimary,
-                            fontSize = 13.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
@@ -541,7 +541,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                         else -> "Set Custom Folder"
                                     },
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
+                                    fontSize = 11.5.sp
                                 )
                             }
 
@@ -558,7 +558,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                     shape = ObsidianShapes.Dp10,
                                     modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                 ) {
-                                    Text(text = "Reset", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(text = "Reset", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -577,7 +577,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                     focusedTextColor = colors.textPrimary,
                                     unfocusedTextColor = colors.textPrimary
                                 ),
-                                textStyle = TextStyle(fontSize = 12.sp)
+                                textStyle = TextStyle(fontSize = 11.5.sp)
                             )
                         }
                     }
@@ -598,7 +598,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                         Text(
                             text = "Music Source Folders & Sync",
                             color = colors.textPrimary,
-                            fontSize = 13.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
 
@@ -640,7 +640,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                             Text(
                                                 text = folder.second,
                                                 color = colors.textPrimary,
-                                                fontSize = 12.5.sp
+                                                fontSize = 13.sp
                                             )
                                             if (accessLost) {
                                                 Text(
@@ -727,7 +727,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                 Text(
                                     text = if (anyLinkedLost) "Re-pick Folders" else "Choose Folders",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
+                                    fontSize = 11.5.sp
                                 )
                             }
 
@@ -754,7 +754,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                             ) {
                                 Icon(imageVector = Icons.Default.Sync, contentDescription = null, tint = colors.primary, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Sync Now", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("Sync Now", fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                             }
                         }
                     }
@@ -790,7 +790,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                         ) {
                             Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Clear Queue", fontSize = 12.sp)
+                            Text("Clear Queue", fontSize = 11.5.sp)
                         }
                     }
                 }
@@ -812,7 +812,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                 Text(
                     text = "Export all your playlists, liked library tracks, custom DSP equalizer parameters, and theme preferences to a portable JSON backup file.",
                     color = colors.textSecondary,
-                    fontSize = 12.sp
+                    fontSize = 11.5.sp
                 )
 
                 Row(
@@ -835,7 +835,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                     ) {
                         Icon(imageVector = Icons.Default.CloudUpload, contentDescription = "Export Backup", modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Export Backup", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Export Backup", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
 
                     Button(
@@ -854,7 +854,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                     ) {
                         Icon(imageVector = Icons.Default.CloudDownload, contentDescription = "Restore Backup", tint = colors.goldAccent, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Restore Backup", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Restore Backup", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -888,7 +888,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                         .defaultMinSize(minHeight = 48.dp)
                         .testTag("btn_backup_now_internal")
                 ) {
-                    Text("Run Snapshot Auto-Backup Now", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Run Snapshot Auto-Backup Now", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

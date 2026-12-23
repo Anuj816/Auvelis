@@ -232,7 +232,7 @@ internal fun LibraryModalsHost(
                     OutlinedTextField(
                         value = playlistUrlInput,
                         onValueChange = { playlistUrlInput = it },
-                        placeholder = { Text("https://...", fontSize = 12.sp, color = appColors.textMuted) },
+                        placeholder = { Text("https://...", fontSize = 11.5.sp, color = appColors.textMuted) },
                         singleLine = true,
                         trailingIcon = {
                             IconButton(
@@ -281,7 +281,7 @@ internal fun LibraryModalsHost(
                     ) {
                         Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Shuffle", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Shuffle", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                     }
 
                     Button(
@@ -299,7 +299,7 @@ internal fun LibraryModalsHost(
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Play All", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Play All", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             },
@@ -465,7 +465,7 @@ internal fun LibraryModalsHost(
                         "Pick an existing playlist or create a new one"
                     },
                     color = appColors.textSecondary,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
@@ -505,7 +505,7 @@ internal fun LibraryModalsHost(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Create", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        Text("Create", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
 
@@ -577,7 +577,7 @@ internal fun LibraryModalsHost(
                                     Text(
                                         text = pl.name,
                                         color = appColors.textPrimary,
-                                        fontSize = 14.5.sp,
+                                        fontSize = 15.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -734,7 +734,7 @@ internal fun LibraryPlaylistsTab(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("Select Rule Template:", color = appColors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Select Rule Template:", color = appColors.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                     presets.forEachIndexed { idx, presetPair ->
                         val label = presetPair.first
                         Surface(
@@ -751,7 +751,7 @@ internal fun LibraryPlaylistsTab(
                                 text = label,
                                 color = if (selectedPresetIdx == idx) appColors.primary else appColors.textPrimary,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                             )
                         }
@@ -835,7 +835,7 @@ internal fun LibraryPlaylistsTab(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("New Playlist", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("New Playlist", fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                     }
 
                     Button(
@@ -849,7 +849,7 @@ internal fun LibraryPlaylistsTab(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("+ Smart Rules", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("+ Smart Rules", fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                     }
                 }
 
@@ -896,7 +896,7 @@ internal fun LibraryPlaylistsTab(
                 ) {
                     Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Browse Online Playlists", color = appColors.primary, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    Text("Browse Online Playlists", color = appColors.primary, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
                 }
                 if (showOnlinePlaylistBrowser) {
                     OnlinePlaylistBrowserDialog(
@@ -1025,7 +1025,7 @@ internal fun LibraryPlaylistsTab(
                                         Text(
                                             text = "$matchingCount matching tracks • Tap to play",
                                             color = appColors.textSecondary,
-                                            fontSize = 12.5.sp,
+                                            fontSize = 13.sp,
                                             maxLines = 1,
                                             softWrap = false,
                                             overflow = TextOverflow.Ellipsis
@@ -1105,7 +1105,7 @@ internal fun LibraryPlaylistsTab(
                                         Text(
                                             text = playlist.description,
                                             color = appColors.textSecondary,
-                                            fontSize = 12.5.sp,
+                                            fontSize = 13.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )

@@ -125,7 +125,7 @@ internal fun RowScope.LibrarySelectionStatusActions(
         Text(
             text = if (allSelected) "Clear All" else "Select All",
             color = appColors.primary,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold
         )
     }

@@ -438,7 +438,7 @@ fun SettingsScreen(
                                             },
                                             color = appColors.primary,
                                             fontFamily = ObsidianTheme.bodyFont,
-                                            fontSize = 9.5.sp,
+                                            fontSize = 10.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                     }
@@ -478,7 +478,7 @@ fun SettingsScreen(
                                     text = "Search settings (Offline, Shuffle, Queue, EQ, Theme, DAC...)",
                                     color = appColors.textMuted,
                                     fontFamily = ObsidianTheme.bodyFont,
-                                    fontSize = 12.5.sp,
+                                    fontSize = 13.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -536,7 +536,7 @@ fun SettingsScreen(
                                     Text(
                                         text = "No settings found for \"$searchQuery\"",
                                         color = appColors.textMuted,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp)
                                     )
                                 } else {
@@ -667,7 +667,7 @@ fun SettingsScreen(
                                         text = railTab.chipLabel,
                                         color = railTextColor,
                                         fontFamily = ObsidianTheme.bodyFont,
-                                        fontSize = 12.5.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                         maxLines = 1
                                     )
@@ -812,7 +812,7 @@ fun SettingsScreen(
                                                 text = outputPipelineLabel,
                                                 color = appColors.textPrimary,
                                                 fontFamily = ObsidianTheme.displayFont,
-                                                fontSize = 14.5.sp,
+                                                fontSize = 15.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis

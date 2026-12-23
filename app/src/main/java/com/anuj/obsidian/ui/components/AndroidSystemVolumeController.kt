@@ -491,7 +491,7 @@ private fun QuickVolumeButton(
             Text(
                 text = label,
                 color = contentColor,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -529,7 +529,7 @@ fun AndroidVolumeDialog(
                     Text(
                         text = "HARDWARE VOLUME OVERRIDE",
                         color = appColors.primary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp
                     )

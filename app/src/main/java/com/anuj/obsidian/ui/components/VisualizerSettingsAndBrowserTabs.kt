@@ -311,7 +311,7 @@ internal fun VisualizerSettingsTab(
                             Text(
                                 text = "Full Screen Background Visualizer",
                                 color = appColors.textPrimary,
-                                fontSize = 13.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -377,7 +377,7 @@ internal fun VisualizerSettingsTab(
                             Text(
                                 text = "Live Engine Tuning & Response",
                                 color = appColors.textPrimary,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }

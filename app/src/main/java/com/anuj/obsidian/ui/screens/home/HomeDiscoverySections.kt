@@ -188,7 +188,7 @@ internal fun HomePlayPlaylistUrlDialog(
                 OutlinedTextField(
                     value = playlistInputUrl,
                     onValueChange = { playlistInputUrl = it },
-                    placeholder = { Text("https://...", fontSize = 12.sp, color = appColors.textMuted) },
+                    placeholder = { Text("https://...", fontSize = 11.5.sp, color = appColors.textMuted) },
                     singleLine = true,
                     trailingIcon = {
                         IconButton(
@@ -234,7 +234,7 @@ internal fun HomePlayPlaylistUrlDialog(
                 ) {
                     Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Shuffle", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Shuffle", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                 }
 
                 Button(
@@ -252,7 +252,7 @@ internal fun HomePlayPlaylistUrlDialog(
                 ) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Play All", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Play All", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
         },
@@ -468,7 +468,7 @@ private fun TopPickPosterCard(
                             text = "Auvelis",
                             color = Color.White.copy(alpha = 0.90f),
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 13.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.2.sp
                         )
@@ -504,7 +504,7 @@ private fun TopPickPosterCard(
                             text = "Made for You",
                             color = Color.White.copy(alpha = 0.85f),
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
@@ -1098,7 +1098,7 @@ private fun HomeDailyMixSlot(
                                     Text(
                                         text = "${mix.tracks.size} TRACKS",
                                         color = accent,
-                                        fontSize = 9.5.sp,
+                                        fontSize = 10.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
@@ -1123,7 +1123,7 @@ private fun HomeDailyMixSlot(
                                 text = mix.title,
                                 color = appColors.textPrimary,
                                 fontFamily = ObsidianTheme.displayFont,
-                                fontSize = 14.5.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis

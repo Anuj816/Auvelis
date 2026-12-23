@@ -198,7 +198,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
             Text(
                 text = currentTrack.artist,
                 color = appColors.textSecondary,
-                fontSize = 13.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -495,7 +495,7 @@ internal fun InlineQueueSectionHeader(
             text = count.toString(),
             color = appColors.textMuted,
             fontFamily = ObsidianTheme.monoFont,
-            fontSize = 10.5.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1
         )
@@ -537,7 +537,7 @@ internal fun InlineQueueContinueHeader(
                     text = if (isShuffle) "Shuffled Queue" else "Continue Playing",
                     color = appColors.textPrimary,
                     fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 15.5.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -607,7 +607,7 @@ internal fun InlineQueueContinueHeader(
                     Text(
                         text = "Mix",
                         color = accentColor,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -634,7 +634,7 @@ internal fun InlineQueueContinueHeader(
                     Text(
                         text = "Add",
                         color = appColors.textSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -673,7 +673,7 @@ internal fun InlineQueueContinueHeader(
                     Text(
                         text = "Clear",
                         color = appColors.textSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -711,7 +711,7 @@ internal fun InlineQueueSubtitleLeaf(
     Text(
         text = subtitleText,
         color = ObsidianTheme.colors.textSecondary,
-        fontSize = 12.sp,
+        fontSize = 11.5.sp,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
@@ -754,7 +754,7 @@ internal fun InlineQueueUndoBanner(
                 Text(
                     text = queueUndoLabel.orEmpty(),
                     color = appColors.textPrimary,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -770,7 +770,7 @@ internal fun InlineQueueUndoBanner(
                     Text(
                         text = "Undo",
                         color = accentColor,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
@@ -908,7 +908,7 @@ private fun HeroSwitchPillContentLeaf(
         Text(
             text = badgeText,
             color = contentTint,
-            fontSize = 10.5.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.ExtraBold
         )
     }
@@ -966,7 +966,7 @@ fun ObsidianAudioMixDialog(
                     Text(
                         text = "Enable AudioMix",
                         color = appColors.textPrimary,
-                        fontSize = 14.5.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     ObsidianSwitch(
@@ -1045,7 +1045,7 @@ internal fun QueueHeaderTitleMarqueeLeaf(
         text = title,
         color = ObsidianTheme.colors.textPrimary,
         fontFamily = ObsidianTheme.displayFont,
-        fontSize = 15.5.sp,
+        fontSize = 15.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         softWrap = false,

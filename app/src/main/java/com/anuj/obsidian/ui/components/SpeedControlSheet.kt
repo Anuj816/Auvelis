@@ -154,14 +154,14 @@ fun SpeedControlSheet(
                             text = "Speed & Pitch",
                             color = appColors.textPrimary,
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 19.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-0.3).sp
                         )
                         Text(
                             text = "Independent time-stretch & harmonic pitch shifter",
                             color = appColors.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = 11.5.sp
                         )
                     }
                 }
@@ -212,7 +212,7 @@ fun SpeedControlSheet(
                             Text(
                                 text = formatFactor2f(currentSpeed),
                                 color = if (speedActive) appColors.primary else appColors.textPrimary,
-                                fontSize = 19.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFamily = FontFamily.Monospace
                             )
@@ -241,7 +241,7 @@ fun SpeedControlSheet(
                             Text(
                                 text = formatFactor2f(currentPitch),
                                 color = if (pitchActive) appColors.secondary else appColors.textPrimary,
-                                fontSize = 19.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFamily = FontFamily.Monospace
                             )
@@ -281,7 +281,7 @@ fun SpeedControlSheet(
                         Text(
                             text = "Reset 1.0x",
                             color = if (isModified) appColors.primary else appColors.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -353,7 +353,7 @@ fun SpeedControlSheet(
                     Text(
                         text = formatFactor2f(currentPitch),
                         color = appColors.secondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace
                     )
@@ -441,7 +441,7 @@ fun SpeedControlSheet(
                             Text(
                                 text = preset.label,
                                 color = if (isVibeActive) appColors.primary else appColors.textPrimary,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(

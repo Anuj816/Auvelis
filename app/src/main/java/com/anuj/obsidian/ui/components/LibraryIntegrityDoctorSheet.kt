@@ -228,7 +228,7 @@ fun LibraryIntegrityDoctorSheet(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = msg,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.textPrimary
                         )

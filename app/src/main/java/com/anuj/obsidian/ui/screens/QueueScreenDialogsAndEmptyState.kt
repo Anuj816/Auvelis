@@ -98,7 +98,7 @@ internal fun QueueImportPlaylistDialog(
                 OutlinedTextField(
                     value = playlistUrlInput,
                     onValueChange = { playlistUrlInput = it },
-                    placeholder = { Text("https://...", fontSize = 12.sp, color = appColors.textMuted) },
+                    placeholder = { Text("https://...", fontSize = 11.5.sp, color = appColors.textMuted) },
                     singleLine = true,
                     trailingIcon = {
                         IconButton(
@@ -144,7 +144,7 @@ internal fun QueueImportPlaylistDialog(
                 ) {
                     Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Shuffle", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Shuffle", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                 }
 
                 Button(
@@ -162,7 +162,7 @@ internal fun QueueImportPlaylistDialog(
                 ) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Play All", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Play All", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
         },
@@ -214,7 +214,7 @@ internal fun QueueSaveAsPlaylistDialog(
                 OutlinedTextField(
                     value = playlistNameInput,
                     onValueChange = { playlistNameInput = it },
-                    label = { Text("Playlist Name", fontSize = 12.sp) },
+                    label = { Text("Playlist Name", fontSize = 11.5.sp) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = appColors.primary,
@@ -331,7 +331,7 @@ internal fun QueueEmptyStateView(
             Text(
                 text = "Add songs to your queue or play a track from your library to start listening.",
                 color = appColors.textSecondary,
-                fontSize = 13.5.sp,
+                fontSize = 13.sp,
                 textAlign = TextAlign.Center,
                 lineHeight = 18.sp
             )

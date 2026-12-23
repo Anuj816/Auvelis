@@ -108,7 +108,7 @@ internal fun HomePlaylistAlbumHub(
                     Text(
                         text = label,
                         color = if (selected) appColors.primary else appColors.textPrimary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
@@ -195,7 +195,7 @@ private fun HubEmptyText(label: String, appColors: AppThemePalette) {
     Text(
         text = label,
         color = appColors.textMuted,
-        fontSize = 12.5.sp,
+        fontSize = 13.sp,
         modifier = Modifier.padding(vertical = 10.dp)
     )
 }

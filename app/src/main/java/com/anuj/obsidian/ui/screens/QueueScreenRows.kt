@@ -195,7 +195,7 @@ fun NowPlayingQueueCard(
                 Text(
                     text = "${track.artist} • ${track.album}",
                     color = appColors.textSecondary,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -303,7 +303,7 @@ fun ClassicQueueTrackRow(
             Text(
                 text = "$position",
                 color = if (isHighlighted) appColors.primary else positionTextColor,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Medium,
                 modifier = Modifier.width(22.dp)
             )
@@ -324,7 +324,7 @@ fun ClassicQueueTrackRow(
             Text(
                 text = track.title,
                 color = appColors.textPrimary,
-                fontSize = 14.5.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 softWrap = false,
@@ -335,7 +335,7 @@ fun ClassicQueueTrackRow(
                 Text(
                     text = track.artist,
                     color = appColors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
@@ -354,7 +354,7 @@ fun ClassicQueueTrackRow(
         Text(
             text = formattedDuration,
             color = appColors.textSecondary,
-            fontSize = 12.sp
+            fontSize = 11.5.sp
         )
 
         Spacer(modifier = Modifier.width(4.dp))
@@ -496,7 +496,7 @@ fun UpcomingTrackRow(
             Text(
                 text = "$position",
                 color = if (isHighlighted) appColors.primary else positionTextColor,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Medium,
                 modifier = Modifier.width(22.dp)
             )
@@ -517,7 +517,7 @@ fun UpcomingTrackRow(
             Text(
                 text = track.title,
                 color = appColors.textPrimary,
-                fontSize = 14.5.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 softWrap = false,
@@ -528,7 +528,7 @@ fun UpcomingTrackRow(
                 Text(
                     text = track.artist,
                     color = appColors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
@@ -547,7 +547,7 @@ fun UpcomingTrackRow(
         Text(
             text = formattedDuration,
             color = appColors.textSecondary,
-            fontSize = 12.sp
+            fontSize = 11.5.sp
         )
 
         Spacer(modifier = Modifier.width(4.dp))
@@ -730,7 +730,7 @@ internal fun PrefetchBadgeChip(prefetchState: PrefetchTrackState) {
         Text(
             text = label,
             color = textColor,
-            fontSize = 9.5.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
@@ -805,7 +805,7 @@ internal fun QueueHeaderMetaSubtitle(
         },
         color = accentColor,
         fontFamily = ObsidianTheme.monoFont,
-        fontSize = 10.5.sp,
+        fontSize = 10.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.5.sp,
         maxLines = 1,

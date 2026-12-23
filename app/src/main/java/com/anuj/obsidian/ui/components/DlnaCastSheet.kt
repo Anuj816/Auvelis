@@ -289,7 +289,7 @@ fun DlnaCastSheet(
                                 contentColor = colors.onPrimary
                             )
                         ) {
-                            Text("Scan LAN Renderers", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Scan LAN Renderers", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }

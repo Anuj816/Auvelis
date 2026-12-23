@@ -310,7 +310,7 @@ fun SelectSongsForQueueSheet(
                     Text(
                         text = if (allSelected) "Deselect All" else "Select All (${filteredTracks.size})",
                         color = appColors.primary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -326,7 +326,7 @@ fun SelectSongsForQueueSheet(
                     Text(
                         text = "$selectedCount selected",
                         color = if (selectedCount > 0) appColors.primary else appColors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
@@ -505,7 +505,7 @@ fun SelectSongsForQueueSheet(
                     Text(
                         text = "Play Next ($selectedCount)",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.5.sp
+                        fontSize = 13.sp
                     )
                 }
 

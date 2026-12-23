@@ -199,7 +199,7 @@ fun MetadataEnrichmentSheet(
                             Text(
                                 text = "${progressState.processedCount} / ${progressState.totalTracks}",
                                 color = appColors.textPrimary,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -222,7 +222,7 @@ fun MetadataEnrichmentSheet(
                         Text(
                             text = progressState.currentStatusText,
                             color = appColors.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -238,7 +238,7 @@ fun MetadataEnrichmentSheet(
                         ) {
                             Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Stop Scan", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Stop Scan", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -270,7 +270,7 @@ fun MetadataEnrichmentSheet(
                             Text(
                                 text = "${progressState.updatedCount} tracks identified and enriched with studio metadata and Hi-Res art.",
                                 color = appColors.textSecondary,
-                                fontSize = 12.sp
+                                fontSize = 11.5.sp
                             )
                         }
                     }
@@ -298,7 +298,7 @@ fun MetadataEnrichmentSheet(
                             Text(
                                 text = "Uses acoustic peak fingerprints to identify Unknown Artists, missing album art, release years, and synced lyrics.",
                                 color = appColors.textSecondary,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 lineHeight = 16.sp
                             )
                         }
@@ -386,7 +386,7 @@ fun MetadataEnrichmentSheet(
                         Text(
                             text = "Every song has complete metadata and album art.",
                             color = appColors.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = 11.5.sp
                         )
                     }
                 }

@@ -176,7 +176,7 @@ internal fun V4aEffectsTab(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("AUTO MAKEUP", color = appColors.textSecondary, fontSize = 12.sp)
+                Text("AUTO MAKEUP", color = appColors.textSecondary, fontSize = 11.5.sp)
                 ObsidianSwitch(
                     checked = dspState.fetAutoGain,
                     onCheckedChange = { enabled -> ObsidianDspEngine.updateState { it.copy(fetAutoGain = enabled) } },
@@ -438,7 +438,7 @@ internal fun V4aEffectsTab(
             Text(
                 text = "Phone-speaker bass roll-off with presence and air shaping",
                 color = appColors.textSecondary,
-                fontSize = 12.sp
+                fontSize = 11.5.sp
             )
         }
 
@@ -583,13 +583,13 @@ private fun V4aSliderRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(label, color = labelColor, fontSize = 12.sp)
+            Text(label, color = labelColor, fontSize = 11.5.sp)
             Text(
                 text = valueText,
                 color = accent,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
-                fontSize = 12.sp
+                fontSize = 11.5.sp
             )
         }
         Slider(

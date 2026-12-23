@@ -107,7 +107,7 @@ internal fun VisualizerShadersTab(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
-                placeholder = { Text("Search GPU shaders...", fontSize = 12.sp, color = appColors.textMuted) },
+                placeholder = { Text("Search GPU shaders...", fontSize = 11.5.sp, color = appColors.textMuted) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
@@ -157,7 +157,7 @@ internal fun VisualizerShadersTab(
                             onSelectCategory(null)
                             com.anuj.obsidian.ObsidianApplication.repository.persistVisualizerStyleCategory("ALL")
                         },
-                        fontSize = 12.sp
+                        fontSize = 11.5.sp
                     )
                 }
 
@@ -182,7 +182,7 @@ internal fun VisualizerShadersTab(
                             }
                             com.anuj.obsidian.ObsidianApplication.repository.persistVisualizerStyleCategory(catCode)
                         },
-                        fontSize = 12.sp
+                        fontSize = 11.5.sp
                     )
                 }
             }
@@ -335,7 +335,7 @@ internal fun VisualizerFreeTab(
                         Text(
                             text = preset.description,
                             color = appColors.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = 11.5.sp
                         )
                     }
 
@@ -424,7 +424,7 @@ internal fun VisualizerMilkdropTab(
                             Icon(Icons.Default.FolderOpen, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("PRESETS FOLDER", color = appColors.primary, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
+                                Text("PRESETS FOLDER", color = appColors.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                 Text(milkFolder.absolutePath, color = appColors.textSecondary, fontSize = 11.sp, maxLines = 1)
                             }
                             IconButton(
@@ -549,19 +549,19 @@ internal fun VisualizerMilkdropTab(
                     label = "All (${builtinMilkdropPresets.size + customPresetsList.size})",
                     selected = milkdropFilterIndex == 0,
                     onClick = { onMilkdropFilterChange(0) },
-                    fontSize = 12.sp
+                    fontSize = 11.5.sp
                 )
                 ObsidianChoiceChip(
                     label = "Built-in (${builtinMilkdropPresets.size})",
                     selected = milkdropFilterIndex == 1,
                     onClick = { onMilkdropFilterChange(1) },
-                    fontSize = 12.sp
+                    fontSize = 11.5.sp
                 )
                 ObsidianChoiceChip(
                     label = "Bundled & Imported (${customPresetsList.size})",
                     selected = milkdropFilterIndex == 2,
                     onClick = { onMilkdropFilterChange(2) },
-                    fontSize = 12.sp
+                    fontSize = 11.5.sp
                 )
             }
         }

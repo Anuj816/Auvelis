@@ -130,7 +130,7 @@ fun StorageCleanupToolSection(
                         Text(
                             text = "STORAGE CLEANUP TOOL",
                             color = activePalette.primary,
-                            fontSize = 10.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp
                         )
@@ -190,7 +190,7 @@ fun StorageCleanupToolSection(
                             Text(
                                 text = notificationMsg ?: "",
                                 color = activePalette.textPrimary,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 lineHeight = 16.sp
                             )
                         }
@@ -274,7 +274,7 @@ fun StorageCleanupToolSection(
                     ) {
                         Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Clear Downloads", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Clear Downloads", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -314,7 +314,7 @@ fun StorageCleanupToolSection(
                     Text(
                         text = "${storageStats.cachedArtworkFormatted} / 500 MB",
                         color = activePalette.primary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -489,7 +489,7 @@ fun StorageCleanupToolSection(
                     ) {
                         Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Clear Temp", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Clear Temp", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
 
                     FilledTonalButton(
@@ -507,7 +507,7 @@ fun StorageCleanupToolSection(
                     ) {
                         Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Clear Cache", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Clear Cache", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -531,7 +531,7 @@ fun StorageCleanupToolSection(
                         Text(
                             text = "Total Recoverable Space",
                             color = activePalette.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = 11.5.sp
                         )
                         Text(
                             text = storageStats.totalRecoverableFormatted,

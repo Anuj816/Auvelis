@@ -210,7 +210,7 @@ internal fun LyricsHeaderBar(
                 Text(
                     text = "${track.artist} • ${qualityTier.label}",
                     color = Color.White.copy(alpha = 0.58f),
-                    fontSize = 9.5.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -313,7 +313,7 @@ internal fun LyricsSecondaryActionBar(
                 Text(
                     text = "Search",
                     color = Color.White.copy(alpha = 0.90f),
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
@@ -529,7 +529,7 @@ internal fun LyricsEmptyState(
                 },
                 color = appColors.textMuted,
                 textAlign = TextAlign.Center,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 lineHeight = 18.sp
             )
 
@@ -613,7 +613,7 @@ internal fun LyricsFooterBar(
             Text(
                 text = if (isAutoScrollEnabled) "Auto-Scroll: ON (Tap line or word to seek)" else "Auto-Scroll: OFF (Manual Mode)",
                 color = if (isAutoScrollEnabled) appColors.textMuted else appColors.secondary,
-                fontSize = 12.sp
+                fontSize = 11.5.sp
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -628,7 +628,7 @@ internal fun LyricsFooterBar(
                 Text(
                     text = if (isUserScrollingManual && isAutoScrollEnabled) "Paused" else if (isAutoScrollEnabled) "Synced" else "Manual",
                     color = if (isUserScrollingManual || !isAutoScrollEnabled) appColors.secondary else appColors.primary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }

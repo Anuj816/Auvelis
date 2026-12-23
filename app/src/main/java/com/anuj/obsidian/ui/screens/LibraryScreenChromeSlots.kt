@@ -223,7 +223,7 @@ internal fun LibrarySummaryTextSlot(
     Text(
         text = summaryText,
         color = color,
-        fontSize = 12.sp,
+        fontSize = 11.5.sp,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -489,7 +489,7 @@ internal fun LibraryStatusAndSortBarSlot(
                                             text = directionMenuLabel,
                                             color = appColors.primary,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 12.5.sp
+                                            fontSize = 13.sp
                                         )
                                     },
                                     onClick = {

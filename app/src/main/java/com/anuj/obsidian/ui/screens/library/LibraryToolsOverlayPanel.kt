@@ -182,7 +182,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                     Text(
                         text = "LIBRARY TOOLS & FILTERS",
                         color = appColors.textMuted,
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.sp
                     )
@@ -246,7 +246,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                             Text(
                                 text = "Folders",
                                 color = appColors.textPrimary,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 softWrap = false
@@ -281,7 +281,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                             Text(
                                 text = "Explorer",
                                 color = appColors.textPrimary,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
@@ -330,7 +330,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                             Text(
                                 text = "All ($totalTracksCount)",
                                 color = if (isAllSelected) appColors.onPrimary else appColors.textPrimary,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = if (isAllSelected) FontWeight.Bold else FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false,
@@ -365,7 +365,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                             Text(
                                 text = "Folder Tree (${detectedFolders.size})",
                                 color = appColors.textPrimary,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
@@ -399,7 +399,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                             Text(
                                 text = "Auvelis Wrapped",
                                 color = appColors.textPrimary,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
@@ -433,7 +433,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                             Text(
                                 text = "Library Doctor",
                                 color = appColors.textPrimary,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false
@@ -467,7 +467,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                                 Text(
                                     text = "$folderName ($trackCount)",
                                     color = if (isSelected) appColors.onPrimary else appColors.textPrimary,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                     maxLines = 1,
                                     softWrap = false,
@@ -541,7 +541,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("library_quick_filter_${key.lowercase()}"),
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                             )
                         }

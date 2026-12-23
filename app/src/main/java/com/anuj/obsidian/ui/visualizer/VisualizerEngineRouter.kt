@@ -147,7 +147,7 @@ fun BuiltinDemoEngineBadge(
                 text = "Built-in demo",
                 color = Color.White.copy(alpha = 0.74f),
                 fontFamily = ObsidianTheme.monoFont,
-                fontSize = 9.5.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold
             )
         }

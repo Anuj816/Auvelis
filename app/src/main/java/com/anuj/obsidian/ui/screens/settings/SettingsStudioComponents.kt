@@ -179,7 +179,7 @@ fun SettingsQuickTile(
                     text = title,
                     color = colors.textPrimary,
                     fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 13.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -303,7 +303,7 @@ fun SettingsStudioSectionHeader(
                         text = subtitle,
                         color = colors.textSecondary,
                         fontFamily = ObsidianTheme.bodyFont,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         lineHeight = 16.sp
                     )
                 }
@@ -373,7 +373,7 @@ fun SettingsStudioCard(
                                 text = title,
                                 color = colors.textPrimary,
                                 fontFamily = ObsidianTheme.displayFont,
-                                fontSize = 15.5.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.2).sp,
                                 modifier = Modifier.semantics { heading() }
@@ -383,7 +383,7 @@ fun SettingsStudioCard(
                                     text = subtitle,
                                     color = colors.textSecondary,
                                     fontFamily = ObsidianTheme.bodyFont,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     lineHeight = 16.sp
                                 )
                             }
@@ -495,7 +495,7 @@ fun SettingsStudioToggleRow(
                                 text = badge,
                                 color = badgeTextColor,
                                 fontFamily = ObsidianTheme.bodyFont,
-                                fontSize = 10.5.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -505,7 +505,7 @@ fun SettingsStudioToggleRow(
                 Text(
                     text = description,
                     color = colors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     lineHeight = 16.sp
                 )
             }

@@ -43,7 +43,7 @@ fun ObsidianChoiceChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     shape: Shape = ObsidianShapes.Dp20,
-    fontSize: TextUnit = 12.sp,
+    fontSize: TextUnit = 11.5.sp,
     fontFamily: FontFamily? = null,
     fontWeight: FontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
     contentPadding: PaddingValues = PaddingValues(horizontal = 13.dp, vertical = 8.dp),

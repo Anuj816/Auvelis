@@ -228,8 +228,8 @@ internal fun TubeAndReverbTab(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("SATURATION DRIVE", color = appColors.textSecondary, fontSize = 12.sp)
-                            Text("${formatFixed(dspState.tubeDrivePercent, 0)} % Drive", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("SATURATION DRIVE", color = appColors.textSecondary, fontSize = 11.5.sp)
+                            Text("${formatFixed(dspState.tubeDrivePercent, 0)} % Drive", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                         }
                         Slider(
                             value = dspState.tubeDrivePercent.let { if (it.isFinite()) it.coerceIn(0f, 100f) else 0f },
@@ -338,7 +338,7 @@ internal fun TubeAndReverbTab(
                                 ) {
                                     Column {
                                         Text("CUSTOM USER IMPULSE", color = appColors.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                        Text(dspState.customImpulseFileName, color = appColors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(dspState.customImpulseFileName, color = appColors.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Text("USER .WAV", color = appColors.secondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
@@ -384,8 +384,8 @@ internal fun TubeAndReverbTab(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("WET / DRY REVERB MIX", color = appColors.textSecondary, fontSize = 12.sp)
-                            Text("${formatFixed(dspState.convolverWetPercent, 0)} % Wet", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("WET / DRY REVERB MIX", color = appColors.textSecondary, fontSize = 11.5.sp)
+                            Text("${formatFixed(dspState.convolverWetPercent, 0)} % Wet", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                         }
                         Slider(
                             value = dspState.convolverWetPercent.let { if (it.isFinite()) it.coerceIn(0f, 100f) else 0f },
@@ -481,7 +481,7 @@ internal fun TubeAndReverbTab(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(ddc.name, color = if (isSelected) appColors.secondary else appColors.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text(ddc.name, color = if (isSelected) appColors.secondary else appColors.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                         Text(ddc.description, color = appColors.textMuted, fontSize = 10.sp, maxLines = 1)
                                     }
                                     Text(ddc.brand, color = appColors.textMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)

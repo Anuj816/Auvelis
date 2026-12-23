@@ -136,12 +136,12 @@ fun BatchTagEditorBottomSheet(
                             Text(
                                 "Processed: ${progress.completedCount}/${progress.totalCount}",
                                 color = appColors.textMuted,
-                                fontSize = 12.sp
+                                fontSize = 11.5.sp
                             )
                             Text(
                                 "Success: ${progress.succeededIds.size} | Failed: ${progress.failedIds.size}",
                                 color = if (progress.failedIds.isNotEmpty()) Color(0xFFEF4444) else appColors.primary,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }

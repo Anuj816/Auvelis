@@ -486,7 +486,7 @@ fun ColorWheelPickerSheet(
                         Text(
                             text = "COLOR WHEEL STUDIO",
                             color = primaryColor,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 1.sp
                         )
@@ -593,14 +593,14 @@ fun ColorWheelPickerSheet(
                         Text(
                             text = "Luminance / Brightness",
                             color = appColors.textSecondary,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                     Text(
                         text = "${(currentVal * 100).toInt()}%",
                         color = primaryColor,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace
                     )
@@ -648,14 +648,14 @@ fun ColorWheelPickerSheet(
                         Text(
                             text = "Color Saturation",
                             color = appColors.textSecondary,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                     Text(
                         text = "${(currentSat * 100).toInt()}%",
                         color = secondaryColor,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace
                     )
@@ -790,7 +790,7 @@ fun ColorWheelPickerSheet(
                     Text(
                         text = "Smart Palette Studio Helper",
                         color = appColors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
@@ -823,7 +823,7 @@ fun ColorWheelPickerSheet(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Extract Color Scheme From Current Album Art",
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -920,7 +920,7 @@ fun ColorWheelPickerSheet(
                 Text(
                     text = "Curated Studio Palette Presets",
                     color = appColors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold
                 )
 
@@ -1048,7 +1048,7 @@ fun ColorWheelPickerSheet(
                             Text(
                                 text = "Led Zeppelin • Studio Master",
                                 color = Color.White.copy(alpha = 0.7f),
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 maxLines = 1
                             )
                         }

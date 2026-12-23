@@ -287,7 +287,7 @@ fun AlbumCard(
             text = album.title,
             color = appColors.textPrimary,
             fontFamily = ObsidianTheme.displayFont,
-            fontSize = 14.5.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             softWrap = false,
@@ -299,7 +299,7 @@ fun AlbumCard(
         Text(
             text = album.artist,
             color = appColors.textSecondary,
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis
@@ -671,7 +671,7 @@ fun AlbumDetailView(
                             Text(
                                 text = track.title,
                                 color = appColors.textPrimary,
-                                fontSize = 14.5.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false,
@@ -841,7 +841,7 @@ fun PlaylistDetailView(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("+ Add Songs", color = appColors.primary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                Text("+ Add Songs", color = appColors.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
 
@@ -937,7 +937,7 @@ fun PlaylistDetailView(
                         Text(
                             text = "${playlistTracks.size} tracks$formattedTotalTime • Created $formattedCreatedDate",
                             color = appColors.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = 11.5.sp
                         )
                     }
                 }
@@ -1020,7 +1020,7 @@ fun PlaylistDetailView(
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Select Songs to Add", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                Text("Select Songs to Add", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                     }
@@ -1073,7 +1073,7 @@ fun PlaylistDetailView(
                                 Text(
                                     text = track.title,
                                     color = appColors.textPrimary,
-                                    fontSize = 14.5.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     softWrap = false,

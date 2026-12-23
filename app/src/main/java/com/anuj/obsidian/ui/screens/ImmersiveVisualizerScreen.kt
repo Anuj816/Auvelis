@@ -170,7 +170,7 @@ fun ImmersiveVisualizerScreen(
                                 text = engineLabel,
                                 color = appColors.primary,
                                 fontFamily = ObsidianTheme.monoFont,
-                                fontSize = 9.5.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.6.sp
                             )
@@ -280,7 +280,7 @@ fun ImmersiveVisualizerScreen(
                                     text = currentTrack.title,
                                     color = Color.White,
                                     fontFamily = ObsidianTheme.displayFont,
-                                    fontSize = 13.5.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1
                                 )
@@ -288,7 +288,7 @@ fun ImmersiveVisualizerScreen(
                                     text = "${currentTrack.artist} • ${currentTrack.format.ifBlank { "FLAC" }}",
                                     color = Color.White.copy(alpha = 0.7f),
                                     fontFamily = ObsidianTheme.monoFont,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 10.sp,
                                     maxLines = 1
                                 )
                             }

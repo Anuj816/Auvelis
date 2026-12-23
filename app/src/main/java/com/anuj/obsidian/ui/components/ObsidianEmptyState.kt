@@ -197,8 +197,8 @@ fun ObsidianEmptyState(
             Text(
                 text = subtitle,
                 color = appColors.textSecondary,
-                fontSize = 13.5.sp,
-                lineHeight = 19.sp,
+                fontSize = 13.sp,
+                lineHeight = 20.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
@@ -231,7 +231,7 @@ fun ObsidianEmptyState(
                     Text(
                         text = actionLabel,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.5.sp
+                        fontSize = 13.sp
                     )
                 }
             }

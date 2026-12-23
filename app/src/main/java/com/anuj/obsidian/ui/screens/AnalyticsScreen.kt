@@ -136,7 +136,7 @@ fun AnalyticsScreen(
                             text = "Auvelis Wrapped",
                             color = appColors.textPrimary,
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 19.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
@@ -337,7 +337,7 @@ fun AnalyticsScreen(
                                         Text(
                                             text = "Total Listened (${analytics.totalListeningDurationMinutes} mins)",
                                             color = appColors.textSecondary,
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -361,7 +361,7 @@ fun AnalyticsScreen(
                                         Text(
                                             text = "Total Heard Count",
                                             color = appColors.textSecondary,
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )

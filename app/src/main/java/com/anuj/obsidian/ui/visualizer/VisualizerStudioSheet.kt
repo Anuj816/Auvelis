@@ -260,7 +260,7 @@ fun VisualizerStudioSheet(
                                             syncAlbumPalette = params.syncAlbumPalette
                                         )
                                     },
-                                    fontSize = 12.sp
+                                    fontSize = 11.5.sp
                                 )
                             }
                         }
@@ -281,7 +281,7 @@ fun VisualizerStudioSheet(
                                     label = shader.displayName,
                                     selected = selected,
                                     onClick = { params = params.copy(shaderTemplate = shader) },
-                                    fontSize = 12.sp
+                                    fontSize = 11.5.sp
                                 )
                             }
                         }

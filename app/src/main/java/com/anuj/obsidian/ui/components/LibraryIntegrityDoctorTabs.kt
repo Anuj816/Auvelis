@@ -233,7 +233,7 @@ internal fun LibraryDoctorHealthTab(
                     )
                     Text(
                         text = "Synthesizes missing EBU R128 loudness (LUFS / True-Peak), BPM, Camelot harmonic keys, repairs blank Artist/Album fields, and queues online synced lyrics enrichment.",
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         color = colors.textSecondary
                     )
 
@@ -382,7 +382,7 @@ internal fun LibraryDoctorDuplicatesTab(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Every song in your Auvelis vault is unique with no redundant lower-bitrate copies.",
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         color = colors.textSecondary,
                         textAlign = TextAlign.Center
                     )
@@ -484,7 +484,7 @@ internal fun LibraryDoctorDuplicatesTab(
                                 ) {
                                     Text(
                                         text = "CLEAN • ${formatFixed(cluster.reclaimableSizeMb, 1)} MB",
-                                        fontSize = 10.5.sp,
+                                        fontSize = 10.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = colors.primary,
@@ -509,7 +509,7 @@ internal fun LibraryDoctorDuplicatesTab(
                                 )
                                 Text(
                                     text = "Score ${cluster.referenceFidelityScore}",
-                                    fontSize = 10.5.sp,
+                                    fontSize = 10.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = colors.textSecondary
                                 )
@@ -533,7 +533,7 @@ internal fun LibraryDoctorDuplicatesTab(
                                     )
                                     Text(
                                         text = "-${formatFixed(copy.fileSizeMb.coerceAtLeast(2.5f), 1)} MB",
-                                        fontSize = 10.5.sp,
+                                        fontSize = 10.sp,
                                         fontFamily = FontFamily.Monospace,
                                         color = colors.secondary
                                     )
@@ -591,7 +591,7 @@ internal fun LibraryDoctorTagsTab(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "All tracks have EBU R128 loudness, BPM, Camelot harmonic keys, artwork, and valid paths.",
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         color = colors.textSecondary,
                         textAlign = TextAlign.Center
                     )
@@ -630,7 +630,7 @@ internal fun LibraryDoctorTagsTab(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = issue.track.title,
-                                    fontSize = 13.5.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.textPrimary,
                                     maxLines = 1,
@@ -675,7 +675,7 @@ internal fun LibraryDoctorTagsTab(
                                 ) {
                                     Text(
                                         text = "HEAL",
-                                        fontSize = 10.5.sp,
+                                        fontSize = 10.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = colors.primary,
@@ -848,7 +848,7 @@ internal fun LibraryDoctorAuthenticityTab(
                             )
                             Text(
                                 text = "${track.artist} · ${track.format} ${track.bitDepth}/${track.sampleRate} · ~${kbps} kbps",
-                                fontSize = 10.5.sp,
+                                fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = colors.textSecondary,
                                 maxLines = 1,
@@ -862,7 +862,7 @@ internal fun LibraryDoctorAuthenticityTab(
                         ) {
                             Text(
                                 text = verdict,
-                                fontSize = 9.5.sp,
+                                fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = badgeColor,
@@ -889,7 +889,7 @@ internal fun DoctorStatCell(label: String, value: String) {
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = value,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             color = colors.textPrimary
@@ -921,7 +921,7 @@ internal fun DuplicatePurgeReviewDialog(
                 Text(
                     text = "Removing ${plan.redundantTracksToDelete.size} redundant cop${if (plan.redundantTracksToDelete.size == 1) "y" else "ies"} (~${formatFixed(plan.reclaimedSizeMb, 1)} MB). All ${plan.upgradedMastersToSave.size} highest-fidelity Reference Master${if (plan.upgradedMastersToSave.size == 1) "" else "s"} will be kept.",
                     color = colors.textSecondary,
-                    fontSize = 12.5.sp
+                    fontSize = 13.sp
                 )
                 previewTracks.forEach { tr ->
                     Text(

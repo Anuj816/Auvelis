@@ -311,7 +311,7 @@ fun GlobalSearchBarOverlay(
                         Text(
                             text = if (query.isNotBlank()) "${filter.label} ($badgeCount)" else filter.label,
                             color = labelColor,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false,
@@ -386,7 +386,7 @@ fun GlobalSearchBarOverlay(
                         Text(
                             text = "Try searching by another title, artist, album, or genre.",
                             color = appColors.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = 11.5.sp
                         )
                     }
                 }
@@ -502,7 +502,7 @@ private fun SectionHeader(title: String) {
         text = title,
         color = ObsidianTheme.colors.textPrimary,
         fontFamily = ObsidianTheme.displayFont,
-        fontSize = 19.sp,
+        fontSize = 20.sp,
         fontWeight = FontWeight.ExtraBold,
         letterSpacing = (-0.35).sp,
         modifier = Modifier.padding(vertical = 4.dp, horizontal = 2.dp)
@@ -631,7 +631,7 @@ private fun AlbumSearchCard(
                 text = album.title,
                 color = appColors.textPrimary,
                 fontFamily = ObsidianTheme.displayFont,
-                fontSize = 13.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -640,7 +640,7 @@ private fun AlbumSearchCard(
             Text(
                 text = album.artist,
                 color = appColors.textSecondary,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -722,7 +722,7 @@ private fun TrackSearchRow(
                     Text(
                         text = "${track.artist} • ${track.album}",
                         color = appColors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -800,7 +800,7 @@ private fun GlobalSearchEmptyState(
                     Text(
                         text = tag,
                         color = appColors.textPrimary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp)
                     )
@@ -843,7 +843,7 @@ private fun GlobalSearchEmptyState(
                     Text(
                         text = "Scan audio acoustic peaks to fix unknown artists and fetch Hi-Res covers.",
                         color = appColors.textSecondary,
-                        fontSize = 12.sp
+                        fontSize = 11.5.sp
                     )
                 }
             }

@@ -114,7 +114,7 @@ internal fun LibraryBatchActionsSheet(
                     Text(
                         text = "SELECTED TRACKS",
                         color = appColors.primary,
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.4.sp
                     )
@@ -131,7 +131,7 @@ internal fun LibraryBatchActionsSheet(
                             "Choose what to do with them"
                         },
                         color = appColors.textSecondary,
-                        fontSize = 12.sp
+                        fontSize = 11.5.sp
                     )
                 }
             }
@@ -271,7 +271,7 @@ private fun SelectionArtCollage(tracks: List<DownloadedTrack>) {
                 Text(
                     text = "+${tracks.size - shown.size}",
                     color = appColors.primary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold
                 )
             }

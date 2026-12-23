@@ -227,7 +227,7 @@ fun AudioLatencyDiagnosticPanel(
             Text(
                 text = "HIGH-RESOLUTION BUFFER TEST PROFILE",
                 color = colors.textMuted,
-                fontSize = 10.5.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp
             )
@@ -315,7 +315,7 @@ fun AudioLatencyDiagnosticPanel(
                 ) {
                     Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Stop Probe", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text("Stop Probe", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             } else {
                 Button(
@@ -339,7 +339,7 @@ fun AudioLatencyDiagnosticPanel(
                 ) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Measure Latency & Buffers", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text("Measure Latency & Buffers", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -437,7 +437,7 @@ fun AudioLatencyDiagnosticPanel(
             Text(
                 text = diagnosticState.errorMessage.orEmpty(),
                 color = ErrorRed,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -451,7 +451,7 @@ fun AudioLatencyDiagnosticPanel(
             Text(
                 text = "HIGH-RESOLUTION BUFFER BENCHMARK (${diagnosticState.results.size} PROFILES)",
                 color = colors.textMuted,
-                fontSize = 10.5.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp
             )
@@ -471,7 +471,7 @@ fun AudioLatencyDiagnosticPanel(
             Text(
                 text = "NATIVE AUDIO BOTTLENECK DIAGNOSTICS",
                 color = colors.textMuted,
-                fontSize = 10.5.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp
             )
@@ -506,7 +506,7 @@ private fun LatencyTelemetrySummaryCard(snapshot: AudioLatencySnapshot) {
                     Text(
                         text = snapshot.outputDeviceName,
                         color = colors.textPrimary,
-                        fontSize = 13.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -586,7 +586,7 @@ private fun LatencyMetricTile(
             Text(
                 text = label,
                 color = colors.textMuted,
-                fontSize = 9.5.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.6.sp
             )
@@ -641,7 +641,7 @@ private fun BufferBenchmarkResultRow(
                 Text(
                     text = result.label,
                     color = colors.textPrimary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -654,7 +654,7 @@ private fun BufferBenchmarkResultRow(
                     Text(
                         text = result.status.label,
                         color = statusColor,
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Black,
                         fontFamily = FontFamily.Monospace,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -699,13 +699,13 @@ private fun BufferBenchmarkResultRow(
                     Text(
                         text = "Out ${formatFixed(result.measuredOutputLatencyMs, 1)} ms • Alloc ${result.allocatedBufferFrames}f (HAL min ${result.minHalBufferFrames}f)",
                         color = colors.textSecondary,
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace
                     )
                     Text(
                         text = "Underruns: ${result.underrunDelta}",
                         color = if (result.underrunDelta > 0) ErrorRed else colors.textMuted,
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold
                     )
@@ -768,7 +768,7 @@ private fun BottleneckFindingCard(finding: AudioBottleneckFinding) {
                 Text(
                     text = finding.title,
                     color = colors.textPrimary,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(

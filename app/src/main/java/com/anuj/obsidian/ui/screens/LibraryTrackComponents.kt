@@ -246,7 +246,7 @@ fun ObsidianSongCard(
                     Text(
                         text = "Play Next",
                         color = appColors.primaryLight,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -275,7 +275,7 @@ fun ObsidianSongCard(
                     Text(
                         text = "Queue",
                         color = appColors.secondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Icon(
@@ -502,7 +502,7 @@ fun ObsidianSongCard(
                 Text(
                     text = artistAlbumText,
                     color = appColors.textSecondary,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis

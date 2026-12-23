@@ -205,7 +205,7 @@ fun LibraryHealthScreen(
                         "${auditReport.totalTracks} tracks · ${formatFixed(auditReport.totalLibrarySizeMb, 1)} MB · Score ${auditReport.healthScorePercent}%"
                     },
                     color = colors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -261,7 +261,7 @@ fun LibraryHealthScreen(
                 Text(
                     text = msg,
                     color = colors.textPrimary,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                 )
@@ -454,7 +454,7 @@ private fun LibraryHealthScanProgressCard(
                     Text(
                         text = "${extractionStatus.processedCount}/${extractionStatus.totalCount}",
                         color = colors.primary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold
                     )
@@ -496,7 +496,7 @@ private fun LibraryHealthScanProgressCard(
                     Text(
                         text = extractionStatus.currentLabel,
                         color = colors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -505,7 +505,7 @@ private fun LibraryHealthScanProgressCard(
                 Text(
                     text = "$totalTracks track${if (totalTracks == 1) "" else "s"} indexed. Review issues below — nothing is removed without your confirmation.",
                     color = colors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     lineHeight = 17.sp
                 )
             }
@@ -533,7 +533,7 @@ private fun LibraryHealthScanProgressCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Scan Library", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text("Scan Library", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 OutlinedButton(
                     onClick = onPickFolder,
@@ -552,7 +552,7 @@ private fun LibraryHealthScanProgressCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Scan Folder", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Scan Folder", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

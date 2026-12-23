@@ -181,7 +181,7 @@ internal fun SettingsCategoryGroupCard(
                             Text(
                                 text = tab.shortSubtitle,
                                 color = appColors.textSecondary,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -286,7 +286,7 @@ internal fun DonateToCreatorSectionCard(
                             text = "Direct UPI contribution · Zero ads · Independent audiophile engineering",
                             color = appColors.textSecondary,
                             fontFamily = ObsidianTheme.bodyFont,
-                            fontSize = 12.sp
+                            fontSize = 11.5.sp
                         )
                     }
                 }
@@ -360,7 +360,7 @@ internal fun DonateToCreatorSectionCard(
                     Text(
                         text = "OPTIONAL QUICK AMOUNT (INR)",
                         color = appColors.textMuted,
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.6.sp
                     )
@@ -437,7 +437,7 @@ internal fun DonateToCreatorSectionCard(
                             },
                             color = computeContrastOnColor(appColors.primary),
                             fontFamily = ObsidianTheme.displayFont,
-                            fontSize = 14.5.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                     }

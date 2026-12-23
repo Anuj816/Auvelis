@@ -143,7 +143,7 @@ fun Milkdrop3HudOverlay(
                     Text(
                         text = statusToast ?: "",
                         color = Color.White,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
                         fontFamily = FontFamily.Monospace
                     )

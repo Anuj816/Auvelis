@@ -248,7 +248,7 @@ fun ArtistRowCard(
             Text(
                 text = subtitleText,
                 color = appColors.textSecondary,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -449,7 +449,7 @@ fun ArtistDetailView(
                             Text(
                                 text = "${artist.tracks.size} tracks • ${artist.albumCount} albums • ${formatSecToTime(artist.totalDurationSeconds)}",
                                 color = appColors.textSecondary,
-                                fontSize = 12.sp
+                                fontSize = 11.5.sp
                             )
                         }
                     }
@@ -484,7 +484,7 @@ fun ArtistDetailView(
                         ) {
                             Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Play Artist", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                            Text("Play Artist", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
 
                         FilledTonalButton(
@@ -512,7 +512,7 @@ fun ArtistDetailView(
                         ) {
                             Icon(Icons.Default.Shuffle, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Shuffle", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                            Text("Shuffle", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
 
                         IconButton(
@@ -596,7 +596,7 @@ fun ArtistDetailView(
                             Text(
                                 text = track.title,
                                 color = appColors.textPrimary,
-                                fontSize = 14.5.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -828,7 +828,7 @@ fun GenreCard(
         Text(
             text = trackCountText,
             color = appColors.textSecondary,
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
             maxLines = 1,
             softWrap = false
         )
@@ -1035,7 +1035,7 @@ fun GenreDetailView(
                             Text(
                                 text = track.title,
                                 color = appColors.textPrimary,
-                                fontSize = 14.5.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis

@@ -153,7 +153,7 @@ fun ObsidianRewindSheet(
                         )
                         Text(
                             text = "Sound Without Compromise • Listening DNA",
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             color = colors.textSecondary
                         )
                     }
@@ -234,7 +234,7 @@ fun ObsidianRewindSheet(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = report.personaSubtitle,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 color = colors.textSecondary
                             )
 
@@ -312,7 +312,7 @@ fun ObsidianRewindSheet(
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
                                             text = "${trackStat.playCount} plays",
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             fontFamily = FontFamily.Monospace,
                                             color = if (idx == 0) colors.goldAccent else colors.primary
                                         )
@@ -435,7 +435,7 @@ fun ObsidianRewindSheet(
                                         )
                                         Text(
                                             text = "$plays plays",
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             fontFamily = FontFamily.Monospace,
                                             color = colors.primary
                                         )
@@ -480,7 +480,7 @@ fun ObsidianRewindSheet(
                                         )
                                         Text(
                                             text = "$plays plays",
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             fontFamily = FontFamily.Monospace,
                                             color = colors.secondary
                                         )
@@ -525,7 +525,7 @@ private fun RewindMetricTile(
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = displayValue,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             color = colors.textPrimary

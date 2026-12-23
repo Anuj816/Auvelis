@@ -1087,7 +1087,7 @@ private fun WaveformElapsedTimeLeaf(
 
     Text(
         text = formattedCurrent,
-        fontSize = 12.sp,
+        fontSize = 11.5.sp,
         fontWeight = if (isDragging) FontWeight.Bold else FontWeight.SemiBold,
         fontFamily = ObsidianTheme.monoFont,
         color = if (isDragging) resolvedActiveColor else colorScheme.onSurface.copy(alpha = 0.82f),
@@ -1128,7 +1128,7 @@ private fun WaveformDragBadgeLeaf(
     ) {
         Text(
             text = "$dragPercent%",
-            fontSize = 10.5.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = ObsidianTheme.monoFont,
             color = colorScheme.onPrimaryContainer,
@@ -1167,7 +1167,7 @@ private fun WaveformTotalOrRemainingTimeLeaf(
 
     Text(
         text = rightText,
-        fontSize = 12.sp,
+        fontSize = 11.5.sp,
         fontWeight = FontWeight.SemiBold,
         fontFamily = ObsidianTheme.monoFont,
         color = colorScheme.onSurfaceVariant,

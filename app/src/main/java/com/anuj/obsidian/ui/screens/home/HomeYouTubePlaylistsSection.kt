@@ -176,7 +176,7 @@ internal fun HomeYouTubePlaylistsSection(
                     Text(
                         text = item.label,
                         color = if (selected) appColors.primary else appColors.textPrimary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
@@ -215,7 +215,7 @@ internal fun HomeYouTubePlaylistsSection(
                     Text(
                         text = "Finding playlists…",
                         color = appColors.textSecondary,
-                        fontSize = 12.sp
+                        fontSize = 11.5.sp
                     )
                 }
             }
@@ -223,7 +223,7 @@ internal fun HomeYouTubePlaylistsSection(
                 Text(
                     text = errorMessage.orEmpty(),
                     color = appColors.textMuted,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     modifier = Modifier.padding(vertical = 10.dp)
                 )
             }

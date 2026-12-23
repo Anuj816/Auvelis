@@ -195,7 +195,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Select Preset",
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1
                         )
@@ -221,7 +221,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Open Visualizer",
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
@@ -435,7 +435,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                                 Text(
                                     text = label,
                                     color = if (isSel) activePalette.onPrimary else colors.textPrimary,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1
                                 )
@@ -477,7 +477,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                                 Text(
                                     text = label,
                                     color = if (isSel) activePalette.onPrimary else colors.textPrimary,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -582,7 +582,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                                 Text(
                                     text = activePalette.name,
                                     color = activePalette.textPrimary,
-                                    fontSize = 13.5.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
@@ -625,7 +625,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("theme_preview_primary_btn")
                             ) {
-                                Text("Primary Accent", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Primary Accent", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                             }
                             Button(
                                 onClick = { onOpenColorWheel(ColorTarget.SECONDARY) },
@@ -639,7 +639,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("theme_preview_secondary_btn")
                             ) {
-                                Text("Elevated Card", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Elevated Card", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -666,7 +666,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                                 Text(
                                     text = modeLabel,
                                     color = if (isSel) activePalette.onPrimary else colors.textPrimary,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1
                                 )
@@ -782,7 +782,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                             Text(
                                 text = "360° Hue wheel, luminance sliders & live theme preview",
                                 color = colors.textSecondary,
-                                fontSize = 12.sp
+                                fontSize = 11.5.sp
                             )
                         }
 
@@ -853,7 +853,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                             Text(
                                 text = name,
                                 color = if (isCurrent) activePalette.primary else colors.textMuted,
-                                fontSize = 9.5.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -912,7 +912,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                             Text(
                                 text = name,
                                 color = if (isCurrent) activePalette.secondary else colors.textMuted,
-                                fontSize = 9.5.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -950,7 +950,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(name, color = Color(0xFFF5F7FA), fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                                Text(name, color = Color(0xFFF5F7FA), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                 if (isCurrent) {
                                     Icon(
                                         imageVector = Icons.Default.Check,
@@ -997,7 +997,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                             Text(
                                 text = "${(settings.playerControlsFadeOpacity * 100).toInt()}%",
                                 color = activePalette.primary,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -1102,7 +1102,7 @@ private fun ColorSwatchHeader(
         Text(
             text = title,
             color = colors.textSecondary,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold
         )
         Surface(
@@ -1190,7 +1190,7 @@ private fun ThemePresetPreviewCard(
                 Text(
                     text = preset.name,
                     color = preset.textPrimary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

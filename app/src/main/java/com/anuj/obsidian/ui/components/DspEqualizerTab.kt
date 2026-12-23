@@ -94,7 +94,7 @@ internal fun EqualizerAndPresetsTab(
             Text(
                 text = "AUDIOPHILE PRESETS",
                 color = appColors.textSecondary,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp
             )
@@ -117,7 +117,7 @@ internal fun EqualizerAndPresetsTab(
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Reset Flat", color = appColors.textMuted, fontSize = 12.sp)
+                Text("Reset Flat", color = appColors.textMuted, fontSize = 11.5.sp)
             }
         }
 
@@ -149,7 +149,7 @@ internal fun EqualizerAndPresetsTab(
                             )
                         }
                     },
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -172,7 +172,7 @@ internal fun EqualizerAndPresetsTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("PREAMP MASTER GAIN", color = appColors.textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("PREAMP MASTER GAIN", color = appColors.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     Text(
                         text = "${formatSignedFixed(dspState.preampGainDb, 1, includePlusOnZero = true)} dB",
                         color = appColors.primary,
@@ -239,7 +239,7 @@ internal fun EqualizerAndPresetsTab(
                                 },
                                 modifier = Modifier.testTag("dsp_band_mode_$count"),
                                 shape = ObsidianShapes.Dp8,
-                                fontSize = 10.5.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                 minWidth = 36.dp,

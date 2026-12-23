@@ -360,7 +360,7 @@ fun HomeScreen(
                 Text(
                     text = track.title,
                     color = appColors.textSecondary,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
@@ -399,7 +399,7 @@ fun HomeScreen(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Create", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        Text("Create", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
 
@@ -702,7 +702,7 @@ fun HomeScreen(
                         ) {
                             Icon(imageVector = Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Play All", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            Text("Play All", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
 
                         Button(
@@ -720,7 +720,7 @@ fun HomeScreen(
                         ) {
                             Icon(imageVector = Icons.Default.Shuffle, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("Shuffle", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                            Text("Shuffle", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
 
                         Button(
@@ -739,7 +739,7 @@ fun HomeScreen(
                         ) {
                             Icon(imageVector = Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, tint = appColors.textPrimary, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("Queue", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                            Text("Queue", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
 
                         Button(
@@ -758,7 +758,7 @@ fun HomeScreen(
                         ) {
                             Icon(imageVector = Icons.Default.ArrowDownward, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("Save", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                            Text("Save", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
 
                         Button(
@@ -784,11 +784,11 @@ fun HomeScreen(
                                     trackColor = appColors.textSecondary.copy(alpha = 0.25f)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Extracting...", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                                Text("Extracting...", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                             } else {
                                 Icon(imageVector = Icons.Default.FlashOn, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Search", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                                Text("Search", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -824,11 +824,11 @@ fun HomeScreen(
                                     trackColor = appColors.onPrimary.copy(alpha = 0.25f)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Extracting...", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                Text("Extracting...", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             } else {
                                 Icon(imageVector = Icons.Default.FlashOn, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Search", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                Text("Search", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             }
                         }
 
@@ -846,7 +846,7 @@ fun HomeScreen(
                         ) {
                             Icon(imageVector = Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(17.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("Playlist Link", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            Text("Playlist Link", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -944,7 +944,7 @@ fun HomeScreen(
                         Text(
                             text = "Clear",
                             color = appColors.primaryLight,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -1097,14 +1097,14 @@ fun HomeScreen(
                                             Text(
                                                 text = "Updating...",
                                                 color = appColors.textPrimary,
-                                                fontSize = 10.5.sp,
+                                                fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
                                         } else {
                                             Text(
                                                 text = "Refresh Live",
                                                 color = appColors.textPrimary,
-                                                fontSize = 10.5.sp,
+                                                fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
@@ -1210,7 +1210,7 @@ fun HomeScreen(
                                     Text(
                                         text = currentChart.subtitle,
                                         color = appColors.textMuted,
-                                        fontSize = 10.5.sp,
+                                        fontSize = 10.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1221,7 +1221,7 @@ fun HomeScreen(
                                                 nowMs = freshnessNowMs
                                             ),
                                             color = appColors.textMuted.copy(alpha = 0.75f),
-                                            fontSize = 9.5.sp,
+                                            fontSize = 10.sp,
                                             maxLines = 1
                                         )
                                     }
@@ -1253,7 +1253,7 @@ fun HomeScreen(
                                             Spacer(modifier = Modifier.width(3.dp))
                                             Text(
                                                 text = "Play All",
-                                                fontSize = 10.5.sp,
+                                                fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
@@ -1276,7 +1276,7 @@ fun HomeScreen(
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
                                             text = "Get Chart (${currentChart.tracks.size})",
-                                            fontSize = 10.5.sp,
+                                            fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }

@@ -477,7 +477,7 @@ fun LibraryScreen(
             OutlinedTextField(
                 value = searchFilter,
                 onValueChange = { viewModel.setLibrarySearchFilter(it) },
-                placeholder = { Text("Filter by title, artist, album...", color = appColors.textMuted, fontSize = 13.5.sp) },
+                placeholder = { Text("Filter by title, artist, album...", color = appColors.textMuted, fontSize = 13.sp) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = appColors.primary) },
                 trailingIcon = {
                     if (searchFilter.isNotBlank()) {

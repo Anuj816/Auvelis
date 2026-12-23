@@ -164,7 +164,7 @@ fun SonicDossierAndRadioSheet(
                         )
                         Text(
                             text = "${seedTrack.title} • ${seedTrack.artist}",
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             color = colors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -206,7 +206,7 @@ fun SonicDossierAndRadioSheet(
                     ) {
                         Text(
                             text = label,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (selected) colors.background else colors.textSecondary,
                             modifier = Modifier.padding(vertical = 10.dp),
@@ -346,7 +346,7 @@ fun SonicDossierAndRadioSheet(
                                         text = activeDossier.biographySummary,
                                         fontSize = 13.sp,
                                         color = colors.textSecondary,
-                                        lineHeight = 19.sp
+                                        lineHeight = 20.sp
                                     )
                                 }
                             }
@@ -421,7 +421,7 @@ fun SonicDossierAndRadioSheet(
                                         activeDossier.discographyYears.forEach { (yr, alb) ->
                                             Text(
                                                 text = "• [$yr] $alb",
-                                                fontSize = 12.sp,
+                                                fontSize = 11.5.sp,
                                                 color = colors.textSecondary,
                                                 modifier = Modifier.padding(vertical = 2.dp)
                                             )
@@ -450,7 +450,7 @@ private fun DossierStatPill(label: String, value: String) {
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = value,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             color = colors.primary

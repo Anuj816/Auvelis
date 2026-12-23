@@ -97,7 +97,7 @@ internal fun OnlinePlaylistBrowserDialog(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search playlists", fontSize = 12.sp, color = appColors.textMuted) },
+                    placeholder = { Text("Search playlists", fontSize = 11.5.sp, color = appColors.textMuted) },
                     leadingIcon = {
                         Icon(Icons.Default.Search, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(18.dp))
                     },
@@ -125,9 +125,9 @@ internal fun OnlinePlaylistBrowserDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), color = appColors.primary, strokeWidth = 2.dp)
-                        Text("Searching…", color = appColors.textSecondary, fontSize = 12.sp)
+                        Text("Searching…", color = appColors.textSecondary, fontSize = 11.5.sp)
                     }
-                    results.isEmpty() -> Text("No playlists found", color = appColors.textSecondary, fontSize = 12.sp)
+                    results.isEmpty() -> Text("No playlists found", color = appColors.textSecondary, fontSize = 11.5.sp)
                     else -> LazyColumn(
                         modifier = Modifier.heightIn(max = 320.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)

@@ -122,7 +122,7 @@ internal fun LibraryOnlinePlaylistsTab(
                 Text(
                     text = "Stream curated charts and public playlists inside Auvelis.",
                     color = appColors.textSecondary,
-                    fontSize = 12.sp
+                    fontSize = 11.5.sp
                 )
             }
         }
@@ -248,7 +248,7 @@ internal fun LibraryOnlinePlaylistsTab(
                     Text(
                         text = "Loading playlist…",
                         color = appColors.textSecondary,
-                        fontSize = 12.sp
+                        fontSize = 11.5.sp
                     )
                 }
             }
@@ -258,7 +258,7 @@ internal fun LibraryOnlinePlaylistsTab(
             Text(
                 text = if (showingSearch) "Search Results" else "Featured Playlists",
                 color = appColors.textSecondary,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
             )
@@ -280,7 +280,7 @@ internal fun LibraryOnlinePlaylistsTab(
                         Text(
                             text = "Searching playlists…",
                             color = appColors.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = 11.5.sp
                         )
                     }
                 }
@@ -290,7 +290,7 @@ internal fun LibraryOnlinePlaylistsTab(
                     Text(
                         text = "No playlists found",
                         color = appColors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
                 }
@@ -317,7 +317,7 @@ internal fun LibraryOnlinePlaylistsTab(
                 Text(
                     text = "Top Playlists",
                     color = appColors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
                 )

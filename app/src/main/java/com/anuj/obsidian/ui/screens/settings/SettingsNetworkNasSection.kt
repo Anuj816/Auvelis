@@ -114,7 +114,7 @@ fun NetworkNasContent() {
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text(if (showAddDialog) "Cancel" else "Add Server", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(if (showAddDialog) "Cancel" else "Add Server", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
         ) {
@@ -132,7 +132,7 @@ fun NetworkNasContent() {
                         Text(
                             text = "Add Remote Music Server",
                             color = colors.textPrimary,
-                            fontSize = 13.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
 
@@ -242,7 +242,7 @@ fun NetworkNasContent() {
                             Text(
                                 text = testResult ?: "",
                                 color = if (ok) colors.primary else ErrorRed,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -292,7 +292,7 @@ fun NetworkNasContent() {
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 48.dp)
                             ) {
-                                Text(if (isTesting) "Testing..." else "Test Connection", fontSize = 12.sp)
+                                Text(if (isTesting) "Testing..." else "Test Connection", fontSize = 11.5.sp)
                             }
 
                             Button(
@@ -330,7 +330,7 @@ fun NetworkNasContent() {
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 48.dp)
                             ) {
-                                Text("Save Server", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Save Server", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -347,7 +347,7 @@ fun NetworkNasContent() {
                     Text(
                         text = "No remote NAS or streaming servers configured. Add a Subsonic / Navidrome or WebDAV server to stream your remote library.",
                         color = colors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         modifier = Modifier.padding(14.dp)
                     )
                 }
@@ -382,7 +382,7 @@ fun NetworkNasContent() {
                                         Text(
                                             text = s.name,
                                             color = colors.textPrimary,
-                                            fontSize = 13.5.sp,
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
@@ -466,7 +466,7 @@ fun NetworkNasContent() {
                         Text(
                             text = "DLNA / UPnP Network MediaRenderers",
                             color = colors.textPrimary,
-                            fontSize = 13.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
@@ -486,7 +486,7 @@ fun NetworkNasContent() {
                             .defaultMinSize(minHeight = 48.dp)
                             .testTag("settings_open_dlna_cast_btn")
                     ) {
-                        Text("Open Cast", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Open Cast", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

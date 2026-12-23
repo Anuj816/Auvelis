@@ -200,7 +200,7 @@ fun MasteringAndFocusStudioSheet(
                         )
                         Text(
                             text = "${currentTrack.title} • ${currentTrack.artist}",
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             color = colors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -343,7 +343,7 @@ fun MasteringAndFocusStudioSheet(
                                     Column(modifier = Modifier.padding(16.dp)) {
                                         Text(
                                             text = "32-Band Ultrasonic & Nyquist Spectral Roll-Off (0 Hz – ${report.nyquistHz / 1000} kHz)",
-                                            fontSize = 12.5.sp,
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = colors.textPrimary
                                         )
@@ -478,7 +478,7 @@ fun MasteringAndFocusStudioSheet(
                                     ) {
                                         Text(
                                             text = "${preset.binauralBeatHz.toInt()} Hz • ${preset.noiseType}",
-                                            fontSize = 10.5.sp,
+                                            fontSize = 10.sp,
                                             fontFamily = FontFamily.Monospace,
                                             fontWeight = FontWeight.Bold,
                                             color = colors.primary,
@@ -502,8 +502,8 @@ fun MasteringAndFocusStudioSheet(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("Overlay Master Gain", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                                        Text("${(focusMasterLevel * 100).toInt()}%", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = colors.primary)
+                                        Text("Overlay Master Gain", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                                        Text("${(focusMasterLevel * 100).toInt()}%", fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, color = colors.primary)
                                     }
                                     Slider(
                                         value = focusMasterLevel,
@@ -518,8 +518,8 @@ fun MasteringAndFocusStudioSheet(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text("Acoustic Noise Bed Blend", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
-                                        Text("${(focusNoiseBlend * 100).toInt()}%", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = colors.primary)
+                                        Text("Acoustic Noise Bed Blend", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                                        Text("${(focusNoiseBlend * 100).toInt()}%", fontSize = 11.5.sp, fontFamily = FontFamily.Monospace, color = colors.primary)
                                     }
                                     Slider(
                                         value = focusNoiseBlend,
@@ -712,7 +712,7 @@ private fun MasteringMetricCell(label: String, value: String) {
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = value,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
             color = colors.textPrimary

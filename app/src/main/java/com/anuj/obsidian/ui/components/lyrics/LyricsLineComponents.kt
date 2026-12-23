@@ -307,7 +307,7 @@ fun SyncSpinButton(
                 Text(
                     text = "Syncing...",
                     color = appColors.secondary,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
@@ -337,7 +337,7 @@ fun SyncSpinButton(
                 Text(
                     text = "Online Sync",
                     color = Color.White.copy(alpha = 0.90f),
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
@@ -625,7 +625,7 @@ private fun LyricLineItem(
                     color = if (isActive) secondaryColor else translationInactiveColor,
                     fontSize = 14.sp,
                     fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-                    lineHeight = 19.sp
+                    lineHeight = 20.sp
                 )
             }
 

@@ -263,7 +263,7 @@ fun VisualizerSelectorSheet(
                         text = "${allPresets.size} SHADERS • ${customPresetsList.size} MILKDROP PRESETS",
                         color = appColors.primary,
                         fontFamily = ObsidianTheme.monoFont,
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.6.sp
                     )

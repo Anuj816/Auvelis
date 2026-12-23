@@ -223,7 +223,7 @@ fun LazyListScope.settingsDacEngineSection(
                             Text(
                                 text = "${formatFixed(settings.dualDeckAutoMixDurationSec, 1)} sec",
                                 color = colors.primary,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = FontFamily.Monospace
                             )
@@ -279,7 +279,7 @@ fun LazyListScope.settingsDacEngineSection(
                                     Text(
                                         text = rgLabel,
                                         color = if (isSelected) computeContrastOnColor(colors.primary) else colors.textPrimary,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -361,7 +361,7 @@ fun LazyListScope.settingsDacEngineSection(
                                     else -> "ACTIVE"
                                 },
                                 color = if (isDirectActive) computeContrastOnColor(colors.goldAccent) else colors.primary,
-                                fontSize = 9.5.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Black,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
@@ -456,7 +456,7 @@ fun LazyListScope.settingsDacEngineSection(
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.size(8.dp))
                     Text(
                         text = "Audio Output Latency & Hi-Res Buffer Diagnostic",
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -503,7 +503,7 @@ fun LazyListScope.settingsDacEngineSection(
                                     Text(
                                         text = label,
                                         color = if (isSelected) colors.onPrimary else colors.textPrimary,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                     )
                                 }
@@ -533,7 +533,7 @@ fun LazyListScope.settingsDacEngineSection(
                             Text(
                                 text = "Folder Hierarchy Tree Explorer",
                                 color = colors.textPrimary,
-                                fontSize = 13.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
@@ -551,7 +551,7 @@ fun LazyListScope.settingsDacEngineSection(
                             shape = ObsidianShapes.Dp10,
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                         ) {
-                            Text("Explore", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Explore", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -593,7 +593,7 @@ fun LazyListScope.settingsDacEngineSection(
                             Text(
                                 text = "EBU R128 Loudness, BPM & Musical Key Scanner",
                                 color = colors.textPrimary,
-                                fontSize = 13.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
@@ -615,7 +615,7 @@ fun LazyListScope.settingsDacEngineSection(
                                 .defaultMinSize(minHeight = 48.dp)
                                 .testTag("btn_trigger_r128_analysis")
                         ) {
-                            Text("Scan Library", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Scan Library", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -723,7 +723,7 @@ fun LazyListScope.settingsDacEngineSection(
                             .weight(1f)
                             .defaultMinSize(minHeight = 48.dp)
                     ) {
-                        Text("Authenticate / Save Last.fm", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Authenticate / Save Last.fm", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -820,7 +820,7 @@ fun LazyListScope.settingsDacEngineSection(
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp)
                     ) {
-                        Text("Flush Queued Scrobbles ($pendingScrobbles)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Flush Queued Scrobbles ($pendingScrobbles)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

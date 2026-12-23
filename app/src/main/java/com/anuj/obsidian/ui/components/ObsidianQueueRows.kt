@@ -211,7 +211,7 @@ internal fun ObsidianQueueSongRow(
                     Text(
                         text = "Remove",
                         color = colorScheme.onErrorContainer,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Icon(
@@ -371,7 +371,7 @@ internal fun ObsidianQueueSongRow(
                     text = track.title,
                     color = rowTitleColor,
                     fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 14.5.sp,
+                    fontSize = 15.sp,
                     fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false,
@@ -457,7 +457,7 @@ internal fun ObsidianQueueSongRow(
                     Text(
                         text = track.artist,
                         color = appColors.textSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Normal,
                         maxLines = 1,
                         softWrap = false,
@@ -662,22 +662,6 @@ internal fun ObsidianQueueSongRow(
                                 }
                             }
                         }
-                    }
-                }
-
-                if (onRemove != null) {
-                    IconButton(
-                        onClick = onRemove,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("queue_row_remove_btn_${track.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Remove from Queue",
-                            tint = appColors.textMuted,
-                            modifier = Modifier.size(16.dp)
-                        )
                     }
                 }
 

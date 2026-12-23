@@ -97,7 +97,7 @@ val Typography = Typography(
     titleSmall = TextStyle(
         fontFamily = ObsidianDisplayFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 13.5.sp,
+        fontSize = 13.sp,
         lineHeight = 18.sp,
         letterSpacing = (-0.12).sp
     ),
@@ -111,14 +111,14 @@ val Typography = Typography(
     bodyMedium = TextStyle(
         fontFamily = ObsidianBodyFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 13.5.sp,
-        lineHeight = 19.sp,
+        fontSize = 13.sp,
+        lineHeight = 20.sp,
         letterSpacing = (-0.08).sp
     ),
     bodySmall = TextStyle(
         fontFamily = ObsidianBodyFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
+        fontSize = 11.5.sp,
         lineHeight = 16.sp,
         letterSpacing = (-0.04).sp
     ),
@@ -139,7 +139,7 @@ val Typography = Typography(
     labelSmall = TextStyle(
         fontFamily = ObsidianMonoFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 10.5.sp,
+        fontSize = 10.sp,
         lineHeight = 13.sp,
         letterSpacing = 0.2.sp
     )

@@ -234,7 +234,7 @@ private fun PermissionRecoveryBannerBody(
                     Text(
                         text = description,
                         color = colors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         lineHeight = 17.sp
                     )
                 }
@@ -293,7 +293,7 @@ private fun PermissionRecoveryBannerBody(
                         ) {
                             Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Re-link Folder", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Re-link Folder", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -313,7 +313,7 @@ private fun PermissionRecoveryBannerBody(
                         ) {
                             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Scan Device", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Scan Device", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = { folderPickerLauncher.launch(null) },
@@ -327,7 +327,7 @@ private fun PermissionRecoveryBannerBody(
                         ) {
                             Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Scan Folder", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Scan Folder", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
 
@@ -364,7 +364,7 @@ private fun PermissionRecoveryBannerBody(
                                     isRevokedWarning -> "Restore Access"
                                     else -> "Grant Access"
                                 },
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -379,7 +379,7 @@ private fun PermissionRecoveryBannerBody(
                         ) {
                             Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Pick Folder", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Pick Folder", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -405,7 +405,7 @@ private fun PermissionRecoveryBannerBody(
                 ) {
                     Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Fix in Android App Settings", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Fix in Android App Settings", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

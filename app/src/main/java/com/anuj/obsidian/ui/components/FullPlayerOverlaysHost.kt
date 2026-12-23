@@ -320,7 +320,7 @@ internal fun FullPlayerOverlaysHost(
                             text = "+ Mark Now",
                             color = appColors.onPrimary,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
@@ -330,7 +330,7 @@ internal fun FullPlayerOverlaysHost(
                     Text(
                         text = "No checkpoints saved for this track yet. Tap '+ Mark Now' to drop a timestamp checkpoint.",
                         color = appColors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontFamily = ObsidianTheme.bodyFont
                     )
                 } else {
