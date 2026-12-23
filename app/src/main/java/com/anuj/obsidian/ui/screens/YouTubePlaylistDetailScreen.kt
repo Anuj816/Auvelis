@@ -276,7 +276,7 @@ internal fun YouTubePlaylistDetailScreen(
                             focusedTextColor = appColors.textPrimary,
                             unfocusedTextColor = appColors.textPrimary,
                             focusedContainerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                            unfocusedContainerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                            unfocusedContainerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                         ),
                         modifier = Modifier
                             .fillMaxWidth()

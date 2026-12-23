@@ -158,7 +158,7 @@ fun ChooseFolderSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         dragHandle = {
             Surface(
                 modifier = Modifier
@@ -234,7 +234,7 @@ fun ChooseFolderSheet(
             if (hiddenLibraryFolders.isNotEmpty()) {
                 Surface(
                     shape = ObsidianShapes.Dp10,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -393,7 +393,7 @@ fun ChooseFolderSheet(
                     focusedTextColor = appColors.textPrimary,
                     unfocusedTextColor = appColors.textPrimary,
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -504,7 +504,7 @@ fun ChooseFolderSheet(
                                     .fillMaxWidth(),
                                 shape = ObsidianShapes.Dp10,
                                 border = BorderStroke(0.75.dp, if (!isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                                color = if (!isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)) {
+                                color = if (!isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -633,7 +633,7 @@ fun ChooseFolderSheet(
                                 .testTag("choose_folder_row_$displayName"),
                             shape = ObsidianShapes.Dp10,
                             border = BorderStroke(0.75.dp, if (isSelected && !isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                            color = if (isSelected && !isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = if (isSelected && !isHiddenThis) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             tonalElevation = 0.dp
                         ) {
                             Row(

@@ -211,7 +211,7 @@ fun CustomMilkdropEditorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         dragHandle = null
     ) {
         Column(
@@ -377,7 +377,7 @@ fun CustomMilkdropEditorSheet(
                         Box(
                             modifier = Modifier
                                 .clip(EditorChipShape)
-                                .background(if (isSelected) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                                .background(if (isSelected) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                                 .border(
                                     width = 0.75.dp,
                                     color = if (isSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),

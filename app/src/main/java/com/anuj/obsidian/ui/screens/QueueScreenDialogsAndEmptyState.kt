@@ -121,7 +121,7 @@ internal fun QueueImportPlaylistDialog(
                         focusedTextColor = appColors.textPrimary,
                         unfocusedTextColor = appColors.textPrimary,
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -138,7 +138,7 @@ internal fun QueueImportPlaylistDialog(
                     },
                     enabled = playlistUrlInput.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         contentColor = appColors.primary
                     )
                 ) {
@@ -171,7 +171,7 @@ internal fun QueueImportPlaylistDialog(
                 Text("Cancel", color = appColors.textSecondary)
             }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         shape = ObsidianShapes.Dp18
     )
 }
@@ -222,7 +222,7 @@ internal fun QueueSaveAsPlaylistDialog(
                         focusedTextColor = appColors.textPrimary,
                         unfocusedTextColor = appColors.textPrimary,
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -231,7 +231,7 @@ internal fun QueueSaveAsPlaylistDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(ObsidianShapes.Dp12)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                             .clickable { includeUpcoming = !includeUpcoming }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -281,7 +281,7 @@ internal fun QueueSaveAsPlaylistDialog(
                 Text("Cancel", color = appColors.textSecondary)
             }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         shape = ObsidianShapes.Dp18
     )
 }
@@ -306,7 +306,7 @@ internal fun QueueEmptyStateView(
                 modifier = Modifier
                     .size(88.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -407,7 +407,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.QueueUndoBannerAndJumpF
         val activeUndo = queueUndoBanner
         Surface(
             shape = ObsidianShapes.Dp20,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             tonalElevation = 0.dp,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier

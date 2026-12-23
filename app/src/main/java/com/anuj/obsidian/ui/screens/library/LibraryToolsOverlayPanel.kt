@@ -156,7 +156,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
 
         Surface(
             shape = ObsidianShapes.Bottom22,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
             border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
@@ -226,7 +226,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         },
                         shape = ObsidianShapes.Dp14,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         modifier = Modifier
                             .defaultMinSize(minWidth = 96.dp, minHeight = 48.dp)
                             .height(48.dp)
@@ -261,7 +261,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         },
                         shape = ObsidianShapes.Dp14,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         modifier = Modifier
                             .defaultMinSize(minWidth = 104.dp, minHeight = 48.dp)
                             .height(48.dp)
@@ -300,7 +300,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         },
                         shape = ObsidianShapes.Dp14,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .size(48.dp)
@@ -321,7 +321,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                     Surface(
                         onClick = { viewModel.setLibraryFolderFilter(null) },
                         shape = ObsidianShapes.Dp20,
-                        color = if (isAllSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = if (isAllSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         border = if (isAllSelected) null else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
@@ -346,7 +346,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         },
                         shape = ObsidianShapes.Dp20,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag("library_folder_tree_pill")
@@ -380,7 +380,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         },
                         shape = ObsidianShapes.Dp20,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag("library_rewind_analytics_pill")
@@ -414,7 +414,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                         },
                         shape = ObsidianShapes.Dp20,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         modifier = Modifier
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             .testTag("library_integrity_doctor_pill")
@@ -448,7 +448,7 @@ internal fun BoxScope.LibraryToolsOverlayPanel(
                                 viewModel.setLibraryFolderFilter(if (isSelected) null else folderName)
                             },
                             shape = ObsidianShapes.Dp20,
-                            color = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             border = if (isSelected) null else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)

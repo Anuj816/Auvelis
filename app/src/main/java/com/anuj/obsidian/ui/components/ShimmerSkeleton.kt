@@ -79,8 +79,8 @@ fun rememberSharedShimmerProgress(): State<Float>? {
  */
 @Composable
 fun shimmerBrush(
-    baseColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
-    highlightColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+    baseColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+    highlightColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
 ): Brush {
     val progressState = rememberSharedShimmerProgress()
     val translateAnim = progressState?.value ?: 400f
@@ -118,8 +118,8 @@ fun Modifier.shimmerPlaceholder(
             .background(localBrush)
     }
 
-    val baseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
-    val highlightColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+    val baseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+    val highlightColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
     val existingProgress = LocalShimmerProgress.current
     val progressState = if (existingProgress != null) {
         existingProgress

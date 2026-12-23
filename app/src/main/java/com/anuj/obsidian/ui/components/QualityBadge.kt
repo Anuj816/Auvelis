@@ -56,7 +56,7 @@ fun TrackArtworkPlaceholder(
     } else {
         remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     }
-    val frostedSurface = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+    val frostedSurface = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
     val bgBrush = remember(frostedSurface, colors.background) {
         Brush.linearGradient(
             colors = listOf(

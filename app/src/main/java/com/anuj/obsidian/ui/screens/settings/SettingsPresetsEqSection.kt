@@ -98,7 +98,7 @@ fun LazyListScope.settingsPresetsEqSection(
                             }
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             contentColor = colors.textPrimary
                         ),
                         shape = EqPresetShape10,
@@ -204,7 +204,7 @@ fun LazyListScope.settingsPresetsEqSection(
 
                         Surface(
                             shape = EqPresetShape6,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier.width(56.dp)
                         ) {
@@ -244,7 +244,7 @@ fun LazyListScope.settingsPresetsEqSection(
                                     .clickable { viewModel.applyDspPreset(preset) }
                                     .testTag("preset_${preset.id}"),
                                 colors = CardDefaults.cardColors(
-                                    containerColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                                    containerColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                                 shape = EqPresetShape14
                             ) {
@@ -316,7 +316,7 @@ private fun ToneSliderSurface(
     Surface(
         shape = EqPresetShape12,
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         modifier = Modifier
             .fillMaxWidth()
     ) {

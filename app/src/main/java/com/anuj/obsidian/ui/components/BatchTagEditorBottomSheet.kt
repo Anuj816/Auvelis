@@ -55,7 +55,7 @@ fun BatchTagEditorBottomSheet(
                 onDismiss()
             }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         shape = ObsidianShapes.SheetTop24,
         dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)) }
     ) {
@@ -101,7 +101,7 @@ fun BatchTagEditorBottomSheet(
             if (progress.isRunning || progress.isDone) {
                 // Progress view
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     shape = ObsidianShapes.Dp14,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier

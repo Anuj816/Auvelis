@@ -499,7 +499,7 @@ private fun V4aEffectCard(
     )
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         ),
         border = BorderStroke(0.75.dp, borderColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),

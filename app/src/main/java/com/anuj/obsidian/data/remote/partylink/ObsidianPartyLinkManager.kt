@@ -61,8 +61,8 @@ data class PartyLinkRoomInfo(
  *   the same LAN subnet can discover the room beacon on UDP port 49452.
  * - The HTTP audio server binds strictly to the resolved local LAN IPv4 interface address (never 0.0.0.0
  *   across WAN/cellular interfaces), validates that connecting peers originate from a private RFC1918/loopback
- *   IPv4 address, and requires a per-session random `token` query parameter (plus optional 4-6 digit host PIN)
- *   before serving `/live-audio` or `/status`.
+ *   IPv4 address, and requires a per-session random `token` query parameter plus a host PIN (a random
+ *   4-digit PIN is minted when hosting starts without one) before serving `/live-audio` or `/status`.
  * - Calling [stopPartyLink] immediately revokes the session token, closes the `ServerSocket`, UDP sockets,
  *   and all active client sockets, and cancels all discovery/beacon/sync coroutines.
  */
@@ -113,6 +113,8 @@ object ObsidianPartyLinkManager {
     @Volatile
     private var sessionStreamToken: String = generateSessionToken()
 
+    private val secureRandom = java.security.SecureRandom()
+
     private fun generateSessionToken(): String {
         val bytes = ByteArray(12)
         java.security.SecureRandom().nextBytes(bytes)
@@ -124,6 +126,20 @@ object ObsidianPartyLinkManager {
         _hostPin.value = if (cleaned.length in 4..6) cleaned else ""
     }
 
+    internal fun generateHostPin(random: java.security.SecureRandom = secureRandom): String =
+        random.nextInt(10_000).toString().padStart(4, '0')
+
+    /**
+     * A hosted room is never open by default: if the host has not chosen a PIN, mint a random
+     * 4-digit one for this session. It is exposed on [hostPin] for the UI and enforced by
+     * [isAuthorizedPartyLinkRequest] on every stream/status request.
+     */
+    internal fun ensureHostPinForSession(): String {
+        val existing = _hostPin.value
+        if (existing.isNotBlank()) return existing
+        return generateHostPin().also { _hostPin.value = it }
+    }
+
     fun getActiveStreamEndpointUrl(): String {
         val base = _hostWebUrl.value
         if (base.isBlank()) return ""
@@ -133,6 +149,7 @@ object ObsidianPartyLinkManager {
 
     fun startHosting(context: Context) {
         stopPartyLink()
+        ensureHostPinForSession()
         val appCtx = context.applicationContext
         sessionStreamToken = generateSessionToken()
         val localIp = resolveLanIpv4Address() ?: "127.0.0.1"

@@ -101,7 +101,7 @@ fun NetworkNasContent() {
                         testResult = null
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (showAddDialog) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) else colors.primary,
+                        containerColor = if (showAddDialog) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f) else colors.primary,
                         contentColor = if (showAddDialog) colors.textPrimary else colors.onPrimary
                     ),
                     shape = ObsidianShapes.Dp10,
@@ -121,7 +121,7 @@ fun NetworkNasContent() {
             if (showAddDialog) {
                 Surface(
                     shape = ObsidianShapes.Dp14,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -149,7 +149,7 @@ fun NetworkNasContent() {
                                         .clip(ObsidianShapes.Dp8)
                                         .clickable { selectedType = st },
                                     shape = ObsidianShapes.Dp8,
-                                    color = if (isSel) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                    color = if (isSel) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                     border = BorderStroke(
                                         0.75.dp,
                                         if (isSel) colors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -284,7 +284,7 @@ fun NetworkNasContent() {
                                     }
                                 },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                     contentColor = colors.textPrimary
                                 ),
                                 shape = ObsidianShapes.Dp10,
@@ -340,7 +340,7 @@ fun NetworkNasContent() {
             if (servers.isEmpty()) {
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -356,7 +356,7 @@ fun NetworkNasContent() {
                     servers.forEach { s ->
                         Surface(
                             shape = ObsidianShapes.Dp12,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -451,7 +451,7 @@ fun NetworkNasContent() {
 
             Surface(
                 shape = ObsidianShapes.Dp12,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {

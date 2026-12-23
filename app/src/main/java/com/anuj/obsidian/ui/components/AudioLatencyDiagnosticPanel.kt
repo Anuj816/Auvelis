@@ -118,7 +118,7 @@ fun AudioLatencyDiagnosticSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -204,7 +204,7 @@ fun AudioLatencyDiagnosticPanel(
     val isReducedMotion = isObsidianReducedMotion()
     val colorScheme = MaterialTheme.colorScheme
     val selectedFilterChipContainer = remember(colors.primary) { colors.primary.copy(alpha = 0.16f) }
-    val unselectedFilterChipContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) }
+    val unselectedFilterChipContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.48f) }
     val selectedFilterChipBorder = remember(colors.primary) { colors.primary.copy(alpha = 0.30f) }
     val unselectedFilterChipBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
     val diagnosticState by AudioLatencyDiagnosticEngine.state.collectAsStateWithLifecycle()
@@ -391,7 +391,7 @@ fun AudioLatencyDiagnosticPanel(
         ) {
             Surface(
                 shape = LatencyPanelShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.30f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -423,7 +423,7 @@ fun AudioLatencyDiagnosticPanel(
                     LinearProgressIndicator(
                         progress = { diagnosticState.progressFraction.coerceIn(0f, 1f) },
                         color = colors.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
@@ -489,7 +489,7 @@ private fun LatencyTelemetrySummaryCard(snapshot: AudioLatencySnapshot) {
     val colors = ObsidianTheme.colors
     Surface(
         shape = LatencyCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -575,7 +575,7 @@ private fun LatencyMetricTile(
     val colors = ObsidianTheme.colors
     Surface(
         shape = LatencyTileShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.30f)),
         modifier = modifier
     ) {
@@ -623,7 +623,7 @@ private fun BufferBenchmarkResultRow(
 
     Surface(
         shape = LatencyPanelShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         border = BorderStroke(0.75.dp, statusColor.copy(alpha = 0.30f)),
         modifier = Modifier
             .fillMaxWidth()
@@ -664,7 +664,7 @@ private fun BufferBenchmarkResultRow(
 
             if (result.status != BufferProbeStatus.UNSUPPORTED) {
                 val barFraction = (result.measuredOutputLatencyMs / maxLatencyScaleMs).coerceIn(0.04f, 1f)
-                val barTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                val barTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()

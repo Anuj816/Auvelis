@@ -5,6 +5,8 @@ import android.util.Log
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.anuj.obsidian.ObsidianApplication
+import com.anuj.obsidian.audio.dualdeck.AutoMixFadePlanner
+import com.anuj.obsidian.audio.dualdeck.AutoMixTickPhase
 import com.anuj.obsidian.audio.dualdeck.ObsidianDualDeckEngine
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.remote.scrobble.ScrobbleManager
@@ -43,6 +45,9 @@ internal class PlaybackProgressTracker(
     private val updateTrackLyrics: (Long, String, String, String) -> Unit
 ) {
     private var progressJob: Job? = null
+    // Media position the incoming AutoMix deck started from, so fade progress can be
+    // measured against what it has actually rendered instead of the outgoing clock alone.
+    private var autoMixIncomingAnchorMs: Long = 0L
 
     @Volatile var scrobbleStartedEpochSec: Long = 0L
     @Volatile var scrobbleSubmittedForRequestId: Long = -1L
@@ -223,30 +228,40 @@ internal class PlaybackProgressTracker(
                                 val secondary = dualDeckEngine.secondaryDeckPlayer
                                 if (cued != null && cued.isReady && secondary != null && remMs <= alignedWindowMs) {
                                     if (!dualDeckEngine.isAutoMixInProgress) {
-                                        if (!secondary.playWhenReady) {
-                                            secondary.playWhenReady = true
-                                            secondary.play()
-                                        }
-                                        // Only fade the outgoing deck once the incoming one actually
-                                        // outputs audio; otherwise the track fades to silence while the
-                                        // secondary buffers and the next song appears to start late.
-                                        if (secondary.isPlaying) {
-                                            val effectiveWindowMs = minOf(alignedWindowMs, remMs.coerceAtLeast(1000L))
-                                            dualDeckEngine.beginAutoMixTransition(currentMs, effectiveWindowMs)
+                                        val overlapWindowMs = AutoMixFadePlanner
+                                            .resolveOverlapWindowMs(alignedWindowMs, remMs)
+                                        if (overlapWindowMs > 0L) {
+                                            if (!secondary.playWhenReady) {
+                                                secondary.playWhenReady = true
+                                                secondary.play()
+                                            }
+                                            // Only start the overlap once the incoming deck actually
+                                            // renders; otherwise the mix runs on the outgoing clock
+                                            // alone and fades into silence while the next track buffers.
+                                            if (secondary.isPlaying) {
+                                                autoMixIncomingAnchorMs = secondary.currentPosition.coerceAtLeast(0L)
+                                                dualDeckEngine.beginAutoMixTransition(currentMs, overlapWindowMs)
+                                            }
                                         }
                                     }
                                     if (dualDeckEngine.isAutoMixInProgress) {
                                         val elapsedMixMs = (currentMs - dualDeckEngine.autoMixStartedAtPosMs).coerceAtLeast(0L)
                                         val safeMixWindowMs = dualDeckEngine.autoMixWindowDurationMs.coerceAtLeast(1L)
-                                        val rawProgress = (elapsedMixMs.toFloat() / safeMixWindowMs.toFloat())
-                                            .let { if (it.isFinite()) it.coerceIn(0f, 1f) else 1f }
-                                        val (outCurve, inCurve) = ObsidianDualDeckEngine
-                                            .computeEqualPowerGains(rawProgress, 1.0f)
-
+                                        val incomingRenderedMs =
+                                            (secondary.currentPosition - autoMixIncomingAnchorMs).coerceAtLeast(0L)
                                         val fadeMult = sleepFadeMultiplierProvider()
-                                        val outTargetVol = (outCurve * dualDeckEngine.currentReplayGainMultiplier * fadeMult)
+                                        val plan = AutoMixFadePlanner.planTick(
+                                            outgoingElapsedMs = elapsedMixMs,
+                                            incomingRenderedMs = incomingRenderedMs,
+                                            windowMs = safeMixWindowMs,
+                                            remainingMs = remMs,
+                                            incomingPlaying = secondary.isPlaying,
+                                            outgoingBaseGain = dualDeckEngine.currentReplayGainMultiplier * fadeMult,
+                                            incomingBaseGain = cued.replayGainMultiplier * fadeMult
+                                        )
+                                        val outTargetVol = plan.outgoingGain
                                             .let { if (it.isFinite()) it.coerceIn(0f, 1f) else 0f }
-                                        val inTargetVol = (inCurve * cued.replayGainMultiplier * fadeMult)
+                                        val inTargetVol = plan.incomingGain
                                             .let { if (it.isFinite()) it.coerceIn(0f, 1f) else 1f }
                                         if (abs(this.volume - outTargetVol) > 0.002f) {
                                             this.volume = outTargetVol
@@ -257,9 +272,13 @@ internal class PlaybackProgressTracker(
                                         val safeTempo = currentPlaybackSpeedProvider()
                                             .let { if (it.isFinite()) it.coerceIn(0.25f, 3.0f) else 1.0f }
                                         val remainingMixSec = ((safeMixWindowMs - elapsedMixMs).coerceAtLeast(0L)) / 1000f
-                                        dualDeckEngine.updateAutoMixProgress(rawProgress, remainingMixSec, safeTempo)
+                                        dualDeckEngine.updateAutoMixProgress(plan.progress, remainingMixSec, safeTempo)
 
-                                        if ((rawProgress >= 0.985f && secondary.isPlaying) || remMs <= 160L) {
+                                        // FALLBACK deliberately does nothing: the outgoing deck keeps
+                                        // playing to its natural end and the ended handler hands the
+                                        // transition to the regular gapless advance instead of
+                                        // parking on a silent pause.
+                                        if (plan.phase == AutoMixTickPhase.PROMOTE) {
                                             promotedThisTick = true
                                         }
                                     } else {

@@ -303,7 +303,7 @@ fun CustomMilkdropBrowserSheet(
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = appColors.textSecondary) },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     focusedBorderColor = appColors.primary,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                     focusedTextColor = appColors.textPrimary,
@@ -458,7 +458,7 @@ fun CustomMilkdropBrowserSheet(
                                 .clickable(enabled = summary.errors.isNotEmpty()) {
                                     showImportErrors = !showImportErrors
                                 },
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             shape = ObsidianShapes.Dp8
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
@@ -731,7 +731,7 @@ fun CustomMilkdropBrowserSheet(
                     Text("Close", color = appColors.primary)
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         )
     }
 }
@@ -755,7 +755,7 @@ private fun PresetItemCard(
                 onLongClick = onLongPress
             ),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         ),
         shape = ObsidianShapes.Dp12
     ) {
@@ -905,7 +905,7 @@ private fun DirectoryInfoPanel(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         shape = ObsidianShapes.Dp12
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -931,7 +931,7 @@ private fun DirectoryInfoPanel(
                         color = appColors.textSecondary,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), ObsidianShapes.Dp6)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), ObsidianShapes.Dp6)
                             .padding(8.dp),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis

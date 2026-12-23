@@ -396,7 +396,7 @@ fun FolderHierarchyScreen(
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 shape = ObsidianShapes.Dp10,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)) {
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -447,7 +447,7 @@ fun FolderHierarchyScreen(
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 shape = ObsidianShapes.Dp12,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)) {
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(
@@ -591,7 +591,7 @@ fun FolderHierarchyScreen(
                             modifier = Modifier.weight(1f).height(44.dp).pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp10),
                             shape = ObsidianShapes.Dp10,
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 contentColor = appColors.textPrimary
                             ),
                             contentPadding = PaddingValues(horizontal = 8.dp)
@@ -626,7 +626,7 @@ fun FolderHierarchyScreen(
                     focusedBorderColor = appColors.primary,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     focusedTextColor = appColors.textPrimary,
                     unfocusedTextColor = appColors.textPrimary
                 ),
@@ -728,7 +728,7 @@ fun FolderHierarchyScreen(
                                     )
                                     .fillMaxWidth()
                                     .clip(FolderParentRowShape)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), FolderParentRowShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), FolderParentRowShape)
                                     .clickable { navigateUp() }
                                     .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -775,7 +775,7 @@ fun FolderHierarchyScreen(
                                         shape = FolderItemRowShape
                                         clip = true
                                     }
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), FolderItemRowShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), FolderItemRowShape)
                                     .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), FolderItemRowShape)
                                     .clickable {
                                         navigationBackStack.add(currentPath)
@@ -904,7 +904,7 @@ fun FolderHierarchyScreen(
                             contentType = { _, _ -> "track_node" }
                         ) { _, track ->
                             val isCurrentTrack = currentPlayingId != null && currentPlayingId == track.id
-                            val rowBg = if (isCurrentTrack) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                            val rowBg = if (isCurrentTrack) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                             val rowBorder = if (isCurrentTrack) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             Row(
                                 modifier = Modifier
@@ -1015,7 +1015,7 @@ fun FolderHierarchyScreen(
                                             onClick = reloadDirectory,
                                             shape = ObsidianShapes.Dp10,
                                             colors = ButtonDefaults.filledTonalButtonColors(
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                                 contentColor = appColors.textPrimary
                                             )
                                         ) {
@@ -1054,7 +1054,7 @@ private fun QuickJumpChip(
     Surface(
         shape = FolderParentRowShape,
         border = BorderStroke(0.75.dp, if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         modifier = Modifier
             .pressSpring(scaleDown = 0.94f, shape = FolderParentRowShape)
             .clickable {

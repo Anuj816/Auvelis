@@ -437,8 +437,9 @@ object ObsidianMotion {
             durationMillis = 360,
             easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
         )
+        // Slow enough that a song change / swipe reads as the whole palette drifting, not a cut.
         val ColorExtractTween: TweenSpec<Color> = tween(
-            durationMillis = 240,
+            durationMillis = 850,
             easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
         )
     }

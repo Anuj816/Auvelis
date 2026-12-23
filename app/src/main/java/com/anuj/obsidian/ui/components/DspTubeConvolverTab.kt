@@ -149,7 +149,7 @@ internal fun TubeAndReverbTab(
         // Tube Saturation & Analog Warmth Card
         Card(
             colors = CardDefaults.cardColors(
-                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
             ),
             border = BorderStroke(0.75.dp, tubeBorderColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -251,7 +251,7 @@ internal fun TubeAndReverbTab(
         // Convolver Impulse Response Reverb Card
         Card(
             colors = CardDefaults.cardColors(
-                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
             ),
             border = BorderStroke(0.75.dp, convolverBorderColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -348,7 +348,7 @@ internal fun TubeAndReverbTab(
                         OBSIDIAN_IMPULSE_RESPONSES.forEach { ir ->
                             val isSelected = dspState.selectedImpulseId == ir.id && dspState.customImpulseFileName.isBlank()
                             Surface(
-                                color = if (isSelected) appColors.primary.copy(alpha = 0.14f) else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = if (isSelected) appColors.primary.copy(alpha = 0.14f) else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = if (isSelected) BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)) else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                 shape = DspTubeItemShape,
                                 modifier = Modifier
@@ -410,7 +410,7 @@ internal fun TubeAndReverbTab(
         // Obsidian-DDC Headphone Acoustic Correction Card
         Card(
             colors = CardDefaults.cardColors(
-                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
             ),
             border = BorderStroke(0.75.dp, ddcBorderColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -465,7 +465,7 @@ internal fun TubeAndReverbTab(
                         OBSIDIAN_DDC_PROFILES.forEach { ddc ->
                             val isSelected = dspState.selectedDdcId == ddc.id
                             Surface(
-                                color = if (isSelected) appColors.secondary.copy(alpha = 0.14f) else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = if (isSelected) appColors.secondary.copy(alpha = 0.14f) else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = if (isSelected) BorderStroke(0.75.dp, appColors.secondary.copy(alpha = 0.30f)) else BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                 shape = DspTubeItemShape,
                                 modifier = Modifier
@@ -545,7 +545,7 @@ private fun OemAudioEffectLauncherCard(appColors: AppThemePalette) {
     val (title, badge) = titleAndBadge
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+        colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = DspTubeCardShape,

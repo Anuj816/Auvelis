@@ -84,7 +84,7 @@ fun DlnaCastSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         contentColor = colors.textPrimary,
         shape = ObsidianShapes.SheetTop28
     ) {
@@ -173,7 +173,7 @@ fun DlnaCastSheet(
             if (castStatus.isNotBlank()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     shape = ObsidianShapes.Dp10,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
@@ -252,7 +252,7 @@ fun DlnaCastSheet(
 
             if (devices.isEmpty()) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     shape = ObsidianShapes.Dp14,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
@@ -330,7 +330,7 @@ private fun DlnaRendererRow(
 ) {
     val colors = ObsidianTheme.colors
     Surface(
-        color = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         shape = ObsidianShapes.Dp14,
         border = BorderStroke(0.75.dp, if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = Modifier

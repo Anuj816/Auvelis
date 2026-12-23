@@ -2,12 +2,16 @@ package com.anuj.obsidian
 
 import com.anuj.obsidian.data.repository.DownloadRepository
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
 
 /**
  * Regression coverage for final-destination publication: a destination file is only ever visible
@@ -51,5 +55,48 @@ class DownloadPublicationSafetyTest {
         val missing = File(outDir, "missing.bin")
         assertFalse(DownloadRepository.publishFileAtomically(missing, dest, 8192L))
         assertFalse(dest.exists())
+    }
+
+    @Test
+    fun reserveUniqueTargetFile_neverHandsTheSameNameToConcurrentDownloads() {
+        val outDir = temp.newFolder("out")
+        val start = CountDownLatch(1)
+        val reserved = Collections.synchronizedList(mutableListOf<File>())
+        val threads = (1..8).map {
+            Thread {
+                start.await()
+                reserved.add(DownloadRepository.reserveUniqueTargetFile(outDir, "Track.flac"))
+            }
+        }
+        threads.forEach { it.start() }
+        start.countDown()
+        threads.forEach { it.join() }
+
+        assertEquals("Every concurrent download must get its own name", 8, reserved.map { it.name }.toSet().size)
+        assertTrue("Reservations must exist on disk", reserved.all { it.exists() })
+    }
+
+    @Test
+    fun reserveUniqueTargetFile_skipsNamesAlreadyPresentElsewhere() {
+        val outDir = temp.newFolder("out")
+        val publicDir = temp.newFolder("public")
+        File(publicDir, "Track.flac").writeBytes(byteArrayOf(1))
+
+        val reserved = DownloadRepository.reserveUniqueTargetFile(outDir, "Track.flac", listOf(publicDir))
+
+        assertEquals("Track (1).flac", reserved.name)
+    }
+
+    @Test
+    fun reserveUniqueTargetFile_releasesNameWhenReservationIsDeleted() {
+        val outDir = temp.newFolder("out")
+        val first = DownloadRepository.reserveUniqueTargetFile(outDir, "Track.flac")
+        val second = DownloadRepository.reserveUniqueTargetFile(outDir, "Track.flac")
+        assertNotEquals(first.name, second.name)
+
+        assertTrue(first.delete())
+
+        val reused = DownloadRepository.reserveUniqueTargetFile(outDir, "Track.flac")
+        assertEquals(first.name, reused.name)
     }
 }

@@ -255,7 +255,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                 if (showLicensesDialog) {
                     AlertDialog(
                         onDismissRequest = { showLicensesDialog = false },
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         title = {
                             Text(
                                 text = "Open Source Licenses",
@@ -287,7 +287,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                 // Upgrade-only database policy & optional OEM background battery optimization guidance
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -485,7 +485,7 @@ fun LazyListScope.settingsDiagnosticsSection(
             contentType = { _, _ -> "diag_recurring_card" }
         ) { _, group ->
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                 shape = ObsidianShapes.Dp14,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
@@ -552,7 +552,7 @@ fun LazyListScope.settingsDiagnosticsSection(
     if (crashLogs.isEmpty()) {
         item(key = "diag_logs_empty", contentType = "diag_empty_state") {
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                 shape = ObsidianShapes.Dp16,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
@@ -605,7 +605,7 @@ fun LazyListScope.settingsDiagnosticsSection(
                         }
 
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                             shape = ObsidianShapes.Dp14,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
@@ -924,7 +924,7 @@ private fun FramePercentilePill(
 ) {
     Surface(
         shape = ObsidianShapes.Dp10,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.30f)),
         modifier = modifier
     ) {
@@ -956,7 +956,7 @@ fun RecurringCrashGroupsSection(
 ) {
     if (recurringCrashGroups.isNotEmpty()) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
             shape = ObsidianShapes.Dp16,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier
@@ -971,7 +971,7 @@ fun RecurringCrashGroupsSection(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), ObsidianShapes.Dp8)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), ObsidianShapes.Dp8)
                             .padding(12.dp)
                     ) {
                         Text(

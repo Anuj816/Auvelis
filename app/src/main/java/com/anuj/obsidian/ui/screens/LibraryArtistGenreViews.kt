@@ -221,7 +221,7 @@ fun ArtistRowCard(
                     shape = CircleShape
                     clip = true
                 }
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
             contentAlignment = Alignment.Center
         ) {
             ArtistRowArtwork(
@@ -392,7 +392,7 @@ fun ArtistDetailView(
                     Surface(
                         shape = CategoryDetailHeaderShape,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         modifier = Modifier
                             .fillMaxWidth()
                     ) {
@@ -404,7 +404,7 @@ fun ArtistDetailView(
                                 modifier = Modifier
                                     .size(96.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 val representativeTrack = artist.primaryArtTrack
@@ -506,7 +506,7 @@ fun ArtistDetailView(
                                 .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp12),
                             shape = ObsidianShapes.Dp12,
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 contentColor = appColors.textPrimary
                             )
                         ) {
@@ -526,7 +526,7 @@ fun ArtistDetailView(
                                 .size(48.dp)
                                 .pressSpring(scaleDown = 0.92f, shape = ObsidianShapes.Dp12)
                                 .clip(ObsidianShapes.Dp12)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                         ) {
                             Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queue All", tint = appColors.primary)
                         }
@@ -787,7 +787,7 @@ fun GenreCard(
                 shape = GenreCardShape
                 clip = true
             }
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), GenreCardShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), GenreCardShape)
             .border(0.75.dp, cardBorderColor, GenreCardShape)
             .clickable(onClick = onClick)
             .padding(14.dp)
@@ -971,7 +971,7 @@ fun GenreDetailView(
                                 .height(48.dp),
                             shape = ObsidianShapes.Dp12,
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 contentColor = appColors.textPrimary
                             )
                         ) {

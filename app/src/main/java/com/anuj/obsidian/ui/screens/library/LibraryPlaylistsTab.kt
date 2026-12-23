@@ -207,7 +207,7 @@ internal fun LibraryModalsHost(
                     Text("Cancel", color = appColors.textSecondary)
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         )
     }
 
@@ -258,7 +258,7 @@ internal fun LibraryModalsHost(
                             focusedTextColor = appColors.textPrimary,
                             unfocusedTextColor = appColors.textPrimary,
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -275,7 +275,7 @@ internal fun LibraryModalsHost(
                         },
                         enabled = playlistUrlInput.isNotBlank(),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             contentColor = appColors.primary
                         )
                     ) {
@@ -308,7 +308,7 @@ internal fun LibraryModalsHost(
                     Text("Cancel", color = appColors.textSecondary)
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             shape = ObsidianShapes.Dp18
         )
     }
@@ -444,7 +444,7 @@ internal fun LibraryModalsHost(
         ModalBottomSheet(
             onDismissRequest = onDismissPlaylistPicker,
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         ) {
             Column(
                 modifier = Modifier
@@ -521,7 +521,7 @@ internal fun LibraryModalsHost(
                 } else {
                     Surface(
                         shape = ObsidianShapes.Dp16,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -721,7 +721,7 @@ internal fun LibraryPlaylistsTab(
         }
         AlertDialog(
             onDismissRequest = { showCreateSmartPlaylistDialog = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             title = {
                 Text("Create Rule-Based Smart Playlist", color = appColors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             },
@@ -738,7 +738,7 @@ internal fun LibraryPlaylistsTab(
                     presets.forEachIndexed { idx, presetPair ->
                         val label = presetPair.first
                         Surface(
-                            color = if (selectedPresetIdx == idx) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = if (selectedPresetIdx == idx) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             shape = ObsidianShapes.Dp10,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -843,7 +843,7 @@ internal fun LibraryPlaylistsTab(
                         modifier = Modifier.weight(1f),
                         shape = ObsidianShapes.Dp16,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             contentColor = appColors.primary
                         )
                     ) {
@@ -865,7 +865,7 @@ internal fun LibraryPlaylistsTab(
                         modifier = Modifier.weight(1f),
                         shape = ObsidianShapes.Dp14,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             contentColor = appColors.textPrimary
                         )
                     ) {
@@ -877,7 +877,7 @@ internal fun LibraryPlaylistsTab(
                         modifier = Modifier.weight(1f),
                         shape = ObsidianShapes.Dp14,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             contentColor = appColors.primary
                         )
                     ) {

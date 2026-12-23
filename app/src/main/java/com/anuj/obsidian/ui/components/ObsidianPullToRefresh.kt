@@ -58,7 +58,7 @@ fun BoxScope.ObsidianPullToRefreshIndicator(
         state = state,
         isRefreshing = isRefreshing,
         modifier = modifier.align(Alignment.TopCenter),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         color = appColors.primary
     )
 }

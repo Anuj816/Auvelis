@@ -187,7 +187,7 @@ fun AndroidSystemVolumeController(
         modifier = modifier
             .fillMaxWidth()
             .clip(ObsidianShapes.Dp16)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -361,7 +361,7 @@ fun RotaryVolumeDial(
             },
         contentAlignment = Alignment.Center
     ) {
-        val knobSurfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+        val knobSurfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         Spacer(
             modifier = Modifier
                 .size(150.dp)
@@ -455,7 +455,7 @@ private fun QuickVolumeButton(
 ) {
     val isReducedMotion = isObsidianReducedMotion()
     val colorScheme = MaterialTheme.colorScheme
-    val idleContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) }
+    val idleContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.48f) }
     val activeContainer = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
     val idleBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
     val activeBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.30f) }
@@ -510,7 +510,7 @@ fun AndroidVolumeDialog(
     Dialog(onDismissRequest = onDismiss) {
         Card(
             shape = ObsidianShapes.Dp24,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier

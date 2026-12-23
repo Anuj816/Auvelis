@@ -77,7 +77,7 @@ internal fun BassAndSpatialTab(
         // Dynamic Bass Exciter Card
         Card(
             colors = CardDefaults.cardColors(
-                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
             ),
             border = BorderStroke(0.75.dp, bassBorderColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -178,7 +178,7 @@ internal fun BassAndSpatialTab(
         // Virtualizer & Haas Stereo Expander Card
         Card(
             colors = CardDefaults.cardColors(
-                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
             ),
             border = BorderStroke(0.75.dp, fieldSurroundBorderColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -278,7 +278,7 @@ internal fun BassAndSpatialTab(
         // Clarity Transient Enhancer Card
         Card(
             colors = CardDefaults.cardColors(
-                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
             ),
             border = BorderStroke(0.75.dp, clarityBorderColor),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),

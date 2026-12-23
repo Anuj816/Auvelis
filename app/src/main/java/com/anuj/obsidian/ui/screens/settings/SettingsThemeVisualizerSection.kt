@@ -365,7 +365,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                         }
                         Surface(
                             shape = ObsidianShapes.Dp10,
-                            color = if (isCurrent) activePalette.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = if (isCurrent) activePalette.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 48.dp)
@@ -423,7 +423,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                         val isSel = settings.visualizerFpsLimit == fps || (fps == 60 && settings.visualizerFpsLimit > 30)
                         Surface(
                             shape = ObsidianShapes.Dp12,
-                            color = if (isSel) activePalette.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = if (isSel) activePalette.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
@@ -459,7 +459,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                         val isSel = kotlin.math.abs(settings.visualizerAlpha - alphaVal) < 0.08f
                         Surface(
                             shape = ObsidianShapes.Dp10,
-                            color = if (isSel) activePalette.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = if (isSel) activePalette.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
@@ -500,7 +500,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                         val isSel = settings.visualizerColorMode.equals(cKey, ignoreCase = true)
                         Surface(
                             shape = ObsidianShapes.Dp10,
-                            color = if (isSel) activePalette.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = if (isSel) activePalette.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
@@ -534,7 +534,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                         val isSel = settings.visualizerCycleMode == cycleKey
                         Surface(
                             shape = ObsidianShapes.Dp10,
-                            color = if (isSel) activePalette.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = if (isSel) activePalette.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
@@ -654,7 +654,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                         val isSel = settings.themeMode == modeKey || (modeKey == "tinted" && !isPitchBlack)
                         Surface(
                             shape = ObsidianShapes.Dp12,
-                            color = if (isSel) activePalette.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = if (isSel) activePalette.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
@@ -716,7 +716,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                 trailingHeaderContent = {
                     Surface(
                         shape = ObsidianShapes.Dp10,
-                        color = if (settings.themePreset == "custom") activePalette.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = if (settings.themePreset == "custom") activePalette.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 48.dp)
                             .clip(ObsidianShapes.Dp10)
@@ -1043,7 +1043,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                         val isCurrent = settings.inactivityTimeoutMinutes == mins
                         Surface(
                             shape = ObsidianShapes.Dp10,
-                            color = if (isCurrent) activePalette.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = if (isCurrent) activePalette.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 48.dp)

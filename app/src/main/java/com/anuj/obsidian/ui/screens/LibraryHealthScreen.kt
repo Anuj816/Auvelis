@@ -294,7 +294,7 @@ fun LibraryHealthScreen(
                 }
                 Surface(
                     shape = ObsidianShapes.Dp14,
-                    color = if (isSelected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = if (isSelected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(
                         0.75.dp,
                         if (isSelected) colors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -411,7 +411,7 @@ private fun LibraryHealthScanProgressCard(
 ) {
     val colors = ObsidianTheme.colors
     Surface(
-        color = if (extractionStatus.isExtracting) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = if (extractionStatus.isExtracting) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         shape = ObsidianShapes.Dp16,
         border = BorderStroke(0.75.dp, if (extractionStatus.isExtracting) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier
@@ -476,7 +476,7 @@ private fun LibraryHealthScanProgressCard(
                     LinearProgressIndicator(
                         progress = { progress },
                         color = colors.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
@@ -485,7 +485,7 @@ private fun LibraryHealthScanProgressCard(
                 } else {
                     LinearProgressIndicator(
                         color = colors.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)

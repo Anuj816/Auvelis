@@ -582,7 +582,7 @@ fun ObsidianSlidingBottomNavBar(
             ObsidianNavSearchOrb(
                 isSearchActive = isSearchActive,
                 activeBgColor = colorScheme.primaryContainer,
-                inactiveBgColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                inactiveBgColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 activeTintColor = appColors.primary,
                 inactiveTintColor = colorScheme.onSurface,
                 activeBorder = activeSearchBorder,

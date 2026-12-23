@@ -290,7 +290,7 @@ fun VisualizerStudioSheet(
 
                 item(key = "album_palette_toggle") {
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         shape = ObsidianShapes.Dp12,
                         tonalElevation = 0.dp
                     ) {
@@ -316,7 +316,7 @@ fun VisualizerStudioSheet(
 
                 item(key = "equation_sliders") {
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         shape = ObsidianShapes.Dp12,
                         tonalElevation = 0.dp
                     ) {

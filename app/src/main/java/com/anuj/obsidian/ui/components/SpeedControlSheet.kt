@@ -108,7 +108,7 @@ fun SpeedControlSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         contentColor = appColors.textPrimary,
         dragHandle = {
             Box(
@@ -191,7 +191,7 @@ fun SpeedControlSheet(
                     val pitchActive = safePitch != 1.0f
                     Surface(
                         shape = SpeedBadgeShape,
-                        color = if (speedActive) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = if (speedActive) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         border = BorderStroke(
                             0.75.dp,
                             if (speedActive) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -220,7 +220,7 @@ fun SpeedControlSheet(
                     }
                     Surface(
                         shape = SpeedBadgeShape,
-                        color = if (pitchActive) appColors.secondary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = if (pitchActive) appColors.secondary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         border = BorderStroke(
                             0.75.dp,
                             if (pitchActive) appColors.secondary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -252,7 +252,7 @@ fun SpeedControlSheet(
                 // Reset Button
                 Surface(
                     shape = SpeedResetShape,
-                    color = if (isModified) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = if (isModified) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(
                         0.75.dp,
                         if (isModified) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -420,7 +420,7 @@ fun SpeedControlSheet(
                     val isVibeActive = abs(safeSpeed - preset.speed) < 0.02f && abs(safePitch - preset.pitch) < 0.02f
                     Surface(
                         shape = SpeedBadgeShape,
-                        color = if (isVibeActive) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = if (isVibeActive) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         border = BorderStroke(
                             0.75.dp,
                             if (isVibeActive) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)

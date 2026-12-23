@@ -24,7 +24,8 @@ import org.json.JSONObject
 class SettingsRepository(
     private val context: Context,
     private val trackDao: TrackDao,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val secretCrypto: SecretPrefsCrypto = SecretPrefsCrypto()
 ) {
     private val prefs = context.getSharedPreferences("obsidian_audio_prefs", Context.MODE_PRIVATE)
     private val prefsWriteLock = Any()
@@ -161,11 +162,15 @@ class SettingsRepository(
             val savedLiquidGlassIntensity = 0f
             val savedLastFmEnabled = prefs.getBoolean("lastFmEnabled", false)
             val savedLastFmUsername = prefs.getString("lastFmUsername", "") ?: ""
-            val savedLastFmSessionKey = prefs.getString("lastFmSessionKey", "") ?: ""
-            val savedLastFmApiKey = prefs.getString("lastFmApiKey", "") ?: ""
-            val savedLastFmApiSecret = prefs.getString("lastFmApiSecret", "") ?: ""
+            fun readSecret(name: String): String = secretCrypto.readMigrating(
+                stored = prefs.getString(name, "") ?: "",
+                persistEncrypted = { encrypted -> prefs.edit().putString(name, encrypted).apply() }
+            )
+            val savedLastFmSessionKey = readSecret("lastFmSessionKey")
+            val savedLastFmApiKey = readSecret("lastFmApiKey")
+            val savedLastFmApiSecret = readSecret("lastFmApiSecret")
             val savedListenBrainzEnabled = prefs.getBoolean("listenBrainzEnabled", false)
-            val savedListenBrainzToken = prefs.getString("listenBrainzToken", "") ?: ""
+            val savedListenBrainzToken = readSecret("listenBrainzToken")
             val savedLiveLyricsInNotificationEnabled = prefs.getBoolean("liveLyricsInNotificationEnabled", true)
             val savedProgressiveBlurEnabled = false
             val savedAutoSwitchDspByDevice = prefs.getBoolean("autoSwitchDspByDevice", true)
@@ -417,15 +422,15 @@ class SettingsRepository(
         listenBrainzEnabled: Boolean = _settings.value.listenBrainzEnabled,
         listenBrainzToken: String = _settings.value.listenBrainzToken
     ) = synchronized(prefsWriteLock) {
-        prefs.edit()
+        val editor = prefs.edit()
             .putBoolean("lastFmEnabled", lastFmEnabled)
             .putString("lastFmUsername", lastFmUsername)
-            .putString("lastFmSessionKey", lastFmSessionKey)
-            .putString("lastFmApiKey", lastFmApiKey)
-            .putString("lastFmApiSecret", lastFmApiSecret)
             .putBoolean("listenBrainzEnabled", listenBrainzEnabled)
-            .putString("listenBrainzToken", listenBrainzToken)
-            .apply()
+        putSecret(editor, "lastFmSessionKey", lastFmSessionKey)
+        putSecret(editor, "lastFmApiKey", lastFmApiKey)
+        putSecret(editor, "lastFmApiSecret", lastFmApiSecret)
+        putSecret(editor, "listenBrainzToken", listenBrainzToken)
+        editor.apply()
         _settings.value = _settings.value.copy(
             lastFmEnabled = lastFmEnabled,
             lastFmUsername = lastFmUsername,
@@ -435,6 +440,14 @@ class SettingsRepository(
             listenBrainzEnabled = listenBrainzEnabled,
             listenBrainzToken = listenBrainzToken
         )
+    }
+
+    /**
+     * Encrypts credentials before they hit SharedPreferences. If the Keystore is unavailable the
+     * legacy plaintext value is kept so the feature keeps working; the next read migrates it.
+     */
+    private fun putSecret(editor: android.content.SharedPreferences.Editor, name: String, value: String) {
+        editor.putString(name, secretCrypto.encrypt(value) ?: value)
     }
 
     fun saveBackgroundColor(color: Long) {

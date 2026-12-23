@@ -215,7 +215,7 @@ internal fun LibraryDoctorHealthTab(
 
         item(key = "diag_health_maintenance_card", contentType = "health_maintenance_card") {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 shape = DoctorCardShape16,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
@@ -354,7 +354,7 @@ internal fun LibraryDoctorDuplicatesTab(
     ) {
         if (auditReport.duplicateClusters.isEmpty()) {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 shape = DoctorCardShape16,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
@@ -442,7 +442,7 @@ internal fun LibraryDoctorDuplicatesTab(
                         LibraryIntegrityDoctorEngine.formatFidelityBadge(cluster.referenceMaster)
                     }
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         shape = DoctorCardShape14,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier
@@ -563,7 +563,7 @@ internal fun LibraryDoctorTagsTab(
     ) {
         if (auditReport.diagnosticIssues.isEmpty()) {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 shape = DoctorCardShape16,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
@@ -614,7 +614,7 @@ internal fun LibraryDoctorTagsTab(
                         "${issue.track.artist} • ${issue.diagnosticBadges.joinToString(" • ")}"
                     }
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         shape = DoctorCardShape12,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier
@@ -736,7 +736,7 @@ internal fun LibraryDoctorAuthenticityTab(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             shape = DoctorCardShape14,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier
@@ -824,7 +824,7 @@ internal fun LibraryDoctorAuthenticityTab(
                     else -> colors.secondary
                 }
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     shape = DoctorCardShape12,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
@@ -908,7 +908,7 @@ internal fun DuplicatePurgeReviewDialog(
     val remainingCount = (plan.redundantTracksToDelete.size - previewTracks.size).coerceAtLeast(0)
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         title = {
             Text(
                 text = "Review Duplicates Before Removing",

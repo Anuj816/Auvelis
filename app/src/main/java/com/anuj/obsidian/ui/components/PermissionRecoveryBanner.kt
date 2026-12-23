@@ -202,7 +202,7 @@ private fun PermissionRecoveryBannerBody(
     }
 
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         shape = ObsidianShapes.Dp16,
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier
@@ -249,7 +249,7 @@ private fun PermissionRecoveryBannerBody(
                                     .coerceIn(0f, 1f)
                             },
                             color = accent,
-                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)
@@ -258,7 +258,7 @@ private fun PermissionRecoveryBannerBody(
                     } else {
                         LinearProgressIndicator(
                             color = accent,
-                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(6.dp)

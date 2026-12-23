@@ -276,7 +276,7 @@ fun OnboardingDialog(
         Surface(
             shape = OnboardingCardShape,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 520.dp)
@@ -363,7 +363,7 @@ fun OnboardingDialog(
                 // Interactive Top Tab Strip (makes Donate to Creator immediately visible & tappable)
                 Surface(
                     shape = ObsidianShapes.Dp16,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -744,7 +744,7 @@ private fun WelcomeStepContent() {
             highlights.forEachIndexed { idx, item ->
                 Surface(
                     shape = OnboardingInnerCardShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -973,7 +973,7 @@ private fun PermissionStepContent(
                             .coerceIn(0f, 1f)
                     },
                     color = appColors.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)
@@ -982,7 +982,7 @@ private fun PermissionStepContent(
             } else {
                 LinearProgressIndicator(
                     color = appColors.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)
@@ -1081,7 +1081,7 @@ private fun BrowseLayoutStepContent(
                 val cardBgTarget = if (isSelected) {
                     appColors.primary.copy(alpha = 0.16f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                 }
                 val cardBg by if (isReducedMotion) {
                     remember(cardBgTarget) { mutableStateOf(cardBgTarget) }
@@ -1210,7 +1210,7 @@ private fun DonateCreatorStepContent(
         // Copyable UPI Pill
         Surface(
             shape = OnboardingInnerCardShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
             modifier = Modifier
                 .fillMaxWidth()
@@ -1281,7 +1281,7 @@ private fun DonateCreatorStepContent(
                 val chipBgTarget = if (isSelected) {
                     appColors.primary.copy(alpha = 0.16f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                 }
                 val chipBg by if (isReducedMotion) {
                     remember(chipBgTarget) { mutableStateOf(chipBgTarget) }

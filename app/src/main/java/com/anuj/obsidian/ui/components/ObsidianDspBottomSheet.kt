@@ -118,7 +118,7 @@ fun ObsidianDspBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         dragHandle = {
             BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
         },
@@ -148,7 +148,7 @@ fun ObsidianDspBottomSheet(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(if (dspState.isMasterEnabled) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                            .background(if (dspState.isMasterEnabled) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -214,7 +214,7 @@ fun ObsidianDspBottomSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth().clip(ObsidianShapes.Dp12)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                     .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp12)
                     .padding(4.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)

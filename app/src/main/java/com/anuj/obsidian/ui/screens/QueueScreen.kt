@@ -199,7 +199,7 @@ private fun QueueActionChip(
     val activeContainer = remember(colors.primary) { colors.primary.copy(alpha = 0.16f) }
     val activeBorder = remember(colors.primary) { colors.primary.copy(alpha = 0.30f) }
     val neutralContainer = remember(colorScheme.surfaceContainerHigh) {
-        colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+        colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
     }
     val neutralBorder = remember(colorScheme.outlineVariant) {
         colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -437,7 +437,7 @@ fun QueueScreen(
 
             val outlineVariant = MaterialTheme.colorScheme.outlineVariant
             val neutralChipBorderColor = remember(outlineVariant) { outlineVariant.copy(alpha = 0.35f) }
-            val neutralChipColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            val neutralChipColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -558,7 +558,7 @@ fun QueueScreen(
                             DropdownMenu(
                                 expanded = true,
                                 onDismissRequest = { showOptionsMenu = false },
-                                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                             ) {
                             if (currentTrack != null) {
                                 DropdownMenuItem(
@@ -892,7 +892,7 @@ fun QueueScreen(
     if (showRemoveQueueCompletelyDialog) {
         AlertDialog(
             onDismissRequest = { showRemoveQueueCompletelyDialog = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             shape = ObsidianShapes.Dp22,
             title = {
                 Text(

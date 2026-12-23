@@ -240,7 +240,7 @@ fun GlobalSearchBarOverlay(
                     shape = SearchInputShape,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         focusedBorderColor = appColors.primary,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                         focusedTextColor = appColors.textPrimary,
@@ -259,7 +259,7 @@ fun GlobalSearchBarOverlay(
             val filterEntries = remember { GlobalSearchFilter.entries }
             val colorScheme = MaterialTheme.colorScheme
             val selectedFilterContainer = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
-            val unselectedFilterContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) }
+            val unselectedFilterContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.48f) }
             val selectedFilterBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.30f) }
             val unselectedFilterBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
             LazyRow(
@@ -596,7 +596,7 @@ private fun AlbumSearchCard(
                         shape = SearchAlbumArtShape
                         clip = true
                     }
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                 contentAlignment = Alignment.Center
             ) {
                 if (album.coverArtUrl.isNotBlank()) {
@@ -679,7 +679,7 @@ private fun TrackSearchRow(
                         shape = SearchTrackArtShape
                         clip = true
                     }
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                 contentAlignment = Alignment.Center
             ) {
                 if (track.albumArtUrl.isNotBlank()) {
@@ -790,7 +790,7 @@ private fun GlobalSearchEmptyState(
                 Surface(
                     onClick = { onSuggestionClick(tag) },
                     shape = SearchFilterChipShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(
                         0.75.dp,
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)

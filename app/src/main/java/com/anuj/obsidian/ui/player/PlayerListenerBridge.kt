@@ -249,7 +249,9 @@ internal object PlayerListenerBridge {
                     val canPromoteAutoMix = dualDeckEngine.isActive &&
                         dualDeckEngine.isAutoMixInProgress &&
                         dualDeckEngine.cuedDeckState?.isReady == true &&
-                        dualDeckEngine.secondaryDeckPlayer != null
+                        // Only hand off to a deck that is actually rendering; otherwise the
+                        // regular gapless advance below takes the transition instead.
+                        dualDeckEngine.secondaryDeckPlayer?.isPlaying == true
                     if (canPromoteAutoMix) {
                         dualDeckAutoMixCoordinatorProvider().promoteDualDeckSecondaryDeck()
                         return

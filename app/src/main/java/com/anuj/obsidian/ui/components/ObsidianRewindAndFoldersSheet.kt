@@ -112,7 +112,7 @@ fun ObsidianRewindSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -270,7 +270,7 @@ fun ObsidianRewindSheet(
                 if (report.topTracks.isNotEmpty()) {
                     item(key = "rewind_top_tracks", contentType = "rewind_top_tracks") {
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             shape = ObsidianShapes.Dp16,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
@@ -326,7 +326,7 @@ fun ObsidianRewindSheet(
                 if (report.hasListeningData) {
                     item(key = "rewind_hourly_chart", contentType = "rewind_hourly_chart") {
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             shape = ObsidianShapes.Dp16,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
@@ -404,7 +404,7 @@ fun ObsidianRewindSheet(
                 if (report.topArtists.isNotEmpty()) {
                     item(key = "rewind_top_artists", contentType = "rewind_top_artists") {
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             shape = ObsidianShapes.Dp16,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
@@ -449,7 +449,7 @@ fun ObsidianRewindSheet(
                 if (report.topAlbums.isNotEmpty()) {
                     item(key = "rewind_top_albums", contentType = "rewind_top_albums") {
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             shape = ObsidianShapes.Dp16,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
@@ -562,7 +562,7 @@ fun DirectoryFolderBrowserSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -662,7 +662,7 @@ fun DirectoryFolderBrowserSheet(
                         contentType = { _, _ -> "folder_row" }
                     ) { idx, folder ->
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             shape = ObsidianShapes.Dp14,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
@@ -790,7 +790,7 @@ fun DirectoryFolderBrowserSheet(
                         contentType = { _, _ -> "folder_track_row" }
                     ) { idx, track ->
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             shape = ObsidianShapes.Dp12,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier

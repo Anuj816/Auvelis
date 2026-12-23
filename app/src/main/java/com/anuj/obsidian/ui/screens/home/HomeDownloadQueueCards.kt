@@ -518,7 +518,7 @@ internal fun BatchDownloadNodeSyncIndicator(
     Surface(
         shape = HomeGlassShape14,
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         modifier = modifier
             .fillMaxWidth()
             .testTag("batch_download_node_sync_indicator")

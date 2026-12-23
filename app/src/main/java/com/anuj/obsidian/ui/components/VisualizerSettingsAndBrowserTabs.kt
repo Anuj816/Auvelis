@@ -204,7 +204,7 @@ internal fun VisualizerSettingsTab(
 
         item(key = "viz_settings_autocycle", contentType = "autocycle_card") {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 shape = ObsidianShapes.Dp16,
                 modifier = Modifier.fillMaxWidth()
@@ -255,7 +255,7 @@ internal fun VisualizerSettingsTab(
 
         item(key = "viz_settings_colors", contentType = "colors_card") {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 shape = ObsidianShapes.Dp16,
                 modifier = Modifier.fillMaxWidth()
@@ -290,7 +290,7 @@ internal fun VisualizerSettingsTab(
 
         item(key = "viz_settings_bg_toggle", contentType = "bg_visualizer_card") {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 shape = ObsidianShapes.Dp16,
                 modifier = Modifier.fillMaxWidth()
@@ -319,7 +319,7 @@ internal fun VisualizerSettingsTab(
                         Button(
                             onClick = { onToggleBackgroundVisualizer(!isBackgroundVisualizerEnabled) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isBackgroundVisualizerEnabled) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                containerColor = if (isBackgroundVisualizerEnabled) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 contentColor = if (isBackgroundVisualizerEnabled) appColors.onPrimary else appColors.textSecondary
                             ),
                             shape = ObsidianShapes.Dp8,

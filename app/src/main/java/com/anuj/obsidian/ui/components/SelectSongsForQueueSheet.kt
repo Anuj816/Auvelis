@@ -182,7 +182,7 @@ fun SelectSongsForQueueSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         contentColor = appColors.textPrimary,
         dragHandle = {
             Box(
@@ -272,7 +272,7 @@ fun SelectSongsForQueueSheet(
                     focusedTextColor = appColors.textPrimary,
                     unfocusedTextColor = appColors.textPrimary,
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -317,7 +317,7 @@ fun SelectSongsForQueueSheet(
 
                 Surface(
                     shape = SelectedBadgeShape,
-                    color = if (selectedCount > 0) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = if (selectedCount > 0) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(
                         0.75.dp,
                         if (selectedCount > 0) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -400,7 +400,7 @@ fun SelectSongsForQueueSheet(
 
                         Surface(
                             shape = SelectableArtShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier.size(42.dp)
                         ) {
@@ -486,7 +486,7 @@ fun SelectSongsForQueueSheet(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = appColors.primary,
                         contentColor = computeContrastOnColor(appColors.primary),
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         disabledContentColor = appColors.textMuted
                     ),
                     shape = ObsidianShapes.Dp12,
@@ -524,7 +524,7 @@ fun SelectSongsForQueueSheet(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = appColors.primary.copy(alpha = 0.16f),
                         contentColor = appColors.primary,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         disabledContentColor = appColors.textMuted
                     ),
                     border = BorderStroke(

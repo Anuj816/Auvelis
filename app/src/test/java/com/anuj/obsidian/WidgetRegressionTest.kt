@@ -835,6 +835,61 @@ class WidgetRegressionTest {
         assertEquals(true, ObsidianWidgetProvider.lastPublishedSnapshot?.isShuffle)
         assertEquals(true, ObsidianWidgetProvider.lastPublishedSnapshot?.isFavorite)
     }
+
+    @Test
+    fun `16 progress interpolates from the last anchor and re-anchors immediately on seek`() {
+        val shadowMgr = shadowOf(appWidgetManager)
+        val expandedId = shadowMgr.createWidget(ObsidianExpandedWidgetProvider::class.java, R.layout.widget_obsidian_expanded)
+        settleInitialWidgetCreation()
+
+        val track = sampleTrack(id = 16L, durationSec = 300)
+        ObsidianWidgetProvider.updateAllWidgets(
+            context = context,
+            title = track.title,
+            artist = track.artist,
+            isPlaying = true,
+            art = null,
+            positionMs = 10_000L,
+            durationMs = 300_000L,
+            immediate = true,
+            trackIdentityOverride = ObsidianWidgetProvider.trackIdentityKey(track),
+            trackIdOverride = track.id,
+            forceFullRebuild = true
+        )
+        waitForWidgetCondition {
+            shadowMgr.getViewFor(expandedId)?.findViewById<ProgressBar>(R.id.widget_expanded_progress)?.progress == 10
+        }
+
+        // One second later a late tick still reports ~10.4s. Within the re-anchor tolerance the
+        // bar is projected from the anchor (11s), not dragged back to the raw tick.
+        SystemClock.setCurrentTimeMillis(SystemClock.elapsedRealtime() + 1_000L)
+        ObsidianWidgetProvider.updateProgressTickIfNeeded(
+            context = context,
+            track = track,
+            positionMs = 10_400L,
+            durationMs = 300_000L,
+            isPlaying = true,
+            force = false
+        )
+        waitForWidgetCondition {
+            shadowMgr.getViewFor(expandedId)?.findViewById<ProgressBar>(R.id.widget_expanded_progress)?.progress == 11
+        }
+
+        // A seek re-anchors to the authoritative target immediately, so the bar lands on 200s
+        // and can never interpolate backwards from the pre-seek anchor.
+        ObsidianWidgetProvider.updateProgressTickIfNeeded(
+            context = context,
+            track = track,
+            positionMs = 200_000L,
+            durationMs = 300_000L,
+            isPlaying = true,
+            force = true
+        )
+        waitForWidgetCondition {
+            shadowMgr.getViewFor(expandedId)?.findViewById<ProgressBar>(R.id.widget_expanded_progress)?.progress == 200
+        }
+        assertEquals(200, shadowMgr.getViewFor(expandedId).findViewById<ProgressBar>(R.id.widget_expanded_progress).progress)
+    }
 }
 
 

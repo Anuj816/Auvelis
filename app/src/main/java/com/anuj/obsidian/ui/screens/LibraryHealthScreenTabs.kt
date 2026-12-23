@@ -148,7 +148,7 @@ internal fun LibraryHealthOverviewTab(
                     LinearProgressIndicator(
                         progress = { (auditReport.healthScorePercent / 100f).coerceIn(0.03f, 1f) },
                         color = colors.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
@@ -223,7 +223,7 @@ internal fun LibraryHealthOverviewTab(
 
         item(key = "overview_safe_heal") {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 shape = ObsidianShapes.Dp16,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
@@ -281,7 +281,7 @@ private fun HealthSummaryTile(
 ) {
     val colors = ObsidianTheme.colors
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         shape = HealthCardShape14,
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier
@@ -345,7 +345,7 @@ internal fun LibraryHealthUnavailableTab(
         val extraCount = (selectedTracks.size - preview.size).coerceAtLeast(0)
         AlertDialog(
             onDismissRequest = { showReviewDialog = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             title = {
                 Text(
                     text = "Confirm Removal from Library",
@@ -456,7 +456,7 @@ internal fun LibraryHealthUnavailableTab(
             ) { _, track ->
                 val isChecked = track.id in selectedIds
                 Surface(
-                    color = if (isChecked) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = if (isChecked) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     shape = ObsidianShapes.Dp14,
                     border = BorderStroke(0.75.dp, if (isChecked) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
@@ -512,7 +512,7 @@ internal fun LibraryHealthUnavailableTab(
         }
 
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -576,7 +576,7 @@ internal fun LibraryHealthArtAndTagsTab(
                 val isSelected = filter == item
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = if (isSelected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = if (isSelected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, if (isSelected) colors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 48.dp)
@@ -616,7 +616,7 @@ internal fun LibraryHealthArtAndTagsTab(
                     contentType = { _, _ -> "art_tag_issue_row" }
                 ) { _, issue ->
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         shape = ObsidianShapes.Dp14,
                         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                         modifier = Modifier
@@ -766,7 +766,7 @@ internal fun LibraryHealthDuplicatesTab(
                     }
                 }
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     shape = ObsidianShapes.Dp14,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
@@ -834,7 +834,7 @@ internal fun LibraryHealthDuplicatesTab(
         }
 
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -880,7 +880,7 @@ private fun HealthEmptyStateCard(
 ) {
     val colors = ObsidianTheme.colors
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         shape = ObsidianShapes.Dp16,
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier

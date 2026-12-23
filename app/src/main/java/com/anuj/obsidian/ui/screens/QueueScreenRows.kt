@@ -84,7 +84,7 @@ fun NowPlayingQueueCard(
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
     val cardColor = remember(colorScheme.surfaceContainerHigh, appColors.primary) {
-        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), appColors.primary, 0.14f)
+        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), appColors.primary, 0.14f)
     }
     val cardBorder = remember(appColors.primary) {
         BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f))
@@ -314,7 +314,7 @@ fun ClassicQueueTrackRow(
         // Isolated artwork leaf so Coil load callbacks never recompose the queue row
         QueueScreenRowArtworkThumbnail(
             track = track,
-            artworkBgColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            artworkBgColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         )
 
         Spacer(modifier = Modifier.width(12.dp))
@@ -377,7 +377,7 @@ fun ClassicQueueTrackRow(
                 DropdownMenu(
                     expanded = true,
                     onDismissRequest = { showTrackMenu = false },
-                    modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                 ) {
                     DropdownMenuItem(
                         text = { Text("Play Now", color = appColors.textPrimary) },
@@ -507,7 +507,7 @@ fun UpcomingTrackRow(
         // Isolated artwork leaf so Coil load callbacks never recompose the queue row
         QueueScreenRowArtworkThumbnail(
             track = track,
-            artworkBgColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            artworkBgColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         )
 
         Spacer(modifier = Modifier.width(12.dp))
@@ -583,7 +583,7 @@ fun UpcomingTrackRow(
                 DropdownMenu(
                     expanded = true,
                     onDismissRequest = { showTrackMenu = false },
-                    modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                 ) {
                     DropdownMenuItem(
                         text = { Text("Play Now", color = appColors.textPrimary) },
@@ -717,7 +717,7 @@ internal fun PrefetchBadgeChip(prefetchState: PrefetchTrackState) {
         }
         PrefetchStatus.QUEUED -> Triple(
             "QUEUED #${prefetchState.queueOrder}",
-            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             appColors.textSecondary
         )
         PrefetchStatus.FAILED -> return

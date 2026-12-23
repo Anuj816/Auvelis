@@ -211,7 +211,7 @@ internal fun HomePlayPlaylistUrlDialog(
                         focusedTextColor = appColors.textPrimary,
                         unfocusedTextColor = appColors.textPrimary,
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -228,7 +228,7 @@ internal fun HomePlayPlaylistUrlDialog(
                     },
                     enabled = playlistInputUrl.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         contentColor = appColors.primary
                     )
                 ) {
@@ -261,7 +261,7 @@ internal fun HomePlayPlaylistUrlDialog(
                 Text("Cancel", color = appColors.textSecondary)
             }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         shape = ObsidianShapes.Dp18
     )
 }
@@ -653,7 +653,7 @@ internal fun HomeQuickBentoGrid(
                 onClick = onFavoritesClick,
                 shape = ObsidianShapes.Dp20,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = 76.dp)
@@ -712,7 +712,7 @@ internal fun HomeQuickBentoGrid(
                 onClick = onFoldersClick,
                 shape = ObsidianShapes.Dp20,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = 76.dp)
@@ -726,7 +726,7 @@ internal fun HomeQuickBentoGrid(
                 ) {
                     Surface(
                         shape = ObsidianShapes.Dp13,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         modifier = Modifier.size(40.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -766,7 +766,7 @@ internal fun HomeQuickBentoGrid(
                 onClick = { playFilesLauncher.launch(arrayOf("audio/*")) },
                 shape = ObsidianShapes.Dp20,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 modifier = Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = 76.dp)
@@ -780,7 +780,7 @@ internal fun HomeQuickBentoGrid(
                 ) {
                     Surface(
                         shape = ObsidianShapes.Dp13,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         modifier = Modifier.size(40.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -1056,7 +1056,7 @@ private fun HomeDailyMixSlot(
                         2 -> appColors.tertiary
                         else -> appColors.goldAccent
                     }
-                    val cardBaseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                    val cardBaseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                     val cardBorder = remember(accent) { BorderStroke(0.75.dp, accent.copy(alpha = 0.30f)) }
                     val cardGradient = remember(accent, cardBaseColor) {
                         Brush.verticalGradient(
@@ -1071,7 +1071,7 @@ private fun HomeDailyMixSlot(
                     Surface(
                         onClick = onMixClick,
                         shape = ObsidianShapes.Dp20,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         border = cardBorder,
                         modifier = Modifier
                             .width(172.dp)

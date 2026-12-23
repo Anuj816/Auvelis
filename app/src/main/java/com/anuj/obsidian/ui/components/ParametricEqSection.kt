@@ -151,7 +151,7 @@ fun ParametricEqSection(
     )
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = if (dspState.isParametricEqEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+        colors = CardDefaults.cardColors(containerColor = if (dspState.isParametricEqEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = ObsidianShapes.Dp16,
         border = BorderStroke(0.75.dp, if (dspState.isParametricEqEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
@@ -429,7 +429,7 @@ private fun ParametricBandCard(
     Surface(
         shape = ObsidianShapes.Dp12,
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         modifier = Modifier
             .fillMaxWidth()
     ) {

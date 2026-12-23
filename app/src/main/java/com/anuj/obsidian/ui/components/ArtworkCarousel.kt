@@ -472,7 +472,7 @@ fun ArtworkCarousel(
                     .size(centerArtSize)
                     .shadow(elevation = artShadowElevation, shape = CenterArtShape)
                     .clip(CenterArtShape)
-                    .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                     .border(1.dp, restBorderColor, CenterArtShape)
                     .semantics {
                         contentDescription = "Previous track: ${previousTrack.title}"
@@ -509,7 +509,7 @@ fun ArtworkCarousel(
                     .size(centerArtSize)
                     .shadow(elevation = artShadowElevation, shape = CenterArtShape)
                     .clip(CenterArtShape)
-                    .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                     .border(1.dp, restBorderColor, CenterArtShape)
                     .semantics {
                         contentDescription = "Next track: ${nextTrack.title}"
@@ -552,7 +552,7 @@ fun ArtworkCarousel(
                 .sharedAlbumArt(track.id, CenterArtShape)
                 .shadow(elevation = artShadowElevation, shape = CenterArtShape)
                 .clip(CenterArtShape)
-                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                 .border(
                     width = 1.dp,
                     color = centerBorderColor,
@@ -610,28 +610,20 @@ fun ArtworkCarousel(
                 targetState = track,
                 contentKey = { it.id },
                 transitionSpec = {
+                    // The incoming cover is fully opaque on top from the first frame, while the
+                    // outgoing one only fades underneath where it is covered. No frame can show
+                    // the previous artwork, which is what read as a microflash.
                     if (isReducedMotion || targetState.id == handoffSnapTargetIdHolder[0]) {
                         fadeIn(androidx.compose.animation.core.snap()) togetherWith
                             fadeOut(androidx.compose.animation.core.snap())
                     } else {
-                        // Horizontal handoff: the next cover slides in from the right while the
-                        // previous one glides out left, so track changes read as a page turn.
-                        (slideInHorizontally(
-                            animationSpec = MotionSpec.SpringSmoothIntOffset,
-                            initialOffsetX = { width -> width / 3 }
-                        ) + fadeIn(MotionSpec.TweenTrackCrossfade)) togetherWith
-                            (slideOutHorizontally(
-                                animationSpec = MotionSpec.tweenQuick(
-                                    durationMillis = 180,
-                                    easing = MotionSpec.EasingEmphasizedAccelerate
-                                ),
-                                targetOffsetX = { width -> -width / 3 }
-                            ) + fadeOut(
+                        fadeIn(androidx.compose.animation.core.snap()) togetherWith
+                            fadeOut(
                                 MotionSpec.tweenQuick(
-                                    durationMillis = 160,
+                                    durationMillis = 120,
                                     easing = MotionSpec.EasingEmphasizedAccelerate
                                 )
-                            ))
+                            )
                     }
                 },
                 label = "carousel_center_art_swap",
@@ -797,7 +789,7 @@ fun ArtworkCarousel(
                             shape = PagerArtShape
                             clip = true
                         }
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                         .border(1.5.dp, pagerBorderColor, PagerArtShape)
                 ) {
                     AsyncImage(

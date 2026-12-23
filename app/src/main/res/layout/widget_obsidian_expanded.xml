@@ -281,7 +281,8 @@
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/notif_action_shuffle"
             android:scaleType="center"
-            android:src="@drawable/ic_widget_shuffle_off" />
+            android:src="@drawable/ic_widget_shuffle_off"
+            android:tint="#FFFFFFFF" />
 
         <ImageButton
             android:id="@+id/widget_expanded_btn_prev"

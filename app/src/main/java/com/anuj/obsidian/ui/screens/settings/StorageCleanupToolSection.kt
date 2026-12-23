@@ -91,7 +91,7 @@ fun StorageCleanupToolSection(
     }
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = CleanupCardShape20,
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
@@ -163,7 +163,7 @@ fun StorageCleanupToolSection(
 
             if (!notificationMsg.isNullOrBlank()) {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                     shape = CleanupButtonShape10,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
@@ -213,7 +213,7 @@ fun StorageCleanupToolSection(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), CleanupBoxShape12)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), CleanupBoxShape12)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -283,7 +283,7 @@ fun StorageCleanupToolSection(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), CleanupBoxShape12)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), CleanupBoxShape12)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -411,7 +411,7 @@ fun StorageCleanupToolSection(
                             .testTag("check_artwork_limit_button"),
                         shape = CleanupButtonShape10,
                         colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             contentColor = activePalette.textSecondary
                         ),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
@@ -427,7 +427,7 @@ fun StorageCleanupToolSection(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), CleanupBoxShape12)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), CleanupBoxShape12)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -500,7 +500,7 @@ fun StorageCleanupToolSection(
                             .testTag("clear_all_cache_button"),
                         shape = CleanupButtonShape10,
                         colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             contentColor = activePalette.textPrimary
                         ),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
@@ -514,7 +514,7 @@ fun StorageCleanupToolSection(
 
             // Summary card with Quick Clean
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                 shape = CleanupCardShape14,
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
@@ -589,7 +589,7 @@ fun StorageCleanupToolSection(
             dismissButton = {
                 TextButton(onClick = { showClearDownloadsDialog = false }) { Text("Cancel", color = activePalette.textSecondary) }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         )
     }
 
@@ -620,7 +620,7 @@ fun StorageCleanupToolSection(
             dismissButton = {
                 TextButton(onClick = { showClearCacheDialog = false }) { Text("Cancel", color = activePalette.textSecondary) }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         )
     }
 
@@ -651,7 +651,7 @@ fun StorageCleanupToolSection(
             dismissButton = {
                 TextButton(onClick = { showClearArtDialog = false }) { Text("Cancel", color = activePalette.textSecondary) }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         )
     }
 
@@ -682,7 +682,7 @@ fun StorageCleanupToolSection(
             dismissButton = {
                 TextButton(onClick = { showClearTempDialog = false }) { Text("Cancel", color = activePalette.textSecondary) }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         )
     }
 
@@ -713,7 +713,7 @@ fun StorageCleanupToolSection(
             dismissButton = {
                 TextButton(onClick = { showQuickCleanDialog = false }) { Text("Cancel", color = activePalette.textSecondary) }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         )
     }
 }

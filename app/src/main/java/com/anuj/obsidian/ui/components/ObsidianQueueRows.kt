@@ -124,7 +124,7 @@ internal fun ObsidianQueueSongRow(
     val rowBgColor by animateColorAsState(
         targetValue = when {
             isSelected -> accentColor.copy(alpha = 0.16f)
-            isDragging -> colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            isDragging -> colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
             isCurrent -> accentColor.copy(alpha = 0.14f)
             isPlayNext -> accentColor.copy(alpha = 0.14f)
             else -> Color.Transparent
@@ -411,7 +411,7 @@ internal fun ObsidianQueueSongRow(
                     if (isExplicitTrack) {
                         Box(
                             modifier = Modifier
-                                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), ObsidianShapes.Dp3)
+                                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), ObsidianShapes.Dp3)
                                 .border(0.5.dp, badgeBorderColor, ObsidianShapes.Dp3)
                                 .padding(horizontal = 4.dp, vertical = 0.5.dp),
                             contentAlignment = Alignment.Center
@@ -438,7 +438,7 @@ internal fun ObsidianQueueSongRow(
                         if (qualityBadgeLabel != null) {
                             Box(
                                 modifier = Modifier
-                                    .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), ObsidianShapes.Dp3)
+                                    .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), ObsidianShapes.Dp3)
                                     .border(0.5.dp, badgeBorderColor, ObsidianShapes.Dp3)
                                     .padding(horizontal = 4.dp, vertical = 0.5.dp),
                                 contentAlignment = Alignment.Center
@@ -516,7 +516,7 @@ internal fun ObsidianQueueSongRow(
                                 // Back press and outside taps must close the menu like any popup.
                                 onDismissRequest = { showRowMenu = false },
                                 modifier = Modifier
-                                    .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                                    .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                                     .then(Modifier.clickable {})  // consume clicks to block background
                             ) {
                             if (onMoveToPlayNext != null) {
@@ -743,7 +743,7 @@ internal fun QueueRowArtworkThumbnail(
                 shape = ObsidianShapes.Dp10
                 clip = true
             }
-            .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+            .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
             .border(
                 width = 0.75.dp,
                 color = if (isPlaying) accentColor.copy(alpha = 0.30f) else idleThumbBorderColor,

@@ -175,7 +175,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                     .clickable { viewModel.updateDownloadFormat(fmt) }
                                     .testTag("download_format_$fmt"),
                                 shape = ObsidianShapes.Dp10,
-                                color = if (isSel) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = if (isSel) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = BorderStroke(
                                     0.75.dp,
                                     if (isSel) colors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -227,7 +227,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                             focusedTextColor = colors.textPrimary,
                             unfocusedTextColor = colors.textPrimary,
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -240,7 +240,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                         ) { preset ->
                             Surface(
                                 shape = ObsidianShapes.Dp8,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 48.dp)
@@ -286,7 +286,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = 56.dp)
                                 .clip(ObsidianShapes.Dp12)
-                                .background(if (isSelected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                                .background(if (isSelected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                                 .border(
                                     0.75.dp,
                                     if (isSelected) colors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
@@ -361,7 +361,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                     .clickable { viewModel.setDownloadConcurrentThreads(count) }
                                     .testTag("download_threads_$count"),
                                 shape = ObsidianShapes.Dp10,
-                                color = if (isSelected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = if (isSelected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = BorderStroke(
                                     0.75.dp,
                                     if (isSelected) colors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -423,7 +423,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                     }
                                     .testTag("download_dest_$modeKey"),
                                 shape = ObsidianShapes.Dp10,
-                                color = if (isSelected) colors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = if (isSelected) colors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = BorderStroke(
                                     0.75.dp,
                                     if (isSelected) colors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -453,7 +453,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
             ) {
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -552,7 +552,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                                         Toast.makeText(context, "Reset to default Music directory", Toast.LENGTH_SHORT).show()
                                     },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                         contentColor = colors.textSecondary
                                     ),
                                     shape = ObsidianShapes.Dp10,
@@ -586,7 +586,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                 // SAF & Music Source Folders
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -763,7 +763,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                 // Completed Downloads Queue
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -843,7 +843,7 @@ fun LazyListScope.settingsDownloadsStorageSection(
                             importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             contentColor = colors.textPrimary
                         ),
                         shape = ObsidianShapes.Dp10,

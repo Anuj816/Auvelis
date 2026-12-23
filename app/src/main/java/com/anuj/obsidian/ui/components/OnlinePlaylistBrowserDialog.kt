@@ -108,7 +108,7 @@ internal fun OnlinePlaylistBrowserDialog(
                         focusedTextColor = appColors.textPrimary,
                         unfocusedTextColor = appColors.textPrimary,
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -144,7 +144,7 @@ internal fun OnlinePlaylistBrowserDialog(
                 Text("Close", color = appColors.textSecondary)
             }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         shape = ObsidianShapes.Dp18
     )
 }
@@ -161,7 +161,7 @@ private fun OnlinePlaylistRow(
         playlist.owner.takeIf { it.isNotBlank() }
     ).joinToString(" • ")
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         shape = ObsidianShapes.Dp14,
         modifier = Modifier
             .fillMaxWidth()

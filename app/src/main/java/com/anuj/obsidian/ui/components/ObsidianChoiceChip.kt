@@ -55,7 +55,7 @@ fun ObsidianChoiceChip(
     val isReducedMotion = isObsidianReducedMotion()
     val colorScheme = MaterialTheme.colorScheme
     val selectedContainer = remember(colors.primary) { colors.primary.copy(alpha = 0.16f) }
-    val unselectedContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) }
+    val unselectedContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.48f) }
     val selectedBorder = remember(colors.primary) { colors.primary.copy(alpha = 0.30f) }
     val unselectedBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
     val colorSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor

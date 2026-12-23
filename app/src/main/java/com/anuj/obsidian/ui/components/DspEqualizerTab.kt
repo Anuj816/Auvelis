@@ -59,7 +59,7 @@ internal fun EqualizerAndPresetsTab(
 ) {
     val isReducedMotion = isObsidianReducedMotion()
     val colorScheme = MaterialTheme.colorScheme
-    val idleCardContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) }
+    val idleCardContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.48f) }
     val activeCardContainer = remember(colorScheme) { colorScheme.primary.copy(alpha = 0.14f) }
     val idleCardBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
     val activeCardBorder = remember(colorScheme) { colorScheme.primary.copy(alpha = 0.30f) }
@@ -159,7 +159,7 @@ internal fun EqualizerAndPresetsTab(
 
         // Preamp Gain Slider
         Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = ObsidianShapes.Dp14,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),

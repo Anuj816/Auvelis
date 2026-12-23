@@ -244,7 +244,7 @@ internal fun DonateToCreatorSectionCard(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             border = BorderStroke(0.75.dp, appColors.goldAccent.copy(alpha = 0.30f)),
             shape = SettingsGroupCardShape,
             modifier = Modifier.fillMaxWidth()
@@ -293,7 +293,7 @@ internal fun DonateToCreatorSectionCard(
 
                 Surface(
                     shape = ObsidianShapes.Dp14,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -372,7 +372,7 @@ internal fun DonateToCreatorSectionCard(
                             val isSelected = selectedAmount == amt
                             Surface(
                                 shape = ObsidianShapes.Dp12,
-                                color = if (isSelected) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = if (isSelected) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = BorderStroke(
                                     0.75.dp,
                                     if (isSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)

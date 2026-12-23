@@ -89,7 +89,7 @@ fun SleepTimerBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         dragHandle = {
             androidx.compose.material3.BottomSheetDefaults.DragHandle(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
@@ -161,7 +161,7 @@ fun SleepTimerBottomSheet(
             val endOfTrackSelected = currentTimerMinutes == -1
             Surface(
                 shape = ObsidianShapes.Dp12,
-                color = if (endOfTrackSelected) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = if (endOfTrackSelected) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 border = BorderStroke(
                     0.75.dp,
                     if (endOfTrackSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -243,7 +243,7 @@ fun SleepTimerBottomSheet(
                             val isSelected = (currentTimerMinutes == mins) || (customTimerMinutes == mins)
                             Surface(
                                 shape = ObsidianShapes.Dp12,
-                                color = if (isSelected) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = if (isSelected) appColors.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = BorderStroke(
                                     0.75.dp,
                                     if (isSelected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -283,7 +283,7 @@ fun SleepTimerBottomSheet(
             // Custom Slider
             Surface(
                 shape = ObsidianShapes.Dp16,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 border = BorderStroke(
                     0.75.dp,
                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)

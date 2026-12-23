@@ -77,6 +77,7 @@ fun ObsidianPartyLinkSheet(
     val syncStatus by ObsidianPartyLinkManager.syncStatus.collectAsStateWithLifecycle()
     val driftMs by ObsidianPartyLinkManager.driftMs.collectAsStateWithLifecycle()
     val hostWebUrl by ObsidianPartyLinkManager.hostWebUrl.collectAsStateWithLifecycle()
+    val hostPin by ObsidianPartyLinkManager.hostPin.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         if (role == PartyLinkRole.OFF) {
@@ -95,7 +96,7 @@ fun ObsidianPartyLinkSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         dragHandle = null
     ) {
         Column(
@@ -154,7 +155,7 @@ fun ObsidianPartyLinkSheet(
             Surface(
                 shape = ObsidianShapes.Dp14,
                 border = BorderStroke(0.75.dp, if (role != PartyLinkRole.OFF) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                color = if (role != PartyLinkRole.OFF) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = if (role != PartyLinkRole.OFF) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 modifier = Modifier
                     .fillMaxWidth()
             ) {
@@ -201,7 +202,7 @@ fun ObsidianPartyLinkSheet(
                             // Deterministic Visual Matrix Code for LAN Host URL
                             Surface(
                                 shape = ObsidianShapes.Dp10,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.30f)),
                                 modifier = Modifier.size(72.dp)
                             ) {
@@ -247,6 +248,15 @@ fun ObsidianPartyLinkSheet(
                                     color = colors.textMuted,
                                     fontSize = 10.5.sp
                                 )
+                                if (hostPin.isNotBlank()) {
+                                    Text(
+                                        text = "Room PIN: $hostPin",
+                                        color = colors.primary,
+                                        fontSize = 12.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                                 Spacer(Modifier.height(4.dp))
                                 OutlinedButton(
                                     onClick = {
@@ -332,7 +342,7 @@ fun ObsidianPartyLinkSheet(
                 Surface(
                     shape = ObsidianShapes.Dp12,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     modifier = Modifier
                         .fillMaxWidth()
                 ) {
@@ -357,7 +367,7 @@ fun ObsidianPartyLinkSheet(
                         Surface(
                             shape = ObsidianShapes.Dp12,
                             border = BorderStroke(0.75.dp, if (isJoined) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                            color = if (isJoined) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = if (isJoined) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {

@@ -73,7 +73,7 @@ fun VisualizerFadeControls(
     Column(
         modifier = modifier
             .fillMaxWidth().clip(ObsidianShapes.Dp18)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
             .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp18)
             .padding(16.dp)
     ) {
@@ -239,7 +239,7 @@ fun VisualizerFadeControls(
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
                     shape = ObsidianShapes.Dp10,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                        containerColor = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                     )
                 ) {
                     Text(
@@ -272,7 +272,7 @@ private fun FadeModeButton(
             .testTag("visualizer_fade_mode_${mode.name.lowercase()}"),
         shape = ObsidianShapes.Dp12,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            containerColor = if (isSelected) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         )
     ) {
         Text(

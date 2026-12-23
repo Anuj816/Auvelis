@@ -279,7 +279,7 @@ fun TagInspectorDialog(
                             translationY = (1f - progress) * 18.dp.toPx()
                         }
                         .clip(ObsidianShapes.Dp24)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                         .border(
                             0.75.dp,
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
@@ -379,7 +379,7 @@ fun TagInspectorDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(ObsidianShapes.Dp16)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                                 .border(
                                     0.75.dp,
                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
@@ -390,7 +390,7 @@ fun TagInspectorDialog(
                         ) {
                             Surface(
                                 shape = ObsidianShapes.Dp12,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = BorderStroke(
                                     0.75.dp,
                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -658,7 +658,7 @@ fun TagInspectorDialog(
                             modifier = Modifier
                                 .size(72.dp)
                                 .clip(ObsidianShapes.Dp10)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                                 .border(
                                     0.75.dp,
                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
@@ -745,7 +745,7 @@ fun TagInspectorDialog(
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = appColors.primary.copy(alpha = 0.16f),
                             contentColor = appColors.textPrimary,
-                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             disabledContentColor = appColors.textMuted
                         ),
                         modifier = Modifier
@@ -776,7 +776,7 @@ fun TagInspectorDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(ObsidianShapes.Dp14)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                         .border(
                             0.75.dp,
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
@@ -879,7 +879,7 @@ fun TagInspectorDialog(
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = appColors.primary,
                                     contentColor = computeContrastOnColor(appColors.primary),
-                                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                     disabledContentColor = appColors.textMuted
                                 ),
                                 shape = ObsidianShapes.Dp12,
@@ -1083,7 +1083,7 @@ fun TagInspectorDialog(
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = appColors.primary.copy(alpha = 0.16f),
                                 contentColor = appColors.textPrimary,
-                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 disabledContentColor = appColors.textMuted
                             ),
                             border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
@@ -1140,7 +1140,7 @@ fun TagInspectorDialog(
                         colors = ButtonDefaults.buttonColors(
                             containerColor = appColors.primary,
                             contentColor = computeContrastOnColor(appColors.primary),
-                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             disabledContentColor = appColors.textMuted
                         ),
                         shape = ObsidianShapes.Dp12,
@@ -1185,7 +1185,7 @@ private fun TagInfoSection(
             .fillMaxWidth()
             .testTag(testTag)
             .clip(ObsidianShapes.Dp14)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
             .border(
                 0.75.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
@@ -1365,7 +1365,7 @@ private fun TagTextField(
             unfocusedLabelColor = appColors.textSecondary,
             cursorColor = appColors.primary,
             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         ),
         shape = ObsidianShapes.Dp12,
         modifier = modifier

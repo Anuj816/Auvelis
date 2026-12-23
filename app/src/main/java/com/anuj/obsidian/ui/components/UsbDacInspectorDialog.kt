@@ -61,7 +61,7 @@ fun UsbDacInspectorDialog(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -147,7 +147,7 @@ fun UsbDacInspectorDialog(
             Surface(
                 shape = UsbBannerShape,
                 border = BorderStroke(0.75.dp, if (dacInfo.isConnected) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                color = if (dacInfo.isConnected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = if (dacInfo.isConnected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 modifier = Modifier
                     .fillMaxWidth()
             ) {
@@ -361,7 +361,7 @@ private fun SpecRow(label: String, value: String, isHighlight: Boolean = false) 
     Surface(
         shape = UsbRowShape,
         border = BorderStroke(0.75.dp, if (isHighlight) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        color = if (isHighlight) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = if (isHighlight) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         modifier = Modifier
             .fillMaxWidth()
     ) {

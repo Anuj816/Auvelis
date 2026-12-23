@@ -81,6 +81,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -736,6 +739,15 @@ internal fun FullPlayerPortraitDeck(
     // stack needs no artificial lift; keep a small cushion above the nav inset.
     val showBottomExtras = !layoutMetrics.isUltraCompactHeight &&
         !layoutMetrics.needsVerticalScrollFallback
+    // Immersive lyrics: reading further hides the surrounding chrome so the lyrics get the
+    // screen; scrolling back up (never down) or leaving the lyrics restores it.
+    var lyricsChromeHidden by remember(showInlineLyrics) { mutableFloatStateOf(0f) }
+    // Kept as a State (not delegated) so the animated value is read in the draw phase only.
+    val lyricsChromeAlphaState = animateFloatAsState(
+        targetValue = 1f - lyricsChromeHidden,
+        animationSpec = MotionSpec.SpringSmooth,
+        label = "lyrics_chrome_alpha"
+    )
 
     Column(
         modifier = modifier
@@ -849,7 +861,21 @@ internal fun FullPlayerPortraitDeck(
             } else if (stage == 2) {
                 // Pull the handle down to close lyrics; the list itself keeps its normal scroll.
                 var lyricsPull by remember { mutableFloatStateOf(0f) }
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(object : NestedScrollConnection {
+                            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                                if (source == NestedScrollSource.UserInput) {
+                                    // Finger moving up = reading down: hide the chrome.
+                                    // Only an upward scroll brings it back.
+                                    if (available.y < -3f) lyricsChromeHidden = 1f
+                                    else if (available.y > 3f) lyricsChromeHidden = 0f
+                                }
+                                return Offset.Zero
+                            }
+                        })
+                ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -1044,7 +1070,11 @@ internal fun FullPlayerPortraitDeck(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer { alpha = controlsAlphaProvider() }
+                .graphicsLayer {
+                    // Draw-phase read: hiding for immersive lyrics never recomposes the deck.
+                    val chrome = if (showInlineLyrics) lyricsChromeAlphaState.value else 1f
+                    alpha = controlsAlphaProvider() * chrome
+                }
                 .nonArtContentTransition(slideOffsetFraction = 0.06f),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {

@@ -49,7 +49,7 @@ fun MadeByAnujPill(
     val appColors = ObsidianTheme.colors
     val colorScheme = MaterialTheme.colorScheme
     val pillContainer = remember(colorScheme.surfaceContainerHigh, accentColor) {
-        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), accentColor, 0.14f)
+        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), accentColor, 0.14f)
     }
 
     Surface(

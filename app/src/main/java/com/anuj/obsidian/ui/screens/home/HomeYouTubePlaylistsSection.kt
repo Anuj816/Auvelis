@@ -276,7 +276,7 @@ private fun YtPlaylistBrowseCard(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(DesignTokens.Radius.chip))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

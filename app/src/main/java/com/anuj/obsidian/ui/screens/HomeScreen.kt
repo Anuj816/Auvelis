@@ -343,7 +343,7 @@ fun HomeScreen(
                 onlineTrackToAddToPlaylist = null
             },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         ) {
             Column(
                 modifier = Modifier
@@ -558,7 +558,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(ObsidianShapes.Dp28)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                         .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                         .pressSpring(scaleDown = 0.98f, shape = ObsidianShapes.Dp28)
                 ) {
@@ -670,7 +670,7 @@ fun HomeScreen(
                 // Quick Action Buttons Row — Theme-Aware M3 Tonal Pill Capsules
                 val quickActionShape = ObsidianShapes.Dp22
                 val secondaryActionColors = ButtonDefaults.buttonColors(
-                    containerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    containerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     contentColor = appColors.textPrimary
                 )
                 val secondaryActionBorder = remember(colorScheme.outlineVariant) {
@@ -1070,7 +1070,7 @@ fun HomeScreen(
                                 }
                                 Surface(
                                     shape = HomeRefreshChipShape,
-                                    color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                     tonalElevation = 0.dp,
                                     border = BorderStroke(
                                         0.75.dp,
@@ -1135,7 +1135,7 @@ fun HomeScreen(
                                 targetValue = if (isSelected) {
                                     appColors.primary.copy(alpha = 0.16f)
                                 } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                                 },
                                 animationSpec = colorSpec,
                                 label = "home_chart_chip_bg_${chart.id}"
@@ -1185,7 +1185,7 @@ fun HomeScreen(
                     if (currentChart != null) {
                         Surface(
                             shape = HomeGlassShape14,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             tonalElevation = 0.dp,
                             border = BorderStroke(
                                 0.75.dp,

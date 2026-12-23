@@ -276,7 +276,10 @@ internal class DualDeckAutoMixCoordinator(
                             repeatMode = Player.REPEAT_MODE_OFF
                             playbackParameters = PlaybackParameters(speed, pitch)
                             playWhenReady = false
-                            setMediaItem(item)
+                            // Seek as part of preparation so STATE_READY means the intro cue
+                            // position is actually buffered; seeking after READY would flush
+                            // the renderers again and the deck could start the mix buffering.
+                            setMediaItem(item, analysis.introCueMs.takeIf { it in 150L..4000L } ?: 0L)
                             prepare()
                         }
                     } finally {
@@ -328,9 +331,6 @@ internal class DualDeckAutoMixCoordinator(
                         dualDeckEngine.clearCueRequestIfUnready(nextTrack.id)
                         return@withContext
                     }
-                    if (analysis.introCueMs in 150L..4000L) {
-                        secondary.seekTo(analysis.introCueMs)
-                    }
                     secondary.pause()
                     dualDeckEngine.markCueReady(
                         ObsidianCuedDeckState(
@@ -362,6 +362,16 @@ internal class DualDeckAutoMixCoordinator(
     fun promoteDualDeckSecondaryDeck() {
         val cued = dualDeckEngine.cuedDeckState ?: return
         val secondary = dualDeckEngine.secondaryDeckPlayer ?: return
+        // The handoff is only safe once the incoming deck actually renders: stopping the
+        // outgoing deck earlier would be a silent pause, not an overlap.
+        if (!secondary.isPlaying) {
+            secondary.playWhenReady = true
+            secondary.play()
+            if (!secondary.isPlaying) {
+                Log.w(TAG, "AutoMix promotion skipped: incoming deck is not rendering yet")
+                return
+            }
+        }
         val outgoingReqId = activePlaybackRequestId.get()
         if (!trackEndAdvanceGate.tryClaimTrackEndAdvance(outgoingReqId)) {
             return
@@ -406,10 +416,12 @@ internal class DualDeckAutoMixCoordinator(
 
         outgoing?.let { out ->
             runCatching {
+                // Zero the gain before stopping so the old deck never cuts a half-faded
+                // signal; the incoming deck is already rendering at this point.
+                out.volume = 0f
                 out.pause()
                 out.stop()
                 out.clearMediaItems()
-                out.volume = 0f
             }
         }
 

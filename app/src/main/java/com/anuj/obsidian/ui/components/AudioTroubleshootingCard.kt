@@ -178,7 +178,7 @@ fun AudioTroubleshootingContent(
     val statusAccent = if (snapshot.isStandardPlayback) colors.primary else WarningAmber
 
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         shape = TroubleshootCardShape16,
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier
@@ -239,7 +239,7 @@ fun AudioTroubleshootingContent(
             // Route & Sample Rate Telemetry Rows
             Surface(
                 shape = TroubleshootBoxShape12,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -306,7 +306,7 @@ fun AudioTroubleshootingContent(
                         snapshot.activeEffects.forEach { effect ->
                             Surface(
                                 shape = TroubleshootChipShape10,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                             ) {
                                 Text(
@@ -329,7 +329,7 @@ fun AudioTroubleshootingContent(
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.primary,
                     contentColor = colors.onPrimary,
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     disabledContentColor = colors.textSecondary
                 ),
                 shape = TroubleshootBoxShape12,

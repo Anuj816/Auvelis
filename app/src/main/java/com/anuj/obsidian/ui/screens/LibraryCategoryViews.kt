@@ -247,7 +247,7 @@ fun AlbumCard(
                     shape = AlbumArtShape
                     clip = true
                 }
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
             contentAlignment = Alignment.Center
         ) {
             val representativeTrack = album.primaryArtTrack
@@ -430,7 +430,7 @@ fun AlbumDetailView(
                 Surface(
                     shape = ObsidianShapes.Dp20,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     modifier = Modifier
                         .fillMaxWidth()
                 ) {
@@ -445,7 +445,7 @@ fun AlbumDetailView(
                                     shape = AlbumDetailCoverShape
                                     clip = true
                                 }
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                             contentAlignment = Alignment.Center
                         ) {
                             val representativeTrack = album.primaryArtTrack
@@ -567,7 +567,7 @@ fun AlbumDetailView(
                             .size(48.dp)
                             .pressSpring(scaleDown = 0.92f, shape = ObsidianShapes.Dp12)
                             .clip(ObsidianShapes.Dp12)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                     ) {
                         Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queue All", tint = appColors.primary)
                     }
@@ -607,7 +607,7 @@ fun AlbumDetailView(
                     if (showDiscHeader) {
                         val discNum = if (track.discNumber > 0) track.discNumber else 1
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             shape = ObsidianShapes.Dp6,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
@@ -874,7 +874,7 @@ fun PlaylistDetailView(
                 Surface(
                     shape = CategoryDetailHeaderShape,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     modifier = Modifier
                         .fillMaxWidth()
                 ) {
@@ -984,7 +984,7 @@ fun PlaylistDetailView(
                             .size(48.dp)
                             .pressSpring(scaleDown = 0.92f, shape = ObsidianShapes.Dp12)
                             .clip(ObsidianShapes.Dp12)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                     ) {
                         Icon(Icons.Default.DeleteOutline, contentDescription = "Delete Playlist", tint = Color(0xFFFF5252))
                     }

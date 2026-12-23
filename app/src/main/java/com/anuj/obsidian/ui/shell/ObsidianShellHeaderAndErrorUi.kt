@@ -77,7 +77,7 @@ fun ObsidianHeader(
         BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f))
     }
     val actionBtnColor = remember(colorScheme.surfaceContainerHigh) {
-        colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+        colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
     }
 
     val activeSettingsBorder = remember(appColors.primary) {
@@ -443,7 +443,7 @@ fun CrashLoopScreen(
                         shape = ObsidianShapes.Dp14
                         clip = true
                     }
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                     .padding(16.dp)
             ) {
                 Text(
@@ -462,7 +462,7 @@ fun CrashLoopScreen(
                             shape = ObsidianShapes.Dp14
                             clip = true
                         }
-                        .background(if (isResetError) errScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                        .background(if (isResetError) errScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                         .padding(14.dp)
                         .testTag("crash_loop_reset_feedback")
                 ) {

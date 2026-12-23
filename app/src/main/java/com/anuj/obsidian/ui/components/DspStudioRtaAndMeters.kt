@@ -324,7 +324,7 @@ fun ParametricEqResponseAndRtaCanvas(
         // 1. Live 64-Band RTA + Parametric EQ Frequency Response Graph
         Surface(
             shape = ObsidianShapes.Dp14,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier
                 .fillMaxWidth()
@@ -528,7 +528,7 @@ fun ParametricEqResponseAndRtaCanvas(
         // 2. Studio Loudness (LUFS / dBTP) & Stereo Lissajous Vectorscope Dock
         Surface(
             shape = ObsidianShapes.Dp14,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier
                 .fillMaxWidth()
@@ -544,7 +544,7 @@ fun ParametricEqResponseAndRtaCanvas(
                 // Lissajous Stereo Vectorscope (Goniometer)
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.size(70.dp)
                 ) {
@@ -674,7 +674,7 @@ private fun DspStudioLoudnessReadout(
         animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
         label = "true_peak_color"
     )
-    val lufsTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+    val lufsTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
 
     Column(
         modifier = modifier,
@@ -809,7 +809,7 @@ private fun MeteringTile(
 ) {
     Surface(
         shape = ObsidianShapes.Dp8,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier
     ) {

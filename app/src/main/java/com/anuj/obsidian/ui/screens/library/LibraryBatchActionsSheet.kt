@@ -96,7 +96,7 @@ internal fun LibraryBatchActionsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         contentColor = appColors.textPrimary
     ) {
         Column(
@@ -204,7 +204,7 @@ internal fun LibraryBatchActionsSheet(
                     Text("Keep", color = appColors.textSecondary)
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
         )
     }
 }
@@ -240,8 +240,8 @@ private fun SelectionArtCollage(tracks: List<DownloadedTrack>) {
                     .padding(start = step * index.toFloat())
                     .size(48.dp)
                     .clip(BatchArtShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
-                    .border(2.dp, MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), BatchArtShape),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                    .border(2.dp, MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), BatchArtShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -264,8 +264,8 @@ private fun SelectionArtCollage(tracks: List<DownloadedTrack>) {
                     .padding(start = step * shown.size.toFloat())
                     .size(48.dp)
                     .clip(BatchArtShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
-                    .border(2.dp, MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), BatchArtShape),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                    .border(2.dp, MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), BatchArtShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -295,7 +295,7 @@ private fun BatchActionRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp).clip(BatchActionRowShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
             .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), BatchActionRowShape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 9.dp)
@@ -305,7 +305,7 @@ private fun BatchActionRow(
                 .size(36.dp)
                 .background(
                     if (enabled) accent.copy(alpha = if (danger) 0.18f else 0.12f)
-                    else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     BatchActionIconShape
                 ),
             contentAlignment = Alignment.Center

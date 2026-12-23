@@ -134,7 +134,7 @@ internal fun VisualizerShadersTab(
                     focusedBorderColor = appColors.primary,
                     unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     focusedTextColor = appColors.textPrimary,
                     unfocusedTextColor = appColors.textPrimary
                 ),
@@ -204,7 +204,7 @@ internal fun VisualizerShadersTab(
                     .clickable { onSelectPreset(preset) },
                 shape = TabPresetCardShape,
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isSelected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                    containerColor = if (isSelected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                 ),
                 border = BorderStroke(
                     0.75.dp,
@@ -253,7 +253,7 @@ internal fun VisualizerShadersTab(
 
                     Surface(
                         shape = TabPresetCategoryPillShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                     ) {
                         Text(
                             text = preset.category.displayName,
@@ -296,7 +296,7 @@ internal fun VisualizerFreeTab(
                     .clickable { onSelectPreset(preset) },
                 shape = TabPresetCardShape,
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isSelected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                    containerColor = if (isSelected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                 ),
                 border = BorderStroke(
                     0.75.dp,
@@ -383,7 +383,7 @@ internal fun VisualizerMilkdropTab(
     ) {
         item(key = "milkdrop_header_card", contentType = "milkdrop_header") {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 shape = TabMilkdropHeaderShape,
                 tonalElevation = 0.dp,
                 modifier = Modifier.fillMaxWidth()
@@ -411,7 +411,7 @@ internal fun VisualizerMilkdropTab(
                     }
 
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         shape = TabSearchFieldShape,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -499,7 +499,7 @@ internal fun VisualizerMilkdropTab(
                             },
                             shape = TabSearchFieldShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 contentColor = appColors.primary
                             ),
                             border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
@@ -524,7 +524,7 @@ internal fun VisualizerMilkdropTab(
                             },
                             shape = TabSearchFieldShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (isWildActive) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                containerColor = if (isWildActive) appColors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 contentColor = if (isWildActive) appColors.onPrimary else appColors.textPrimary
                             ),
                             border = BorderStroke(0.75.dp, if (isWildActive) appColors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
@@ -595,7 +595,7 @@ internal fun VisualizerMilkdropTab(
                         },
                     shape = TabPresetCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isSelected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                        containerColor = if (isSelected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                     ),
                     border = BorderStroke(
                         0.75.dp,
@@ -757,7 +757,7 @@ internal fun VisualizerMilkdropTab(
                         .clickable { onSelectPreset(preset) },
                     shape = TabPresetCardShape,
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isSelected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                        containerColor = if (isSelected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                     ),
                     border = BorderStroke(
                         0.75.dp,

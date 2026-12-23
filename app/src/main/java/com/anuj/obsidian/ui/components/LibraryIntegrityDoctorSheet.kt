@@ -105,7 +105,7 @@ fun LibraryIntegrityDoctorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -171,7 +171,7 @@ fun LibraryIntegrityDoctorSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth().clip(ObsidianShapes.Dp14)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                     .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp14)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp)

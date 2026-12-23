@@ -1356,7 +1356,7 @@ fun ObsidianInlineQueueView(
 
             Surface(
                 shape = ObsidianShapes.Dp22,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.30f)),
                 modifier = Modifier
                     .fillMaxWidth()

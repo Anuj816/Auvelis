@@ -28,12 +28,9 @@ import com.anuj.obsidian.ui.dsp.ObsidianPcmDspAudioProcessor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToLong
-import kotlin.math.sin
 
 enum class PlaybackEngineCore(val id: String, val displayName: String, val subtitle: String) {
     LEGACY_MEDIA3(
@@ -116,12 +113,8 @@ class ObsidianDualDeckEngine(
          * @return Pair(outgoingGain, incomingGain) in [0f, baseVolume]
          */
         fun computeEqualPowerGains(progress: Float, baseVolume: Float = 1.0f): Pair<Float, Float> {
-            val p = progress.coerceIn(0f, 1f)
             val safeBase = baseVolume.coerceIn(0.05f, 1.0f)
-            val angle = p * (PI.toFloat() / 2f)
-            val outGain = (cos(angle) * safeBase).coerceIn(0f, 1f)
-            val inGain = (sin(angle) * safeBase).coerceIn(0f, 1f)
-            return outGain to inGain
+            return AutoMixFadePlanner.equalPowerGains(progress, safeBase, safeBase)
         }
 
         /**

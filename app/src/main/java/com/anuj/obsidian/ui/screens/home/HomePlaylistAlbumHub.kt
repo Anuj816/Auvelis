@@ -96,7 +96,7 @@ internal fun HomePlaylistAlbumHub(
                 val selected = shelfTab == index
                 Surface(
                     shape = CircleShape,
-                    color = if (selected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = if (selected) appColors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(
                         0.75.dp,
                         if (selected) appColors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -214,7 +214,7 @@ private fun HubEntryCard(
     val context = LocalContext.current
     Surface(
         shape = ObsidianShapes.Dp20,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = Modifier
             .width(182.dp)
@@ -229,7 +229,7 @@ private fun HubEntryCard(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(ObsidianShapes.Dp10)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

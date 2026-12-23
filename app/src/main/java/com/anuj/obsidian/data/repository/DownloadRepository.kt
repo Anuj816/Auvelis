@@ -268,6 +268,42 @@ class DownloadRepository(
         }
 
         /**
+         * Atomically claims a unique destination filename in [dir] with [File.createNewFile]
+         * (O_CREAT|O_EXCL semantics), skipping names that already exist in [alsoCheck]. Concurrent
+         * downloads of the same track therefore can never select the same target and overwrite
+         * each other. The placeholder is zero bytes: a successful publish renames over it, and
+         * every failure/cancel path must delete it.
+         */
+        @VisibleForTesting
+        internal fun reserveUniqueTargetFile(
+            dir: File,
+            baseFilename: String,
+            alsoCheck: List<File> = emptyList()
+        ): File {
+            val base = baseFilename.substringBeforeLast(".")
+            val ext = baseFilename.substringAfterLast(".", "")
+            var counter = 1
+            while (true) {
+                val candidate = if (counter == 1) {
+                    File(dir, baseFilename)
+                } else {
+                    val suffix = if (ext.isBlank()) "$base (${counter - 1})" else "$base (${counter - 1}).$ext"
+                    File(dir, suffix)
+                }
+                val takenElsewhere = alsoCheck.any { other -> other != dir && File(other, candidate.name).exists() }
+                if (!takenElsewhere) {
+                    try {
+                        if (candidate.createNewFile()) return candidate
+                    } catch (e: java.io.IOException) {
+                        Log.w("DownloadRepo", "Could not reserve $candidate: ${e.message}")
+                        return File(dir, baseFilename)
+                    }
+                }
+                counter++
+            }
+        }
+
+        /**
          * Explicit Wi-Fi-only download network policy:
          * - Unmetered Wi-Fi and unmetered wired Ethernet are permitted (matches "avoid cellular data").
          * - Cellular connections (including cellular-only VPNs), missing/unknown network states,
@@ -617,6 +653,7 @@ class DownloadRepository(
             var wakeLock: android.os.PowerManager.WakeLock? = null
             var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
             var tempDownloadingFile: File? = null
+            var reservedTargetFile: File? = null
             val initialArtUrl = albumArtUrl.ifBlank { "" }
             val resolvedProviderTag = providerSource.trim().ifBlank {
                 settingsRepository.settings.value.preferredProviderId.ifBlank { "Obsidian Node" }
@@ -1136,15 +1173,15 @@ class DownloadRepository(
                     }
                     var targetFilename = baseTargetFilename
                     if (!isTemp) {
-                        var publishCounter = 1
-                        while (File(musicDir, targetFilename).exists() ||
-                            (destMode == "SYSTEM_MUSIC" && File(publicMusicDir, targetFilename).exists())
-                        ) {
-                            val base = baseTargetFilename.substringBeforeLast(".")
-                            val ext = baseTargetFilename.substringAfterLast(".", formatString.lowercase())
-                            targetFilename = "$base ($publishCounter).$ext"
-                            publishCounter++
-                        }
+                        // Reserve the destination name atomically so two concurrent downloads of
+                        // the same track cannot both pick it and overwrite each other later.
+                        val reserved = reserveUniqueTargetFile(
+                            dir = musicDir,
+                            baseFilename = baseTargetFilename,
+                            alsoCheck = if (destMode == "SYSTEM_MUSIC") listOf(publicMusicDir) else emptyList()
+                        )
+                        reservedTargetFile = reserved
+                        targetFilename = reserved.name
                     }
 
                     val mimeType = when (formatString.lowercase()) {
@@ -1305,6 +1342,13 @@ class DownloadRepository(
                                 finalDestinationPath.isNotBlank())
                         if (!hasCompletePublishedFile) {
                             throw java.io.IOException("ENOSPC: Published destination file is incomplete or missing ($finalDestinationPath)")
+                        }
+                        // Publishing may have resolved elsewhere (MediaStore or app fallback):
+                        // release the unused placeholder instead of leaving a zero-byte track.
+                        reservedTargetFile?.let { reserved ->
+                            if (reserved.exists() && reserved.length() == 0L && reserved.absolutePath != finalDestinationPath) {
+                                runCatching { reserved.delete() }
+                            }
                         }
                         realFileSizeMb = ((publishedFile?.length() ?: mediaStorePublishedSize)) / (1024f * 1024f)
 
@@ -1611,6 +1655,13 @@ class DownloadRepository(
                             ) {
                                 runCatching { sibling.delete() }
                             }
+                        }
+                    }
+                    // The name reservation is only consumed by a successful rename; on any
+                    // failure or cancellation the zero-byte placeholder must not linger.
+                    reservedTargetFile?.let { reserved ->
+                        if (reserved.exists() && reserved.length() == 0L) {
+                            reserved.delete()
                         }
                     }
                 } catch (cleanupErr: Exception) {

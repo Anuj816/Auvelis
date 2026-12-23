@@ -137,7 +137,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                     shape = ObsidianHeaderArtShape
                     clip = true
                 }
-                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                 .border(0.75.dp, headerArtBorderColor, ObsidianHeaderArtShape)
                 .pressSpring(scaleDown = 0.92f, shape = ObsidianHeaderArtShape)
                 .clickable {
@@ -217,7 +217,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
         }
         Surface(
             shape = CircleShape,
-            color = if (currentTrack.isFavorite) accentColor.copy(alpha = 0.16f) else colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = if (currentTrack.isFavorite) accentColor.copy(alpha = 0.16f) else colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             border = BorderStroke(0.75.dp, favBorderColor),
             modifier = Modifier
                 .size(48.dp)
@@ -252,7 +252,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
             }
             Surface(
                 shape = CircleShape,
-                color = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 border = BorderStroke(0.75.dp, moreBorderColor),
                 modifier = Modifier
                     .size(48.dp)
@@ -280,7 +280,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                 DropdownMenu(
                     expanded = true,
                     onDismissRequest = { onShowHeaderMenuChange(false) },
-                    modifier = Modifier.background(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    modifier = Modifier.background(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                 ) {
                     DropdownMenuItem(
                         text = { Text("AudioMix Crossfade Settings", color = appColors.textPrimary) },
@@ -735,7 +735,7 @@ internal fun InlineQueueUndoBanner(
     ) {
         Surface(
             shape = ObsidianShapes.Dp14,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             border = BorderStroke(
                 0.75.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -815,10 +815,10 @@ fun ObsidianHeroSwitchPill(
         label = "obsidian_pill_scale"
     )
     val selectedContainer = remember(colorScheme.surfaceContainerHigh, accentColor) {
-        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), accentColor, 0.16f)
+        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), accentColor, 0.16f)
     }
     val unselectedContainer = remember(colorScheme.surfaceContainerHigh) {
-        colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+        colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
     }
     val containerColorState = animateColorAsState(
         targetValue = if (isSelected) selectedContainer else unselectedContainer,
@@ -929,7 +929,7 @@ fun ObsidianAudioMixDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         shape = ObsidianShapes.Dp22,
         title = {
             Row(

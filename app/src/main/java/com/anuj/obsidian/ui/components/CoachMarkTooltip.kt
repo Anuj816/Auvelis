@@ -51,7 +51,7 @@ fun CoachMarkTooltip(
     ) {
         Surface(
             shape = ObsidianShapes.Dp12,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
             shadowElevation = if (com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.currentBudget.enableShadowElevation) 8.dp else 0.dp,
             modifier = Modifier

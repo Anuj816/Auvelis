@@ -132,7 +132,7 @@ fun SongRecognitionModal(
             AudioFingerprintRecognizer.stopListening()
             onDismiss()
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -406,7 +406,7 @@ fun SongRecognitionModal(
                                     shape = ObsidianShapes.Dp8
                                     clip = true
                                 }
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                         )
 
                         Spacer(modifier = Modifier.width(12.dp))
@@ -453,7 +453,7 @@ fun SongRecognitionModal(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                                 .testTag("download_recognized_track_btn")
                         ) {
                             Icon(Icons.Default.Download, contentDescription = "Download identified track", tint = appColors.secondary)

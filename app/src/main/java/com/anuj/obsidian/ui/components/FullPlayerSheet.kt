@@ -188,18 +188,32 @@ fun FullPlayerSheet(
             null
         }
     }
-    var extractedPrimary by remember(track.id) {
+    // Kept across track changes (no track.id key) so the palette can glide instead of resetting.
+    var extractedPrimary by remember {
         mutableStateOf(initialCached?.primary ?: appColors.primary)
     }
-    var extractedSecondary by remember(track.id) {
+    var extractedSecondary by remember {
         mutableStateOf(initialCached?.secondary ?: appColors.secondary)
     }
-    var extractedBackground by remember(track.id) {
+    var extractedBackground by remember {
         mutableStateOf(initialCached?.background ?: appColors.background)
     }
-    val dynamicPrimaryColor = extractedPrimary
-    val dynamicSecondaryColor = extractedSecondary
-    val dynamicBackgroundColor = extractedBackground
+    // Slow palette crossfade on song change / swipe: nothing new is rendered instantly.
+    val dynamicPrimaryColor by androidx.compose.animation.animateColorAsState(
+        targetValue = extractedPrimary,
+        animationSpec = MotionSpec.ColorExtractTween,
+        label = "dynamic_primary_color"
+    )
+    val dynamicSecondaryColor by androidx.compose.animation.animateColorAsState(
+        targetValue = extractedSecondary,
+        animationSpec = MotionSpec.ColorExtractTween,
+        label = "dynamic_secondary_color"
+    )
+    val dynamicBackgroundColor by androidx.compose.animation.animateColorAsState(
+        targetValue = extractedBackground,
+        animationSpec = MotionSpec.ColorExtractTween,
+        label = "dynamic_background_color"
+    )
 
     var showSpeedSheet by remember { mutableStateOf(false) }
     var showDspSheet by remember { mutableStateOf(false) }

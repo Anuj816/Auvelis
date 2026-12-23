@@ -74,7 +74,7 @@ internal fun HomeOfflineBannerSlot(
     Spacer(modifier = Modifier.height(10.dp))
     Surface(
         shape = ObsidianShapes.Dp12,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
         tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
@@ -156,7 +156,7 @@ internal fun HomeAutocompleteSuggestionsSlot(
                 ) { index, suggestion ->
                     Surface(
                         shape = HomeGlassShape14,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         border = BorderStroke(
                             0.75.dp,
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -205,7 +205,7 @@ internal fun HomeSearchScopeChipsSlot(
     val isReducedMotion = isObsidianReducedMotion()
     val colorScheme = MaterialTheme.colorScheme
     val selectedChipContainer = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
-    val unselectedChipContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) }
+    val unselectedChipContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.48f) }
     val selectedChipBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.30f) }
     val unselectedChipBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
 
@@ -342,7 +342,7 @@ internal fun HomeRecentSearchesSlot(
             }
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .pressSpring(scaleDown = 0.94f, shape = CircleShape)
@@ -368,7 +368,7 @@ internal fun HomeRecentSearchesSlot(
             ) { index, historyItem ->
                 Surface(
                     shape = HomeGlassShape16,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(
                         0.75.dp,
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -451,7 +451,7 @@ internal fun HomePopularSearchQueriesSlot(
         ) {
             onlineSearchSuggestions.forEach { suggestion ->
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(
                         0.75.dp,
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)

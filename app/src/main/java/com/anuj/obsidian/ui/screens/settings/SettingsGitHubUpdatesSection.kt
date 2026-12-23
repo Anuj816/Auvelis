@@ -124,7 +124,7 @@ private fun SettingsAppUpdatesPanel(
         // 1. Installed Version & One-Tap Update Check Card
         Surface(
             shape = ObsidianShapes.Dp20,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -279,7 +279,7 @@ private fun SettingsAppUpdatesPanel(
             is GitHubUpdateCheckResult.Error -> {
                 Surface(
                     shape = ObsidianShapes.Dp18,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.30f)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -322,7 +322,7 @@ private fun AppUpdateResultCard(
 
     Surface(
         shape = ObsidianShapes.Dp20,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         border = BorderStroke(0.75.dp, accent.copy(alpha = 0.30f)),
         modifier = Modifier
             .fillMaxWidth()
@@ -408,7 +408,7 @@ private fun AppUpdateResultCard(
             release.matchedApkAsset?.let { asset ->
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {

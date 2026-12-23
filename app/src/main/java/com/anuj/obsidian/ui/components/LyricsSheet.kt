@@ -351,7 +351,7 @@ fun LyricsPanel(
         // Karaoke highlight is a white glow, not a second accent hue.
         Brush.horizontalGradient(listOf(Color.White, Color.White.copy(alpha = 0.72f)))
     }
-    val activeContainerBaseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+    val activeContainerBaseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
     val offsetMsProvider = remember(track.id) { { trackLyricOffsetMs } }
     val latestOnSeek = androidx.compose.runtime.rememberUpdatedState(onSeek)
     val stableLyricSeekToMs = remember(track.id, haptic, clockAnchor, interpolatedPosMsState, offsetMsProvider) {

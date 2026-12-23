@@ -28,6 +28,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class ObsidianWidgetProvider : AppWidgetProvider() {
 
@@ -98,6 +99,8 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
         private const val WIDGET_COALESCE_DEBOUNCE_MS = 60L
         private const val WIDGET_PRESENCE_RECHECK_MS = 60_000L
         internal const val WIDGET_PROGRESS_THROTTLE_MS = 4_000L
+        private const val WIDGET_PROGRESS_MIN_DELTA_MS = 500L
+        private const val WIDGET_PROGRESS_REANCHOR_TOLERANCE_MS = 1_500L
         private const val COMPACT_NARROW_WIDTH_THRESHOLD_DP = 220
         private const val EXPANDED_NARROW_WIDTH_THRESHOLD_DP = 210
         private const val EXPANDED_SHORT_HEIGHT_THRESHOLD_DP = 135
@@ -850,26 +853,57 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
             val appCtx = context.applicationContext
             val nowElapsed = SystemClock.elapsedRealtime()
             val incomingIdentityKey = trackIdentityKey(track)
-            val safeDurationMs = if (durationMs > 0L) durationMs else (track.durationSeconds.coerceAtLeast(1) * 1000L)
-            val safePositionMs = positionMs.coerceIn(0L, safeDurationMs)
-            val maxSec = (safeDurationMs / 1000L).toInt().coerceAtLeast(1)
-            val posSec = (safePositionMs / 1000L).toInt().coerceIn(0, maxSec)
+            val safeDurationMs = when {
+                durationMs > 0L -> durationMs
+                track.durationSeconds > 0 -> track.durationSeconds * 1000L
+                else -> 0L
+            }
+            val hasKnownDuration = safeDurationMs > 0L
+            val maxSec = if (hasKnownDuration) (safeDurationMs / 1000L).toInt().coerceAtLeast(1) else 0
+            val rawPositionMs = if (hasKnownDuration) {
+                positionMs.coerceIn(0L, safeDurationMs)
+            } else {
+                positionMs.coerceAtLeast(0L)
+            }
 
             val trackChanged = incomingIdentityKey != lastWidgetTrackIdentityKey ||
                 track.id != lastWidgetTrackId ||
                 (lastAppliedTrackIdentityKey.isNotEmpty() && incomingIdentityKey != lastAppliedTrackIdentityKey)
             val playingChanged = isPlaying != lastWidgetPlaying ||
                 (lastAppliedPlaying != null && isPlaying != lastAppliedPlaying)
-            val durationChanged = lastWidgetDurationMs <= 0L ||
-                abs(safeDurationMs - lastWidgetDurationMs) >= 1_000L ||
-                (lastAppliedMaxSec > 0 && maxSec != lastAppliedMaxSec)
+            val durationChanged = when {
+                hasKnownDuration -> lastWidgetDurationMs <= 0L ||
+                    abs(safeDurationMs - lastWidgetDurationMs) >= 1_000L ||
+                    (lastAppliedMaxSec > 0 && maxSec != lastAppliedMaxSec)
+                else -> lastWidgetDurationMs > 0L
+            }
+            // The bar is projected from the last applied anchor instead of the raw tick, so it
+            // advances smoothly even when ExoPlayer callbacks arrive late or at a coarse cadence.
+            val interpolatedPositionMs = projectWidgetProgressMs(
+                nowElapsedMs = nowElapsed,
+                isPlaying = isPlaying,
+                fallbackPositionMs = rawPositionMs,
+                durationMs = safeDurationMs
+            )
             val positionDiscontinuity = lastWidgetPositionMs >= 0L &&
-                (safePositionMs + 1_500L < lastWidgetPositionMs ||
-                    abs(safePositionMs - lastWidgetPositionMs) >= 12_000L)
+                abs(rawPositionMs - interpolatedPositionMs) > WIDGET_PROGRESS_REANCHOR_TOLERANCE_MS
+            // Seeks and forced syncs re-anchor to the authoritative position immediately, so the
+            // bar can never interpolate backwards from a stale anchor.
+            val reanchor = force || trackChanged || playingChanged || positionDiscontinuity
+            val displayPositionMs = if (reanchor) rawPositionMs else interpolatedPositionMs
+            val posSec = if (hasKnownDuration) {
+                (displayPositionMs / 1000f).roundToInt().coerceIn(0, maxSec)
+            } else {
+                0
+            }
             val throttleElapsed = isPlaying &&
                 (nowElapsed - lastProgressPushElapsedMs >= WIDGET_PROGRESS_THROTTLE_MS)
+            // Progress-only partials are skipped below half a second of visible movement.
+            val progressMoved = isPlaying &&
+                posSec != lastAppliedPosSec &&
+                abs(displayPositionMs - lastWidgetPositionMs) >= WIDGET_PROGRESS_MIN_DELTA_MS
 
-            val subtitle = resolveWidgetSubtitle(appCtx, track, safePositionMs)
+            val subtitle = resolveWidgetSubtitle(appCtx, track, rawPositionMs)
             val subtitleChanged = subtitle != lastWidgetSubtitle ||
                 (lastAppliedSubtitle != null && subtitle != lastAppliedSubtitle)
 
@@ -879,6 +913,7 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                 durationChanged ||
                 positionDiscontinuity ||
                 subtitleChanged ||
+                progressMoved ||
                 throttleElapsed
 
             if (!shouldPush) {
@@ -893,12 +928,12 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
             lastWidgetSubtitle = subtitle
             lastWidgetPlaying = isPlaying
             lastWidgetDurationMs = safeDurationMs
-            lastWidgetPositionMs = safePositionMs
+            lastWidgetPositionMs = displayPositionMs
             lastProgressPushElapsedMs = nowElapsed
 
             val fullGenSnap = widgetFullGeneration.get()
             val partialGen = widgetPartialGeneration.incrementAndGet()
-            val chronometerBaseMs = nowElapsed - safePositionMs
+            val chronometerBaseMs = nowElapsed - displayPositionMs
             // Lyric line changes, play/pause, seeks, track changes, and forced updates push immediately
             // with 0ms debounce so live lyrics and seeks stay frame-accurate and never get coalesced away.
             val immediatePush = force || trackChanged || playingChanged || positionDiscontinuity || subtitleChanged || durationChanged
@@ -966,7 +1001,7 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                                         setTextViewText(R.id.widget_artist, subtitle)
                                     }
                                     if (appliedProgressChanged) {
-                                        setProgressBar(R.id.widget_progress, maxSec, posSec, false)
+                                        setProgressBar(R.id.widget_progress, maxSec, posSec, !hasKnownDuration)
                                     }
                                     if (appliedPlayingChanged && playPauseDesc != null) {
                                         setImageViewResource(R.id.widget_btn_play, playPauseIcon)
@@ -1004,14 +1039,17 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                                         // Never overwrite a running Chronometer with setTextViewText — it snaps M:SS over MM:SS
                                         // and causes visual jitter on every lyric change. Only set exact text when paused.
                                         if (!isPlaying) {
-                                            setTextViewText(R.id.widget_expanded_pos, formatChronometerTimeSec(posSec))
+                                            setTextViewText(
+                                                R.id.widget_expanded_pos,
+                                                formatChronometerTimeSec((displayPositionMs / 1000L).toInt().coerceAtLeast(0))
+                                            )
                                         }
                                     }
                                     if (appliedDurationChanged && durText != null) {
                                         setTextViewText(R.id.widget_expanded_dur, durText)
                                     }
                                     if (appliedProgressChanged) {
-                                        setProgressBar(R.id.widget_expanded_progress, maxSec, posSec, false)
+                                        setProgressBar(R.id.widget_expanded_progress, maxSec, posSec, !hasKnownDuration)
                                     }
                                     if (appliedPlayingChanged && playPauseDesc != null) {
                                         setImageViewResource(R.id.widget_expanded_btn_play, playPauseIcon)
@@ -1041,6 +1079,31 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                 } catch (t: Throwable) {
                     Log.w(TAG, "Widget state sync failed: ${t.message}")
                 }
+            }
+        }
+
+        /**
+         * Projects the on-screen progress from the last applied anchor
+         * (position + elapsed real time * playback speed) instead of the raw player tick.
+         */
+        private fun projectWidgetProgressMs(
+            nowElapsedMs: Long,
+            isPlaying: Boolean,
+            fallbackPositionMs: Long,
+            durationMs: Long
+        ): Long {
+            val anchorPositionMs = lastWidgetPositionMs
+            val anchorElapsedMs = lastProgressPushElapsedMs
+            if (!isPlaying || anchorPositionMs < 0L || anchorElapsedMs <= 0L) return fallbackPositionMs
+            val speed = runCatching {
+                ObsidianApplication.getPlayerManagerOrNull()?.getPlaybackSpeed() ?: 1f
+            }.getOrDefault(1f).let { if (it.isFinite() && it > 0f) it else 1f }
+            val elapsedMs = (nowElapsedMs - anchorElapsedMs).coerceAtLeast(0L)
+            val projectedMs = anchorPositionMs + (elapsedMs * speed.toDouble()).toLong()
+            return if (durationMs > 0L) {
+                projectedMs.coerceIn(0L, durationMs)
+            } else {
+                projectedMs.coerceAtLeast(0L)
             }
         }
 
@@ -1230,9 +1293,18 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
 
                     val scaledArt = safeWidgetBitmap(art)
                     val safeDurationMs = durationMs.coerceAtLeast(0L)
-                    val maxSec = (safeDurationMs / 1000L).toInt().coerceAtLeast(1)
-                    val safePositionMs = effectivePositionMs.coerceIn(0L, maxSec * 1000L)
-                    val posSec = (safePositionMs / 1000L).toInt().coerceIn(0, maxSec)
+                    val hasKnownDuration = safeDurationMs > 0L
+                    val maxSec = if (hasKnownDuration) (safeDurationMs / 1000L).toInt().coerceAtLeast(1) else 0
+                    val safePositionMs = if (hasKnownDuration) {
+                        effectivePositionMs.coerceIn(0L, maxSec * 1000L)
+                    } else {
+                        effectivePositionMs.coerceAtLeast(0L)
+                    }
+                    val posSec = if (hasKnownDuration) {
+                        (safePositionMs / 1000L).toInt().coerceIn(0, maxSec)
+                    } else {
+                        0
+                    }
                     val badge = formatBadge.ifBlank { appCtx.getString(R.string.widget_default_badge) }
                     val structuralKey = "$resolvedIdentity|$title|$badge|${scaledArt?.generationId ?: 0}"
 
@@ -1262,7 +1334,7 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                             if (compactIds.isNotEmpty()) {
                                 val partialCompact = RemoteViews(appCtx.packageName, R.layout.widget_obsidian).apply {
                                     setTextViewText(R.id.widget_artist, subtitle)
-                                    setProgressBar(R.id.widget_progress, maxSec, posSec, false)
+                                    setProgressBar(R.id.widget_progress, maxSec, posSec, !hasKnownDuration)
                                     setImageViewResource(R.id.widget_btn_play, playPauseIcon)
                                     setContentDescription(R.id.widget_btn_play, playPauseDesc)
                                 }
@@ -1281,7 +1353,7 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                                         setTextViewText(R.id.widget_expanded_pos, formatChronometerTimeSec(posSec))
                                     }
                                     setTextViewText(R.id.widget_expanded_dur, durText)
-                                    setProgressBar(R.id.widget_expanded_progress, maxSec, posSec, false)
+                                    setProgressBar(R.id.widget_expanded_progress, maxSec, posSec, !hasKnownDuration)
                                     setImageViewResource(R.id.widget_expanded_btn_play, playPauseIcon)
                                     setContentDescription(R.id.widget_expanded_btn_play, playPauseDesc)
                                     applyExpandedToggleViews(appCtx, this, effectiveShuffle, effectiveFavorite)
@@ -1422,7 +1494,7 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                     R.id.widget_btn_play,
                     context.getString(if (isPlaying) R.string.notif_action_pause else R.string.notif_action_play)
                 )
-                views.setProgressBar(R.id.widget_progress, maxSec, posSec, false)
+                views.setProgressBar(R.id.widget_progress, maxSec, posSec, maxSec <= 0)
 
                 val pendingMain = com.anuj.obsidian.util.ObsidianPermissionHelper.createLaunchMainActivityPendingIntent(
                     context = context,
@@ -1536,7 +1608,7 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                     views.setTextViewText(R.id.widget_expanded_pos, formatChronometerTimeSec(posSec))
                 }
                 views.setTextViewText(R.id.widget_expanded_dur, formatTimeSec(maxSec))
-                views.setProgressBar(R.id.widget_expanded_progress, maxSec, posSec, false)
+                views.setProgressBar(R.id.widget_expanded_progress, maxSec, posSec, maxSec <= 0)
 
                 val options = runCatching { appWidgetManager.getAppWidgetOptions(appWidgetId) }.getOrNull()
                 val minWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250) ?: 250

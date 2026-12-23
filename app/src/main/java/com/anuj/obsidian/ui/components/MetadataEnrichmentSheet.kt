@@ -104,7 +104,7 @@ fun MetadataEnrichmentSheet(
                 onDismiss()
             }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -214,7 +214,7 @@ fun MetadataEnrichmentSheet(
                             progress = { progressFraction },
                             modifier = Modifier.fillMaxWidth().height(6.dp).clip(ObsidianShapes.Dp3),
                             color = appColors.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -248,7 +248,7 @@ fun MetadataEnrichmentSheet(
                         .fillMaxWidth(),
                     shape = ObsidianShapes.Dp14,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)) {
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)) {
                     Row(
                         modifier = Modifier.padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -282,7 +282,7 @@ fun MetadataEnrichmentSheet(
                         .fillMaxWidth(),
                     shape = ObsidianShapes.Dp14,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)) {
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)) {
                     Row(
                         modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -434,7 +434,7 @@ private fun EnrichmentResultRow(
             .fillMaxWidth(),
         shape = ObsidianShapes.Dp12,
         border = BorderStroke(0.75.dp, if (item.isApplied) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        color = if (item.isApplied) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)) {
+        color = if (item.isApplied) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)) {
         Row(
             modifier = Modifier.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -444,7 +444,7 @@ private fun EnrichmentResultRow(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(ObsidianShapes.Dp8)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                 contentAlignment = Alignment.Center
             ) {
                 if (meta.albumArtUrl.isNotBlank()) {
@@ -554,7 +554,7 @@ private fun PendingTrackRow(
             .fillMaxWidth(),
         shape = ObsidianShapes.Dp10,
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)) {
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)) {
         Row(
             modifier = Modifier.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -563,7 +563,7 @@ private fun PendingTrackRow(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(ObsidianShapes.Dp6)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Default.GraphicEq, contentDescription = null, tint = appColors.primary.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))

@@ -98,7 +98,7 @@ internal fun LibraryOnlinePlaylistsTab(
         focusedTextColor = appColors.textPrimary,
         unfocusedTextColor = appColors.textPrimary,
         focusedContainerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-        unfocusedContainerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+        unfocusedContainerColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
     )
     val showingSearch = query.trim().length >= 2
     val playlists = if (showingSearch) results else OnlinePlaylistCatalog.featured

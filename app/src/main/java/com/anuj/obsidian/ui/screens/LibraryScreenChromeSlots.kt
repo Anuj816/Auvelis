@@ -110,7 +110,7 @@ internal fun LibraryCategoryStripSlot(
 
     val colorScheme = MaterialTheme.colorScheme
     val selectedChipContainer = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
-    val unselectedChipContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.82f) }
+    val unselectedChipContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.48f) }
     val selectedChipBorderColor = remember(appColors.primary) { appColors.primary.copy(alpha = 0.30f) }
     val unselectedChipBorderColor = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
 
@@ -286,7 +286,7 @@ internal fun LibraryStatusAndSortBarSlot(
                 color = if (overlayState.isExpanded || activeFilterCount > 0) {
                     appColors.primary.copy(alpha = 0.14f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
                 },
                 border = BorderStroke(
                     width = 0.75.dp,
@@ -436,7 +436,7 @@ internal fun LibraryStatusAndSortBarSlot(
                                     onShowSortMenuChanged(true)
                                 },
                                 shape = ObsidianShapes.Dp10,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = BorderStroke(
                                     0.75.dp,
                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -464,7 +464,7 @@ internal fun LibraryStatusAndSortBarSlot(
                             DropdownMenu(
                                 expanded = showSortMenu,
                                 onDismissRequest = { onShowSortMenuChanged(false) },
-                                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                             ) {
                                 val directionMenuLabel = when (currentSortMode) {
                                     SortMode.DATE_ADDED -> if (isDescending) {
@@ -586,7 +586,7 @@ internal fun LibraryExtractionBannerSlot(
         )
         Surface(
             shape = ObsidianShapes.Dp14,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f)),
             modifier = Modifier
                 .fillMaxWidth()

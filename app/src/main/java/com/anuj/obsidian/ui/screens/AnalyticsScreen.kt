@@ -12,6 +12,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,6 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
@@ -90,6 +93,7 @@ fun AnalyticsScreen(
     val mornyeTokens = LocalMornyeTokens.current
     val context = LocalContext.current
     var showAllTopTracks by remember { mutableStateOf(false) }
+    var showWrappedStory by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         analyticsViewModel.refresh()
@@ -670,6 +674,34 @@ fun AnalyticsScreen(
                         }
                     }
 
+                    // 9. Play Recap - the entry into the full-screen Wrapped story.
+                    item(key = "wrapped_story_entry", contentType = "wrapped_story_entry") {
+                        OutlinedButton(
+                            onClick = { showWrappedStory = true },
+                            shape = AnalyticsCardShape,
+                            border = BorderStroke(1.dp, appColors.primary.copy(alpha = 0.55f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = appColors.primary),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .staggeredListItemEnter(index = 9)
+                                .testTag("wrapped_play_recap_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(DesignTokens.Spacing.sm))
+                            Text(
+                                text = "Play Recap",
+                                fontFamily = ObsidianTheme.displayFont,
+                                fontSize = DesignTokens.Type.headline,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
                     // 9. Share Wrapped CTA - the one primary action of the screen.
                     item(key = "wrapped_share_cta", contentType = "wrapped_share_cta") {
                         Button(
@@ -701,6 +733,23 @@ fun AnalyticsScreen(
                     }
                 }
             }
+        }
+    }
+
+    if (showWrappedStory && analytics.hasEnoughData) {
+        Dialog(
+            onDismissRequest = { showWrappedStory = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            WrappedStoryScreen(
+                summary = analytics,
+                onClose = { showWrappedStory = false },
+                onShare = shareWrappedSummary,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }

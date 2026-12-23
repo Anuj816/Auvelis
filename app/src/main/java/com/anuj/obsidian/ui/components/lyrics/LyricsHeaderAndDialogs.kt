@@ -142,7 +142,7 @@ internal fun LyricsCustomSearchDialog(
                 Text("Cancel", color = appColors.textSecondary)
             }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
     )
 }
 
@@ -596,7 +596,7 @@ internal fun LyricsFooterBar(
 ) {
     val appColors = ObsidianTheme.colors
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         shape = ObsidianShapes.Dp10,
         modifier = Modifier
             .fillMaxWidth()

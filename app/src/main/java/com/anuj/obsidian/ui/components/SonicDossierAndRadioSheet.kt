@@ -123,7 +123,7 @@ fun SonicDossierAndRadioSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -189,7 +189,7 @@ fun SonicDossierAndRadioSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth().clip(SonicCardShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                     .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), SonicCardShape)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -263,7 +263,7 @@ fun SonicDossierAndRadioSheet(
                         contentType = { _, _ -> "sonic_radio_candidate" }
                     ) { index, candidate ->
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             shape = SonicTrackShape,
                             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                             modifier = Modifier
@@ -354,7 +354,7 @@ fun SonicDossierAndRadioSheet(
 
                         item(key = "dossier_telemetry_card", contentType = "dossier_telemetry_card") {
                             Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 shape = SonicCardShape,
                                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                 modifier = Modifier
@@ -404,7 +404,7 @@ fun SonicDossierAndRadioSheet(
                         if (activeDossier.discographyYears.isNotEmpty()) {
                             item(key = "dossier_discography_card", contentType = "dossier_discography_card") {
                                 Surface(
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                     shape = SonicCardShape,
                                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                     modifier = Modifier

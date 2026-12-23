@@ -282,7 +282,7 @@ internal fun FullPlayerOverlaysHost(
     if (showBookmarksDialog) {
         ModalBottomSheet(
             onDismissRequest = onDismissBookmarksDialog,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
             contentColor = appColors.textPrimary,
             shape = BookmarksSheetShape
         ) {
@@ -338,7 +338,7 @@ internal fun FullPlayerOverlaysHost(
                         val sec = (bm.positionMs / 1000L).toInt().coerceAtLeast(0)
                         val formatted = formatMmSs(sec)
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             shape = BookmarkCardShape,
                             modifier = Modifier
                                 .fillMaxWidth()

@@ -147,7 +147,7 @@ fun LazyListScope.settingsDacEngineSection(
                 // Live Engine Telemetry Strip
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -267,7 +267,7 @@ fun LazyListScope.settingsDacEngineSection(
                             val isSelected = settings.dualDeckReplayGainMode.equals(rgKey, ignoreCase = true)
                             Surface(
                                 shape = DacShape10,
-                                color = if (isSelected) colors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = if (isSelected) colors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = BorderStroke(0.75.dp, if (isSelected) colors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 48.dp)
@@ -296,7 +296,7 @@ fun LazyListScope.settingsDacEngineSection(
             ) {
                 Surface(
                     shape = ObsidianShapes.Dp14,
-                    color = if (dacInfo.isConnected || dacStatus.isUsbDacConnected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = if (dacInfo.isConnected || dacStatus.isUsbDacConnected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(
                         0.75.dp,
                         if (dacInfo.isConnected || dacStatus.isUsbDacConnected) colors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -320,7 +320,7 @@ fun LazyListScope.settingsDacEngineSection(
                         ) {
                             Surface(
                                 shape = ObsidianShapes.Dp10,
-                                color = if (dacInfo.isConnected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = if (dacInfo.isConnected) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                 modifier = Modifier.size(42.dp)
                             ) {
@@ -351,7 +351,7 @@ fun LazyListScope.settingsDacEngineSection(
                         val isDirectActive = (dacInfo.isConnected || dacStatus.isUsbDacConnected) && dspState.isBitPerfectDac
                         Surface(
                             shape = ObsidianShapes.Dp6,
-                            color = if (isDirectActive) colors.goldAccent else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            color = if (isDirectActive) colors.goldAccent else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             border = BorderStroke(0.75.dp, if (isDirectActive) colors.goldAccent else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                         ) {
                             Text(
@@ -414,7 +414,7 @@ fun LazyListScope.settingsDacEngineSection(
                                     .clip(DacShape10)
                                     .clickable { viewModel.setResamplingRate(rate) },
                                 shape = DacShape10,
-                                color = if (isSel) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = if (isSel) colors.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = BorderStroke(
                                     0.75.dp,
                                     if (isSel) colors.primary.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -438,7 +438,7 @@ fun LazyListScope.settingsDacEngineSection(
                 Button(
                     onClick = { showLatencyDiagnostic = true },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                         contentColor = colors.primary
                     ),
                     border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.30f)),
@@ -489,7 +489,7 @@ fun LazyListScope.settingsDacEngineSection(
                             val isSelected = settings.dynamicCanvasPreset == id
                             Surface(
                                 shape = DacShape10,
-                                color = if (isSelected) colors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = if (isSelected) colors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 border = BorderStroke(
                                     0.75.dp,
                                     if (isSelected) colors.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -514,7 +514,7 @@ fun LazyListScope.settingsDacEngineSection(
 
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -578,7 +578,7 @@ fun LazyListScope.settingsDacEngineSection(
 
                 Surface(
                     shape = ObsidianShapes.Dp12,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -812,7 +812,7 @@ fun LazyListScope.settingsDacEngineSection(
                             viewModel.flushPendingScrobblesNow()
                         },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                             contentColor = colors.primary
                         ),
                         shape = ObsidianShapes.Dp10,

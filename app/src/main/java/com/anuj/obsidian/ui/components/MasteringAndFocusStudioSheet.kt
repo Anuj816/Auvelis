@@ -155,7 +155,7 @@ fun MasteringAndFocusStudioSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
         contentColor = colors.textPrimary
     ) {
         Column(
@@ -226,7 +226,7 @@ fun MasteringAndFocusStudioSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(MasteringCardShape14)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
                     .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), MasteringCardShape14)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -334,7 +334,7 @@ fun MasteringAndFocusStudioSheet(
 
                             item(key = "mastering_spectral_chart", contentType = "mastering_spectral_chart") {
                                 Surface(
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                     shape = MasteringCardShape16,
                                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                     modifier = Modifier
@@ -491,7 +491,7 @@ fun MasteringAndFocusStudioSheet(
 
                         item(key = "focus_sliders_card", contentType = "focus_sliders_card") {
                             Surface(
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                 shape = MasteringCardShape14,
                                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                 modifier = Modifier
@@ -549,7 +549,7 @@ fun MasteringAndFocusStudioSheet(
                             SetlistArcMode.entries.forEachIndexed { idx, mode ->
                                 val selected = selectedArcMode == mode
                                 Surface(
-                                    color = if (selected) colors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                    color = if (selected) colors.primary else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                     shape = MasteringItemShape10,
                                     modifier = Modifier
                                         .weight(1f)
@@ -651,7 +651,7 @@ fun MasteringAndFocusStudioSheet(
                                     "$keyStr • $bpmVal BPM"
                                 }
                                 Surface(
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
                                     shape = MasteringItemShape10,
                                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                                     modifier = Modifier

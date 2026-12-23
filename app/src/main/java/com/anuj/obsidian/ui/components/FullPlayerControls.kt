@@ -141,9 +141,9 @@ internal fun FullPlayerToolPill(
     iconTint: Color = if (isActive) accentColor else MaterialTheme.colorScheme.onSurface,
     textColor: Color = if (isActive) accentColor else MaterialTheme.colorScheme.onSurface,
     containerColor: Color = if (isActive) {
-        lerp(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f), accentColor, 0.16f)
+        lerp(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), accentColor, 0.16f)
     } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
     },
     accentBorderColor: Color = accentColor,
     compact: Boolean = false
@@ -480,7 +480,7 @@ internal fun InlineSyncedLyricTicker(
     }
 
     val colorScheme = MaterialTheme.colorScheme
-    val containerBg = colorScheme.surfaceContainerHigh.copy(alpha = 0.82f)
+    val containerBg = colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
     val containerBorder = remember(accentColor, colorScheme.outlineVariant, isFallbackHint) {
         BorderStroke(
             width = 0.75.dp,
