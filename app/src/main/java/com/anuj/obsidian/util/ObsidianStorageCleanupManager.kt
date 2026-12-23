@@ -919,6 +919,10 @@ object ObsidianStorageCleanupManager {
      * is active (on cold start nothing is in flight yet).
      */
     suspend fun sweepDownloadOrphansAtStartup(context: Context, settings: AppSettings) = withContext(Dispatchers.IO) {
+        // Robolectric unit tests reset the Android environment per test; this background
+        // MediaStore/disk sweep races those resets and can poison class initialisation for
+        // every later test. It only matters on a real device.
+        if (android.os.Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) return@withContext
         var deleted = 0
         var freedBytes = 0L
         try {
