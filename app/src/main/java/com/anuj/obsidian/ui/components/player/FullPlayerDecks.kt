@@ -8,16 +8,19 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -71,6 +74,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -740,14 +744,24 @@ internal fun FullPlayerPortraitDeck(
     val showBottomExtras = !layoutMetrics.isUltraCompactHeight &&
         !layoutMetrics.needsVerticalScrollFallback
     // Immersive lyrics: reading further hides the surrounding chrome so the lyrics get the
-    // screen; scrolling back up (never down) or leaving the lyrics restores it.
-    var lyricsChromeHidden by remember(showInlineLyrics) { mutableFloatStateOf(0f) }
-    // Kept as a State (not delegated) so the animated value is read in the draw phase only.
-    val lyricsChromeAlphaState = animateFloatAsState(
-        targetValue = 1f - lyricsChromeHidden,
-        animationSpec = com.anuj.obsidian.ui.animation.MotionSpec.SpringSmooth,
-        label = "lyrics_chrome_alpha"
-    )
+    // screen; scrolling back up (never down), pressing back, or leaving the lyrics restores it.
+    var lyricsChromeHidden by remember(showInlineLyrics) { mutableStateOf(false) }
+    BackHandler(enabled = lyricsChromeHidden) { lyricsChromeHidden = false }
+    // Real layout collapse (not alpha): the header folds into the top edge and the controls
+    // into the bottom edge, so the lyrics stage grows to fill the freed space. Reduced motion
+    // snaps instead of springing.
+    fun chromeEnter(edge: Alignment.Vertical) = if (playerIsReducedMotion) {
+        fadeIn(animationSpec = snap()) + expandVertically(animationSpec = snap(), expandFrom = edge)
+    } else {
+        fadeIn(animationSpec = ObsidianMotion.Player.FadeEnterSpring) +
+            expandVertically(animationSpec = ObsidianMotion.Component.ExpandVerticalSpring, expandFrom = edge)
+    }
+    fun chromeExit(edge: Alignment.Vertical) = if (playerIsReducedMotion) {
+        fadeOut(animationSpec = snap()) + shrinkVertically(animationSpec = snap(), shrinkTowards = edge)
+    } else {
+        fadeOut(animationSpec = ObsidianMotion.Player.FadeExitSpring) +
+            shrinkVertically(animationSpec = ObsidianMotion.Component.ShrinkVerticalSpring, shrinkTowards = edge)
+    }
 
     Column(
         modifier = modifier
@@ -757,21 +771,27 @@ internal fun FullPlayerPortraitDeck(
             .then(portraitScrollModifier),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        FullPlayerTopHeaderSlot(
-            track = track,
-            isSheet = isSheet,
-            isLandscape = false,
-            showInlineQueue = showInlineQueue,
-            dynamicPrimaryColor = dynamicPrimaryColor,
-            onDismiss = onDismiss,
-            onToggleInlineQueue = onToggleInlineQueue,
-            onOpenQueue = onOpenQueue,
-            onOpenUsbDacDialog = onOpenUsbDacDialog,
-            onOpenTagInspector = onOpenTagInspector,
-            modifier = Modifier
-                .graphicsLayer { alpha = controlsAlphaProvider() }
-                .nonArtContentTransition(slideOffsetFraction = -0.05f)
-        )
+        AnimatedVisibility(
+            visible = !lyricsChromeHidden,
+            enter = chromeEnter(Alignment.Top),
+            exit = chromeExit(Alignment.Top)
+        ) {
+            FullPlayerTopHeaderSlot(
+                track = track,
+                isSheet = isSheet,
+                isLandscape = false,
+                showInlineQueue = showInlineQueue,
+                dynamicPrimaryColor = dynamicPrimaryColor,
+                onDismiss = onDismiss,
+                onToggleInlineQueue = onToggleInlineQueue,
+                onOpenQueue = onOpenQueue,
+                onOpenUsbDacDialog = onOpenUsbDacDialog,
+                onOpenTagInspector = onOpenTagInspector,
+                modifier = Modifier
+                    .graphicsLayer { alpha = controlsAlphaProvider() }
+                    .nonArtContentTransition(slideOffsetFraction = -0.05f)
+            )
+        }
 
         // Direct GPU-only AnimatedContent without nested SharedTransitionLayout lookahead passes.
         // Eliminates artwork drag frame-by-frame lookahead thrashing and the 800-song inline queue open hitch.
@@ -869,8 +889,8 @@ internal fun FullPlayerPortraitDeck(
                                 if (source == NestedScrollSource.UserInput) {
                                     // Finger moving up = reading down: hide the chrome.
                                     // Only an upward scroll brings it back.
-                                    if (available.y < -3f) lyricsChromeHidden = 1f
-                                    else if (available.y > 3f) lyricsChromeHidden = 0f
+                                    if (available.y < -3f) lyricsChromeHidden = true
+                                    else if (available.y > 3f) lyricsChromeHidden = false
                                 }
                                 return Offset.Zero
                             }
@@ -1067,97 +1087,99 @@ internal fun FullPlayerPortraitDeck(
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    // Draw-phase read: hiding for immersive lyrics never recomposes the deck.
-                    val chrome = if (showInlineLyrics) lyricsChromeAlphaState.value else 1f
-                    alpha = controlsAlphaProvider() * chrome
-                }
-                .nonArtContentTransition(slideOffsetFraction = 0.06f),
-            horizontalAlignment = Alignment.CenterHorizontally
+        AnimatedVisibility(
+            visible = !lyricsChromeHidden,
+            enter = chromeEnter(Alignment.Bottom),
+            exit = chromeExit(Alignment.Bottom)
         ) {
-            WaveformSeekbar(
-                currentPositionFlow = currentPositionFlow,
-                durationSeconds = durationSeconds,
-                onSeek = onSeek,
-                trackId = track,
-                waveformHeight = layoutMetrics.waveformHeight,
-                activeColor = Color.White,
-                inactiveColor = Color.White.copy(alpha = 0.28f),
-                isPlaying = isPlaying,
-                playbackSpeed = speed,
-                abLoopStartMs = abLoopStartMs,
-                abLoopEndMs = abLoopEndMs,
-                thinLine = true,
-                displayMode = TimelineDisplayMode.REMAINING_TOTAL,
-                centerContent = if (layoutMetrics.isUltraCompactHeight) {
-                    null
-                } else {
-                    {
-                        FullPlayerAudioSpecSlot(
-                            track = track,
-                            dynamicPrimaryColor = dynamicPrimaryColor,
-                            onOpenTagInspector = onOpenTagInspector,
-                            onOpenUsbDacDialog = onOpenUsbDacDialog,
-                            compact = true
-                        )
-                    }
-                },
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp)
-            )
+                    .graphicsLayer { alpha = controlsAlphaProvider() }
+                    .nonArtContentTransition(slideOffsetFraction = 0.06f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                WaveformSeekbar(
+                    currentPositionFlow = currentPositionFlow,
+                    durationSeconds = durationSeconds,
+                    onSeek = onSeek,
+                    trackId = track,
+                    waveformHeight = layoutMetrics.waveformHeight,
+                    activeColor = Color.White,
+                    inactiveColor = Color.White.copy(alpha = 0.28f),
+                    isPlaying = isPlaying,
+                    playbackSpeed = speed,
+                    abLoopStartMs = abLoopStartMs,
+                    abLoopEndMs = abLoopEndMs,
+                    thinLine = true,
+                    displayMode = TimelineDisplayMode.REMAINING_TOTAL,
+                    centerContent = if (layoutMetrics.isUltraCompactHeight) {
+                        null
+                    } else {
+                        {
+                            FullPlayerAudioSpecSlot(
+                                track = track,
+                                dynamicPrimaryColor = dynamicPrimaryColor,
+                                onOpenTagInspector = onOpenTagInspector,
+                                onOpenUsbDacDialog = onOpenUsbDacDialog,
+                                compact = true
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp)
+                )
 
-            Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
-            FullPlayerTransportBar(
-                isPlaying = isPlaying,
-                loadingType = loadingType,
-                isShuffle = isShuffle,
-                shuffleMode = shuffleMode,
-                smartShuffleMode = smartShuffleMode,
-                autoplayMode = autoplayMode,
-                playBtnSize = layoutMetrics.playBtnSize,
-                playIconSize = layoutMetrics.playIconSize,
-                sideBtnSize = layoutMetrics.sideBtnSize,
-                sideIconSize = layoutMetrics.sideIconSize,
-                dynamicPrimaryColor = dynamicPrimaryColor,
-                isLandscape = false,
-                onTogglePlayPause = onTogglePlayPause,
-                onPlayNext = onPlayNext,
-                onPlayPrevious = onPlayPrevious,
-                onSkipToPreviousCategory = onSkipToPreviousCategory,
-                onSkipToNextCategory = onSkipToNextCategory,
-                onToggleShuffle = onToggleShuffle,
-                onOpenShuffleSheet = onOpenShuffleSheet,
-                onToggleRepeat = onToggleRepeat,
-                showShuffle = false,
-                showRepeat = false,
-                skipController = artworkSkipController,
-                currentPositionSecondsProvider = currentPositionSecondsProvider
-            )
+                FullPlayerTransportBar(
+                    isPlaying = isPlaying,
+                    loadingType = loadingType,
+                    isShuffle = isShuffle,
+                    shuffleMode = shuffleMode,
+                    smartShuffleMode = smartShuffleMode,
+                    autoplayMode = autoplayMode,
+                    playBtnSize = layoutMetrics.playBtnSize,
+                    playIconSize = layoutMetrics.playIconSize,
+                    sideBtnSize = layoutMetrics.sideBtnSize,
+                    sideIconSize = layoutMetrics.sideIconSize,
+                    dynamicPrimaryColor = dynamicPrimaryColor,
+                    isLandscape = false,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onPlayNext = onPlayNext,
+                    onPlayPrevious = onPlayPrevious,
+                    onSkipToPreviousCategory = onSkipToPreviousCategory,
+                    onSkipToNextCategory = onSkipToNextCategory,
+                    onToggleShuffle = onToggleShuffle,
+                    onOpenShuffleSheet = onOpenShuffleSheet,
+                    onToggleRepeat = onToggleRepeat,
+                    showShuffle = false,
+                    showRepeat = false,
+                    skipController = artworkSkipController,
+                    currentPositionSecondsProvider = currentPositionSecondsProvider
+                )
 
-            if (showBottomExtras) {
-                FullPlayerVolumeRow(modifier = Modifier.padding(top = 10.dp))
-            }
+                if (showBottomExtras) {
+                    FullPlayerVolumeRow(modifier = Modifier.padding(top = 10.dp))
+                }
 
-            Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 10.dp else 14.dp))
+                Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 10.dp else 14.dp))
 
-            FullPlayerActionCapsule(
-                isSheet = isSheet,
-                showInlineQueue = showInlineQueue,
-                showInlineLyrics = showInlineLyrics,
-                compactWidth = layoutMetrics.isNarrowWidth,
-                onOpenLyrics = onToggleInlineLyrics,
-                onOpenDsp = onOpenDsp,
-                onToggleInlineQueue = onToggleInlineQueue
-            )
+                FullPlayerActionCapsule(
+                    isSheet = isSheet,
+                    showInlineQueue = showInlineQueue,
+                    showInlineLyrics = showInlineLyrics,
+                    compactWidth = layoutMetrics.isNarrowWidth,
+                    onOpenLyrics = onToggleInlineLyrics,
+                    onOpenDsp = onOpenDsp,
+                    onToggleInlineQueue = onToggleInlineQueue
+                )
 
-            if (showBottomExtras) {
-                Spacer(modifier = Modifier.height(8.dp))
-                FullPlayerOutputFooter()
+                if (showBottomExtras) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FullPlayerOutputFooter()
+                }
             }
         }
     }

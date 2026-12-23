@@ -1,8 +1,10 @@
 package com.anuj.obsidian.util
 
+import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
+import android.provider.MediaStore
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.documentfile.provider.DocumentFile
@@ -904,6 +906,128 @@ object ObsidianStorageCleanupManager {
             cleanupExecutionMutex.unlock()
         }
         false
+    }
+
+    /**
+     * Startup sweep for download orphans left by process death (a kill mid-publish never reaches
+     * the failure-path cleanup in DownloadRepository): `.part` staging files (`publishFileAtomically`
+     * siblings and yt-dlp partials) and zero-byte reservation placeholders in the app download dirs
+     * and public Music/Auvelis, `obsidian_dl_*` staging temps in cacheDir, top-level leftovers in a
+     * persisted SAF custom folder, and stuck MediaStore IS_PENDING rows under Music/Auvelis.
+     * Never deletes non-empty completed files; active sessions are protected via
+     * [isProtectedActiveFile], and the MediaStore pass is skipped entirely while any download
+     * is active (on cold start nothing is in flight yet).
+     */
+    suspend fun sweepDownloadOrphansAtStartup(context: Context, settings: AppSettings) = withContext(Dispatchers.IO) {
+        var deleted = 0
+        var freedBytes = 0L
+        try {
+            currentCoroutineContext().ensureActive()
+            val audioExtensions = setOf("flac", "wav", "mp3", "m4a", "aac", "ogg", "opus", "webm")
+            fun isOrphanFile(file: File, isCacheRoot: Boolean): Boolean {
+                val nameLower = file.name.lowercase()
+                if (nameLower.endsWith(".part")) return true
+                if (isCacheRoot && nameLower.startsWith("obsidian_dl_")) return true
+                return file.length() == 0L && file.extension.lowercase() in audioExtensions
+            }
+
+            val dirs = mutableListOf<File>()
+            context.cacheDir?.let { dirs.add(it) }
+            if (settings.storagePath.isNotBlank()) {
+                val p = if (settings.storagePath.startsWith("file://")) settings.storagePath.substring(7) else settings.storagePath
+                dirs.add(File(p))
+            }
+            context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)?.let { dirs.add(it) }
+            dirs.add(File(context.filesDir, "Music"))
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)?.let {
+                dirs.add(File(it, "Auvelis"))
+            }
+
+            val cacheRootPath = context.cacheDir?.absolutePath
+            for (dir in dirs.distinct()) {
+                currentCoroutineContext().ensureActive()
+                if (!dir.exists() || !dir.isDirectory) continue
+                val children = listDirChildren(dir) ?: continue
+                val isCacheRoot = dir.absolutePath == cacheRootPath
+                for (file in children) {
+                    currentCoroutineContext().ensureActive()
+                    if (!file.isFile || isProtectedActiveFile(file) || isManagedMedia3Cache(context, file)) continue
+                    if (!isOrphanFile(file, isCacheRoot)) continue
+                    val (freed, ok) = deleteFileVerified(file)
+                    if (ok) {
+                        deleted++
+                        freedBytes += freed
+                    }
+                }
+            }
+
+            // SAF custom folder: same top-level orphan rules, only when the persisted grant is alive.
+            val customUri = settings.customDownloadFolderUri
+            if (!customUri.isNullOrBlank()) {
+                try {
+                    val doc = DocumentFile.fromTreeUri(context, Uri.parse(customUri))
+                    if (doc != null && doc.exists()) {
+                        for (child in doc.listFiles()) {
+                            currentCoroutineContext().ensureActive()
+                            if (!child.isFile) continue
+                            val nameLower = (child.name ?: "").lowercase()
+                            val ext = nameLower.substringAfterLast('.', "")
+                            val orphan = nameLower.endsWith(".part") ||
+                                (child.length() == 0L && ext in audioExtensions)
+                            if (!orphan) continue
+                            val len = runCatching { child.length() }.getOrDefault(0L)
+                            if (runCatching { child.delete() }.getOrDefault(false)) {
+                                deleted++
+                                freedBytes += len
+                            }
+                        }
+                    }
+                } catch (e: SecurityException) {
+                    Log.w(TAG, "Startup sweep: SAF folder permission revoked, skipped: ${e.message}")
+                } catch (e: Throwable) {
+                    rethrowIfFatalOrCancelled(e)
+                    Log.w(TAG, "Startup sweep: SAF folder skipped: ${e.message}")
+                }
+            }
+
+            // MediaStore: rows inserted IS_PENDING=1 whose process died before finalize/deletion.
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
+                !com.anuj.obsidian.data.model.ProgressiveDownloadSessionRegistry.hasActiveDownloads()
+            ) {
+                val pendingIds = mutableListOf<Long>()
+                try {
+                    context.contentResolver.query(
+                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                        arrayOf(MediaStore.Audio.Media._ID),
+                        "${MediaStore.Audio.Media.IS_PENDING}=? AND ${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?",
+                        arrayOf("1", "${Environment.DIRECTORY_MUSIC}/Auvelis%"),
+                        null
+                    )?.use { cursor ->
+                        val idIdx = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                        while (cursor.moveToNext()) pendingIds.add(cursor.getLong(idIdx))
+                    }
+                } catch (e: Throwable) {
+                    rethrowIfFatalOrCancelled(e)
+                    Log.w(TAG, "Startup sweep: MediaStore pending query failed: ${e.message}")
+                }
+                for (id in pendingIds) {
+                    currentCoroutineContext().ensureActive()
+                    val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+                    if (runCatching { context.contentResolver.delete(uri, null, null) > 0 }.getOrDefault(false)) {
+                        deleted++
+                    }
+                }
+            }
+
+            if (deleted > 0) {
+                val msg = "StorageCleanup: Startup sweep removed $deleted download orphan(s) (${formatBytes(freedBytes)} freed)"
+                Log.d(TAG, msg)
+                ObsidianCrashLogger.logMessage(msg)
+            }
+        } catch (e: Throwable) {
+            rethrowIfFatalOrCancelled(e)
+            ObsidianCrashLogger.logException(e, "ObsidianStorageCleanupManager.sweepDownloadOrphansAtStartup")
+        }
     }
 
     /**

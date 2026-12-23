@@ -46,11 +46,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.screens.formatQueueDuration
 import com.anuj.obsidian.ui.theme.ObsidianShapes
@@ -225,6 +228,7 @@ private fun SectionLabel(text: String, topPadding: androidx.compose.ui.unit.Dp) 
 @Composable
 private fun SelectionArtCollage(tracks: List<DownloadedTrack>) {
     val appColors = ObsidianTheme.colors
+    val context = LocalContext.current
     val shown = tracks.take(3)
     val step = 30.dp
     val slotCount = shown.size + if (tracks.size > shown.size) 1 else 0
@@ -250,8 +254,19 @@ private fun SelectionArtCollage(tracks: List<DownloadedTrack>) {
                     tint = appColors.textMuted,
                     modifier = Modifier.size(18.dp)
                 )
+                val artModel = remember(track.id, track.albumArtUrl, track.localFilePath, context) {
+                    ImageRequest.Builder(context)
+                        .data(track)
+                        .memoryCacheKey(
+                            "thumb_${track.id}_${track.localFilePath.hashCode()}_${track.albumArtUrl.hashCode()}"
+                        )
+                        .size(128)
+                        .precision(Precision.INEXACT)
+                        .crossfade(false)
+                        .build()
+                }
                 AsyncImage(
-                    model = track,
+                    model = artModel,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()

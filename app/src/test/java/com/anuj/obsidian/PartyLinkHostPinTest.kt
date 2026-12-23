@@ -82,7 +82,7 @@ class PartyLinkHostPinTest {
     }
 
     @Test
-    fun beaconAdvertisesTheHostPin() {
+    fun beaconCarriesNoCredentials() {
         ObsidianPartyLinkManager.setHostPin("4829")
         val track = DownloadedTrack(
             id = 1L,
@@ -101,10 +101,13 @@ class PartyLinkHostPinTest {
             track = track,
             positionMs = 0L,
             isPlaying = false,
-            serverEpochMs = 123L,
-            streamToken = "token"
+            serverEpochMs = 123L
         )
 
-        assertTrue("Beacon stream URL must carry the room PIN", payload.contains("pin=4829"))
+        // Beacons are broadcast to the whole LAN: no PIN, no token, no stream URL.
+        assertFalse("Beacon must not carry the room PIN", payload.contains("pin=4829"))
+        assertFalse("Beacon must not carry a token", payload.contains("token"))
+        assertFalse("Beacon must not carry a stream URL", payload.contains("streamUrl"))
+        assertTrue("Beacon must still carry routing metadata", payload.contains("192.168.1.5"))
     }
 }

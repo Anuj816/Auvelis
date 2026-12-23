@@ -280,10 +280,15 @@ internal class PlayerQueueOperationsHelper(
 
     fun getAuthoritativeState(): AuthoritativePlaybackState {
         val currentPosMs = getCurrentPositionMs()
+        val previewAnchorId = currentPlayingTrackProvider()?.id
         val prev = getPreviousTrackPreview()
         val next = getNextTrackPreview()
         return synchronized(playerLock) {
             val current = currentPlayingTrackProvider()
+            // A transition between preview computation and this lock makes the
+            // previews stale for the new current track; drop them rather than
+            // emit prev/next belonging to the previous track.
+            val previewsStale = current?.id != previewAnchorId
             AuthoritativePlaybackState(
                 currentTrack = current,
                 currentQueueEntry = currentQueueEntryProvider(),
@@ -299,8 +304,8 @@ internal class PlayerQueueOperationsHelper(
                 isPlaying = isPlayingStateProvider(),
                 currentPositionMs = currentPosMs,
                 loadingType = currentLoadingTypeProvider(),
-                previousTrack = prev,
-                nextTrack = next,
+                previousTrack = if (previewsStale) null else prev,
+                nextTrack = if (previewsStale) null else next,
                 queueRevision = shuffleManager.getQueueRevision()
             )
         }

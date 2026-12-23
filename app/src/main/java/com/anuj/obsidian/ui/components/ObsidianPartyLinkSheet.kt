@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
@@ -39,12 +40,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -54,11 +59,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.data.remote.partylink.ObsidianPartyLinkManager
 import com.anuj.obsidian.data.remote.partylink.PartyLinkRole
+import com.anuj.obsidian.data.remote.partylink.PartyLinkRoomInfo
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlin.math.abs
 
@@ -78,6 +85,15 @@ fun ObsidianPartyLinkSheet(
     val driftMs by ObsidianPartyLinkManager.driftMs.collectAsStateWithLifecycle()
     val hostWebUrl by ObsidianPartyLinkManager.hostWebUrl.collectAsStateWithLifecycle()
     val hostPin by ObsidianPartyLinkManager.hostPin.collectAsStateWithLifecycle()
+    var guestPin by remember { mutableStateOf("") }
+
+    fun joinDiscoveredRoom(room: PartyLinkRoomInfo) {
+        if (guestPin.length !in 4..6) {
+            Toast.makeText(context, "Enter the 4-6 digit Room PIN shown by the host", Toast.LENGTH_SHORT).show()
+            return
+        }
+        ObsidianPartyLinkManager.joinRoom(context, room, guestPin)
+    }
 
     LaunchedEffect(Unit) {
         if (role == PartyLinkRole.OFF) {
@@ -244,7 +260,7 @@ fun ObsidianPartyLinkSheet(
                                     maxLines = 2
                                 )
                                 Text(
-                                    text = "Anyone on the same Wi-Fi/hotspot can discover and join while hosting is active.",
+                                    text = "Nearby devices can discover this room, but they still need this PIN to join and sync.",
                                     color = colors.textMuted,
                                     fontSize = 10.sp
                                 )
@@ -329,6 +345,17 @@ fun ObsidianPartyLinkSheet(
                 }
             }
 
+            OutlinedTextField(
+                value = guestPin,
+                onValueChange = { guestPin = it.filter { c -> c.isDigit() }.take(6) },
+                label = { Text("Room PIN (shown by the host)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("party_link_guest_pin_field")
+            )
+
             // Discovered LAN Rooms List
             Text(
                 text = "DISCOVERED WI-FI ROOMS (${discoveredRooms.size})",
@@ -371,7 +398,7 @@ fun ObsidianPartyLinkSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    ObsidianPartyLinkManager.joinRoom(context, room)
+                                    joinDiscoveredRoom(room)
                                 }
                         ) {
                             Row(
@@ -396,7 +423,7 @@ fun ObsidianPartyLinkSheet(
                                     )
                                 }
                                 Button(
-                                    onClick = { ObsidianPartyLinkManager.joinRoom(context, room) },
+                                    onClick = { joinDiscoveredRoom(room) },
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = if (isJoined) colors.secondary else colors.primary,
                                         contentColor = colors.onPrimary

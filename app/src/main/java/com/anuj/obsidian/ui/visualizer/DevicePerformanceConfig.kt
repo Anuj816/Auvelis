@@ -229,6 +229,12 @@ object DevicePerformanceManager {
     var isSheetAnimatingActive: Boolean = false
         private set
 
+    // Owner-keyed refcount: several lists can compose at once (e.g. Home rows); one list's
+    // dispose must not clear the flag while another list is still flinging. Guarded by the
+    // @Synchronized entry points below.
+    private val listScrollingOwners = mutableSetOf<Any>()
+    private val defaultListScrollOwner = Any()
+
     private val _fullPlayerOpaqueFlow = MutableStateFlow(false)
     val fullPlayerOpaqueFlow: StateFlow<Boolean> = _fullPlayerOpaqueFlow.asStateFlow()
 
@@ -258,6 +264,7 @@ object DevicePerformanceManager {
     fun onForegroundChanged(foreground: Boolean) {
         isAppForeground = foreground
         if (!foreground) {
+            listScrollingOwners.clear()
             isListScrolling = false
             isListScrollingActive = false
             isSheetAnimatingActive = false
@@ -291,6 +298,7 @@ object DevicePerformanceManager {
         if (isScreenInteractive == interactive) return
         isScreenInteractive = interactive
         if (!interactive) {
+            listScrollingOwners.clear()
             isListScrolling = false
             isListScrollingActive = false
             isSheetAnimatingActive = false
@@ -323,16 +331,27 @@ object DevicePerformanceManager {
      * Compose recomposition storms on frame 1 and end of every scroll gesture.
      */
     @Synchronized
-    fun setListScrolling(scrolling: Boolean) {
-        if (isListScrolling == scrolling) return
-        isListScrolling = scrolling
-        isListScrollingActive = scrolling
+    fun setListScrolling(scrolling: Boolean) = setListScrolling(defaultListScrollOwner, scrolling)
+
+    /**
+     * Owner-keyed variant: [owner] should be a stable per-list identity (e.g. its
+     * `LazyListState`/`LazyGridState`). The effective flag stays true while any owner
+     * is scrolling, so one list disposing cannot re-enable animations mid-fling of another.
+     */
+    @Synchronized
+    fun setListScrolling(owner: Any, scrolling: Boolean) {
+        val wasScrolling = listScrollingOwners.isNotEmpty()
+        if (scrolling) listScrollingOwners.add(owner) else listScrollingOwners.remove(owner)
+        val nowScrolling = listScrollingOwners.isNotEmpty()
+        isListScrolling = nowScrolling
+        isListScrollingActive = nowScrolling
+        if (wasScrolling == nowScrolling) return
         val effectiveReqMode = if (!lastMasterEnabled) "disabled" else lastRequestedMode
         val resolved = resolveRenderBudget(
             tier = getDeviceTier(null),
             requestedPerformanceMode = effectiveReqMode,
             requestedFpsLimit = lastRequestedFps,
-            isScrolling = scrolling,
+            isScrolling = nowScrolling,
             runtimeThrottleLevel = runtimeThrottleLevel
         )
         currentBudget = resolved

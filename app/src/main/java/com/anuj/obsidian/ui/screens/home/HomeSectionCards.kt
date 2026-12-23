@@ -55,6 +55,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -861,10 +862,10 @@ fun ForYouSubsectionRow(
             LaunchedEffect(rowState) {
                 snapshotFlow { rowState.isScrollInProgress }
                     .distinctUntilChanged()
-                    .collect { scrolling -> DevicePerformanceManager.setListScrolling(scrolling) }
+                    .collect { scrolling -> DevicePerformanceManager.setListScrolling(rowState, scrolling) }
             }
             DisposableEffect(Unit) {
-                onDispose { DevicePerformanceManager.setListScrolling(false) }
+                onDispose { DevicePerformanceManager.setListScrolling(rowState, false) }
             }
             LazyRow(
                 state = rowState,
@@ -959,6 +960,7 @@ fun ForYouSubsectionRow(
                                         shape = CircleShape,
                                         color = ForYouMenuScrimColor,
                                         modifier = Modifier
+                                            .minimumInteractiveComponentSize()
                                             .size(28.dp)
                                             .clip(CircleShape)
                                             .clickable { menuExpanded = true }
@@ -1108,10 +1110,10 @@ fun CategoryArtworkCarousel(
                 LaunchedEffect(carouselState) {
                     snapshotFlow { carouselState.isScrollInProgress }
                         .distinctUntilChanged()
-                        .collect { scrolling -> DevicePerformanceManager.setListScrolling(scrolling) }
+                        .collect { scrolling -> DevicePerformanceManager.setListScrolling(carouselState, scrolling) }
                 }
                 DisposableEffect(Unit) {
-                    onDispose { DevicePerformanceManager.setListScrolling(false) }
+                    onDispose { DevicePerformanceManager.setListScrolling(carouselState, false) }
                 }
                 LazyRow(
                     state = carouselState,

@@ -709,12 +709,12 @@ fun SettingsScreen(
                     snapshotFlow { settingsHubListState.isScrollInProgress }
                         .distinctUntilChanged()
                         .collect { scrolling ->
-                            DevicePerformanceManager.setListScrolling(scrolling)
+                            DevicePerformanceManager.setListScrolling(settingsHubListState, scrolling)
                         }
                 }
                 DisposableEffect(Unit) {
                     onDispose {
-                        DevicePerformanceManager.setListScrolling(false)
+                        DevicePerformanceManager.setListScrolling(settingsHubListState, false)
                     }
                 }
 

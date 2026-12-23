@@ -699,6 +699,7 @@ class AudioPlayerManager(
             currentPlayingTrackProvider = { currentPlayingTrack },
             shuffleManager = shuffleManager,
             currentRepeatModeProvider = { currentRepeatMode },
+            autoplayModeProvider = { autoplayMode },
             currentPlaybackSpeedProvider = { currentPlaybackSpeed },
             currentPlaybackPitchProvider = { currentPlaybackPitch }
         )
@@ -718,12 +719,23 @@ class AudioPlayerManager(
             registerDirectStreamUrl = ::registerDirectStreamUrl,
             currentPlayingTrackProvider = { currentPlayingTrack },
             isPlayingStateProvider = { isPlayingState },
-            applyRestoredStateLocked = { repeatMode, speed, pitch, selectedEntry, initialPosMs, clampedStartSec, shouldAutoPlay ->
-                currentRepeatMode = repeatMode
-                when (repeatMode) {
-                    Player.REPEAT_MODE_ONE -> autoplayMode = com.anuj.obsidian.ui.AutoplayMode.REPEAT_ONE
-                    Player.REPEAT_MODE_ALL -> autoplayMode = com.anuj.obsidian.ui.AutoplayMode.REPEAT_ALL
+            applyRestoredStateLocked = { repeatMode, restoredAutoplayMode, speed, pitch, selectedEntry, initialPosMs, clampedStartSec, shouldAutoPlay ->
+                // New snapshots carry the exact mode; legacy ones (null) derive ONE/ALL
+                // from repeatMode and keep the current setting for OFF.
+                val resolvedAutoplayMode = restoredAutoplayMode ?: when (repeatMode) {
+                    Player.REPEAT_MODE_ONE -> com.anuj.obsidian.ui.AutoplayMode.REPEAT_ONE
+                    Player.REPEAT_MODE_ALL -> com.anuj.obsidian.ui.AutoplayMode.REPEAT_ALL
+                    else -> autoplayMode
                 }
+                autoplayMode = resolvedAutoplayMode
+                // A carried mode is authoritative; legacy snapshots keep repeatMode as-is.
+                currentRepeatMode = if (restoredAutoplayMode != null) when (resolvedAutoplayMode) {
+                    com.anuj.obsidian.ui.AutoplayMode.REPEAT_ONE -> Player.REPEAT_MODE_ONE
+                    com.anuj.obsidian.ui.AutoplayMode.REPEAT_ALL -> Player.REPEAT_MODE_ALL
+                    com.anuj.obsidian.ui.AutoplayMode.AUTOPLAY_LIBRARY,
+                    com.anuj.obsidian.ui.AutoplayMode.STOP_AFTER_TRACK -> Player.REPEAT_MODE_OFF
+                } else repeatMode
+                withPlayer { this.repeatMode = resolveExoPlayerRepeatMode(currentRepeatMode) }
                 currentPlaybackSpeed = speed
                 currentPlaybackPitch = pitch
                 currentQueueEntry = selectedEntry

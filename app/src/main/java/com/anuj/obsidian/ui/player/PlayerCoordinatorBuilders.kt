@@ -477,6 +477,7 @@ internal fun AudioPlayerManager.performPlayContext(
         } else {
             AdvancedShuffleMode.SHUFFLE_OFF
         }
+        val reshuffleSeqBefore = shuffleManager.getReshuffleSequence()
         shuffleManager.setPlaybackContext(
             context = context,
             startIndex = safeIndex,
@@ -484,7 +485,11 @@ internal fun AudioPlayerManager.performPlayContext(
             shuffleMode = preservedMode,
             forceReshuffle = forceReshuffle
         )
-        if (isShuffle && activeSmart != ShuffleMode.OFF && activeSmart != ShuffleMode.ALL) {
+        // setPlaybackContext already rebuilt with activeSmart (bumping the sequence)
+        // unless it reused the existing order for the same context; only then rebuild.
+        if (isShuffle && activeSmart != ShuffleMode.OFF && activeSmart != ShuffleMode.ALL &&
+            shuffleManager.getReshuffleSequence() == reshuffleSeqBefore
+        ) {
             shuffleManager.setShuffleMode(activeSmart, track)
         }
         currentRepeatMode = repeatMode
@@ -531,8 +536,11 @@ internal fun AudioPlayerManager.performPlayTrack(
             val (idx, context) = preparedContext
             val activeSmart = shuffleManager.getSmartShuffleMode()
             val shuffleOn = shuffleManager.isShuffleEnabled()
+            val reshuffleSeqBefore = shuffleManager.getReshuffleSequence()
             shuffleManager.setPlaybackContext(context, idx, shuffleOn, shuffleManager.getShuffleTraversal().mode, forceReshuffle = true)
-            if (shuffleOn && activeSmart != ShuffleMode.OFF && activeSmart != ShuffleMode.ALL) {
+            if (shuffleOn && activeSmart != ShuffleMode.OFF && activeSmart != ShuffleMode.ALL &&
+                shuffleManager.getReshuffleSequence() == reshuffleSeqBefore
+            ) {
                 shuffleManager.setShuffleMode(activeSmart, track)
             }
             context.entries.getOrNull(idx) ?: track.toQueueEntry()

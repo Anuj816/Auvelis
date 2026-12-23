@@ -28,7 +28,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -41,7 +40,6 @@ import com.anuj.obsidian.ui.visualizer.DevicePerformanceTier
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-val LocalShimmerBrush = compositionLocalOf<Brush?> { null }
 val LocalShimmerProgress = compositionLocalOf<State<Float>?> { null }
 
 /**
@@ -75,29 +73,6 @@ fun rememberSharedShimmerProgress(): State<Float>? {
 }
 
 /**
- * Sweeping subtle shimmer effect brush for standalone callers.
- */
-@Composable
-fun shimmerBrush(
-    baseColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
-    highlightColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
-): Brush {
-    val progressState = rememberSharedShimmerProgress()
-    val translateAnim = progressState?.value ?: 400f
-    return remember(baseColor, highlightColor, (translateAnim / 24f).toInt()) {
-        Brush.linearGradient(
-            colors = listOf(
-                baseColor.copy(alpha = 0.6f),
-                highlightColor,
-                baseColor.copy(alpha = 0.6f)
-            ),
-            start = Offset(translateAnim - 400f, translateAnim - 400f),
-            end = Offset(translateAnim, translateAnim)
-        )
-    }
-}
-
-/**
  * Modifier that applies the shimmering background to any placeholder shape.
  * Reads [LocalShimmerProgress] strictly inside draw phase to avoid recomposition overhead.
  */
@@ -110,12 +85,6 @@ fun Modifier.shimmerPlaceholder(
         return this
             .clip(shape)
             .background(customBrush)
-    }
-    val localBrush = LocalShimmerBrush.current
-    if (localBrush != null) {
-        return this
-            .clip(shape)
-            .background(localBrush)
     }
 
     val baseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)

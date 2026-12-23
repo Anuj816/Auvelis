@@ -172,7 +172,18 @@ object PlaylistIoHelper {
     ): List<ParsedPlaylistEntry> = withContext(Dispatchers.IO) {
         runCatching {
             val text = context.contentResolver.openInputStream(uri)?.use { stream ->
-                stream.bufferedReader(Charsets.UTF_8).readText()
+                // Bounded read: a huge .m3u/.pls must not be pulled into one String and OOM.
+                // (readNBytes is API 33+, so read manually.)
+                val limit = 5 * 1024 * 1024
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val read = stream.read(buf)
+                    if (read < 0) break
+                    out.write(buf, 0, read)
+                    require(out.size() <= limit) { "Playlist file exceeds 5 MB limit" }
+                }
+                String(out.toByteArray(), Charsets.UTF_8)
             }.orEmpty()
             if (text.isBlank()) return@runCatching emptyList()
             val isPls = fileNameHint.endsWith(".pls", ignoreCase = true) ||

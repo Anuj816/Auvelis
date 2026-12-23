@@ -17,6 +17,7 @@ import java.util.concurrent.TimeUnit
 
 object FlacStreamBufferManager {
     private const val TAG = "FlacStreamBufferManager"
+    private const val MAX_STREAM_DOWNLOAD_BYTES = 1536L * 1024L * 1024L // ~1.5 GiB hard ceiling
 
     enum class AudioContainerType(val extension: String, val mimeType: String) {
         FLAC("flac", "audio/flac"),
@@ -339,6 +340,9 @@ object FlacStreamBufferManager {
                                     coroutineContext.ensureActive()
                                     output.write(buf, 0, read)
                                     downloadedBytes += read
+                                    if (downloadedBytes > MAX_STREAM_DOWNLOAD_BYTES) {
+                                        throw java.io.IOException("Download exceeded maximum allowed file size")
+                                    }
                                     val nowNs = System.nanoTime()
                                     if (nowNs - lastProgressEmitNs >= 100_000_000L) {
                                         lastProgressEmitNs = nowNs
@@ -360,6 +364,7 @@ object FlacStreamBufferManager {
                     val cat = com.anuj.obsidian.data.remote.unified.DownloadErrorClassifier.classifyThrowable(ioEx)
                     val canResume = attempt == 0 &&
                         cat != com.anuj.obsidian.data.remote.unified.DownloadErrorCategory.INSUFFICIENT_STORAGE &&
+                        downloadedBytes <= MAX_STREAM_DOWNLOAD_BYTES &&
                         tmpFile.exists() &&
                         tmpFile.length() >= 65_536L
                     if (canResume) {

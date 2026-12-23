@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LongState
@@ -320,6 +321,7 @@ fun SyncSpinButton(
             color = appColors.secondary.copy(alpha = 0.12f),
             border = BorderStroke(0.75.dp, appColors.secondary.copy(alpha = 0.28f)),
             modifier = modifier
+                .minimumInteractiveComponentSize()
                 .defaultMinSize(minHeight = 36.dp)
                 .testTag("lyrics_online_fetch_btn")
         ) {

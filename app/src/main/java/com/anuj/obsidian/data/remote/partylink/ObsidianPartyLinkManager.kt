@@ -49,8 +49,10 @@ data class PartyLinkRoomInfo(
     val durationSec: Int,
     val positionMs: Long,
     val isPlaying: Boolean,
-    val serverEpochMs: Long,
-    val streamUrl: String
+    val serverEpochMs: Long
+    // No streamUrl: beacons are unauthenticated broadcast, so a room carries only the
+    // host endpoint (hostIp/httpPort). The playable URL is built locally after the
+    // guest authorizes with the host PIN (see joinRoom/authorizeGuest).
 )
 
 /**
@@ -63,11 +65,18 @@ data class PartyLinkRoomInfo(
  *   across WAN/cellular interfaces), validates that connecting peers originate from a private RFC1918/loopback
  *   IPv4 address, and requires a per-session random `token` query parameter plus a host PIN (a random
  *   4-digit PIN is minted when hosting starts without one) before serving `/live-audio` or `/status`.
+ * - UDP beacons carry NO token and NO PIN — only hostId, host endpoint, and track/position metadata.
+ *   A guest joins by presenting the host PIN (entered by its user) to `/authorize` over unicast HTTP;
+ *   the host returns the session token only to a correct PIN, and the guest then constructs its own
+ *   `token`+`pin` stream URL for that exact endpoint. Beacons alone can never authorize playback, and
+ *   sync is pinned to the hostId + IP:port the guest successfully authorized against in this session.
  * - Calling [stopPartyLink] immediately revokes the session token, closes the `ServerSocket`, UDP sockets,
  *   and all active client sockets, and cancels all discovery/beacon/sync coroutines.
  */
 object ObsidianPartyLinkManager {
     private const val UDP_PORT = 49452
+    private const val PIN_WINDOW_MS = 60_000L
+    private const val PIN_MAX_FAILURES = 5
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + com.anuj.obsidian.ObsidianCrashLogger.coroutineExceptionHandler("ObsidianPartyLinkManager.io")
     )
@@ -112,6 +121,49 @@ object ObsidianPartyLinkManager {
 
     @Volatile
     private var sessionStreamToken: String = generateSessionToken()
+
+    // Guest authorization pin: set only after the host accepted this guest's PIN in this session.
+    // Sync requires an exact hostId + IP:port match against these, so a spoofed beacon reusing the
+    // hostId from a different endpoint cannot hijack playback.
+    @Volatile private var authorizedGuestHostId: String = ""
+    @Volatile private var authorizedGuestEndpoint: String = ""
+    @Volatile private var authorizedGuestStreamUrl: String = ""
+
+    private fun authorizedStreamUrlFor(room: PartyLinkRoomInfo): String? {
+        if (_role.value != PartyLinkRole.GUEST) return null
+        if (authorizedGuestHostId != room.hostId) return null
+        if (authorizedGuestEndpoint != "${room.hostIp}:${room.httpPort}") return null
+        return authorizedGuestStreamUrl.takeIf { it.isNotBlank() }
+    }
+
+    // /authorize PIN throttle: a 4-digit PIN over LAN is brute-forceable without it.
+    private class PinAttempts(var count: Int, var windowStartMs: Long)
+    private val pinAttemptsLock = Any()
+    private val pinAttempts = LinkedHashMap<String, PinAttempts>()
+
+    private fun isPinAttemptAllowed(remoteIp: String): Boolean = synchronized(pinAttemptsLock) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val state = pinAttempts[remoteIp]
+        state == null || now - state.windowStartMs > PIN_WINDOW_MS || state.count < PIN_MAX_FAILURES
+    }
+
+    private fun recordPinFailure(remoteIp: String) = synchronized(pinAttemptsLock) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val state = pinAttempts[remoteIp]
+        if (state == null || now - state.windowStartMs > PIN_WINDOW_MS) {
+            // Bounded map: evict the oldest entry instead of growing forever.
+            if (pinAttempts.size >= 64) pinAttempts.remove(pinAttempts.keys.first())
+            pinAttempts[remoteIp] = PinAttempts(1, now)
+        } else {
+            state.count++
+        }
+    }
+
+    private fun clearGuestAuthorization() {
+        authorizedGuestHostId = ""
+        authorizedGuestEndpoint = ""
+        authorizedGuestStreamUrl = ""
+    }
 
     private val secureRandom = java.security.SecureRandom()
 
@@ -229,7 +281,11 @@ object ObsidianPartyLinkManager {
                                 roomsMap[room.hostId] = room
                                 _discoveredRooms.value = roomsMap.values.toList()
                                 val currentJoined = _activeRoom.value
-                                if (_role.value == PartyLinkRole.GUEST && currentJoined != null && currentJoined.hostId == room.hostId) {
+                                // Only an authorized endpoint may drive sync: a beacon reusing the
+                                // joined hostId from a different IP:port is ignored for playback.
+                                if (_role.value == PartyLinkRole.GUEST && currentJoined != null && currentJoined.hostId == room.hostId &&
+                                    authorizedStreamUrlFor(room) != null
+                                ) {
                                     _activeRoom.value = room
                                     synchronizeGuestToHostFrame(appCtx, room)
                                 }
@@ -272,8 +328,42 @@ object ObsidianPartyLinkManager {
         }.getOrDefault(false)
     }
 
-    fun joinRoom(context: Context, room: PartyLinkRoomInfo) {
+    /**
+     * Unicast authorization: presents the user-entered PIN to the host's `/authorize` endpoint and
+     * returns the session token only if the host accepts it (HTTP 200). Room endpoint here comes
+     * from a validated beacon (private IP + port) and the join is re-verified before any playback.
+     */
+    private fun authorizeGuest(room: PartyLinkRoomInfo, pin: String): String? {
+        if (!isSafeLanIpv4(room.hostIp)) return null
+        return runCatching {
+            val conn = (java.net.URL("http://${room.hostIp}:${room.httpPort}/authorize?pin=$pin")
+                .openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 3000
+                readTimeout = 3000
+                requestMethod = "GET"
+            }
+            try {
+                if (conn.responseCode != 200) return null
+                val body = conn.inputStream.use { ins ->
+                    val buf = ByteArray(4096)
+                    val n = ins.read(buf)
+                    if (n > 0) String(buf, 0, n, Charsets.UTF_8) else ""
+                }
+                JSONObject(body).optString("token", "").takeIf { it.isNotBlank() }
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull()
+    }
+
+    fun joinRoom(context: Context, room: PartyLinkRoomInfo, pin: String) {
+        val guestPin = pin.filter { it.isDigit() }.take(6)
+        if (guestPin.length !in 4..6) {
+            _syncStatus.value = "Enter the 4-6 digit Room PIN shown by the host"
+            return
+        }
         if (peerSyncCoordinator.isSyncInFlight(room.hostId)) return
+        clearGuestAuthorization()
         val appCtx = context.applicationContext
         _role.value = PartyLinkRole.GUEST
         _activeRoom.value = room
@@ -288,6 +378,20 @@ object ObsidianPartyLinkManager {
                 is NodeMeshPeerSyncCoordinator.PeerSyncResult.Synced -> {
                     // Disconnect may have happened while the probe was in flight.
                     if (_role.value != PartyLinkRole.GUEST || _activeRoom.value?.hostId != room.hostId) return@launch
+                    val token = authorizeGuest(room, guestPin)
+                    // Disconnect/PIN-change may have happened while authorization was in flight.
+                    if (_role.value != PartyLinkRole.GUEST || _activeRoom.value?.hostId != room.hostId) return@launch
+                    if (token == null) {
+                        clearGuestAuthorization()
+                        _syncStatus.value = "Incorrect Room PIN for ${room.hostName} — re-enter the PIN and tap Join"
+                        return@launch
+                    }
+                    // Pin authorization to this exact endpoint and build the playable URL locally
+                    // from the token the host just issued for our PIN — never from a beacon.
+                    authorizedGuestHostId = room.hostId
+                    authorizedGuestEndpoint = "${room.hostIp}:${room.httpPort}"
+                    authorizedGuestStreamUrl =
+                        "http://${room.hostIp}:${room.httpPort}/live-audio?token=$token&pin=$guestPin"
                     _syncStatus.value = "Joined ${room.hostName} • Syncing to ${room.trackTitle}"
                     synchronizeGuestToHostFrame(appCtx, room)
                 }
@@ -301,6 +405,7 @@ object ObsidianPartyLinkManager {
 
     fun stopPartyLink() {
         serverRunning.set(false)
+        clearGuestAuthorization()
         sessionStreamToken = generateSessionToken()
         beaconJob?.cancel()
         beaconJob = null
@@ -338,6 +443,9 @@ object ObsidianPartyLinkManager {
     @Suppress("UNUSED_PARAMETER")
     private fun synchronizeGuestToHostFrame(context: Context, room: PartyLinkRoomInfo) {
         if (_role.value != PartyLinkRole.GUEST || _activeRoom.value?.hostId != room.hostId) return
+        // Never play a beacon-supplied URL: only the locally constructed URL from a successful
+        // PIN authorization against this exact hostId + IP:port in this session.
+        val streamUrl = authorizedStreamUrlFor(room) ?: return
         val pm = ObsidianApplication.getPlayerManagerOrNull() ?: return
         val cur = pm.getCurrentTrack()
         val networkTransitEstimateMs = 18L
@@ -348,7 +456,7 @@ object ObsidianPartyLinkManager {
             room.positionMs
         }
 
-        if (cur == null || cur.localFilePath != room.streamUrl || cur.title != room.trackTitle) {
+        if (cur == null || cur.localFilePath != streamUrl || cur.title != room.trackTitle) {
             val remoteTrack = DownloadedTrack(
                 id = DownloadedTrack.generatePseudoId(room.trackTitle, room.trackArtist, room.hostId),
                 title = room.trackTitle,
@@ -356,14 +464,16 @@ object ObsidianPartyLinkManager {
                 album = room.trackAlbum.ifBlank { "Party Link (${room.hostName})" },
                 durationSeconds = room.durationSec.coerceAtLeast(1),
                 format = "LAN SYNC",
-                localFilePath = room.streamUrl,
+                localFilePath = streamUrl,
                 providerSource = "PartyLink"
             )
             guestSyncJob?.cancel()
             guestSyncJob = mainScope.launch {
                 pm.playTrack(remoteTrack)
                 delay(280L)
-                if (_role.value != PartyLinkRole.GUEST || _activeRoom.value?.hostId != room.hostId) return@launch
+                if (_role.value != PartyLinkRole.GUEST || _activeRoom.value?.hostId != room.hostId ||
+                    authorizedStreamUrlFor(room) != streamUrl
+                ) return@launch
                 pm.seekTo(targetPosMs / 1000f, isScrubbing = false)
                 if (!room.isPlaying) pm.pause()
             }
@@ -376,7 +486,9 @@ object ObsidianPartyLinkManager {
 
         guestSyncJob?.cancel()
         guestSyncJob = mainScope.launch {
-            if (_role.value != PartyLinkRole.GUEST || _activeRoom.value?.hostId != room.hostId) return@launch
+            if (_role.value != PartyLinkRole.GUEST || _activeRoom.value?.hostId != room.hostId ||
+                authorizedStreamUrlFor(room) != streamUrl
+            ) return@launch
             if (room.isPlaying && !pm.isPlaying()) {
                 pm.play()
             } else if (!room.isPlaying && pm.isPlaying()) {
@@ -413,11 +525,9 @@ object ObsidianPartyLinkManager {
         track: DownloadedTrack,
         positionMs: Long,
         isPlaying: Boolean,
-        serverEpochMs: Long,
-        streamToken: String = sessionStreamToken
+        serverEpochMs: Long
     ): String {
-        val pinParam = _hostPin.value.takeIf { it.isNotBlank() }?.let { "&pin=$it" }.orEmpty()
-        val tokenSuffix = if (streamToken.isNotBlank()) "?token=$streamToken$pinParam" else ""
+        // Broadcast to the whole LAN: routing/session metadata only, never credentials.
         return JSONObject().apply {
             put("protocol", "OBSIDIAN_PARTY_V1")
             put("hostId", hostId)
@@ -431,7 +541,6 @@ object ObsidianPartyLinkManager {
             put("positionMs", positionMs)
             put("isPlaying", isPlaying)
             put("serverEpochMs", serverEpochMs)
-            put("streamUrl", "http://$hostIp:$httpPort/live-audio$tokenSuffix")
         }.toString()
     }
 
@@ -460,12 +569,8 @@ object ObsidianPartyLinkManager {
             val hostIp = obj.optString("hostIp").trim()
             val httpPort = obj.optInt("httpPort", 49453).coerceIn(1024, 65535)
             if (!isSafeLanIpv4(hostIp)) return null
-            val rawStreamUrl = obj.optString("streamUrl", "").trim()
-            val safeStreamUrl = if (rawStreamUrl.startsWith("http://$hostIp:$httpPort/")) {
-                rawStreamUrl
-            } else {
-                "http://$hostIp:$httpPort/live-audio"
-            }
+            // Any "streamUrl" a beacon carries (e.g. from an old build) is ignored outright:
+            // the playable URL is built locally only after PIN authorization via /authorize.
             val hostId = obj.optString("hostId", "").trim().take(128)
             if (hostId.isBlank()) return null
             PartyLinkRoomInfo(
@@ -479,8 +584,7 @@ object ObsidianPartyLinkManager {
                 durationSec = obj.optInt("durationSec", 0).coerceAtLeast(0),
                 positionMs = obj.optLong("positionMs", 0L).coerceAtLeast(0L),
                 isPlaying = obj.optBoolean("isPlaying", false),
-                serverEpochMs = obj.optLong("serverEpochMs", System.currentTimeMillis()),
-                streamUrl = safeStreamUrl
+                serverEpochMs = obj.optLong("serverEpochMs", System.currentTimeMillis())
             )
         }.getOrNull()
     }
@@ -555,11 +659,23 @@ object ObsidianPartyLinkManager {
                 }
                 client.soTimeout = 10_000
                 val reader = BufferedReader(InputStreamReader(client.getInputStream()))
-                val reqLine = reader.readLine() ?: return
+                // Bounded line reads: an unauthenticated peer must not be able to exhaust
+                // memory with one endless line (the socket timeout bounds time, not size).
+                fun readBoundedLine(maxChars: Int = 8192): String? {
+                    val sb = StringBuilder()
+                    while (true) {
+                        val c = reader.read()
+                        if (c == -1) return if (sb.isEmpty()) null else sb.toString()
+                        if (c == '\n'.code) return sb.toString().trimEnd('\r')
+                        sb.append(c.toChar())
+                        if (sb.length > maxChars) return null
+                    }
+                }
+                val reqLine = readBoundedLine() ?: return
                 var rangeStart = 0L
                 var headerCount = 0
                 while (headerCount < 48) {
-                    val h = reader.readLine()
+                    val h = readBoundedLine()
                     if (h.isNullOrBlank()) break
                     headerCount++
                     if (h.startsWith("Range:", ignoreCase = true) && h.contains("bytes=")) {
@@ -567,6 +683,35 @@ object ObsidianPartyLinkManager {
                     }
                 }
                 val out = client.getOutputStream()
+                // Join handshake: a guest presenting the correct host PIN receives the session
+                // token (unicast, in response to its own request — never broadcast). /live-audio
+                // and /status below still require token+PIN via isAuthorizedPartyLinkRequest.
+                val targetPath = reqLine.split(' ').getOrNull(1).orEmpty()
+                if (targetPath.substringBefore('?') == "/authorize") {
+                    val attemptIp = remoteIp.ifBlank { "unknown" }
+                    if (!isPinAttemptAllowed(attemptIp)) {
+                        out.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 60\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                        out.flush()
+                        return
+                    }
+                    val requiredPin = _hostPin.value
+                    val query = targetPath.substringAfter('?', "")
+                    val pinOk = requiredPin.isNotBlank() &&
+                        query.split('&').any { it == "pin=$requiredPin" }
+                    if (!pinOk) {
+                        recordPinFailure(attemptIp)
+                        out.write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                        out.flush()
+                        return
+                    }
+                    val json = JSONObject().apply { put("token", sessionStreamToken) }
+                        .toString().toByteArray(Charsets.UTF_8)
+                    val hdr = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${json.size}\r\nConnection: close\r\n\r\n"
+                    out.write(hdr.toByteArray())
+                    out.write(json)
+                    out.flush()
+                    return
+                }
                 if (!isAuthorizedPartyLinkRequest(reqLine)) {
                     val forbidden = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
                     out.write(forbidden.toByteArray())

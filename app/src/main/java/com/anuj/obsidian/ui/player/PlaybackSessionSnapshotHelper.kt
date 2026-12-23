@@ -7,6 +7,7 @@ import com.anuj.obsidian.data.model.PlaybackSessionSnapshot
 import com.anuj.obsidian.data.model.QueueEntry
 import com.anuj.obsidian.data.model.createNewPlaybackContext
 import com.anuj.obsidian.data.model.toQueueEntry
+import com.anuj.obsidian.ui.AutoplayMode
 
 internal object PlaybackSessionSnapshotHelper {
 
@@ -16,6 +17,7 @@ internal object PlaybackSessionSnapshotHelper {
         currentPlayingTrackProvider: () -> DownloadedTrack?,
         shuffleManager: ShuffleManager,
         currentRepeatModeProvider: () -> Int,
+        autoplayModeProvider: () -> AutoplayMode,
         currentPlaybackSpeedProvider: () -> Float,
         currentPlaybackPitchProvider: () -> Float
     ): PlaybackSessionSnapshot? {
@@ -44,10 +46,12 @@ internal object PlaybackSessionSnapshotHelper {
                 sourceTitle = ctx.sourceTitle,
                 explicitQueueTracks = explicitEntries.map { it.track },
                 explicitQueuePlayNextCount = playNextPrefixCount,
+                explicitQueueManuallyQueuedIndices = explicitEntries.indices.filter { explicitEntries[it].isManuallyQueued },
                 isShuffle = isShuffled,
                 advancedShuffleMode = traversal.mode,
                 smartShuffleMode = shuffleManager.getSmartShuffleMode().name,
                 repeatMode = currentRepeatModeProvider(),
+                autoplayMode = autoplayModeProvider(),
                 speed = currentPlaybackSpeedProvider(),
                 pitch = currentPlaybackPitchProvider(),
                 savedAtTimestamp = System.currentTimeMillis(),
@@ -69,6 +73,7 @@ internal object PlaybackSessionSnapshotHelper {
         isPlayingStateProvider: () -> Boolean,
         applyRestoredStateLocked: (
             repeatMode: Int,
+            restoredAutoplayMode: AutoplayMode?,
             speed: Float,
             pitch: Float,
             selectedEntry: QueueEntry,
@@ -85,8 +90,8 @@ internal object PlaybackSessionSnapshotHelper {
             ?: snapshot.contextTracks.getOrNull(snapshot.contextPosition)
             ?: return
         val restoredContextTracks = snapshot.contextTracks.ifEmpty { listOf(targetTrack) }
-        val resolvedIdx = restoredContextTracks.indexOfFirst { isSameTrack(it, targetTrack) }
-            .takeIf { it >= 0 }
+        val targetIndexInContext = restoredContextTracks.indexOfFirst { isSameTrack(it, targetTrack) }
+        val resolvedIdx = targetIndexInContext.takeIf { it >= 0 }
             ?: snapshot.contextPosition.coerceIn(0, (restoredContextTracks.size - 1).coerceAtLeast(0))
 
         // Register any http stream urls in context/queue
@@ -150,13 +155,24 @@ internal object PlaybackSessionSnapshotHelper {
             shuffleManager.clearQueue()
             if (snapshot.explicitQueueTracks.isNotEmpty()) {
                 shuffleManager.addToExplicitQueueEntries(
+                    val manualIndices = snapshot.explicitQueueManuallyQueuedIndices.toSet()
                     snapshot.explicitQueueTracks.mapIndexed { index, track ->
-                        track.toQueueEntry().copy(isPlayNext = index < snapshot.explicitQueuePlayNextCount)
+                        track.toQueueEntry().copy(
+                            isPlayNext = index < snapshot.explicitQueuePlayNextCount,
+                            isManuallyQueued = index in manualIndices
+                        )
                     }
                 )
             }
 
-            val selectedEntry = ctx.entries.getOrNull(resolvedIdx) ?: targetTrack.toQueueEntry()
+            // If the saved current track isn't in the saved context (e.g. it came from the
+            // explicit queue), contextPosition points at some other track — restore the
+            // saved track itself instead of silently playing the wrong song.
+            val selectedEntry = if (targetIndexInContext >= 0) {
+                ctx.entries.getOrNull(resolvedIdx) ?: targetTrack.toQueueEntry()
+            } else {
+                targetTrack.toQueueEntry()
+            }
             val clampedStartSec = snapshot.positionSec.coerceAtLeast(0f).let { pos ->
                 val dur = selectedEntry.track.durationSeconds.toFloat()
                 if (dur > 2f && pos >= dur) 0f else pos
@@ -164,6 +180,7 @@ internal object PlaybackSessionSnapshotHelper {
             val initialPosMs = (clampedStartSec * 1000f).toLong().coerceAtLeast(0L)
             applyRestoredStateLocked(
                 snapshot.repeatMode,
+                snapshot.autoplayMode,
                 snapshot.speed.coerceIn(0.25f, 3.0f),
                 snapshot.pitch.coerceIn(0.5f, 2.0f),
                 selectedEntry,

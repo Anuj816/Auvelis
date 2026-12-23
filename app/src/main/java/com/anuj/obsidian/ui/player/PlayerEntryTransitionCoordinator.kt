@@ -495,7 +495,9 @@ internal class PlayerEntryTransitionCoordinator(
                 val existingNextItem = getMediaItemAt(currentIndex + 1)
                 val existingNextEntry = existingNextItem.localConfiguration?.tag as? QueueEntry
                 val existingNextTrack = existingNextEntry?.track ?: (existingNextItem.localConfiguration?.tag as? DownloadedTrack)
-                if (dualDeckOwnsTransition || !gaplessEnabled || existingNextTrack == null || existingNextTrack.id != nextTrack?.id) {
+                if (dualDeckOwnsTransition || !gaplessEnabled || existingNextTrack == null || existingNextTrack.id != nextTrack?.id ||
+                    (nextEntry != null && existingNextEntry?.entryId != nextEntry.entryId)
+                ) {
                     for (i in count - 1 downTo currentIndex + 1) {
                         if (i in 0 until mediaItemCount) {
                             removeMediaItem(i)

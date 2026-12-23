@@ -443,11 +443,12 @@ class SettingsRepository(
     }
 
     /**
-     * Encrypts credentials before they hit SharedPreferences. If the Keystore is unavailable the
-     * legacy plaintext value is kept so the feature keeps working; the next read migrates it.
+     * Encrypts credentials before they hit SharedPreferences. If the Keystore is unavailable
+     * the secret is NOT stored (empty) rather than downgraded to plaintext; the feature then
+     * simply has no credential until a later successful save.
      */
     private fun putSecret(editor: android.content.SharedPreferences.Editor, name: String, value: String) {
-        editor.putString(name, secretCrypto.encrypt(value) ?: value)
+        editor.putString(name, secretCrypto.encrypt(value) ?: "")
     }
 
     fun saveBackgroundColor(color: Long) {

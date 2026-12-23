@@ -182,15 +182,16 @@ object DlnaCastManager {
         track: DownloadedTrack
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
-            val streamUrl = if (
+            val directStreamUrl = if (
                 track.localFilePath.startsWith("http://", ignoreCase = true) ||
                 track.localFilePath.startsWith("https://", ignoreCase = true)
             ) {
                 track.localFilePath
             } else {
-                startOrUpdateProxyServer(context, track)
-                    ?: return@withContext Result.failure(IllegalStateException("Unable to determine local Wi-Fi IP for LAN streaming"))
+                NetworkMusicServerManager.resolveStreamUrl(track.localFilePath)
             }
+            val streamUrl = directStreamUrl ?: startOrUpdateProxyServer(context, track)
+                ?: return@withContext Result.failure(IllegalStateException("Unable to determine local Wi-Fi IP for LAN streaming"))
 
             val mimeType = resolveMimeType(track.format)
             val metadataDidl = buildDidlLiteMetadata(track, streamUrl, mimeType)

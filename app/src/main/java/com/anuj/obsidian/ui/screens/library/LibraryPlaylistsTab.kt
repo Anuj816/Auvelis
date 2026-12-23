@@ -914,12 +914,12 @@ internal fun LibraryPlaylistsTab(
                     snapshotFlow { playlistListState.isScrollInProgress }
                         .distinctUntilChanged()
                         .collect { scrolling ->
-                            DevicePerformanceManager.setListScrolling(scrolling)
+                            DevicePerformanceManager.setListScrolling(playlistListState, scrolling)
                         }
                 }
                 DisposableEffect(Unit) {
                     onDispose {
-                        DevicePerformanceManager.setListScrolling(false)
+                        DevicePerformanceManager.setListScrolling(playlistListState, false)
                     }
                 }
                 val smartPlaylistCounts by produceState(

@@ -95,6 +95,7 @@ class ObsidianApplication : Application(), ImageLoaderFactory {
         applicationScope.launch {
             runCatching {
                 getSharedPreferences("obsidian_prefs", MODE_PRIVATE)
+                com.anuj.obsidian.data.remote.nas.NetworkMusicServerManager.init(this@ObsidianApplication)
                 container.database
             }
         }
@@ -121,6 +122,11 @@ class ObsidianApplication : Application(), ImageLoaderFactory {
                 com.anuj.obsidian.ui.visualizer.BuiltinTextureInstaller.ensureInstalled(this@ObsidianApplication)
                 com.anuj.obsidian.ui.visualizer.CustomMilkdropManager.initialize(this@ObsidianApplication)
                 val currentSettings = container.repository.settings.value
+                // Startup sweep: clear download orphans (`.part` staging, zero-byte reservations,
+                // stuck MediaStore IS_PENDING rows) left behind when the process died mid-download.
+                com.anuj.obsidian.util.ObsidianStorageCleanupManager.sweepDownloadOrphansAtStartup(
+                    this@ObsidianApplication, currentSettings
+                )
                 com.anuj.obsidian.ui.dsp.DspDeviceProfileManager.startMonitoring(
                     context = this@ObsidianApplication,
                     initialAutoSwitch = currentSettings.autoSwitchDspByDevice

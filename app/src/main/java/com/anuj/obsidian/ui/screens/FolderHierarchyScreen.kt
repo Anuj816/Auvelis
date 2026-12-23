@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
 import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -139,12 +141,12 @@ fun FolderHierarchyScreen(
         snapshotFlow { folderListState.isScrollInProgress }
             .distinctUntilChanged()
             .collect { scrolling ->
-                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(scrolling)
+                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(folderListState, scrolling)
             }
     }
     DisposableEffect(Unit) {
         onDispose {
-            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(false)
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(folderListState, false)
         }
     }
 
@@ -929,16 +931,32 @@ fun FolderHierarchyScreen(
                                         )
                                         .clip(FolderTrackIconShape)
                                 ) {
-                                    Icon(
-                                        imageVector = if (isCurrentTrack && isPlaybackActive) Icons.Default.GraphicEq else Icons.Default.PlayArrow,
-                                        contentDescription = null,
-                                        tint = if (isCurrentTrack) appColors.onPrimary else appColors.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                    val artModel = remember(track.id, track.albumArtUrl, track.localFilePath, context) {
+                                        ImageRequest.Builder(context)
+                                            .data(track)
+                                            .memoryCacheKey(
+                                                "thumb_${track.id}_${track.localFilePath.hashCode()}_${track.albumArtUrl.hashCode()}"
+                                            )
+                                            .size(128)
+                                            .precision(Precision.INEXACT)
+                                            .crossfade(false)
+                                            .build()
+                                    }
+                                    var artLoaded by remember(artModel) { mutableStateOf(false) }
+                                    if (!artLoaded) {
+                                        Icon(
+                                            imageVector = if (isCurrentTrack && isPlaybackActive) Icons.Default.GraphicEq else Icons.Default.PlayArrow,
+                                            contentDescription = null,
+                                            tint = if (isCurrentTrack) appColors.onPrimary else appColors.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                     AsyncImage(
-                                        model = track,
+                                        model = artModel,
                                         contentDescription = null,
                                         contentScale = ContentScale.Crop,
+                                        onSuccess = { artLoaded = true },
+                                        onError = { artLoaded = false },
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }

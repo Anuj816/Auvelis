@@ -101,13 +101,13 @@ fun FolderSelectionScreen(
         snapshotFlow { folderSelectionListState.isScrollInProgress }
             .distinctUntilChanged()
             .collect { scrolling ->
-                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(scrolling)
+                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(folderSelectionListState, scrolling)
             }
     }
     DisposableEffect(Unit) {
         onDispose {
             refreshJob?.cancel()
-            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(false)
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(folderSelectionListState, false)
         }
     }
 

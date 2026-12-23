@@ -17,6 +17,7 @@ import re
 import sys
 import threading
 import time
+import urllib.parse
 
 _RUNTIME_LOCK = threading.RLock()
 _ACTIVE_OVERRIDE_DIR: str | None = None
@@ -71,6 +72,35 @@ def _invalidate_extract_cache(clean_url: str | None = None) -> None:
 
 class _CancelledDownloadError(Exception):
     """Internal sentinel raised on cooperative cancellation during search, extraction, or download."""
+
+
+class _DownloadTooLargeError(Exception):
+    """Internal sentinel raised when a download exceeds the size cap (see _download_size_cap)."""
+
+
+_MAX_DOWNLOAD_BYTES = 1536 * 1024 * 1024  # ~1.5 GiB hard ceiling for any single download
+_ESTIMATED_BYTES_PER_SEC = 256 * 1024  # ~2.1 Mbps hi-res FLAC estimate, per second of duration
+_MIN_DOWNLOAD_CAP_BYTES = 64 * 1024 * 1024
+
+
+def _is_http_url(url: str) -> bool:
+    try:
+        parsed = urllib.parse.urlparse((url or "").strip())
+    except Exception:
+        return False
+    return parsed.scheme.lower() in ("http", "https") and bool(parsed.netloc)
+
+
+def _download_size_cap(duration_seconds) -> int:
+    """Cap = duration estimate x3, clamped to [64 MiB, ~1.5 GiB]; unknown duration -> hard ceiling."""
+    try:
+        dur = float(duration_seconds or 0)
+    except (TypeError, ValueError):
+        dur = 0.0
+    if dur <= 0:
+        return _MAX_DOWNLOAD_BYTES
+    cap = int(dur * _ESTIMATED_BYTES_PER_SEC) * 3
+    return max(min(cap, _MAX_DOWNLOAD_BYTES), _MIN_DOWNLOAD_CAP_BYTES)
 
 
 class _SilentLogger:
@@ -602,6 +632,8 @@ def _classify_error_code(msg: str) -> str:
         return "cancelled"
     if "no space left" in lower or "enospc" in lower or "disk full" in lower or "edquot" in lower:
         return "insufficient_storage"
+    if "file_too_large" in lower or "larger than max" in lower or "download exceeded" in lower or "maximum allowed file size" in lower:
+        return "file_too_large"
     if "sign in to confirm you're not a bot" in lower or "sign in to confirm your age" in lower:
         return "auth_required" if "bot" in lower else "age_restricted"
     if "age-restricted" in lower or "age restricted" in lower:
@@ -887,10 +919,11 @@ def search_youtube(query: str, limit: int = 18, cancel_check=None) -> str:
 
 
 def search_playlists(query: str, limit: int = 20, cancel_check=None) -> str:
-    """Searches YouTube Music for public playlists matching a query (no link needed).
+    """Searches YouTube for public playlists matching a query (no link needed).
 
-    Uses the flat Music search extractor and returns only playlist-shaped entries with
-    their canonical IDs so the app can open them in the playlist browser.
+    Uses flat extraction of the playlist-filtered search page and returns only
+    playlist-shaped entries with their canonical IDs so the app can open them in
+    the playlist browser.
     """
     clean_query = (query or "").strip()
     if not clean_query:
@@ -912,8 +945,12 @@ def search_playlists(query: str, limit: int = 20, cancel_check=None) -> str:
             "ignoreerrors": True,
             "noplaylist": False,
         })
-        # Music search returns songs/albums/playlists/artists mixed; keep playlist entries only.
-        search_expr = f"ytmsearch{bounded_limit}:{clean_query}"
+        # yt-dlp has no 'ytmsearch' pseudo-URL (only 'ytsearch', which is videos-only);
+        # the YouTube search page filtered to playlists is the supported extractor.
+        search_expr = (
+            "https://www.youtube.com/results?"
+            f"search_query={urllib.parse.quote_plus(clean_query)}&sp=EgIQAw%253D%253D"
+        )
         with YoutubeDL(opts) as ydl:
             _install_cancellation_guard(ydl, cancel_check)
             if _is_cancelled(cancel_check):
@@ -954,7 +991,7 @@ def search_playlists(query: str, limit: int = 20, cancel_check=None) -> str:
                     "thumbnail_url": _pick_best_thumbnail(entry),
                     "webpage_url": f"https://music.youtube.com/playlist?list={playlist_id}",
                 })
-            return json.dumps({"ok": True, "playlists": playlists})
+            return json.dumps({"ok": True, "playlists": playlists[:bounded_limit]})
     except _CancelledDownloadError:
         return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Search cancelled", "playlists": []})
     except Exception as exc:
@@ -971,6 +1008,116 @@ def search_playlists(query: str, limit: int = 20, cancel_check=None) -> str:
         _CANCEL_TLS.cancel_check = None
 
 
+def search_albums(query: str, limit: int = 20, cancel_check=None) -> str:
+    """Searches YouTube (Music) for albums matching a query - no link needed.
+
+    On YouTube an album is simply a playlist (auto-generated OLAK5uy_ ids, usually
+    owned by an artist's "- Topic" channel), so this reuses the playlist-filtered
+    search page and keeps only album-shaped entries. If that page yields none it
+    retries the album-filtered results page directly.
+    """
+    clean_query = (query or "").strip()
+    if not clean_query:
+        return json.dumps({"ok": True, "albums": []})
+    if _is_cancelled(cancel_check):
+        return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Search cancelled", "albums": []})
+
+    _ensure_certifi_bundle()
+    logger = _SilentLogger()
+    bounded_limit = max(1, min(int(limit), 30))
+    quoted = urllib.parse.quote_plus(clean_query)
+
+    def _collect(entries, albums_only: bool) -> list[dict]:
+        albums: list[dict] = []
+        seen: set[str] = set()
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            raw_id = str(entry.get("id") or "").strip()
+            if not raw_id:
+                continue
+            album_id = raw_id[2:] if raw_id.startswith("VL") and len(raw_id) > 2 else raw_id
+            channel = str(entry.get("channel") or entry.get("uploader") or "").strip()
+            is_topic = channel.endswith("- Topic")
+            is_playlist = entry.get("_type") in ("playlist", "multi_video") or album_id.startswith(("PL", "OLAK", "UU"))
+            is_album = album_id.startswith("OLAK5uy_") or is_topic
+            if not is_playlist or album_id in seen:
+                continue
+            if albums_only and not is_album:
+                continue
+            title = str(entry.get("title") or "").strip()
+            if not title:
+                continue
+            seen.add(album_id)
+            try:
+                track_count = int(entry.get("playlist_count") or entry.get("entry_count") or 0)
+            except (TypeError, ValueError):
+                track_count = 0
+            albums.append({
+                "album_id": album_id,
+                "title": title,
+                "artist": channel[: -len("- Topic")].strip() if is_topic else channel,
+                "track_count": track_count,
+                "thumbnail_url": _pick_best_thumbnail(entry),
+                "webpage_url": f"https://music.youtube.com/playlist?list={album_id}",
+            })
+        return albums
+
+    _CANCEL_TLS.cancel_check = cancel_check
+    try:
+        from yt_dlp import YoutubeDL
+        opts = _base_ydl_opts(logger)
+        opts.update({
+            "extract_flat": "in_playlist",
+            "skip_download": True,
+            "ignoreerrors": True,
+            "noplaylist": False,
+        })
+        albums: list[dict] = []
+        last_page_error = ""
+        # Playlist-filtered page first: it is the shape already proven for playlist search.
+        for sp in ("EgIQAw%253D%253D", "EgIQBQ%253D%253D"):
+            if _is_cancelled(cancel_check):
+                return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Search cancelled", "albums": []})
+            search_expr = f"https://www.youtube.com/results?search_query={quoted}&sp={sp}"
+            try:
+                with YoutubeDL(opts) as ydl:
+                    _install_cancellation_guard(ydl, cancel_check)
+                    result = ydl.extract_info(search_expr, download=False)
+            except _CancelledDownloadError:
+                raise
+            except Exception as page_exc:
+                # One filter page failing must not lose the fallback attempt.
+                last_page_error = str(page_exc)
+                continue
+            albums = _collect((result or {}).get("entries") or [], albums_only=True)
+            if albums:
+                break
+        if not albums and last_page_error:
+            err_text = " | ".join(logger.errors) or last_page_error
+            return json.dumps({
+                "ok": False,
+                "error_code": _classify_error_code(err_text),
+                "error_message": _sanitize_error_text(err_text),
+                "albums": [],
+            })
+        return json.dumps({"ok": True, "albums": albums[:bounded_limit]})
+    except _CancelledDownloadError:
+        return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Search cancelled", "albums": []})
+    except Exception as exc:
+        if _is_cancelled(cancel_check):
+            return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Search cancelled", "albums": []})
+        err_text = " | ".join(logger.errors) or str(exc)
+        return json.dumps({
+            "ok": False,
+            "error_code": _classify_error_code(err_text),
+            "error_message": _sanitize_error_text(err_text),
+            "albums": [],
+        })
+    finally:
+        _CANCEL_TLS.cancel_check = None
+
+
 def fetch_playlist_tracks(url: str, limit: int = 30, cancel_check=None) -> str:
     """
     Fetches lightweight track metadata from a public YouTube or YouTube Music playlist
@@ -980,6 +1127,8 @@ def fetch_playlist_tracks(url: str, limit: int = 30, cancel_check=None) -> str:
     clean_url = (url or "").strip()
     if not clean_url:
         return json.dumps({"ok": True, "tracks": []})
+    if not _is_http_url(clean_url):
+        return json.dumps({"ok": False, "error_code": "invalid_media_url", "error_message": "Only http/https URLs are supported", "tracks": []})
     if _is_cancelled(cancel_check):
         return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Playlist fetch cancelled", "tracks": []})
 
@@ -1056,6 +1205,18 @@ def extract_info(
             "ok": False,
             "error_code": "unknown",
             "error_message": "Empty URL",
+            "extractor_version": yt_ver,
+            "ejs_version": ejs_ver,
+            "client_profile": "",
+            "tracks": [],
+        })
+    if not _is_http_url(clean_url):
+        return json.dumps({
+            "ok": False,
+            "error_code": "invalid_media_url",
+            "error_message": "Only http/https URLs are supported",
+            "failure_stage": "metadata",
+            "http_status": 0,
             "extractor_version": yt_ver,
             "ejs_version": ejs_ver,
             "client_profile": "",
@@ -1355,6 +1516,8 @@ def download_audio(
     clean_url = (url or "").strip()
     if not clean_url:
         return json.dumps({"ok": False, "error_code": "unknown", "error_message": "Empty source URL"})
+    if not _is_http_url(clean_url):
+        return json.dumps({"ok": False, "error_code": "invalid_media_url", "error_message": "Only http/https source URLs are supported"})
     if _is_cancelled(cancel_check):
         return json.dumps({"ok": False, "error_code": "cancelled", "error_message": "Download cancelled"})
 
@@ -1364,10 +1527,14 @@ def download_audio(
     logger = _SilentLogger()
 
     last_reported = {"bytes": -1, "ts": 0.0}
+    # Hard ceiling until extraction reveals the duration; then tightened to estimate x3.
+    size_cap = {"limit": _MAX_DOWNLOAD_BYTES}
 
     def _progress_hook(status_dict: dict) -> None:
         if _is_cancelled(cancel_check):
             raise _CancelledDownloadError("Download cancelled by user")
+        if int(status_dict.get("downloaded_bytes") or 0) > size_cap["limit"]:
+            raise _DownloadTooLargeError("Download exceeded maximum allowed file size")
         if progress_callback is None:
             return
         st = str(status_dict.get("status") or "")
@@ -1472,6 +1639,7 @@ def download_audio(
                 "buffersize": 65536,
                 "http_chunk_size": 10 * 1024 * 1024,
                 "concurrent_fragment_downloads": 3,
+                "max_filesize": _MAX_DOWNLOAD_BYTES,
                 "retries": 1,
                 "fragment_retries": 1,
                 "progress_hooks": [_progress_hook],
@@ -1488,6 +1656,15 @@ def download_audio(
                         raise _CancelledDownloadError("Download cancelled by user")
                     # Single extraction reused directly by process_ie_result(download=True) — no duplicate metadata fetch.
                     extracted = ydl.extract_info(clean_url, download=False)
+                    # Tighten the cap from the extracted duration (estimate x3, hard ceiling
+                    # applies when duration is unknown) for both max_filesize and the hook.
+                    size_cap["limit"] = _download_size_cap(
+                        extracted.get("duration") if isinstance(extracted, dict) else None
+                    )
+                    try:
+                        ydl.params["max_filesize"] = size_cap["limit"]
+                    except Exception:
+                        pass
                     selected_urls = _collect_selected_urls(extracted if isinstance(extracted, dict) else None)
                     if selected_urls and all(u in failed_media_urls for u in selected_urls):
                         attempt_stage = "download"
@@ -1501,6 +1678,8 @@ def download_audio(
                         for su in selected_urls:
                             failed_media_urls.add(su)
                         raise dl_exc
+            except _DownloadTooLargeError:
+                raise
             except _CancelledDownloadError:
                 raise
             except Exception as exc:

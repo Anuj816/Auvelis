@@ -315,6 +315,35 @@ class TrendingChartsRefreshTest {
     }
 
     @Test
+    fun freshPersistedTimestampWithoutInMemoryTracks_stillRefreshesAfterRestart() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val first = Fixture(context)
+        try {
+            first.coordinator.refreshHomeDiscovery(forceRefresh = false).join()
+
+            // Process restart: timestamps are restored from prefs, but the chart tracks they
+            // describe were only ever held in memory.
+            val second = Fixture(context, first.prefs)
+            try {
+                assertTrue(second.coordinator.isChartFresh(HomeDiscoveryCoordinator.INDIA_CHART_ID))
+
+                second.coordinator.refreshHomeDiscovery(forceRefresh = false).join()
+
+                assertEquals(
+                    "A fresh persisted timestamp must not suppress the first fetch after restart",
+                    1,
+                    second.indiaCalls.get()
+                )
+                assertEquals(1, second.featuredCalls.get())
+            } finally {
+                second.close()
+            }
+        } finally {
+            first.close()
+        }
+    }
+
+    @Test
     fun simultaneousRefreshCalls_executeUpstreamOnce() = runBlocking {
         val fixture = Fixture(ApplicationProvider.getApplicationContext())
         try {

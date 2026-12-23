@@ -2146,6 +2146,10 @@ class LibraryScannerRepository(
                         return@withContext
                     }
                     var copiedBytes = 0L
+                    // The resolver-reported size is a hint, not a guarantee: enforce a cap so a
+                    // bogus/endless URI stream cannot fill internal storage.
+                    // 1 MB slack: some providers round the reported SIZE down.
+                    val copyLimit = if (fileSize > 0) fileSize + 1_048_576 else 2L * 1024 * 1024 * 1024
                     input.use { stream ->
                         java.io.FileOutputStream(stagingFile).use { out ->
                             val buf = ByteArray(64 * 1024)
@@ -2154,8 +2158,11 @@ class LibraryScannerRepository(
                                 val read = stream.read(buf)
                                 if (read < 0) break
                                 if (read > 0) {
-                                    out.write(buf, 0, read)
                                     copiedBytes += read
+                                    if (copiedBytes > copyLimit) {
+                                        throw java.io.IOException("Import exceeded expected size ($copyLimit bytes)")
+                                    }
+                                    out.write(buf, 0, read)
                                 }
                             }
                             out.flush()

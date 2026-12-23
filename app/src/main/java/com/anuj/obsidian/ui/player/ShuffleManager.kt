@@ -382,30 +382,6 @@ class ShuffleManager {
         )
     }
 
-    @Synchronized
-    fun restoreQueueState(state: QueueState) {
-        explicitQueue.clear()
-        explicitQueue.addAll(state.explicitQueue)
-        playbackContext = state.playbackContext
-        shuffleTraversal = state.shuffleTraversal
-        fullPlaybackHistory.clear()
-        fullPlaybackHistory.addAll(state.playbackHistory)
-        recentlyPlayedWindow.clear()
-        recentlyPlayedWindow.addAll(state.recentlyPlayed)
-        if (state.shuffleTraversal.isEnabled && state.shuffleTraversal.traversalOrder.isNotEmpty()) {
-            restoreShuffledFromTrackIds(
-                trackIds = state.shuffleTraversal.traversalOrder,
-                position = state.shuffleTraversal.shufflePosition,
-                advMode = state.shuffleTraversal.mode,
-                smartMode = resolveSmartModeForAdvancedMode(state.shuffleTraversal.mode)
-            )
-        } else {
-            shuffledEntries.clear()
-            shuffledIndexByEntryId.clear()
-        }
-        refreshExplicitQueueMarker()
-    }
-
     // -------------------------------------------------------------------------
     // Playback Context & Shuffle Mode Management
     // -------------------------------------------------------------------------
@@ -601,6 +577,11 @@ class ShuffleManager {
         includeWrapAround: Boolean = false
     ): List<QueueEntry> {
         if (maxCount <= 0) return emptyList()
+        // STOP_PLAYBACK: once the explicit queue drains, nothing is up next — don't surface
+        // context tracks the way peekNextEntry/advanceToNextEntry already avoid.
+        if (isPlayingFromExplicitQueue && queueReturnMode == QueueReturnMode.STOP_PLAYBACK && explicitQueue.isEmpty()) {
+            return emptyList()
+        }
         val sourceList: List<QueueEntry>
         val pos: Int
         if (shuffleTraversal.isEnabled && shuffledEntries.isNotEmpty()) {
@@ -730,6 +711,16 @@ class ShuffleManager {
                 commitShuffledOrder(emptyList(), advMode, position = -1, bumpReshuffle = false)
             }
         } else {
+            // Adopt the shuffled order into the context first: queue edits made while
+            // shuffled (clear/reorder/replace upcoming) only mutated shuffledEntries, and
+            // resuming from the untouched context list would resurrect/lose them.
+            if (shuffleTraversal.isEnabled && shuffledEntries.isNotEmpty()) {
+                val pos = shuffleTraversal.shufflePosition.coerceIn(0, shuffledEntries.lastIndex)
+                playbackContext = playbackContext.copy(
+                    entries = ArrayList(shuffledEntries),
+                    contextPosition = pos
+                )
+            }
             val currentEntry = resolveCurrentEntry(currentTrack)
             if (currentEntry != null) {
                 val idx = playbackContext.indexOfEntryId(currentEntry.entryId)
@@ -820,7 +811,7 @@ class ShuffleManager {
 
     @Synchronized
     fun addToExplicitQueue(tracks: List<DownloadedTrack>): List<QueueEntry> {
-        val newEntries = tracks.map { it.toQueueEntry() }
+        val newEntries = tracks.map { it.toQueueEntry().copy(isManuallyQueued = true) }
         explicitQueue.addAll(newEntries)
         refreshExplicitQueueMarker()
         bumpRevision()

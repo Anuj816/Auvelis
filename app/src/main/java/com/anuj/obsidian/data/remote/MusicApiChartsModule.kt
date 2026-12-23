@@ -18,6 +18,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -191,13 +193,13 @@ internal object MusicApiChartsModule {
 
         // In-flight single-flight deduplication
         inFlightTrackEndpoints[cacheKey]?.let { existing ->
-            return com.anuj.obsidian.util.runCatchingCancellable { existing.await() }.getOrDefault(emptyList())
+            return awaitInFlightEndpoint(existing, cacheKey)
         }
 
         val deferred = CompletableDeferred<List<SearchResultItem>>()
         val prior = inFlightTrackEndpoints.putIfAbsent(cacheKey, deferred)
         if (prior != null) {
-            return com.anuj.obsidian.util.runCatchingCancellable { prior.await() }.getOrDefault(emptyList())
+            return awaitInFlightEndpoint(prior, cacheKey)
         }
 
         return try {
@@ -220,6 +222,23 @@ internal object MusicApiChartsModule {
         } finally {
             inFlightTrackEndpoints.remove(cacheKey, deferred)
         }
+    }
+
+    /**
+     * Waits on another caller's in-flight fetch. If that owner fails or is cancelled, this caller
+     * keeps the last good cached payload instead of inheriting the owner's exception/cancellation.
+     */
+    private suspend fun awaitInFlightEndpoint(
+        deferred: CompletableDeferred<List<SearchResultItem>>,
+        cacheKey: String
+    ): List<SearchResultItem> = try {
+        deferred.await()
+    } catch (ce: CancellationException) {
+        currentCoroutineContext().ensureActive()
+        trackEndpointCache[cacheKey]?.items.orEmpty()
+    } catch (t: Throwable) {
+        if (t is VirtualMachineError || t is LinkageError) throw t
+        trackEndpointCache[cacheKey]?.items.orEmpty()
     }
 
     @VisibleForTesting

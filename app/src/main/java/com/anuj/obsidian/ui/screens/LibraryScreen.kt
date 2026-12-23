@@ -272,7 +272,7 @@ fun LibraryScreen(
         androidx.compose.runtime.snapshotFlow { songListState.isScrollInProgress }
             .distinctUntilChanged()
             .collect { scrolling ->
-                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(scrolling)
+                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(songListState, scrolling)
             }
     }
     var hasInitializedSortScroll by remember { mutableStateOf(false) }
@@ -285,7 +285,7 @@ fun LibraryScreen(
     }
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose {
-            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(false)
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(songListState, false)
         }
     }
 

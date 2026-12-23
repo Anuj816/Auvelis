@@ -19,6 +19,19 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 
+// Crash logs are shareable (FileProvider logs/ path), so credentials must never reach disk.
+private val CrashLogUrlUserInfo = Regex("""(https?://)([^/\s:@]+):([^@\s/]+)@""", RegexOption.IGNORE_CASE)
+private val CrashLogBearer = Regex("""(bearer\s+)[A-Za-z0-9._~+/=-]{8,}""", RegexOption.IGNORE_CASE)
+private val CrashLogSecretParam = Regex(
+    """([?&\s](?:p|password|passwd|pass|pwd|t|token|s|salt|api_key|apikey|api_sig|sk|secret|auth|session|pin|access_token|refresh_token)=)[^&\s"']+""",
+    RegexOption.IGNORE_CASE
+)
+
+internal fun redactCrashLogText(raw: String): String =
+    raw.replace(CrashLogUrlUserInfo, "$1$2:***@")
+        .replace(CrashLogBearer, "$1***")
+        .replace(CrashLogSecretParam, "$1***")
+
 data class CrashLogEntry(
     val id: Long = ObsidianCrashLogger.nextId(),
     val timestamp: Long = System.currentTimeMillis(),
@@ -435,11 +448,11 @@ object ObsidianCrashLogger {
                     put("timestamp", entry.timestamp)
                     put("level", entry.level)
                     put("tag", entry.tag)
-                    put("message", entry.message)
-                    if (entry.stackTrace != null) put("stackTrace", entry.stackTrace.take(5000))
+                    put("message", redactCrashLogText(entry.message))
+                    if (entry.stackTrace != null) put("stackTrace", redactCrashLogText(entry.stackTrace.take(5000)))
                     if (entry.diagnosticAdvice != null) put("diagnosticAdvice", entry.diagnosticAdvice)
                     if (entry.deviceState != null) put("deviceState", entry.deviceState)
-                    if (entry.rootCause != null) put("rootCause", entry.rootCause)
+                    if (entry.rootCause != null) put("rootCause", redactCrashLogText(entry.rootCause))
                     if (entry.failingFrame != null) put("failingFrame", entry.failingFrame)
                 }
                 activeFile.appendText(lineObj.toString() + "\n", Charsets.UTF_8)

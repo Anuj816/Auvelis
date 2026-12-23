@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -62,6 +63,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
 import com.anuj.obsidian.data.remote.youtubeplaylist.YouTubePlaylistEntry
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.components.ObsidianLoadingSpinner
@@ -425,8 +428,18 @@ private fun PlaylistHeader(
                 contentAlignment = Alignment.Center
             ) {
                 if (state.thumbnailUrl.isNotBlank()) {
+                    val context = LocalContext.current
+                    val thumbnailModel = remember(state.thumbnailUrl, context) {
+                        ImageRequest.Builder(context)
+                            .data(state.thumbnailUrl)
+                            .memoryCacheKey("yt_playlist_thumb_${state.thumbnailUrl.hashCode()}")
+                            .size(320)
+                            .precision(Precision.INEXACT)
+                            .crossfade(false)
+                            .build()
+                    }
                     AsyncImage(
-                        model = state.thumbnailUrl,
+                        model = thumbnailModel,
                         contentDescription = state.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -592,8 +605,18 @@ private fun PlaylistEntryRow(
             contentAlignment = Alignment.Center
         ) {
             if (entry.track.thumbnailUrl.isNotBlank()) {
+                val context = LocalContext.current
+                val thumbnailModel = remember(entry.track.thumbnailUrl, context) {
+                    ImageRequest.Builder(context)
+                        .data(entry.track.thumbnailUrl)
+                        .memoryCacheKey("yt_playlist_row_${entry.track.thumbnailUrl.hashCode()}")
+                        .size(128)
+                        .precision(Precision.INEXACT)
+                        .crossfade(false)
+                        .build()
+                }
                 AsyncImage(
-                    model = entry.track.thumbnailUrl,
+                    model = thumbnailModel,
                     contentDescription = entry.displayTitle,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()

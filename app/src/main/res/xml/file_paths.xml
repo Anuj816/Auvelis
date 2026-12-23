@@ -20,6 +20,10 @@
     <cache-path
         name="shared_lyric_cards"
         path="shared_lyric_cards/" />
+    <!-- Wrapped recap share cards (PNG) -->
+    <cache-path
+        name="shared_recap"
+        path="shared_recap/" />
     <!-- Outbound staged copies of external local audio files for sharing -->
     <cache-path
         name="shared_tracks"

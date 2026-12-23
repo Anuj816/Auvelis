@@ -371,12 +371,12 @@ fun QueueScreen(
         snapshotFlow { explicitLazyListState.isScrollInProgress }
             .distinctUntilChanged()
             .collect { scrolling ->
-                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(scrolling)
+                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(explicitLazyListState, scrolling)
             }
     }
     DisposableEffect(Unit) {
         onDispose {
-            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(false)
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(explicitLazyListState, false)
         }
     }
     val showJumpToTopButton by remember {

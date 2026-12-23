@@ -1,6 +1,7 @@
 package com.anuj.obsidian.data.model
 
 import androidx.compose.runtime.Immutable
+import com.anuj.obsidian.ui.AutoplayMode
 import com.anuj.obsidian.ui.player.ShuffleMode
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,6 +21,7 @@ data class PlaybackSessionSnapshot(
     val sourceTitle: String = "",
     val explicitQueueTracks: List<DownloadedTrack> = emptyList(),
     val explicitQueuePlayNextCount: Int = 0,
+    val explicitQueueManuallyQueuedIndices: List<Int> = emptyList(),
     val isShuffle: Boolean = false,
     val advancedShuffleMode: AdvancedShuffleMode = AdvancedShuffleMode.SHUFFLE_OFF,
     val smartShuffleMode: String = ShuffleMode.OFF.name,
@@ -28,7 +30,11 @@ data class PlaybackSessionSnapshot(
     val pitch: Float = 1.0f,
     val savedAtTimestamp: Long = System.currentTimeMillis(),
     val shuffledTrackIds: List<Long> = emptyList(),
-    val shuffledPosition: Int = -1
+    val shuffledPosition: Int = -1,
+    // Null only for pre-field snapshots: repeat OFF cannot tell AUTOPLAY_LIBRARY from
+    // STOP_AFTER_TRACK, so restore derives ONE/ALL from repeatMode and leaves the
+    // manager's current setting untouched for OFF (the old behavior).
+    val autoplayMode: AutoplayMode? = null
 ) {
     fun toJsonString(): String {
         val safeContextPos = contextPosition.coerceIn(0, (contextTracks.size - 1).coerceAtLeast(0))
@@ -43,6 +49,7 @@ data class PlaybackSessionSnapshot(
             put("advancedShuffleMode", advancedShuffleMode.name)
             put("smartShuffleMode", smartShuffleMode)
             put("repeatMode", repeatMode)
+            autoplayMode?.let { put("autoplayMode", it.name) }
             put("speed", speed.takeIf { it.isFinite() }?.toDouble() ?: 1.0)
             put("pitch", pitch.takeIf { it.isFinite() }?.toDouble() ?: 1.0)
             put("savedAtTimestamp", savedAtTimestamp)
@@ -62,6 +69,9 @@ data class PlaybackSessionSnapshot(
                 }
             })
             put("explicitQueuePlayNextCount", explicitQueuePlayNextCount)
+            put("explicitQueueManuallyQueuedIndices", JSONArray().apply {
+                for (i in explicitQueueManuallyQueuedIndices) put(i)
+            })
             if (isShuffle && shuffledTrackIds.isNotEmpty()) {
                 put("shuffledPosition", shuffledPosition)
                 put("shuffledTrackIds", JSONArray().apply {
@@ -121,6 +131,9 @@ data class PlaybackSessionSnapshot(
                     sourceTitle = root.optString("sourceTitle", ""),
                     explicitQueueTracks = explicitQueue,
                     explicitQueuePlayNextCount = root.optInt("explicitQueuePlayNextCount", 0).coerceIn(0, explicitQueue.size),
+                    explicitQueueManuallyQueuedIndices = root.optJSONArray("explicitQueueManuallyQueuedIndices")?.let { arr ->
+                        (0 until arr.length()).map { arr.optInt(it, -1) }.filter { it in explicitQueue.indices }
+                    } ?: emptyList(),
                     isShuffle = root.optBoolean("isShuffle", false),
                     advancedShuffleMode = advMode,
                     smartShuffleMode = root.optString("smartShuffleMode", ShuffleMode.OFF.name),
@@ -129,7 +142,9 @@ data class PlaybackSessionSnapshot(
                     pitch = root.optDouble("pitch", 1.0).toFloat().coerceIn(0.5f, 2.0f),
                     savedAtTimestamp = root.optLong("savedAtTimestamp", 0L),
                     shuffledTrackIds = shuffledTrackIds,
-                    shuffledPosition = root.optInt("shuffledPosition", -1)
+                    shuffledPosition = root.optInt("shuffledPosition", -1),
+                    autoplayMode = root.optString("autoplayMode", "").takeIf { it.isNotBlank() }
+                        ?.let { name -> AutoplayMode.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } }
                 )
             }.getOrNull()
         }

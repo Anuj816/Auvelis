@@ -265,7 +265,7 @@ internal class PlayerTransportCoordinator(
                     recommendedTrack = recommended,
                     onlineChartTracks = chartCandidates,
                     allowOnlineCharts = allowOnlineCharts
-                ).firstOrNull()
+                ).firstOrNull { !shuffleManager.isTrackExcludedFromAutoplay(it) }
                 if (picked != null) {
                     recordAutoplayTrackLocked(picked)
                     if (isShuffledSnapshot) {

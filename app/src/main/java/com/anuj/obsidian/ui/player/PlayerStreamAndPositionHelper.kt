@@ -74,6 +74,7 @@ internal class PlayerStreamAndPositionHelper(
         if (track == null) return false
         val path = track.localFilePath
         if (path.isNotBlank() && (path.startsWith("content://") || path.startsWith("file://") || path.startsWith("/"))) return true
+        if (path.startsWith(DownloadedTrack.SUBSONIC_STREAM_REF_PREFIX, ignoreCase = true)) return false
         if (track.id > 0L && !path.startsWith("http")) return true
         if (queuePrefetchManager.isTrackCached(track)) return true
         if (ObsidianCacheDataSourceFactory.isTrackCachedInSimpleCache(context, track)) return true

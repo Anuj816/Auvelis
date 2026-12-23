@@ -274,11 +274,11 @@ fun LyricsPanel(
         snapshotFlow { listState.isScrollInProgress }
             .distinctUntilChanged()
             .collect { scrolling ->
-                DevicePerformanceManager.setListScrolling(scrolling)
+                DevicePerformanceManager.setListScrolling(listState, scrolling)
             }
     }
     DisposableEffect(Unit) {
-        onDispose { DevicePerformanceManager.setListScrolling(false) }
+        onDispose { DevicePerformanceManager.setListScrolling(listState, false) }
     }
     var hasInitialScrolled by remember(track.id, effectiveLyrics) { mutableStateOf(false) }
     var isUserScrollingManual by remember { mutableStateOf(false) }

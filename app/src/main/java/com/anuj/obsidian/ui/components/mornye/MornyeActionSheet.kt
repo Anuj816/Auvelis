@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,10 +55,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.MornyeTypography
 import com.anuj.obsidian.ui.animation.LocalReducedMotion
 import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** One row in a [MornyeActionSheet] or [MornyeActionMenu]; [destructive] rows render in red (e.g. Delete). */
 @androidx.compose.runtime.Immutable
@@ -258,6 +263,11 @@ fun MornyeActionMenu(
     if (!expanded) return
     val tokens = LocalMornyeTokens.current
     val isReducedMotion = LocalReducedMotion.current
+    val blurAllowed by remember {
+        DevicePerformanceManager.budgetFlow
+            .map { it.enableBlurPasses }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = DevicePerformanceManager.currentBudget.enableBlurPasses)
     val enterProgress = remember { Animatable(if (isReducedMotion) 1f else 0f) }
     LaunchedEffect(isReducedMotion) {
         if (isReducedMotion) {
@@ -330,7 +340,13 @@ fun MornyeActionMenu(
                             modifier = Modifier
                                 .matchParentSize()
                                 .graphicsLayer { alpha = 0.26f }
-                                .blur(24.dp, BlurredEdgeTreatment.Unbounded),
+                                .then(
+                                    if (blurAllowed) {
+                                        Modifier.blur(24.dp, BlurredEdgeTreatment.Unbounded)
+                                    } else {
+                                        Modifier
+                                    }
+                                ),
                             radius = 24.dp
                         )
                     }

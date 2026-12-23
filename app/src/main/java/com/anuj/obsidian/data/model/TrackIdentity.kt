@@ -67,7 +67,9 @@ data class QueueEntry(
     val location: TrackLocation,
     val track: DownloadedTrack,
     val addedTimestamp: Long = System.currentTimeMillis(),
-    val isPlayNext: Boolean = false
+    val isPlayNext: Boolean = false,
+    /** True only for songs the user explicitly added via "Add to queue" (end of queue). */
+    val isManuallyQueued: Boolean = false
 )
 
 /**
@@ -99,6 +101,9 @@ fun DownloadedTrack.toTrackLocation(): TrackLocation {
             }
         }
         path.startsWith("http://") || path.startsWith("https://") -> {
+            TrackLocation.RemoteUri(path)
+        }
+        path.startsWith(DownloadedTrack.SUBSONIC_STREAM_REF_PREFIX, ignoreCase = true) -> {
             TrackLocation.RemoteUri(path)
         }
         path.isNotBlank() -> {

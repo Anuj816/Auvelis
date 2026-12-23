@@ -133,10 +133,10 @@ fun GlobalSearchBarOverlay(
     LaunchedEffect(resultsListState) {
         snapshotFlow { resultsListState.isScrollInProgress }
             .distinctUntilChanged()
-            .collect { scrolling -> DevicePerformanceManager.setListScrolling(scrolling) }
+            .collect { scrolling -> DevicePerformanceManager.setListScrolling(resultsListState, scrolling) }
     }
     DisposableEffect(Unit) {
-        onDispose { DevicePerformanceManager.setListScrolling(false) }
+        onDispose { DevicePerformanceManager.setListScrolling(resultsListState, false) }
     }
 
     BackHandler {

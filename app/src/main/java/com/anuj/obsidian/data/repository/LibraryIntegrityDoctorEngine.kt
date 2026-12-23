@@ -129,7 +129,9 @@ object LibraryIntegrityDoctorEngine {
      */
     fun isTrackSourceAvailable(track: DownloadedTrack, context: android.content.Context? = null): Boolean {
         val rawPath = track.localFilePath.trim()
-        if (rawPath.startsWith("http://", ignoreCase = true) || rawPath.startsWith("https://", ignoreCase = true)) {
+        if (rawPath.startsWith("http://", ignoreCase = true) || rawPath.startsWith("https://", ignoreCase = true) ||
+            rawPath.startsWith(DownloadedTrack.SUBSONIC_STREAM_REF_PREFIX, ignoreCase = true)
+        ) {
             return true
         }
         if (rawPath.startsWith("content://", ignoreCase = true)) {

@@ -62,6 +62,9 @@ data class DownloadedTrack(
         if (raw.startsWith("https://", ignoreCase = true) || raw.startsWith("http://", ignoreCase = true)) {
             return true
         }
+        if (raw.startsWith(SUBSONIC_STREAM_REF_PREFIX, ignoreCase = true)) {
+            return true
+        }
         if (raw.startsWith("content://", ignoreCase = true) || raw.startsWith("android.resource://", ignoreCase = true)) {
             return true
         }
@@ -80,6 +83,13 @@ data class DownloadedTrack(
     }
 
     companion object {
+        /**
+         * Credential-free persisted ref for Subsonic server tracks:
+         * `auvelis-subsonic:<serverId>:<songId>`. The authenticated stream URL is
+         * minted fresh at play/pin time by NetworkMusicServerManager.
+         */
+        const val SUBSONIC_STREAM_REF_PREFIX = "auvelis-subsonic:"
+
         fun generatePseudoId(title: String, artist: String, key: String = ""): Long {
             val combined = "${title.trim().lowercase()}|${artist.trim().lowercase()}|${key.trim().lowercase()}"
             val hash = combined.hashCode().toLong()

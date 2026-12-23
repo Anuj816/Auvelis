@@ -1,5 +1,11 @@
 package com.anuj.obsidian.ui.screens
 
+import android.app.Activity
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
@@ -42,7 +48,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,32 +59,50 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.*
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import coil.compose.AsyncImage
+import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.data.model.AnalyticsSummary
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
@@ -86,6 +112,10 @@ import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.computeContrastOnColor
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
 import java.util.Locale
 
 // ---------------------------------------------------------------------------
@@ -374,12 +404,17 @@ fun WrappedStoryScreen(
         return
     }
 
+    val shareStats = remember(summary) { buildWrappedShareCardStats(summary) }
+    var shareCardRequested by remember { mutableStateOf(false) }
     val appColors = ObsidianTheme.colors
     val accent = appColors.primary
     val reducedMotion = isObsidianReducedMotion()
-    val blurAllowed = remember {
-        DevicePerformanceManager.currentBudget.enableBlurPasses
-    } && !reducedMotion
+    val budgetBlurAllowed by remember {
+        DevicePerformanceManager.budgetFlow
+            .map { it.enableBlurPasses }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = DevicePerformanceManager.currentBudget.enableBlurPasses)
+    val blurAllowed = budgetBlurAllowed && !reducedMotion
 
     val lifecycleOwner = LocalLifecycleOwner.current
     var lifecycleStarted by remember(lifecycleOwner) {
@@ -442,11 +477,23 @@ fun WrappedStoryScreen(
                 )
             }
     ) {
+        // Purely visual capture host: it never touches the player, so the
+        // current song keeps playing while the recap and its share card are used.
+        if (shareCardRequested) {
+            WrappedShareCardLauncher(
+                stats = shareStats,
+                accent = accent,
+                onFallbackToTextShare = onShare,
+                onFinished = { shareCardRequested = false }
+            )
+        }
+
         WrappedStoryBackdrop(
             artwork = slides[safeIndex].artwork,
             accent = accent,
             reducedMotion = reducedMotion,
             blurAllowed = blurAllowed,
+            driftEnabled = lifecycleStarted && !paused,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -517,32 +564,47 @@ fun WrappedStoryScreen(
         }
 
         if (safeIndex == lastIndex) {
-            Button(
-                onClick = onShare,
-                shape = RoundedCornerShape(DesignTokens.Radius.control),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = accent,
-                    contentColor = computeContrastOnColor(accent)
-                ),
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = DesignTokens.Spacing.xl)
-                    .height(48.dp)
-                    .testTag("wrapped_story_share_btn")
+                    .padding(bottom = DesignTokens.Spacing.lg),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(
-                    imageVector = Icons.Default.Share,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(DesignTokens.Spacing.sm))
-                Text(
-                    text = "Share Wrapped",
-                    fontFamily = ObsidianTheme.displayFont,
-                    fontSize = DesignTokens.Type.headline,
-                    fontWeight = FontWeight.Bold
-                )
+                Button(
+                    onClick = { shareCardRequested = true },
+                    shape = RoundedCornerShape(DesignTokens.Radius.control),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accent,
+                        contentColor = computeContrastOnColor(accent)
+                    ),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("wrapped_story_share_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(DesignTokens.Spacing.sm))
+                    Text(
+                        text = "Share as image",
+                        fontFamily = ObsidianTheme.displayFont,
+                        fontSize = DesignTokens.Type.headline,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                TextButton(
+                    onClick = onShare,
+                    modifier = Modifier.testTag("wrapped_story_share_text_btn")
+                ) {
+                    Text(
+                        text = "Share as text",
+                        color = Color.White.copy(alpha = DesignTokens.Alpha.textSecondary),
+                        fontSize = DesignTokens.Type.body
+                    )
+                }
             }
         }
     }
@@ -555,14 +617,16 @@ private fun WrappedStoryBackdrop(
     accent: Color,
     reducedMotion: Boolean,
     blurAllowed: Boolean,
+    driftEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val drift = remember { Animatable(0f) }
-    LaunchedEffect(reducedMotion) {
+    LaunchedEffect(reducedMotion, driftEnabled) {
         if (reducedMotion) {
             drift.snapTo(0f)
             return@LaunchedEffect
         }
+        if (!driftEnabled) return@LaunchedEffect
         while (true) {
             drift.animateTo(1f, tween(24_000, easing = LinearEasing))
             drift.animateTo(0f, tween(24_000, easing = LinearEasing))
@@ -1078,5 +1142,387 @@ private fun StoryArtwork(
             cornerRadius = DesignTokens.Radius.chip,
             iconSize = 22.dp
         )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Share card: a static recap image built only from real summary values
+// ---------------------------------------------------------------------------
+
+internal const val WrappedShareDirName = "shared_recap"
+private const val WrappedShareMimeType = "image/png"
+private val WrappedShareCardWidth = 360.dp
+private val WrappedShareCardHeight = 450.dp
+
+/**
+ * Plain card text, built once per summary. A field stays null when the summary
+ * has no value for it, so the card never shows an invented number.
+ */
+internal data class WrappedShareCardStats(
+    val periodLabel: String,
+    val minutes: String?,
+    val plays: String?,
+    val songs: String?,
+    val artists: String?,
+    val topArtist: String?,
+    val topArtistPlays: String?,
+    val topTrack: String?,
+    val topTrackArtist: String?,
+    val topTrackPlays: String?,
+    val purityPercent: Int
+)
+
+internal fun buildWrappedShareCardStats(summary: AnalyticsSummary): WrappedShareCardStats =
+    WrappedShareCardStats(
+        periodLabel = summary.period.label,
+        minutes = summary.totalListeningDurationMinutes.takeIf { it > 0L }?.let { formatStoryDuration(it) },
+        plays = summary.totalPlays.takeIf { it > 0 }?.let { formatStoryCount(it) },
+        songs = summary.uniqueTracksPlayed.takeIf { it > 0 }?.let { formatStoryCount(it) },
+        artists = summary.uniqueArtistsPlayed.takeIf { it > 0 }?.let { formatStoryCount(it) },
+        topArtist = summary.topArtist?.takeIf { it.isNotBlank() },
+        topArtistPlays = summary.topArtistPlays.takeIf { it > 0 }?.let { formatStoryCount(it) },
+        topTrack = summary.topTrack?.first?.title?.takeIf { it.isNotBlank() },
+        topTrackArtist = summary.topTrack?.first?.artist?.takeIf { it.isNotBlank() },
+        topTrackPlays = summary.topTrack?.second?.takeIf { it > 0 }?.let { formatStoryCount(it) },
+        purityPercent = summary.losslessPurityPercent.coerceIn(0, 100)
+    )
+
+internal fun wrappedShareFileName(timestampMs: Long): String = "auvelis_wrapped_$timestampMs.png"
+
+internal fun buildWrappedImageShareIntent(uri: Uri, subject: String): Intent =
+    Intent(Intent.ACTION_SEND).apply {
+        type = WrappedShareMimeType
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_SUBJECT, subject)
+        clipData = ClipData.newRawUri(subject, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+
+/** One card is shared at a time: anything already in the directory is stale. */
+internal fun clearSharedRecapFiles(dir: File) {
+    dir.listFiles()?.forEach { stale -> runCatching { stale.delete() } }
+}
+
+/**
+ * Captures [WrappedShareCard] once through a graphics layer and launches the
+ * image share chooser, falling back to the text share when capture or the PNG
+ * write fails. Purely visual - it never pauses, seeks or stops playback.
+ */
+@Composable
+private fun WrappedShareCardLauncher(
+    stats: WrappedShareCardStats,
+    accent: Color,
+    onFallbackToTextShare: () -> Unit,
+    onFinished: () -> Unit
+) {
+    val context = LocalContext.current
+    val graphicsLayer = rememberGraphicsLayer()
+    LaunchedEffect(graphicsLayer) {
+        // One frame so the card is laid out and recorded before the layer is read.
+        withFrameNanos { }
+        val shared = runCatching {
+            val image = graphicsLayer.toImageBitmap()
+            val file = withContext(Dispatchers.IO) { writeWrappedSharePng(context, image) }
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val chooser = Intent.createChooser(
+                buildWrappedImageShareIntent(uri, "My Auvelis Wrapped"),
+                "Share Auvelis Wrapped"
+            ).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+        }.onFailure { error ->
+            ObsidianCrashLogger.logException(error, "WrappedShareCardLauncher")
+        }.isSuccess
+        if (!shared) onFallbackToTextShare()
+        onFinished()
+    }
+    WrappedShareCard(
+        stats = stats,
+        accent = accent,
+        modifier = Modifier
+            .size(WrappedShareCardWidth, WrappedShareCardHeight)
+            .clearAndSetSemantics { }
+            .drawWithContent {
+                graphicsLayer.record {
+                    this@drawWithContent.drawContent()
+                }
+            }
+    )
+}
+
+private fun writeWrappedSharePng(context: Context, image: ImageBitmap): File {
+    val shareDir = File(context.cacheDir, WrappedShareDirName).apply { mkdirs() }
+    clearSharedRecapFiles(shareDir)
+    val file = File(shareDir, wrappedShareFileName(System.currentTimeMillis()))
+    FileOutputStream(file).use { out ->
+        check(image.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, out)) {
+            "Unable to encode the Wrapped share card"
+        }
+        out.flush()
+    }
+    return file
+}
+
+/**
+ * The shareable card itself: fixed layout, no animation and no artwork loading,
+ * so the captured frame is exactly what is shown and cheap to record.
+ */
+@Composable
+internal fun WrappedShareCard(
+    stats: WrappedShareCardStats,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    // The card is a fixed-size image: user font scaling must not reflow it.
+    val fixedTextDensity = remember(density) { Density(density.density, fontScale = 1f) }
+    val cardAccent = remember(accent) {
+        if (accent.luminance() < 0.3f) lerp(accent, Color.White, 0.45f) else accent
+    }
+    val counters = remember(stats) { listOfNotNull(stats.plays, stats.songs, stats.artists) }
+    CompositionLocalProvider(LocalDensity provides fixedTextDensity) {
+        Column(
+            modifier = modifier
+                .background(
+                    Brush.verticalGradient(
+                        0f to lerp(Color.Black, cardAccent, 0.30f),
+                        0.55f to lerp(Color.Black, cardAccent, 0.08f),
+                        1f to Color.Black
+                    )
+                )
+                .padding(DesignTokens.Spacing.xxl)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "AUVELIS",
+                    color = Color.White,
+                    fontFamily = ObsidianTheme.displayFont,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 2.sp
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                WrappedShareBadge(
+                    text = stats.periodLabel.uppercase(Locale.ROOT),
+                    accent = cardAccent
+                )
+            }
+            Spacer(modifier = Modifier.height(DesignTokens.Spacing.xxs))
+            Text(
+                text = "WRAPPED · ON-DEVICE",
+                color = Color.White.copy(alpha = DesignTokens.Alpha.textMuted),
+                fontFamily = ObsidianTheme.monoFont,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(DesignTokens.Spacing.xxl))
+            stats.minutes?.let { minutes ->
+                Text(
+                    text = minutes,
+                    color = Color.White,
+                    fontFamily = ObsidianTheme.displayFont,
+                    fontSize = 44.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "LISTENED",
+                    color = cardAccent,
+                    fontFamily = ObsidianTheme.monoFont,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.height(DesignTokens.Spacing.md))
+            }
+            if (counters.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.xs)) {
+                    counters.forEach { counter -> WrappedShareChip(text = counter) }
+                }
+            }
+            Spacer(modifier = Modifier.height(DesignTokens.Spacing.lg))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color.White.copy(alpha = DesignTokens.Alpha.hairline))
+            )
+            stats.topArtist?.let { artist ->
+                Spacer(modifier = Modifier.height(DesignTokens.Spacing.lg))
+                WrappedShareStatRow(
+                    label = "#1 ARTIST",
+                    title = artist,
+                    trailing = stats.topArtistPlays,
+                    accent = cardAccent
+                )
+            }
+            stats.topTrack?.let { track ->
+                Spacer(modifier = Modifier.height(DesignTokens.Spacing.md))
+                WrappedShareStatRow(
+                    label = "#1 SONG",
+                    title = track,
+                    subtitle = stats.topTrackArtist,
+                    trailing = stats.topTrackPlays,
+                    accent = cardAccent
+                )
+            }
+            if (stats.purityPercent > 0) {
+                Spacer(modifier = Modifier.height(DesignTokens.Spacing.lg))
+                WrappedSharePurity(percent = stats.purityPercent, accent = cardAccent)
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = "auvelis · private, on-device recap",
+                color = Color.White.copy(alpha = DesignTokens.Alpha.textMuted),
+                fontFamily = ObsidianTheme.monoFont,
+                fontSize = 9.sp,
+                letterSpacing = 0.6.sp,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun WrappedShareBadge(text: String, accent: Color) {
+    Surface(color = accent.copy(alpha = 0.18f), shape = CircleShape) {
+        Text(
+            text = text,
+            color = accent,
+            fontFamily = ObsidianTheme.monoFont,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
+            maxLines = 1,
+            modifier = Modifier.padding(
+                horizontal = DesignTokens.Spacing.sm,
+                vertical = DesignTokens.Spacing.xxs
+            )
+        )
+    }
+}
+
+@Composable
+private fun WrappedShareChip(text: String) {
+    Surface(color = Color.White.copy(alpha = 0.08f), shape = CircleShape) {
+        Text(
+            text = text,
+            color = Color.White.copy(alpha = 0.82f),
+            fontFamily = ObsidianTheme.monoFont,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            modifier = Modifier.padding(
+                horizontal = DesignTokens.Spacing.sm,
+                vertical = DesignTokens.Spacing.xxs
+            )
+        )
+    }
+}
+
+@Composable
+private fun WrappedShareStatRow(
+    label: String,
+    title: String,
+    accent: Color,
+    subtitle: String? = null,
+    trailing: String? = null
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                color = accent,
+                fontFamily = ObsidianTheme.monoFont,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(DesignTokens.Spacing.xxs))
+            Text(
+                text = title,
+                color = Color.White,
+                fontFamily = ObsidianTheme.displayFont,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            subtitle?.let {
+                Text(
+                    text = it,
+                    color = Color.White.copy(alpha = DesignTokens.Alpha.textSecondary),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        trailing?.let {
+            Text(
+                text = it,
+                color = Color.White.copy(alpha = 0.78f),
+                fontFamily = ObsidianTheme.monoFont,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/** Static purity ring: no animation, so the captured frame is deterministic. */
+@Composable
+private fun WrappedSharePurity(percent: Int, accent: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Canvas(modifier = Modifier.size(40.dp)) {
+            val stroke = 4.dp.toPx()
+            val inset = stroke / 2f
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            drawArc(
+                color = Color.White.copy(alpha = 0.14f),
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = accent,
+                startAngle = -90f,
+                sweepAngle = 360f * percent / 100f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
+        }
+        Spacer(modifier = Modifier.width(DesignTokens.Spacing.md))
+        Column {
+            Text(
+                text = "$percent%",
+                color = Color.White,
+                fontFamily = ObsidianTheme.displayFont,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                text = "LOSSLESS PURITY",
+                color = Color.White.copy(alpha = DesignTokens.Alpha.textMuted),
+                fontFamily = ObsidianTheme.monoFont,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+                maxLines = 1
+            )
+        }
     }
 }

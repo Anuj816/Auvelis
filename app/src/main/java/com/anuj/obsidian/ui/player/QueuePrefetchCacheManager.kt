@@ -637,7 +637,8 @@ class QueuePrefetchCacheManager(
                         val initialStreamCandidates = when {
                             registeredUrl.startsWith("http") -> registeredUrl
                             track.localFilePath.startsWith("http") -> track.localFilePath
-                            else -> ""
+                            else -> com.anuj.obsidian.data.remote.nas.NetworkMusicServerManager
+                                .resolveStreamUrl(track.localFilePath).orEmpty()
                         }
 
                         val searchItem = SearchResultItem(

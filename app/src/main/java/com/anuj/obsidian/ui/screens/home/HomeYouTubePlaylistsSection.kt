@@ -80,6 +80,7 @@ internal fun HomeYouTubePlaylistsSection(
     appColors: AppThemePalette
 ) {
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
+    var albumsMode by rememberSaveable { mutableStateOf(false) }
     val category = YtBrowseCategories.getOrElse(selectedIndex) { YtBrowseCategories[0] }
     var results by remember { mutableStateOf<List<YtDlpPlaylistInfo>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
@@ -87,14 +88,15 @@ internal fun HomeYouTubePlaylistsSection(
     val searchCache = remember { mutableMapOf<String, List<YtDlpPlaylistInfo>>() }
     val context = LocalContext.current
 
-    LaunchedEffect(category.query) {
+    LaunchedEffect(category.query, albumsMode) {
         val query = category.query ?: run {
             results = emptyList()
             errorMessage = null
             isLoading = false
             return@LaunchedEffect
         }
-        searchCache[query]?.let { cached ->
+        val cacheKey = (if (albumsMode) "albums|" else "playlists|") + query
+        searchCache[cacheKey]?.let { cached ->
             results = cached
             errorMessage = null
             isLoading = false
@@ -114,16 +116,18 @@ internal fun HomeYouTubePlaylistsSection(
             isLoading = false
             return@LaunchedEffect
         }
-        val response = engine.searchPlaylists(query, limit = 20)
+        val response = if (albumsMode) engine.searchAlbums(query, limit = 20) else engine.searchPlaylists(query, limit = 20)
         if (response.ok) {
             results = response.playlists
             if (response.playlists.isNotEmpty()) {
-                searchCache[query] = response.playlists
+                searchCache[cacheKey] = response.playlists
             } else {
-                errorMessage = "No playlists found"
+                errorMessage = if (albumsMode) "No albums found" else "No playlists found"
             }
         } else {
-            errorMessage = response.errorMessage.ifBlank { "Could not load playlists" }
+            errorMessage = response.errorMessage.ifBlank {
+                if (albumsMode) "Could not load albums" else "Could not load playlists"
+            }
         }
         isLoading = false
     }
@@ -137,7 +141,7 @@ internal fun HomeYouTubePlaylistsSection(
                 modifier = Modifier.size(15.dp)
             )
             Spacer(modifier = Modifier.width(7.dp))
-            HomeSectionTitle(text = "YouTube Playlists")
+            HomeSectionTitle(text = if (albumsMode) "YouTube Albums" else "YouTube Playlists")
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "Browse without a link",
@@ -182,6 +186,35 @@ internal fun HomeYouTubePlaylistsSection(
                     )
                 }
             }
+            item(key = "yt_browse_albums_toggle") {
+                Surface(
+                    shape = CircleShape,
+                    color = if (albumsMode) {
+                        appColors.primary.copy(alpha = 0.16f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
+                    },
+                    border = BorderStroke(
+                        0.75.dp,
+                        if (albumsMode) appColors.primary.copy(alpha = 0.30f) else Color.White.copy(alpha = DesignTokens.Alpha.hairline)
+                    ),
+                    modifier = Modifier
+                        .pressSpring(scaleDown = 0.94f, shape = CircleShape)
+                        .clickable {
+                            albumsMode = !albumsMode
+                            // Charts has no album equivalent; land on a searchable tab.
+                            if (albumsMode && category.query == null) selectedIndex = 1
+                        }
+                ) {
+                    Text(
+                        text = "Albums",
+                        color = if (albumsMode) appColors.primary else appColors.textPrimary,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (albumsMode) FontWeight.Bold else FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -213,7 +246,7 @@ internal fun HomeYouTubePlaylistsSection(
                 ) {
                     ObsidianLoadingSpinner(size = 14.dp, color = appColors.primary, strokeWidth = 1.8.dp)
                     Text(
-                        text = "Finding playlists…",
+                        text = if (albumsMode) "Finding albums…" else "Finding playlists…",
                         color = appColors.textSecondary,
                         fontSize = 11.5.sp
                     )
@@ -232,13 +265,13 @@ internal fun HomeYouTubePlaylistsSection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(end = 24.dp)
                 ) {
-                    items(results, key = { "ytpl_${it.playlistId}" }) { playlist ->
+                    items(results, key = { (if (albumsMode) "ytalbum_" else "ytpl_") + it.playlistId }) { playlist ->
                         YtPlaylistBrowseCard(
                             title = playlist.title,
                             subtitle = listOfNotNull(
                                 playlist.channel.takeIf { it.isNotBlank() },
                                 playlist.trackCount.takeIf { it > 0 }?.let { "$it tracks" }
-                            ).joinToString(" • ").ifBlank { "YouTube playlist" },
+                            ).joinToString(" • ").ifBlank { if (albumsMode) "YouTube album" else "YouTube playlist" },
                             thumbnailUrl = playlist.thumbnailUrl,
                             appColors = appColors,
                             onClick = {

@@ -63,6 +63,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -215,7 +217,9 @@ fun TagInspectorDialog(
     val isReducedMotion = isObsidianReducedMotion()
     // The 52dp full-size ambient blur is the heaviest effect in this dialog; only pay for it
     // on devices whose budget allows blur passes, and convert the bitmap once per source.
-    val perfBudget = remember { DevicePerformanceManager.currentBudget }
+    val perfBudget by remember {
+        DevicePerformanceManager.budgetFlow.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = DevicePerformanceManager.currentBudget)
     val ambientBlurModifier = if (perfBudget.enableBlurPasses && !isReducedMotion) {
         Modifier.blur(52.dp, BlurredEdgeTreatment.Unbounded)
     } else {

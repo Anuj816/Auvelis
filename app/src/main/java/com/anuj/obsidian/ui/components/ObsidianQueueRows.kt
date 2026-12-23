@@ -94,6 +94,7 @@ internal fun ObsidianQueueSongRow(
     isDragging: Boolean,
     accentColor: Color,
     isPlayNext: Boolean = false,
+    isManuallyQueued: Boolean = false,
     onClick: () -> Unit,
     onRemove: (() -> Unit)?,
     onLongClick: (() -> Unit)? = null,
@@ -127,6 +128,7 @@ internal fun ObsidianQueueSongRow(
             isDragging -> colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
             isCurrent -> accentColor.copy(alpha = 0.14f)
             isPlayNext -> accentColor.copy(alpha = 0.14f)
+            isManuallyQueued -> accentColor.copy(alpha = 0.14f)
             else -> Color.Transparent
         },
         animationSpec = colorSpec,
@@ -137,6 +139,7 @@ internal fun ObsidianQueueSongRow(
             isSelected || isDragging -> accentColor.copy(alpha = 0.30f)
             isCurrent -> accentColor.copy(alpha = 0.30f)
             isPlayNext -> accentColor.copy(alpha = 0.30f)
+            isManuallyQueued -> accentColor.copy(alpha = 0.30f)
             else -> Color.Transparent
         },
         animationSpec = colorSpec,
@@ -400,6 +403,23 @@ internal fun ObsidianQueueSongRow(
                         ) {
                             Text(
                                 text = "PLAY NEXT",
+                                color = accentColor,
+                                fontFamily = ObsidianTheme.monoFont,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                    } else if (isManuallyQueued) {
+                        Box(
+                            modifier = Modifier
+                                .background(accentColor.copy(alpha = 0.16f), ObsidianShapes.Dp3)
+                                .border(0.5.dp, accentColor.copy(alpha = 0.30f), ObsidianShapes.Dp3)
+                                .padding(horizontal = 4.dp, vertical = 0.5.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "QUEUED",
                                 color = accentColor,
                                 fontFamily = ObsidianTheme.monoFont,
                                 fontSize = 8.sp,

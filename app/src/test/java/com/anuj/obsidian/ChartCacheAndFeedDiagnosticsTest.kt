@@ -16,7 +16,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -152,6 +155,44 @@ class ChartCacheAndFeedDiagnosticsTest {
             assertEquals("dedupe", first.await().first().id)
             assertEquals("dedupe", second.await().first().id)
             assertEquals(1, calls.get())
+        } finally {
+            MusicApiChartsModule.clearCacheForTesting()
+        }
+    }
+
+    @Test
+    fun cancelledInFlightOwner_doesNotCancelWaiter_andFallsBackToLastGoodCache() = runTest {
+        MusicApiChartsModule.clearCacheForTesting()
+        val key = "test::owner_cancel_${System.nanoTime()}"
+        try {
+            // Seed a good payload so the fallback has something to serve.
+            MusicApiChartsModule.getOrFetchTrackEndpointForTesting(key, forceRefresh = false) {
+                listOf(track("good"))
+            }
+
+            val gate = CompletableDeferred<Unit>()
+            val owner = launch {
+                MusicApiChartsModule.getOrFetchTrackEndpointForTesting(key, forceRefresh = true) {
+                    gate.await()
+                    listOf(track("never"))
+                }
+            }
+            runCurrent() // owner is parked in the loader
+
+            val waiter = async {
+                MusicApiChartsModule.getOrFetchTrackEndpointForTesting(key, forceRefresh = true) {
+                    listOf(track("waiter_should_not_run"))
+                }
+            }
+            runCurrent() // waiter joined the owner's in-flight fetch
+
+            owner.cancel()
+            val waiterResult = waiter.await()
+            assertEquals(
+                "A cancelled owner must not cancel its waiters; they keep the last good cache",
+                "good",
+                waiterResult.first().id
+            )
         } finally {
             MusicApiChartsModule.clearCacheForTesting()
         }

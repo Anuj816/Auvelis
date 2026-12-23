@@ -5,6 +5,7 @@ import android.util.Log
 import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.data.local.TrackDao
 import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.data.repository.SecretPrefsCrypto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 
 enum class ServerType(val displayName: String) {
     SUBSONIC("Subsonic / Navidrome / Jellyfin"),
@@ -39,6 +41,8 @@ object NetworkMusicServerManager {
 
     private val _servers = MutableStateFlow<List<NasServerConfig>>(emptyList())
     val servers: StateFlow<List<NasServerConfig>> = _servers.asStateFlow()
+
+    private val secretCrypto = SecretPrefsCrypto()
 
     private val URL_USERINFO_REGEX = Regex("""(https?://)([^/\s:@]+):([^@\s/]+)@""", RegexOption.IGNORE_CASE)
     private val URL_SECRET_PARAM_REGEX = Regex(
@@ -67,6 +71,7 @@ object NetworkMusicServerManager {
             if (!jsonStr.isNullOrBlank()) {
                 val array = JSONArray(jsonStr)
                 val list = mutableListOf<NasServerConfig>()
+                var hasLegacyPlaintextSecret = false
                 for (i in 0 until array.length()) {
                     val obj = array.optJSONObject(i) ?: continue
                     val id = obj.optString("id", "").trim()
@@ -76,6 +81,16 @@ object NetworkMusicServerManager {
                     val serverType = runCatching {
                         ServerType.valueOf(obj.optString("serverType", ServerType.SUBSONIC.name))
                     }.getOrDefault(ServerType.SUBSONIC)
+                    val storedSecret = obj.optString("tokenOrPassword", "")
+                    val secret = when {
+                        storedSecret.isEmpty() -> ""
+                        storedSecret.startsWith(SecretPrefsCrypto.PREFIX) -> secretCrypto.decrypt(storedSecret).orEmpty()
+                        else -> {
+                            // Legacy plaintext: keep it usable this session, re-encrypt when persisting below.
+                            hasLegacyPlaintextSecret = true
+                            storedSecret
+                        }
+                    }
                     list.add(
                         NasServerConfig(
                             id = id,
@@ -83,13 +98,18 @@ object NetworkMusicServerManager {
                             serverType = serverType,
                             serverUrl = serverUrl,
                             username = obj.optString("username", ""),
-                            tokenOrPassword = obj.optString("tokenOrPassword", ""),
+                            tokenOrPassword = secret,
                             isEnabled = obj.optBoolean("isEnabled", true),
                             lastConnectedTimeMs = obj.optLong("lastConnectedTimeMs", 0L)
                         )
                     )
                 }
                 _servers.value = list
+                if (hasLegacyPlaintextSecret) {
+                    // Encrypts in place; if encryption is unavailable the credential is dropped from disk
+                    // but stays in memory for this session (same policy as SettingsRepository.putSecret).
+                    persist(context, list)
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load NAS servers: ${e.message}")
@@ -108,6 +128,25 @@ object NetworkMusicServerManager {
         persist(context, current)
     }
 
+    /**
+     * Mints a fresh authenticated Subsonic stream URL for a persisted
+     * `auvelis-subsonic:<serverId>:<songId>` ref, or null when the ref/server is unknown.
+     * The salted URL is intentionally never persisted.
+     */
+    fun resolveStreamUrl(ref: String): String? {
+        val raw = ref.trim()
+        if (!raw.startsWith(DownloadedTrack.SUBSONIC_STREAM_REF_PREFIX, ignoreCase = true)) return null
+        val body = raw.substring(DownloadedTrack.SUBSONIC_STREAM_REF_PREFIX.length)
+        val serverId = body.substringBefore(':', "")
+        val songId = body.substringAfter(':', "")
+        if (serverId.isBlank() || songId.isBlank()) return null
+        val server = _servers.value.firstOrNull {
+            it.id == serverId && it.isEnabled && it.serverType == ServerType.SUBSONIC
+        } ?: return null
+        return SubsonicClient(server.serverUrl, server.username, server.tokenOrPassword)
+            .getStreamUrl(songId, rawLossless = true)
+    }
+
     suspend fun syncServerCatalog(
         context: Context,
         config: NasServerConfig,
@@ -118,7 +157,7 @@ object NetworkMusicServerManager {
                 ServerType.SUBSONIC -> {
                     val client = SubsonicClient(config.serverUrl, config.username, config.tokenOrPassword)
                     val songs = client.searchSongs(query = "", count = 250).getOrThrow()
-                    songs.map { client.toDownloadedTrack(it, config.name) }
+                    songs.map { client.toDownloadedTrack(it, config.name, config.id) }
                 }
                 ServerType.WEBDAV -> {
                     val client = WebDavClient(config.serverUrl, config.username, config.tokenOrPassword)
@@ -148,6 +187,28 @@ object NetworkMusicServerManager {
 
             if (discovered.isEmpty()) {
                 return@withContext Result.success(0)
+            }
+
+            // Rewrite legacy salted Subsonic stream URLs of this server into credential-free refs,
+            // so upgrading does not duplicate every existing track on the next sync.
+            val normalizedBase = LanHttpTransport.normalizeServerUrl(config.serverUrl)
+            if (config.serverType == ServerType.SUBSONIC && normalizedBase.isNotBlank()) {
+                val legacyStreamPrefix = "$normalizedBase/rest/stream.view"
+                trackDao.forEachTrackPage(500) { page ->
+                    for (t in page) {
+                        val stored = t.localFilePath.trim()
+                        if (!stored.startsWith(legacyStreamPrefix, ignoreCase = true)) continue
+                        val songId = stored.substringAfter("?", "")
+                            .split('&')
+                            .firstOrNull { it.substringBefore('=').equals("id", ignoreCase = true) }
+                            ?.substringAfter('=', "")
+                            ?.takeIf { it.isNotBlank() }
+                            ?: continue
+                        trackDao.updateTrack(
+                            t.copy(localFilePath = "${DownloadedTrack.SUBSONIC_STREAM_REF_PREFIX}${config.id}:$songId")
+                        )
+                    }
+                }
             }
 
             val existingPaths = HashSet<String>()
@@ -180,7 +241,13 @@ object NetworkMusicServerManager {
         trackDao: TrackDao
     ): Result<DownloadedTrack> = withContext(Dispatchers.IO) {
         try {
-            val remoteUrl = track.localFilePath.trim()
+            val rawSource = track.localFilePath.trim()
+            val remoteUrl = if (rawSource.startsWith(DownloadedTrack.SUBSONIC_STREAM_REF_PREFIX, ignoreCase = true)) {
+                resolveStreamUrl(rawSource)
+                    ?: return@withContext Result.failure(IllegalStateException("Subsonic server unavailable for this track"))
+            } else {
+                rawSource
+            }
             if (!remoteUrl.startsWith("http://", ignoreCase = true) && !remoteUrl.startsWith("https://", ignoreCase = true)) {
                 return@withContext Result.success(track)
             }
@@ -195,22 +262,28 @@ object NetworkMusicServerManager {
                     .getBasicAuthHeader()?.let { headers["Authorization"] = it }
             }
 
-            val resp = LanHttpTransport.request(remoteUrl, method = "GET", headers = headers, timeoutMs = 45000)
-            if (!resp.isSuccessful || resp.bodyBytes.isEmpty()) {
-                return@withContext Result.failure(IllegalStateException("Download failed (HTTP ${resp.code})"))
-            }
-
             val ext = track.format.lowercase().ifBlank { "flac" }
             val safeName = "${track.artist}_${track.title}".replace(UNSAFE_FILENAME_REGEX, "_").take(64)
             val offlineDir = File(context.filesDir, "nas_offline").apply { mkdirs() }
             val tmpFile = File(offlineDir, "${safeName}_${System.currentTimeMillis()}.$ext.tmp")
             val destFile = File(offlineDir, "${safeName}_${track.id}.$ext")
 
-            tmpFile.outputStream().use { it.write(resp.bodyBytes) }
-            if (destFile.exists()) destFile.delete()
-            if (!tmpFile.renameTo(destFile)) {
-                tmpFile.copyTo(destFile, overwrite = true)
-                tmpFile.delete()
+            var renamed = false
+            try {
+                val bytesWritten = LanHttpTransport.downloadToFile(
+                    urlString = remoteUrl,
+                    destFile = tmpFile,
+                    headers = headers,
+                    timeoutMs = 45000,
+                    // Offline audio regularly exceeds the 16 MB in-memory response cap.
+                    maxBytes = 2L * 1024L * 1024L * 1024L
+                )
+                if (bytesWritten <= 0L) throw IOException("Downloaded file is empty")
+                // Atomic replace on the same filesystem: the previous good file survives any failure above.
+                if (!tmpFile.renameTo(destFile)) throw IOException("Failed to move downloaded file into place")
+                renamed = true
+            } finally {
+                if (!renamed) tmpFile.delete()
             }
 
             val updated = track.copy(
@@ -237,13 +310,17 @@ object NetworkMusicServerManager {
         try {
             val array = JSONArray()
             list.forEach { s ->
+                val encryptedSecret = secretCrypto.encrypt(s.tokenOrPassword)
+                if (encryptedSecret == null) {
+                    Log.w(TAG, "Credential encryption unavailable; storing no credential for ${s.name}")
+                }
                 val obj = JSONObject().apply {
                     put("id", s.id)
                     put("name", s.name)
                     put("serverType", s.serverType.name)
                     put("serverUrl", s.serverUrl)
                     put("username", s.username)
-                    put("tokenOrPassword", s.tokenOrPassword)
+                    put("tokenOrPassword", encryptedSecret ?: "")
                     put("isEnabled", s.isEnabled)
                     put("lastConnectedTimeMs", s.lastConnectedTimeMs)
                 }

@@ -2,6 +2,7 @@ package com.anuj.obsidian.data.remote.nas
 
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.Inet4Address
 import java.net.InetAddress
@@ -80,6 +81,50 @@ object LanHttpTransport {
         headers: Map<String, String> = emptyMap(),
         bodyBytes: ByteArray? = null,
         timeoutMs: Int = 10000
+    ): LanHttpResponse = executeFollowingRedirects(urlString, method, headers, bodyBytes, timeoutMs, bodySink = null)
+
+    /**
+     * Streams a successful GET body straight into [destFile] (opened only once the final response is
+     * 2xx, so error responses never clobber it), fsyncs it, and enforces [maxBytes] plus the server's
+     * Content-Length when present. Returns the bytes written; the caller owns rename/cleanup.
+     */
+    fun downloadToFile(
+        urlString: String,
+        destFile: File,
+        headers: Map<String, String> = emptyMap(),
+        timeoutMs: Int = 10000,
+        maxBytes: Long = MAX_BODY_BYTES.toLong()
+    ): Long {
+        var written = 0L
+        val response = executeFollowingRedirects(urlString, "GET", headers, null, timeoutMs) { input ->
+            destFile.outputStream().use { out ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    written += read
+                    if (written > maxBytes) throw java.io.IOException("LAN HTTP download exceeded $maxBytes byte limit")
+                    out.write(buffer, 0, read)
+                }
+                out.flush()
+                out.fd.sync()
+            }
+        }
+        if (!response.isSuccessful) throw java.io.IOException("LAN HTTP download failed (HTTP ${response.code})")
+        val expected = response.headers["content-length"]?.trim()?.toLongOrNull()
+        if (expected != null && expected >= 0L && expected != written) {
+            throw java.io.IOException("LAN HTTP download incomplete: $written of $expected bytes")
+        }
+        return written
+    }
+
+    private fun executeFollowingRedirects(
+        urlString: String,
+        method: String,
+        headers: Map<String, String>,
+        bodyBytes: ByteArray?,
+        timeoutMs: Int,
+        bodySink: ((java.io.InputStream) -> Unit)?
     ): LanHttpResponse {
         var currentUrl = URL(urlString)
         var currentMethod = method
@@ -95,18 +140,19 @@ object LanHttpTransport {
             }
 
             val response = if (!isHttp) {
-                executeUrlConnection(currentUrl, currentMethod, currentHeaders, currentBody, timeoutMs, followRedirects = false)
+                executeUrlConnection(currentUrl, currentMethod, currentHeaders, currentBody, timeoutMs, followRedirects = false, bodySink = bodySink)
             } else {
                 // For LAN HTTP (e.g., 192.168.x.x), try HttpURLConnection first; if blocked by Android's
                 // OS cleartext policy (which cannot express arbitrary RFC1918/ULA subnets in XML), fall
                 // back transparently to verified private-LAN TCP HTTP/1.1.
                 try {
-                    executeUrlConnection(currentUrl, currentMethod, currentHeaders, currentBody, timeoutMs, followRedirects = false)
+                    executeUrlConnection(currentUrl, currentMethod, currentHeaders, currentBody, timeoutMs, followRedirects = false, bodySink = bodySink)
                 } catch (e: Throwable) {
+                    if (e is BodySinkFailure) throw e.original
                     if (e is kotlinx.coroutines.CancellationException || e is VirtualMachineError || e is LinkageError) {
                         throw e
                     }
-                    executeRawLanHttp(currentUrl, currentMethod, currentHeaders, currentBody, timeoutMs)
+                    executeRawLanHttp(currentUrl, currentMethod, currentHeaders, currentBody, timeoutMs, bodySink = bodySink)
                 }
             }
 
@@ -159,7 +205,8 @@ object LanHttpTransport {
         headers: Map<String, String>,
         bodyBytes: ByteArray?,
         timeoutMs: Int,
-        followRedirects: Boolean
+        followRedirects: Boolean,
+        bodySink: ((java.io.InputStream) -> Unit)? = null
     ): LanHttpResponse {
         var conn: HttpURLConnection? = null
         try {
@@ -177,7 +224,18 @@ object LanHttpTransport {
             }
             val code = conn.responseCode
             val stream = if (code in 200..399 || code == 207) conn.inputStream else conn.errorStream
-            val data = stream?.use { readBoundedStream(it) } ?: ByteArray(0)
+            val data = stream?.use { input ->
+                if (bodySink != null && (code in 200..299 || code == 207)) {
+                    try {
+                        bodySink(input)
+                    } catch (t: Throwable) {
+                        throw BodySinkFailure(t)
+                    }
+                    ByteArray(0)
+                } else {
+                    readBoundedStream(input)
+                }
+            } ?: ByteArray(0)
             val respHeaders = mutableMapOf<String, String>()
             conn.headerFields?.forEach { (k, vals) ->
                 if (k != null && !vals.isNullOrEmpty()) {
@@ -195,7 +253,8 @@ object LanHttpTransport {
         method: String,
         headers: Map<String, String>,
         bodyBytes: ByteArray?,
-        timeoutMs: Int
+        timeoutMs: Int,
+        bodySink: ((java.io.InputStream) -> Unit)? = null
     ): LanHttpResponse {
         val cleanHost = url.host.removePrefix("[").removeSuffix("]")
         val resolvedAddr = InetAddress.getByName(cleanHost)
@@ -280,11 +339,13 @@ object LanHttpTransport {
                 }
             }
 
-            val rawBody = readBoundedStream(input)
-            val finalBody = if (respHeaders["transfer-encoding"]?.contains("chunked", ignoreCase = true) == true) {
-                decodeChunked(rawBody)
+            val isChunked = respHeaders["transfer-encoding"]?.contains("chunked", ignoreCase = true) == true
+            val finalBody = if (bodySink != null && (statusCode in 200..299 || statusCode == 207)) {
+                bodySink(if (isChunked) ChunkedInputStream(input) else input)
+                ByteArray(0)
             } else {
-                rawBody
+                val rawBody = readBoundedStream(input)
+                if (isChunked) decodeChunked(rawBody) else rawBody
             }
             return LanHttpResponse(statusCode, respHeaders, finalBody)
         }
@@ -322,6 +383,60 @@ object LanHttpTransport {
             }
         }
         return -1
+    }
+
+    /** Marks failures raised by the streaming body sink so they are not retried via the raw LAN path. */
+    private class BodySinkFailure(val original: Throwable) : RuntimeException(original)
+
+    /** Minimal streaming decoder for `Transfer-Encoding: chunked` bodies on the raw LAN socket path. */
+    @androidx.annotation.VisibleForTesting
+    internal class ChunkedInputStream(private val source: java.io.InputStream) : java.io.InputStream() {
+        private var remaining = 0L
+        private var done = false
+
+        private fun readLine(): String {
+            val sb = StringBuilder()
+            while (true) {
+                val b = source.read()
+                if (b == -1) throw java.io.IOException("Malformed chunked body: unexpected end of stream")
+                if (b == '\n'.code) return sb.toString().trimEnd('\r')
+                sb.append(b.toChar())
+            }
+        }
+
+        private fun ensureChunk(): Boolean {
+            if (remaining > 0L) return true
+            if (done) return false
+            val size = readLine().substringBefore(';').trim().toLongOrNull(16)
+                ?: throw java.io.IOException("Malformed chunked body: invalid chunk size")
+            if (size == 0L) {
+                while (readLine().isNotEmpty()) { /* skip trailers */ }
+                done = true
+                return false
+            }
+            remaining = size
+            return true
+        }
+
+        override fun read(): Int {
+            if (!ensureChunk()) return -1
+            val b = source.read()
+            if (b == -1) throw java.io.IOException("Malformed chunked body: truncated chunk")
+            remaining--
+            if (remaining == 0L) readLine()
+            return b
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) return 0
+            if (!ensureChunk()) return -1
+            val toRead = minOf(len.toLong(), remaining).toInt()
+            val read = source.read(b, off, toRead)
+            if (read <= 0) throw java.io.IOException("Malformed chunked body: truncated chunk")
+            remaining -= read
+            if (remaining == 0L) readLine()
+            return read
+        }
     }
 
     private fun parseIpv4Bytes(host: String): ByteArray? {

@@ -1297,6 +1297,7 @@ private fun MostPlayedStoryCard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .minimumInteractiveComponentSize()
                                 .height(28.dp)
                                 .clickable { goTo(segmentIndex) },
                             contentAlignment = Alignment.Center

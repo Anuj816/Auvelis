@@ -47,4 +47,32 @@ class NasHttpTransportChunkedTest {
             LanHttpTransport.decodeChunked(ascii("3"))
         }
     }
+
+    @Test
+    fun chunkedInputStream_decodesStreamingBodyWithExtensionsAndTrailers() {
+        val body = ascii("5;ext=1\r\nHello\r\n6\r\n World\r\n0\r\nX-Trailer: 1\r\n\r\n")
+        val out = java.io.ByteArrayOutputStream()
+        LanHttpTransport.ChunkedInputStream(body.inputStream()).use { input ->
+            val buf = ByteArray(4)
+            while (true) {
+                val read = input.read(buf)
+                if (read <= 0) break
+                out.write(buf, 0, read)
+            }
+        }
+        assertEquals("Hello World", out.toString("ISO-8859-1"))
+    }
+
+    @Test
+    fun chunkedInputStream_rejectsTruncatedBodyAndInvalidSize() {
+        assertThrows(IOException::class.java) {
+            val input = LanHttpTransport.ChunkedInputStream(ascii("A\r\n01234").inputStream())
+            val buf = ByteArray(64)
+            while (input.read(buf) > 0) { /* drain */ }
+        }
+        assertThrows(IOException::class.java) {
+            val input = LanHttpTransport.ChunkedInputStream(ascii("ZZ\r\npayload\r\n0\r\n\r\n").inputStream())
+            input.read(ByteArray(16))
+        }
+    }
 }

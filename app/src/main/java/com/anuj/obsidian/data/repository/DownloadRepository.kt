@@ -296,7 +296,10 @@ class DownloadRepository(
                         if (candidate.createNewFile()) return candidate
                     } catch (e: java.io.IOException) {
                         Log.w("DownloadRepo", "Could not reserve $candidate: ${e.message}")
-                        return File(dir, baseFilename)
+                        // Retry with the next suffix instead of returning the unreserved base
+                        // name (a later rename could overwrite an existing track). Bounded so
+                        // an unwritable directory cannot loop forever.
+                        if (counter >= 1000) return File(dir, baseFilename)
                     }
                 }
                 counter++
@@ -1212,8 +1215,9 @@ class DownloadRepository(
                         }
                         com.anuj.obsidian.data.remote.unified.TempAudioCacheManager.acquireActiveWrite(tempFinal)
                         try {
-                            downloadedTempFile.copyTo(tempFinal, overwrite = true)
-                            if (!tempFinal.exists() || tempFinal.length() != expectedPublishedBytes) {
+                            // Stage+fsync+atomic rename: a kill mid-copy must never leave a
+                            // partial file at the final cache path.
+                            if (!publishFileAtomically(downloadedTempFile, tempFinal, expectedPublishedBytes)) {
                                 runCatching { tempFinal.delete() }
                                 throw java.io.IOException("Incomplete temporary audio cache write (${tempFinal.length()} / $expectedPublishedBytes bytes)")
                             }

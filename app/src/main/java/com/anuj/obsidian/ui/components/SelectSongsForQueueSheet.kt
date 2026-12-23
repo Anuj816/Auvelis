@@ -170,12 +170,12 @@ fun SelectSongsForQueueSheet(
         snapshotFlow { sheetListState.isScrollInProgress }
             .distinctUntilChanged()
             .collect { scrolling ->
-                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(scrolling)
+                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(sheetListState, scrolling)
             }
     }
     DisposableEffect(Unit) {
         onDispose {
-            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(false)
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(sheetListState, false)
         }
     }
 

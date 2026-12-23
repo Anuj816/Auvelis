@@ -382,7 +382,8 @@ internal class ViewModelStateSyncHelper(
                         if (!newTrack.tagsLoaded &&
                             newTrack.id > 0L &&
                             newTrack.localFilePath.isNotBlank() &&
-                            !newTrack.localFilePath.startsWith("http", ignoreCase = true)
+                            !newTrack.localFilePath.startsWith("http", ignoreCase = true) &&
+                            !newTrack.localFilePath.startsWith(DownloadedTrack.SUBSONIC_STREAM_REF_PREFIX, ignoreCase = true)
                         ) {
                             lazyTagEnrichJob?.cancel()
                             lazyTagEnrichJob = scope.launch(Dispatchers.IO) {
@@ -779,7 +780,7 @@ internal class ViewModelStateSyncHelper(
                 val ctxTracks = patchTracksFavorites(auth.playbackContext.tracks, pendingFavoriteLookup)
                 cachedContextTracks = ctxTracks
                 // Bound the UI-facing upcoming list instead of materializing Int.MAX_VALUE autoplay entries on the main thread.
-                val rawUpcomingEntries = playerManager.getUpcomingQueueEntries()
+                val rawUpcomingEntries = playerManager.getUpcomingQueueEntries(200)
                 upcomingEntries = patchQueueEntriesFavorites(rawUpcomingEntries, pendingFavoriteLookup).also { entries ->
                     cachedUpcomingEntries = entries
                     cachedUpcomingTracks = if (ctxTracks.isEmpty()) {

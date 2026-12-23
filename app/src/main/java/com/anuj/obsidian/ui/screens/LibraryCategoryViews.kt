@@ -107,12 +107,12 @@ fun AlbumGrid(
             androidx.compose.runtime.snapshotFlow { gridState.isScrollInProgress }
                 .distinctUntilChanged()
                 .collect { scrolling ->
-                    com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(scrolling)
+                    com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(gridState, scrolling)
                 }
         }
         androidx.compose.runtime.DisposableEffect(Unit) {
             onDispose {
-                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(false)
+                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(gridState, false)
             }
         }
         val isLargeAlbumGrid = albums.size > 150
@@ -404,11 +404,11 @@ fun AlbumDetailView(
             snapshotFlow { albumDetailListState.isScrollInProgress }
                 .distinctUntilChanged()
                 .collect { scrolling ->
-                    com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(scrolling)
+                    com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(albumDetailListState, scrolling)
                 }
         }
         DisposableEffect(Unit) {
-            onDispose { com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(false) }
+            onDispose { com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(albumDetailListState, false) }
         }
 
         val isReducedMotion = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()
@@ -850,11 +850,11 @@ fun PlaylistDetailView(
             snapshotFlow { playlistDetailListState.isScrollInProgress }
                 .distinctUntilChanged()
                 .collect { scrolling ->
-                    com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(scrolling)
+                    com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(playlistDetailListState, scrolling)
                 }
         }
         DisposableEffect(Unit) {
-            onDispose { com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(false) }
+            onDispose { com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(playlistDetailListState, false) }
         }
 
         val isReducedMotion = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()

@@ -257,8 +257,11 @@ internal object PlayerListenerBridge {
                         return
                     }
                     if (trackEndAdvanceGate.tryClaimTrackEndAdvance(completedReqId)) {
-                        advanceAfterTrackEnd()
+                        // Fire completion first: advanceAfterTrackEnd() synchronously swaps
+                        // currentPlayingTrack to the incoming track, and the completion
+                        // consumer reads it asynchronously.
                         getOnCompletionCallback()?.invoke()
+                        advanceAfterTrackEnd()
                     }
                 }
                 HardwareVisualizerBuffer.onPlaybackStateChanged(AudioPlaybackState.STOPPED)

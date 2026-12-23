@@ -430,6 +430,9 @@ internal fun InlineSyncedLyricTicker(
                 .orEmpty()
         }
     }
+    // The preview is karaoke-only: without time-synced lines there is nothing to sweep, so it
+    // stays hidden instead of showing a static plain-lyric line.
+    if (parsedData.lines.none { it.startMs >= 0L }) return
     // Keep track offset in an un-read State<Long> here so async IO load never recomposes the outer pill.
     val offsetMsState = remember(trackId) { mutableLongStateOf(0L) }
     LaunchedEffect(trackId) {
@@ -664,7 +667,8 @@ private fun InlineSyncedLyricTextLeaf(
         }
     ) { line ->
         val marqueeEnabled = !isReducedMotion && isPlaying
-        val karaokeActive = !isFallbackHint && parsedData.lines.isNotEmpty()
+        // Karaoke sweep only makes sense with real timestamps; plain lyrics stay a static line.
+        val karaokeActive = !isFallbackHint && parsedData.lines.any { it.startMs >= 0L }
         val fontWeight = if (isFallbackHint || plain) FontWeight.Medium else FontWeight.SemiBold
         val textStyle = LocalTextStyle.current.copy(
             fontSize = if (plain) 15.sp else 13.sp,

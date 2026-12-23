@@ -731,7 +731,10 @@ object FastAlbumArtHelper {
         // 2. Extract embedded picture from the exact audio file (bounded concurrency for list thumbnails;
         //    priority bypass for current/previous/next playback window tracks so they never starve)
         var rawPicture: ByteArray? = null
-        if (track.localFilePath.isNotBlank() && !track.localFilePath.startsWith("http", ignoreCase = true)) {
+        if (track.localFilePath.isNotBlank() &&
+            !track.localFilePath.startsWith("http", ignoreCase = true) &&
+            !track.localFilePath.startsWith(DownloadedTrack.SUBSONIC_STREAM_REF_PREFIX, ignoreCase = true)
+        ) {
             val permitAcquired = if (isPlaybackPriority) {
                 false
             } else {

@@ -377,7 +377,14 @@ fun ObsidianInlineQueueView(
                 val cur = localQueueState.value
                 val fromIdx = cur.indexOfFirst { it.entryId == entryId }
                 if (fromIdx in cur.indices) {
-                    val toIdx = targetIndexProvider(fromIdx, cur.size).coerceIn(0, cur.lastIndex)
+                    // Clamp inside the entry's own section so menu moves never cross into
+                    // Play Next (or out of it) and get silently rejected by the engine.
+                    val movingIsPlayNext = cur[fromIdx].isPlayNext
+                    val sectionStart = if (movingIsPlayNext) 0
+                        else cur.indexOfFirst { !it.isPlayNext }.coerceAtLeast(0)
+                    val sectionEnd = if (movingIsPlayNext) cur.indexOfLast { it.isPlayNext }
+                        else cur.lastIndex
+                    val toIdx = targetIndexProvider(fromIdx, cur.size).coerceIn(sectionStart, sectionEnd)
                     if (fromIdx != toIdx) {
                         val mut = cur.toMutableList()
                         val moved = mut.removeAt(fromIdx)
@@ -447,7 +454,7 @@ fun ObsidianInlineQueueView(
                     directPromote(entry.track)
                 } else {
                     val updatedUpcoming = localUpcomingState.value.filterNot { it.entryId == entry.entryId }
-                    val promotedEntry = entry.copy(isPlayNext = true)
+                    val promotedEntry = entry.copy(isPlayNext = true, isManuallyQueued = false)
                     val updatedQueue = listOf(promotedEntry) + localQueueState.value.filterNot { it.entryId == entry.entryId }
                     localUpcomingState.value = updatedUpcoming
                     localQueueState.value = updatedQueue
@@ -526,13 +533,13 @@ fun ObsidianInlineQueueView(
         androidx.compose.runtime.snapshotFlow { lazyListState.isScrollInProgress }
             .distinctUntilChanged()
             .collect { scrolling ->
-                DevicePerformanceManager.setListScrolling(scrolling)
+                DevicePerformanceManager.setListScrolling(lazyListState, scrolling)
             }
     }
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose {
             activeDragSection = null
-            DevicePerformanceManager.setListScrolling(false)
+            DevicePerformanceManager.setListScrolling(lazyListState, false)
         }
     }
 
@@ -548,19 +555,29 @@ fun ObsidianInlineQueueView(
             val packed = findEntryPairIndices(currentList, fromId, toId)
             val fromIdx = (packed shr 32).toInt()
             val toIdx = packed.toInt()
-            if (fromIdx in currentList.indices && toIdx in currentList.indices && fromIdx != toIdx &&
-                currentList[fromIdx].isPlayNext == currentList[toIdx].isPlayNext
-            ) {
-                val mut = ArrayList<QueueEntry>(currentList)
-                val moved = mut.removeAt(fromIdx)
-                val safeTo = toIdx.coerceIn(0, mut.size)
-                mut.add(safeTo, moved)
-                localQueueState.value = mut
-                queueDragMutated.value = true
-                if (latestOnCommitQueueOrder == null) {
-                    latestOnMoveQueueTrack(fromIdx, safeTo)
+            if (fromIdx in currentList.indices && toIdx in currentList.indices && fromIdx != toIdx) {
+                // Clamp cross-section drops to the dragged entry's section edge: the item
+                // still moves within its section instead of the drop being silently ignored.
+                val movingIsPlayNext = currentList[fromIdx].isPlayNext
+                val clampedTo = when {
+                    movingIsPlayNext && !currentList[toIdx].isPlayNext ->
+                        currentList.indexOfLast { it.isPlayNext }.coerceAtLeast(fromIdx)
+                    !movingIsPlayNext && currentList[toIdx].isPlayNext ->
+                        currentList.indexOfFirst { !it.isPlayNext }.coerceAtLeast(0)
+                    else -> toIdx
                 }
-                haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                if (clampedTo != fromIdx) {
+                    val mut = ArrayList<QueueEntry>(currentList)
+                    val moved = mut.removeAt(fromIdx)
+                    val safeTo = clampedTo.coerceIn(0, mut.size)
+                    mut.add(safeTo, moved)
+                    localQueueState.value = mut
+                    queueDragMutated.value = true
+                    if (latestOnCommitQueueOrder == null) {
+                        latestOnMoveQueueTrack(fromIdx, safeTo)
+                    }
+                    haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                }
             }
         } else if (fromKey.startsWith("m_upcoming_") && toKey.startsWith("m_upcoming_")) {
             val fromId = fromKey.removePrefix("m_upcoming_")
@@ -734,6 +751,7 @@ fun ObsidianInlineQueueView(
             isDragging = false,
             accentColor = accentColor,
             isPlayNext = entry.isPlayNext,
+            isManuallyQueued = entry.isManuallyQueued,
             onClick = rowClick,
             onRemove = if (isQueueLocked) null else rowRemove,
             onLongClick = rowLongClick,
@@ -854,6 +872,7 @@ fun ObsidianInlineQueueView(
                 isDragging = isDragging,
                 accentColor = accentColor,
                 isPlayNext = isPlayNext,
+                isManuallyQueued = entry.isManuallyQueued,
                 onClick = rowClick,
                 onRemove = if (isQueueLocked) null else rowRemove,
                 onLongClick = rowLongClick,

@@ -147,6 +147,7 @@ class VolumeNormalizationController(
         if (path.isBlank() ||
             path.startsWith("http://", ignoreCase = true) ||
             path.startsWith("https://", ignoreCase = true) ||
+            path.startsWith(DownloadedTrack.SUBSONIC_STREAM_REF_PREFIX, ignoreCase = true) ||
             (track.loudnessLufs != null && track.loudnessLufs.isFinite())
         ) {
             return null

@@ -116,6 +116,23 @@ internal class HomeDiscoveryCoordinator(
         return age in 0 until refreshIntervalMs()
     }
 
+    /**
+     * A persisted timestamp only describes work done in an earlier process: chart tracks live in
+     * memory and are never persisted, so a "fresh" timestamp must not suppress the fetch that
+     * repopulates an empty chart after a restart.
+     */
+    private fun needsRefresh(key: String, forceRefresh: Boolean): Boolean =
+        forceRefresh || !isChartFresh(key) || !hasInMemoryData(key)
+
+    private fun hasInMemoryData(key: String): Boolean = when (key) {
+        INDIA_CHART_ID -> trendingInIndia.value.isNotEmpty() ||
+            trendingCharts.value.any { it.id == INDIA_CHART_ID && it.tracks.isNotEmpty() }
+        SECTION_FEATURED -> featuredThisWeek.value.isNotEmpty()
+        // The personalized pool hydrates from its own persisted cache and re-checks freshness.
+        SECTION_PERSONALIZED -> true
+        else -> trendingCharts.value.any { it.id == key && it.tracks.isNotEmpty() }
+    }
+
     fun lastRefreshMs(key: String): Long? = lastSuccessAtMs[key]
 
     fun markChartRefreshed(key: String) {
@@ -166,14 +183,14 @@ internal class HomeDiscoveryCoordinator(
                 val supportsGlobalPrewarm =
                     DevicePerformanceManager.getDeviceTier(null) > DevicePerformanceTier.LOW &&
                         DevicePerformanceManager.runtimeThrottleLevel == 0
-                val refreshIndia = forceRefresh || !isChartFresh(INDIA_CHART_ID)
-                val refreshFeatured = forceRefresh || !isChartFresh(SECTION_FEATURED)
+                val refreshIndia = needsRefresh(INDIA_CHART_ID, forceRefresh)
+                val refreshFeatured = needsRefresh(SECTION_FEATURED, forceRefresh)
                 val refreshSelected = selectedChartId != INDIA_CHART_ID &&
-                    (forceRefresh || !isChartFresh(selectedChartId))
+                    needsRefresh(selectedChartId, forceRefresh)
                 val refreshGlobalPrewarm = supportsGlobalPrewarm &&
                     selectedChartId != GLOBAL_CHART_ID &&
-                    (forceRefresh || !isChartFresh(GLOBAL_CHART_ID))
-                val refreshPersonalized = forceRefresh || !isChartFresh(SECTION_PERSONALIZED)
+                    needsRefresh(GLOBAL_CHART_ID, forceRefresh)
+                val refreshPersonalized = needsRefresh(SECTION_PERSONALIZED, forceRefresh)
 
                 if (!refreshIndia && !refreshFeatured && !refreshSelected &&
                     !refreshGlobalPrewarm && !refreshPersonalized

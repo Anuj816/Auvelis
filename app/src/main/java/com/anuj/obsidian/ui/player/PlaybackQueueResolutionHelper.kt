@@ -12,6 +12,7 @@ import com.anuj.obsidian.data.model.ProgressiveDownloadSessionRegistry
 import com.anuj.obsidian.data.model.QueueEntry
 import com.anuj.obsidian.data.model.toQueueEntry
 import com.anuj.obsidian.data.remote.MusicApiService
+import com.anuj.obsidian.data.remote.nas.NetworkMusicServerManager
 import com.anuj.obsidian.ui.AutoplayMode
 import com.anuj.obsidian.util.AlacAudioDecoder
 import com.anuj.obsidian.util.MediaFileValidator
@@ -66,7 +67,9 @@ internal object PlaybackQueueResolutionHelper {
     fun isOnlineTrack(track: DownloadedTrack?): Boolean {
         if (track == null) return false
         val path = track.localFilePath.trim()
-        if (path.startsWith("http://", ignoreCase = true) || path.startsWith("https://", ignoreCase = true)) {
+        if (path.startsWith("http://", ignoreCase = true) || path.startsWith("https://", ignoreCase = true) ||
+            path.startsWith(DownloadedTrack.SUBSONIC_STREAM_REF_PREFIX, ignoreCase = true)
+        ) {
             return true
         }
         if (path.startsWith("/") ||
@@ -88,7 +91,10 @@ internal object PlaybackQueueResolutionHelper {
         recentTrackIds: Set<Long>,
         recommendedTrack: DownloadedTrack?,
         onlineChartTracks: List<DownloadedTrack> = emptyList(),
-        allowOnlineCharts: Boolean = isOnlineTrack(currentTrack) && onlineChartTracks.isNotEmpty()
+        allowOnlineCharts: Boolean = isOnlineTrack(currentTrack) && onlineChartTracks.isNotEmpty(),
+        // Preview-only: return just the first candidate, skipping work that
+        // cannot affect it (see branches). Default keeps full ordering for playback.
+        firstOnly: Boolean = false
     ): List<DownloadedTrack> {
         val result = ArrayList<DownloadedTrack>(
             (if (allowOnlineCharts) onlineChartTracks.size else library.size) + 1
@@ -131,6 +137,7 @@ internal object PlaybackQueueResolutionHelper {
                 ) {
                     result.add(recommendedTrack)
                 }
+                if (firstOnly && result.isNotEmpty()) return result
                 val recentCharts = ArrayList<DownloadedTrack>()
                 for (candidate in onlineChartTracks) {
                     if (seenKeys.add(trackIdentityKey(candidate))) {
@@ -471,9 +478,13 @@ internal object PlaybackQueueResolutionHelper {
                 allowOnlineCharts = allowOnlineCharts
             )
             for (track in orderedCandidates) {
+                if (shuffleManager.isTrackExcludedFromAutoplay(track)) continue
                 if (seenTrackIds.add(track.id)) {
                     if (track.localFilePath.startsWith("http", ignoreCase = true)) {
                         registerDirectStreamUrl(track, track.localFilePath)
+                    } else {
+                        NetworkMusicServerManager.resolveStreamUrl(track.localFilePath)
+                            ?.let { registerDirectStreamUrl(track, it) }
                     }
                     addIfUnique(track.toQueueEntry())
                     if (result.size >= maxCount) return result
@@ -493,6 +504,19 @@ internal object PlaybackQueueResolutionHelper {
         getStreamCacheKey: (DownloadedTrack) -> String
     ): Uri? {
         val path = track.localFilePath.trim()
+
+        // 0. Credential-free NAS ref: mint a fresh authenticated URL instead of persisting/reusing one.
+        if (path.startsWith(DownloadedTrack.SUBSONIC_STREAM_REF_PREFIX, ignoreCase = true)) {
+            val freshUrl = if (isOfflineMode) null else NetworkMusicServerManager.resolveStreamUrl(path)
+            if (freshUrl.isNullOrBlank()) {
+                Log.w(TAG, "Unresolved Subsonic stream ref for '${track.title}' (offline=$isOfflineMode)")
+                return null
+            }
+            val refCacheKey = getStreamCacheKey(track)
+            resolvedStreamUrls[refCacheKey] = freshUrl
+            if (track.id != 0L) resolvedStreamUrls["id_${track.id}"] = freshUrl
+            return Uri.parse(freshUrl)
+        }
 
         // 1. Fully-downloaded local file on disk or direct URI
         val shouldCheckAlac = track.format.equals("ALAC", true) ||

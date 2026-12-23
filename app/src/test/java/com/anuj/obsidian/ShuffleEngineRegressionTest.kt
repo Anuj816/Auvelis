@@ -522,6 +522,7 @@ class ShuffleEngineRegressionTest {
 
         assertEquals(650, decoded!!.contextTracks.size)
         assertEquals(260, decoded.explicitQueueTracks.size)
+        assertEquals((0 until 260).toList(), decoded.explicitQueueManuallyQueuedIndices)
         assertEquals(650, decoded.shuffledTrackIds.size)
         assertEquals(allTracks[500].id, decoded.currentTrack?.id)
 
@@ -531,6 +532,7 @@ class ShuffleEngineRegressionTest {
             assertEquals(650, restoredManager.getShuffledList().size)
             assertEquals(649, restoredManager.getUpcomingQueueEntries().size)
             assertEquals(260, restoredManager.getExplicitQueue().size)
+            assertEquals(260, restoredManager.getExplicitQueue().count { it.isManuallyQueued })
             assertEquals(snapshot.shuffledTrackIds, restoredManager.getShuffledList().map { it.id })
         } finally {
             restoredManager.release()

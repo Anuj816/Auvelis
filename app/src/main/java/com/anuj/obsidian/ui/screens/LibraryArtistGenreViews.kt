@@ -94,12 +94,12 @@ fun ArtistGrid(
             androidx.compose.runtime.snapshotFlow { listState.isScrollInProgress }
                 .distinctUntilChanged()
                 .collect { scrolling ->
-                    com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(scrolling)
+                    com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(listState, scrolling)
                 }
         }
         androidx.compose.runtime.DisposableEffect(Unit) {
             onDispose {
-                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(false)
+                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(listState, false)
             }
         }
         val useAsyncArtistIndex = artists.size > 150
@@ -366,11 +366,11 @@ fun ArtistDetailView(
             snapshotFlow { artistDetailListState.isScrollInProgress }
                 .distinctUntilChanged()
                 .collect { scrolling ->
-                    com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(scrolling)
+                    com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(artistDetailListState, scrolling)
                 }
         }
         DisposableEffect(Unit) {
-            onDispose { com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(false) }
+            onDispose { com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(artistDetailListState, false) }
         }
 
         val isReducedMotion = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()
@@ -668,12 +668,12 @@ fun GenreGrid(
             androidx.compose.runtime.snapshotFlow { gridState.isScrollInProgress }
                 .distinctUntilChanged()
                 .collect { scrolling ->
-                    com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(scrolling)
+                    com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(gridState, scrolling)
                 }
         }
         androidx.compose.runtime.DisposableEffect(Unit) {
             onDispose {
-                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(false)
+                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(gridState, false)
             }
         }
         val useAsyncGenreIndex = genres.size > 150
@@ -900,11 +900,11 @@ fun GenreDetailView(
             snapshotFlow { genreDetailListState.isScrollInProgress }
                 .distinctUntilChanged()
                 .collect { scrolling ->
-                    com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(scrolling)
+                    com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(genreDetailListState, scrolling)
                 }
         }
         DisposableEffect(Unit) {
-            onDispose { com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(false) }
+            onDispose { com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(genreDetailListState, false) }
         }
 
         val isReducedMotion = com.anuj.obsidian.ui.animation.isObsidianReducedMotion()

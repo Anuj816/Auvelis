@@ -157,8 +157,7 @@ class SubsonicClient(
         }
     }
 
-    fun toDownloadedTrack(song: NasSong, serverName: String): DownloadedTrack {
-        val streamUrl = getStreamUrl(song.id, rawLossless = true)
+    fun toDownloadedTrack(song: NasSong, serverName: String, serverId: String): DownloadedTrack {
         val artUrl = song.coverArtId?.let { getCoverArtUrl(it, 600) }.orEmpty()
         val format = song.suffix.ifBlank { "FLAC" }.uppercase()
         val isLossless = format in setOf("FLAC", "WAV", "ALAC", "AIFF", "DSF")
@@ -172,7 +171,8 @@ class SubsonicClient(
             sampleRate = "44.1 kHz",
             bitrateKbps = if (song.bitRate > 0) song.bitRate else if (isLossless) 1411 else 320,
             albumArtUrl = artUrl,
-            localFilePath = streamUrl,
+            // Never persist the salted auth URL: store a credential-free ref and mint the URL at play time.
+            localFilePath = "${DownloadedTrack.SUBSONIC_STREAM_REF_PREFIX}$serverId:${song.id}",
             trackNumber = song.trackNumber.coerceAtLeast(1),
             providerSource = "Subsonic: $serverName",
             tagsLoaded = true
