@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -47,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -229,7 +229,7 @@ internal fun TubeAndReverbTab(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("SATURATION DRIVE", color = appColors.textSecondary, fontSize = 11.5.sp)
-                            Text("${formatFixed(dspState.tubeDrivePercent, 0)} % Drive", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                            Text("${formatFixed(dspState.tubeDrivePercent, 0)} % Drive", color = appColors.primary, fontFamily = ObsidianTheme.monoFont, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                         }
                         Slider(
                             value = dspState.tubeDrivePercent.let { if (it.isFinite()) it.coerceIn(0f, 100f) else 0f },
@@ -374,7 +374,7 @@ internal fun TubeAndReverbTab(
                                         Text(ir.description, color = appColors.textMuted, fontSize = 11.sp, lineHeight = 15.sp)
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("${ir.roomDecayMs} ms", color = appColors.secondary, fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                                    Text("${ir.roomDecayMs} ms", color = appColors.secondary, fontSize = 11.sp, fontFamily = ObsidianTheme.monoFont, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -385,7 +385,7 @@ internal fun TubeAndReverbTab(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("WET / DRY REVERB MIX", color = appColors.textSecondary, fontSize = 11.5.sp)
-                            Text("${formatFixed(dspState.convolverWetPercent, 0)} % Wet", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                            Text("${formatFixed(dspState.convolverWetPercent, 0)} % Wet", color = appColors.primary, fontFamily = ObsidianTheme.monoFont, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                         }
                         Slider(
                             value = dspState.convolverWetPercent.let { if (it.isFinite()) it.coerceIn(0f, 100f) else 0f },

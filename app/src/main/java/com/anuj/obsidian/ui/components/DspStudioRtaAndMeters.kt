@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,6 +55,7 @@ import com.anuj.obsidian.data.model.ParametricBand
 import com.anuj.obsidian.data.model.ParametricFilterType
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
+import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.visualizer.AudioAnalysisEngine
@@ -477,7 +477,7 @@ fun ParametricEqResponseAndRtaCanvas(
                             text = "EQ",
                             color = appColors.textSecondary,
                             fontSize = 8.sp,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = ObsidianTheme.monoFont,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp
                         )
@@ -491,7 +491,7 @@ fun ParametricEqResponseAndRtaCanvas(
                             text = "64-BAND RTA",
                             color = appColors.textSecondary,
                             fontSize = 8.sp,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = ObsidianTheme.monoFont,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp
                         )
@@ -500,7 +500,7 @@ fun ParametricEqResponseAndRtaCanvas(
                         text = "±18 dB",
                         color = appColors.textMuted,
                         fontSize = 8.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = ObsidianTheme.monoFont,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -518,7 +518,7 @@ fun ParametricEqResponseAndRtaCanvas(
                             text = lbl,
                             color = appColors.textMuted,
                             fontSize = 8.sp,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = ObsidianTheme.monoFont
                         )
                     }
                 }
@@ -782,7 +782,7 @@ private fun DspStudioLoudnessReadout(
                     text = "PHASE",
                     color = appColors.textMuted,
                     fontSize = 8.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = ObsidianTheme.monoFont,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.4.sp
                 )
@@ -791,7 +791,7 @@ private fun DspStudioLoudnessReadout(
                 text = formatSignedHundredths(phaseCorrelation),
                 color = if (phaseCorrelation >= 0f) appColors.primary else appColors.secondary,
                 fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = ObsidianTheme.monoFont,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -834,7 +834,7 @@ private fun MeteringTile(
                     text = value,
                     color = valueColor,
                     fontSize = 11.5.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = ObsidianTheme.monoFont,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
@@ -842,7 +842,7 @@ private fun MeteringTile(
                     text = unit,
                     color = appColors.textMuted,
                     fontSize = 7.5.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = ObsidianTheme.monoFont,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     modifier = Modifier.padding(bottom = 1.5.dp)

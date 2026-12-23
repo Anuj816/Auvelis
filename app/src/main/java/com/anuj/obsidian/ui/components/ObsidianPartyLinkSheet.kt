@@ -57,7 +57,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -143,7 +142,7 @@ fun ObsidianPartyLinkSheet(
                             text = "AUVELIS PARTY LINK",
                             color = colors.primary,
                             fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = ObsidianTheme.monoFont,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 1.1.sp
                         )
@@ -188,7 +187,7 @@ fun ObsidianPartyLinkSheet(
                             text = "ROLE: ${role.name}",
                             color = colors.primary,
                             fontSize = 11.5.sp,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = ObsidianTheme.monoFont,
                             fontWeight = FontWeight.Bold
                         )
                         if (role == PartyLinkRole.GUEST) {
@@ -196,7 +195,7 @@ fun ObsidianPartyLinkSheet(
                                 text = "CLOCK DRIFT: ${if (driftMs >= 0) "+$driftMs" else "$driftMs"} ms",
                                 color = if (abs(driftMs) < 35L) colors.primary else colors.secondary,
                                 fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = ObsidianTheme.monoFont,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -255,7 +254,7 @@ fun ObsidianPartyLinkSheet(
                                     text = tokenizedEndpoint,
                                     color = colors.primary,
                                     fontSize = 11.5.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = ObsidianTheme.monoFont,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 2
                                 )
@@ -269,7 +268,7 @@ fun ObsidianPartyLinkSheet(
                                         text = "Room PIN: $hostPin",
                                         color = colors.primary,
                                         fontSize = 11.5.sp,
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = ObsidianTheme.monoFont,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -361,7 +360,7 @@ fun ObsidianPartyLinkSheet(
                 text = "DISCOVERED WI-FI ROOMS (${discoveredRooms.size})",
                 color = colors.textMuted,
                 fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = ObsidianTheme.monoFont,
                 fontWeight = FontWeight.Bold
             )
 

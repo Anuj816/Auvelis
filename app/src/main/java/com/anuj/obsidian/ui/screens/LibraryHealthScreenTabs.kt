@@ -57,7 +57,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -139,7 +138,7 @@ internal fun LibraryHealthOverviewTab(
                                 text = "${auditReport.healthScorePercent}%",
                                 color = colors.primary,
                                 fontSize = 20.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = ObsidianTheme.monoFont,
                                 fontWeight = FontWeight.ExtraBold,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                             )
@@ -303,7 +302,7 @@ private fun HealthSummaryTile(
                     text = value,
                     color = accentColor,
                     fontSize = 20.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = ObsidianTheme.monoFont,
                     fontWeight = FontWeight.ExtraBold
                 )
             }
@@ -500,7 +499,7 @@ internal fun LibraryHealthUnavailableTab(
                                     text = track.localFilePath,
                                     color = colors.textSecondary,
                                     fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = ObsidianTheme.monoFont,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -818,7 +817,7 @@ internal fun LibraryHealthDuplicatesTab(
                                         text = "Candidate: $copyBadge",
                                         color = colors.textPrimary,
                                         fontSize = 11.5.sp,
-                                        fontFamily = FontFamily.Monospace
+                                        fontFamily = ObsidianTheme.monoFont
                                     )
                                     Text(
                                         text = copySizeLabel,

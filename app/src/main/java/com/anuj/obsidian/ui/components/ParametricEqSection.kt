@@ -54,7 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +66,7 @@ import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.dsp.AutoEqParser
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
+import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import kotlinx.coroutines.Dispatchers
@@ -206,7 +206,7 @@ fun ParametricEqSection(
                                     color = statusAccent,
                                     fontSize = 8.sp,
                                     fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = ObsidianTheme.monoFont,
                                     letterSpacing = 0.5.sp,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
@@ -450,7 +450,7 @@ private fun ParametricBandCard(
                     Text(
                         text = band.type.label,
                         color = typeAccent,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = ObsidianTheme.monoFont,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -461,7 +461,7 @@ private fun ParametricBandCard(
                     Text(
                         text = "BAND ${(index + 1).toString().padStart(2, '0')}",
                         color = appColors.textMuted,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = ObsidianTheme.monoFont,
                         fontSize = 8.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.6.sp
@@ -469,7 +469,7 @@ private fun ParametricBandCard(
                     Text(
                         text = readout,
                         color = appColors.textPrimary,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = ObsidianTheme.monoFont,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -503,7 +503,7 @@ private fun ParametricBandCard(
                         onClick = { onTypeChange(ft) },
                         shape = ObsidianShapes.Dp8,
                         fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = ObsidianTheme.monoFont,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -553,7 +553,7 @@ private fun ParametricBandSliderRow(
         Text(
             text = label,
             color = appColors.textSecondary,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = ObsidianTheme.monoFont,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.4.sp,

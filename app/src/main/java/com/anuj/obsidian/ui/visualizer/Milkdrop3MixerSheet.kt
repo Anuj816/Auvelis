@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import com.anuj.obsidian.ui.components.ObsidianChoiceChip
+import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -64,7 +65,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -188,7 +188,7 @@ fun Milkdrop3MixerSheet(
                         color = Color(0xFF88A0C0),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -272,7 +272,7 @@ fun Milkdrop3MixerSheet(
                         color = Color(0xFF88A0C0),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -423,7 +423,7 @@ fun Milkdrop3MixerSheet(
                         color = Color(0xFF88A0C0),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -466,7 +466,7 @@ fun Milkdrop3MixerSheet(
                         color = Color(0xFF88A0C0),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -575,7 +575,7 @@ fun Milkdrop3MixerSheet(
                         color = Color(0xFF88A0C0),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 

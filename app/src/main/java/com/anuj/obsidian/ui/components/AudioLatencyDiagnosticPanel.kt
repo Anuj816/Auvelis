@@ -67,7 +67,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -417,7 +416,7 @@ fun AudioLatencyDiagnosticPanel(
                             color = colors.primary,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = ObsidianTheme.monoFont
                         )
                     }
                     LinearProgressIndicator(
@@ -526,7 +525,7 @@ private fun LatencyTelemetrySummaryCard(snapshot: AudioLatencySnapshot) {
                         color = if (snapshot.observedUnderruns > 0) ErrorRed else colors.primary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = ObsidianTheme.monoFont,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -595,7 +594,7 @@ private fun LatencyMetricTile(
                 color = accentColor,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Black,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = ObsidianTheme.monoFont,
                 maxLines = 1
             )
             Text(
@@ -656,7 +655,7 @@ private fun BufferBenchmarkResultRow(
                         color = statusColor,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = ObsidianTheme.monoFont,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                     )
                 }
@@ -700,13 +699,13 @@ private fun BufferBenchmarkResultRow(
                         text = "Out ${formatFixed(result.measuredOutputLatencyMs, 1)} ms • Alloc ${result.allocatedBufferFrames}f (HAL min ${result.minHalBufferFrames}f)",
                         color = colors.textSecondary,
                         fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                     Text(
                         text = "Underruns: ${result.underrunDelta}",
                         color = if (result.underrunDelta > 0) ErrorRed else colors.textMuted,
                         fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = ObsidianTheme.monoFont,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -715,7 +714,7 @@ private fun BufferBenchmarkResultRow(
                     text = "Write Avg/Max ${formatFixed(result.avgWriteTimeMs, 2)}/${formatFixed(result.maxWriteTimeMs, 2)} ms vs ${formatFixed(result.realtimeDeadlineMs, 1)} ms deadline • DSP ${formatFixed(result.dspFrameBudgetMs, 2)} ms",
                     color = colors.textMuted,
                     fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace
+                    fontFamily = ObsidianTheme.monoFont
                 )
             }
 

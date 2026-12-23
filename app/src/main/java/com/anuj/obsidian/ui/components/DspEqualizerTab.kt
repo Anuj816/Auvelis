@@ -32,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,6 +41,7 @@ import com.anuj.obsidian.data.model.ObsidianDspState
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
+import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.util.formatSignedFixed
@@ -177,7 +177,7 @@ internal fun EqualizerAndPresetsTab(
                         text = "${formatSignedFixed(dspState.preampGainDb, 1, includePlusOnZero = true)} dB",
                         color = appColors.primary,
                         fontSize = 13.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = ObsidianTheme.monoFont,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -301,7 +301,7 @@ internal fun EqualizerAndPresetsTab(
                             text = "${formatSignedFixed(gain, 1, includePlusOnZero = true)} dB",
                             color = if (gain > 0f) appColors.primary else if (gain < 0f) appColors.secondary else appColors.textMuted,
                             fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = ObsidianTheme.monoFont,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.End,
                             modifier = Modifier.width(58.dp)

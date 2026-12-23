@@ -57,7 +57,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -720,7 +719,7 @@ fun CustomMilkdropBrowserSheet(
                 Column {
                     Text(
                         debugInfo,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = ObsidianTheme.monoFont),
                         fontSize = 11.sp,
                         color = appColors.textSecondary
                     )
@@ -783,7 +782,7 @@ private fun PresetItemCard(
                             color = Color(0xFFFF2A85),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = ObsidianTheme.monoFont
                         )
                     }
                 } else {
@@ -798,7 +797,7 @@ private fun PresetItemCard(
                             color = Color(0xFF00E5FF),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = ObsidianTheme.monoFont
                         )
                     }
                 }

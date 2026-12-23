@@ -30,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.anuj.obsidian.data.model.ObsidianDspState
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
+import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
@@ -134,7 +134,7 @@ internal fun BassAndSpatialTab(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("BASS GAIN", color = appColors.textSecondary, fontSize = 11.5.sp)
-                            Text("${if (dspState.bassGainDb >= 0f) "+" else ""}${formatFixed(dspState.bassGainDb, 1)} dB", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                            Text("${if (dspState.bassGainDb >= 0f) "+" else ""}${formatFixed(dspState.bassGainDb, 1)} dB", color = appColors.primary, fontFamily = ObsidianTheme.monoFont, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                         }
                         Slider(
                             value = dspState.bassGainDb.let { if (it.isFinite()) it.coerceIn(0f, 18f) else 0f },
@@ -235,7 +235,7 @@ internal fun BassAndSpatialTab(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("SURROUND SOUNDSTAGE WIDTH", color = appColors.textSecondary, fontSize = 11.5.sp)
-                            Text("${formatFixed(dspState.surroundWidthPercent, 0)} %", color = appColors.secondary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                            Text("${formatFixed(dspState.surroundWidthPercent, 0)} %", color = appColors.secondary, fontFamily = ObsidianTheme.monoFont, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                         }
                         Slider(
                             value = dspState.surroundWidthPercent.let { if (it.isFinite()) it.coerceIn(50f, 200f) else 100f },
@@ -256,7 +256,7 @@ internal fun BassAndSpatialTab(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("HAAS DIFFERENTIAL DELAY", color = appColors.textSecondary, fontSize = 11.5.sp)
-                            Text("${formatFixed(dspState.haasDelayMs, 1)} ms", color = appColors.secondary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                            Text("${formatFixed(dspState.haasDelayMs, 1)} ms", color = appColors.secondary, fontFamily = ObsidianTheme.monoFont, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                         }
                         Slider(
                             value = dspState.haasDelayMs.let { if (it.isFinite()) it.coerceIn(5f, 35f) else 12f },
@@ -323,7 +323,7 @@ internal fun BassAndSpatialTab(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("CLARITY BOOST", color = appColors.textSecondary, fontSize = 11.5.sp)
-                            Text("${if (dspState.clarityGainDb >= 0f) "+" else ""}${formatFixed(dspState.clarityGainDb, 1)} dB", color = appColors.primary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                            Text("${if (dspState.clarityGainDb >= 0f) "+" else ""}${formatFixed(dspState.clarityGainDb, 1)} dB", color = appColors.primary, fontFamily = ObsidianTheme.monoFont, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                         }
                         Slider(
                             value = dspState.clarityGainDb.let { if (it.isFinite()) it.coerceIn(0f, 14f) else 0f },

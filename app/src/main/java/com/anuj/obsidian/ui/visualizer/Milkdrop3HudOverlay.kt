@@ -52,7 +52,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -145,7 +144,7 @@ fun Milkdrop3HudOverlay(
                         color = Color.White,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                 }
             }
@@ -208,7 +207,7 @@ fun Milkdrop3HudOverlay(
                                     color = Color(0xFF00E5FF),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace
+                                    fontFamily = ObsidianTheme.monoFont
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
@@ -216,7 +215,7 @@ fun Milkdrop3HudOverlay(
                                 text = "FPS: $fps  •  GRID: 24x18  •  BEAT: ${if (snapshot.bassEnergy > 0.4f) "DROP!" else "SYNC"}",
                                 color = Color(0xFF88A0C0),
                                 fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = ObsidianTheme.monoFont
                             )
                         }
 
@@ -248,7 +247,7 @@ fun Milkdrop3HudOverlay(
                                 color = Color(0xFF00E5FF),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = ObsidianTheme.monoFont
                             )
                             Text(
                                 text = primaryPreset.name,
@@ -291,7 +290,7 @@ fun Milkdrop3HudOverlay(
                                 color = Color(0xFFFF2A85),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = ObsidianTheme.monoFont
                             )
                             Text(
                                 text = secondaryPreset.name,
@@ -349,7 +348,7 @@ fun Milkdrop3HudOverlay(
                             color = Color(0xFF00E5FF),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = ObsidianTheme.monoFont
                         )
                     }
 
@@ -469,7 +468,7 @@ private fun HudActionButton(
             text = label,
             color = if (isActive) Color(0xFF00E5FF) else Color(0xFF88A0C0),
             fontSize = 8.sp,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = ObsidianTheme.monoFont,
             maxLines = 1
         )
     }

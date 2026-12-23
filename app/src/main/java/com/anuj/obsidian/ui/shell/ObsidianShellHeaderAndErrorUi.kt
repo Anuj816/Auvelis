@@ -46,7 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -450,7 +449,7 @@ fun CrashLoopScreen(
                     text = "Exception: $errorText",
                     color = errScheme.error,
                     fontSize = 11.5.sp,
-                    fontFamily = FontFamily.Monospace
+                    fontFamily = ObsidianTheme.monoFont
                 )
             }
             if (!resetFeedbackMessage.isNullOrBlank()) {

@@ -87,7 +87,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -602,7 +601,7 @@ fun ColorWheelPickerSheet(
                         color = primaryColor,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                 }
 
@@ -657,7 +656,7 @@ fun ColorWheelPickerSheet(
                         color = secondaryColor,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = ObsidianTheme.monoFont
                     )
                 }
 
@@ -729,7 +728,7 @@ fun ColorWheelPickerSheet(
                                 color = appColors.textPrimary,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = ObsidianTheme.monoFont
                             ),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),

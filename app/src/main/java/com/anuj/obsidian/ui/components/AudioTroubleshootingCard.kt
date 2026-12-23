@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -229,7 +228,7 @@ fun AudioTroubleshootingContent(
                         text = if (snapshot.isStandardPlayback) "STANDARD" else "${snapshot.activeEffects.size} ACTIVE",
                         color = statusAccent,
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = ObsidianTheme.monoFont,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
@@ -381,7 +380,7 @@ private fun TroubleshootKeyValueRow(
             color = highlightColor ?: colors.textPrimary,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = ObsidianTheme.monoFont,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
