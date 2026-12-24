@@ -471,31 +471,6 @@ class ObsidianPlaybackService : MediaLibraryService() {
         return mediaSession
     }
 
-    private fun recoverColdSessionAndDispatch(action: String) {
-        serviceScope.launch {
-            val snap = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                runCatching { ObsidianApplication.getRepositoryOrNull()?.restorePlaybackSessionSnapshot() }
-                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-                    .getOrNull()
-            }
-            val pm = ObsidianApplication.getPlayerManagerOrNull() ?: return@launch
-            if (snap?.currentTrack != null) {
-                pm.restoreSessionSnapshot(snap, autoPlay = true)
-                when (action) {
-                    ACTION_NEXT -> pm.skipToNext()
-                    ACTION_PREVIOUS -> pm.skipToPrevious(forceSkip = true)
-                    ACTION_SHUFFLE -> {
-                        pm.toggleShuffle()
-                        refreshCustomButtonPreferences()
-                    }
-                    ACTION_TOGGLE_FAVORITE -> toggleCurrentTrackFavorite()
-                }
-                forceUpdateNotification()
-                ObsidianPlaybackTileService.requestTileUpdate(this@ObsidianPlaybackService)
-            }
-        }
-    }
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // No custom transport handling here: the service is exported (Media3 requirement),
         // so any app could forge these actions. Transport PendingIntents target the
