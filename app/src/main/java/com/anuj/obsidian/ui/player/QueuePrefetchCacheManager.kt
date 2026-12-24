@@ -86,9 +86,6 @@ class QueuePrefetchCacheManager(
     private val cachedFilesByTrackKey = ConcurrentHashMap<String, File>()
     private val lastAccessTouchMsByKey = ConcurrentHashMap<String, Long>()
     private val knownMissingKeys = ConcurrentHashMap.newKeySet<String>()
-    // Last reusable-temp probe attempt per missing key: negative results are memoized
-    // for 10s so pacing checks don't re-list temp dirs on every chunk callback.
-    private val tempProbeMissAtMs = ConcurrentHashMap<String, Long>()
     private val failureBackoffByTrackId = ConcurrentHashMap<Long, PrefetchFailureRecord>()
     private val cacheMutex = Mutex()
     private var coordinatorJob: Job? = null
@@ -159,11 +156,15 @@ class QueuePrefetchCacheManager(
         }
 
         if (knownMissingKeys.contains(key)) {
-            if (shouldProbeReusableTemp(key)) {
+            // Cheap direct-stat pre-check first: committed temp files are always
+            // "$cacheKey.$ext", so a stat hit gates the validated (listFiles +
+            // MediaMetadataRetriever) probe. A file committed after the miss was
+            // recorded is still reused immediately; a miss costs a few stats, not
+            // a directory scan per pacing callback.
+            if (hasReusableTempStat(track)) {
                 findReusableTempMusicFile(track)?.let { tempMusicFile ->
                     cachedFilesByTrackKey[key] = tempMusicFile
                     knownMissingKeys.remove(key)
-                    tempProbeMissAtMs.remove(key)
                     return tempMusicFile
                 }
             }
@@ -198,11 +199,10 @@ class QueuePrefetchCacheManager(
         }
 
         // Also reuse validated temporary audio already cached by UnifiedExtractionCoordinator (TempMusic)
-        if (shouldProbeReusableTemp(key)) {
+        if (hasReusableTempStat(track)) {
             findReusableTempMusicFile(track)?.let { tempMusicFile ->
                 cachedFilesByTrackKey[key] = tempMusicFile
                 knownMissingKeys.remove(key)
-                tempProbeMissAtMs.remove(key)
                 return tempMusicFile
             }
         }
@@ -220,31 +220,45 @@ class QueuePrefetchCacheManager(
         return null
     }
 
-    private fun shouldProbeReusableTemp(key: String): Boolean {
-        val nowMs = android.os.SystemClock.elapsedRealtime()
-        val lastMs = tempProbeMissAtMs[key]
-        if (lastMs != null && nowMs - lastMs < 10_000L) return false
-        tempProbeMissAtMs[key] = nowMs
-        return true
+    private fun tempCacheKeys(track: DownloadedTrack): List<String> {
+        val ytVid = UnifiedTrackNormalizer.extractYouTubeVideoId(track.localFilePath)
+            .ifBlank { UnifiedTrackNormalizer.extractYouTubeVideoId(track.id.toString()) }
+        val keys = ArrayList<String>(2)
+        keys.add(
+            TempAudioCacheManager.buildCacheKey(
+                videoId = ytVid,
+                title = track.title,
+                artist = track.artist
+            )
+        )
+        if (ytVid.isNotBlank()) {
+            keys.add(
+                TempAudioCacheManager.buildCacheKey(
+                    videoId = "",
+                    title = track.title,
+                    artist = track.artist,
+                    durationSeconds = track.durationSeconds
+                )
+            )
+        }
+        return keys
+    }
+
+    private fun hasReusableTempStat(track: DownloadedTrack): Boolean {
+        val dir = TempAudioCacheManager.getTempMusicDir(context)
+        for (key in tempCacheKeys(track)) {
+            if (File(dir, key).isFile) return true
+            for (ext in KNOWN_AUDIO_EXTENSIONS) {
+                if (File(dir, "$key.$ext").isFile) return true
+            }
+            if (File(dir, "$key.webm").isFile) return true
+        }
+        return false
     }
 
     private fun findReusableTempMusicFile(track: DownloadedTrack): File? {
-        val ytVid = UnifiedTrackNormalizer.extractYouTubeVideoId(track.localFilePath)
-            .ifBlank { UnifiedTrackNormalizer.extractYouTubeVideoId(track.id.toString()) }
-        val primaryKey = TempAudioCacheManager.buildCacheKey(
-            videoId = ytVid,
-            title = track.title,
-            artist = track.artist
-        )
-        TempAudioCacheManager.findReusableCachedFile(context, primaryKey, track.durationSeconds)?.let { return it }
-        if (ytVid.isNotBlank()) {
-            val titleKey = TempAudioCacheManager.buildCacheKey(
-                videoId = "",
-                title = track.title,
-                artist = track.artist,
-                durationSeconds = track.durationSeconds
-            )
-            TempAudioCacheManager.findReusableCachedFile(context, titleKey, track.durationSeconds)?.let { return it }
+        for (key in tempCacheKeys(track)) {
+            TempAudioCacheManager.findReusableCachedFile(context, key, track.durationSeconds)?.let { return it }
         }
         return null
     }
@@ -258,7 +272,6 @@ class QueuePrefetchCacheManager(
         val key = getTrackKey(track)
         val removed = cachedFilesByTrackKey.remove(key)
         lastAccessTouchMsByKey.remove(key)
-        tempProbeMissAtMs.remove(key)
         knownMissingKeys.add(key)
         failureBackoffByTrackId.remove(track.id)
         if (removed != null && removed.exists()) {
