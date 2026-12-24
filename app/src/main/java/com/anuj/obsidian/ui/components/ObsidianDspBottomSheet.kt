@@ -61,6 +61,7 @@ import kotlinx.coroutines.launch
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.dsp.DspDeviceProfileManager
+import com.anuj.obsidian.ui.dsp.DspSection
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
@@ -209,6 +210,14 @@ fun ObsidianDspBottomSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            // Live Studio Chain: lit modules are actually processing; tap jumps to its tab.
+            DspChainStrip(
+                onSectionClick = { section -> selectedTab = dspTabForSection(section) },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
             // Segmented pill switcher (2x2 so all four DSP pages stay readable on narrow screens)
             Column(
                 modifier = Modifier
@@ -288,4 +297,12 @@ fun ObsidianDspBottomSheet(
             }
         }
     }
+}
+
+private fun dspTabForSection(section: DspSection): Int = when (section) {
+    DspSection.PREAMP, DspSection.EQ, DspSection.PARAMETRIC -> 0
+    DspSection.BASS, DspSection.CLARITY, DspSection.SURROUND, DspSection.CROSSFEED,
+    DspSection.DIFF_SURROUND, DspSection.HS_PLUS -> 1
+    DspSection.TUBE, DspSection.ANALOG_X, DspSection.REVERB, DspSection.CONVOLVER -> 2
+    else -> 3
 }

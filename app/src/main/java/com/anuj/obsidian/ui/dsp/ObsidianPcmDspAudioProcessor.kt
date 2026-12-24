@@ -8,6 +8,9 @@ import com.anuj.obsidian.data.model.OBSIDIAN_IMPULSE_RESPONSES
 import com.anuj.obsidian.data.model.ObsidianDspState
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +92,10 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
     private var configuredSampleRate: Int = 44100
 
     private val compiledSnapshotRef = AtomicReference<CompiledDspSnapshot>()
+
+    private val _activeSections = MutableStateFlow<Set<DspSection>>(emptySet())
+    /** Live compiled-chain sections (published on snapshot apply; read by DSP UI). */
+    val activeSections: StateFlow<Set<DspSection>> = _activeSections.asStateFlow()
 
     // Audio-thread-exclusive state (zero synchronization required)
     private var appliedSnapshotVersion: Long = -1L
@@ -386,6 +393,7 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
 
         appliedSampleRate = snap.sampleRate
         appliedSnapshotVersion = snap.version
+        _activeSections.value = snap.activeDspSections()
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {

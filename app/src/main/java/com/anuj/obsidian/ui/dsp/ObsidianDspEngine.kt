@@ -58,6 +58,9 @@ object ObsidianDspEngine {
     private val _dspState = MutableStateFlow(ObsidianDspState())
     val dspState: StateFlow<ObsidianDspState> = _dspState.asStateFlow()
 
+    /** Live compiled-chain sections from the primary processor (single state source). */
+    val activeDspSections: StateFlow<Set<DspSection>> get() = pcmDspProcessor.activeSections
+
     private val _fftData = MutableStateFlow(ByteArray(0))
     val fftData: StateFlow<ByteArray> = _fftData.asStateFlow()
 

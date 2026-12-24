@@ -142,6 +142,57 @@ internal class CompiledDspSnapshot(
     val needStereoScratch: Boolean
 )
 
+/** One stage of the DSP signal chain, in processor execution order. */
+enum class DspSection(val label: String) {
+    PREAMP("Preamp"),
+    EQ("EQ"),
+    PARAMETRIC("Parametric"),
+    AGC("AGC"),
+    FET("FET Comp"),
+    TUBE("Tube"),
+    ANALOG_X("Analog-X"),
+    BASS("Bass"),
+    CLARITY("Clarity"),
+    SPECTRUM("Spectrum"),
+    SURROUND("Surround"),
+    CROSSFEED("Crossfeed"),
+    DIFF_SURROUND("Diff. Surround"),
+    HS_PLUS("Surround+"),
+    REVERB("Reverb"),
+    CONVOLVER("Convolver"),
+    DYNSYS("Dynamics"),
+    SPEAKER("Speaker"),
+    PROTECTION("Protection"),
+    OUTPUT("Output")
+}
+
+/** Sections this snapshot will actually process (compiler gates, mirrored for UI truth). */
+internal fun CompiledDspSnapshot.activeDspSections(): Set<DspSection> {
+    if (!isMasterEnabled || isEffectivelyNeutral) return emptySet()
+    return buildSet {
+        if (applyPreamp || preampScale != 1f) add(DspSection.PREAMP)
+        if (activeEqCount > 0) add(DspSection.EQ)
+        if (activeParametricCount > 0) add(DspSection.PARAMETRIC)
+        if (applyAgc) add(DspSection.AGC)
+        if (applyFet) add(DspSection.FET)
+        if (applyTube) add(DspSection.TUBE)
+        if (applyAnalogX) add(DspSection.ANALOG_X)
+        if (applyBass) add(DspSection.BASS)
+        if (applyClarity) add(DspSection.CLARITY)
+        if (applySpectrumExt) add(DspSection.SPECTRUM)
+        if (applySurround) add(DspSection.SURROUND)
+        if (applyCrossfeed) add(DspSection.CROSSFEED)
+        if (applyDiffSurround && diffSurroundLevel > 0.005f) add(DspSection.DIFF_SURROUND)
+        if (applyHsPlus) add(DspSection.HS_PLUS)
+        if (applyReverb) add(DspSection.REVERB)
+        if (convolverRequested) add(DspSection.CONVOLVER)
+        if (applyDynSystem || applyXBassShelf || applyXClarityShelf) add(DspSection.DYNSYS)
+        if (applySpeakerOpt) add(DspSection.SPEAKER)
+        if (applyProtection) add(DspSection.PROTECTION)
+        if (applyOutputGain) add(DspSection.OUTPUT)
+    }
+}
+
 /**
  * Off-audio-thread DSP snapshot compiler. Computes all trigonometric biquad coefficients,
  * compressor curves and scalar stage parameters into an immutable [CompiledDspSnapshot] so
