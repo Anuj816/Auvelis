@@ -1036,6 +1036,7 @@ internal fun FullPlayerPortraitDeck(
                             }
                             FullPlayerPortraitMoreToolsSheet(
                                 track = track,
+                                playerControlPrefs = playerControlPrefs,
                                 bookmarksFlow = bookmarksFlow,
                                 showMoreToolsState = showMoreToolsState,
                                 backgroundVisualizer = backgroundVisualizer,
@@ -1460,7 +1461,8 @@ private fun FullPlayerPortraitMoreToolsSheet(
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onOpenVolumeDialog: () -> Unit,
-    onOpenUsbDacDialog: () -> Unit
+    onOpenUsbDacDialog: () -> Unit,
+    playerControlPrefs: PlayerControlPrefs = PlayerControlPrefs()
 ) {
     if (!showMoreToolsState.value) return
     val context = LocalContext.current
@@ -1667,6 +1669,7 @@ private fun FullPlayerPortraitMoreToolsSheet(
     }
 
     FullPlayerMoreToolsMenu(
+        playerControlPrefs = playerControlPrefs,
         title = title,
         subtitle = subtitle,
         artworkModel = track,
@@ -1681,7 +1684,8 @@ private fun FullPlayerMoreToolsMenu(
     subtitle: String,
     artworkModel: Any?,
     actions: List<MornyeSheetAction>,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    playerControlPrefs: PlayerControlPrefs = PlayerControlPrefs()
 ) {
     // Restored pre-popup-menu presentation: dark Mornye glass popover (translucent
     // gradient fill + blurred artwork backdrop + edge sheen), narrower than the
@@ -1692,7 +1696,8 @@ private fun FullPlayerMoreToolsMenu(
         title = title,
         subtitle = subtitle,
         artworkModel = artworkModel,
-        actions = actions
+        actions = actions,
+        glassMenuBlur = playerControlPrefs.glassMenuBlur
     )
 }
 

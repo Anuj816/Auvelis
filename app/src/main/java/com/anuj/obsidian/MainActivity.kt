@@ -243,10 +243,16 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             } else {
-                ObsidianApp(
-                    incomingIntentFlow = incomingIntentFlow,
-                    onRequestStartupPermissions = { requestMissingRuntimePermissionsIfNeeded() }
-                )
+                val glassSettings by viewModel.settings.collectAsStateWithLifecycle()
+                CompositionLocalProvider(
+                    com.anuj.obsidian.ui.theme.LocalGlassIntensity provides
+                        if (glassSettings.liquidGlassEnabled) glassSettings.liquidGlassIntensity else 0f
+                ) {
+                    ObsidianApp(
+                        incomingIntentFlow = incomingIntentFlow,
+                        onRequestStartupPermissions = { requestMissingRuntimePermissionsIfNeeded() }
+                    )
+                }
             }
         }
         // Compose draws the entire opaque edge-to-edge background; drop redundant Window fill to cut GPU overdraw

@@ -77,6 +77,8 @@ import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.DesignTokens
+import com.anuj.obsidian.ui.theme.LocalGlassIntensity
+import com.anuj.obsidian.ui.theme.glassAlphaFor
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
@@ -328,8 +330,9 @@ fun ObsidianSlidingBottomNavBar(
         }
     }
 
-    val activePillBg = remember(colorScheme.surfaceContainerHigh, appColors.primary) {
-        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.35f), appColors.primary, 0.22f)
+    val glassIntensity = LocalGlassIntensity.current
+    val activePillBg = remember(colorScheme.surfaceContainerHigh, appColors.primary, glassIntensity) {
+        lerp(colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(0.35f, glassIntensity)), appColors.primary, 0.22f)
     }
     val activePillBorderColor = remember(appColors.primary) {
         lerp(Color.White.copy(alpha = 0.20f), appColors.primary, 0.40f)
@@ -340,8 +343,8 @@ fun ObsidianSlidingBottomNavBar(
     // Same fix as the mini-player: tint an opaque palette surface so the dock stays
     // dark glass instead of collapsing to near-white under the accent lerp.
     // Lower alpha + a drawn sheen makes it read as glass over the page content.
-    val dockColor = remember(colorScheme.surfaceContainerHigh, appColors.primary) {
-        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.58f), appColors.primary, 0.10f)
+    val dockColor = remember(colorScheme.surfaceContainerHigh, appColors.primary, glassIntensity) {
+        lerp(colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(0.58f, glassIntensity)), appColors.primary, 0.10f)
     }
     val activeSearchBorder = remember(appColors.primary) {
         BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f))

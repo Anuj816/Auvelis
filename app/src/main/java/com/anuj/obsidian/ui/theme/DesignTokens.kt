@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.theme
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -61,3 +62,13 @@ internal object DesignTokens {
         const val textMuted = 0.48f
     }
 }
+
+/**
+ * Runtime liquid-glass intensity from settings: 0f = glass off (surfaces opaque),
+ * otherwise 0.25..1.0 scaling factor over token alphas. Provided at the app root.
+ */
+val LocalGlassIntensity = compositionLocalOf { 0f }
+
+/** Maps a token alpha through the liquid-glass setting (off = opaque 1f). */
+fun glassAlphaFor(baseAlpha: Float, intensity: Float): Float =
+    if (intensity <= 0f) 1f else (baseAlpha * (0.6f + 0.4f * intensity)).coerceIn(0.05f, 1f)

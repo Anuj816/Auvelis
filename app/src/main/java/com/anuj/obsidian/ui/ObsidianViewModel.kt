@@ -1174,6 +1174,9 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     fun setCrossfadeDuration(seconds: Int) = setCrossfadeDuration(seconds.toFloat())
     fun setOfflineMode(enabled: Boolean) = repository.setOfflineMode(enabled)
 
+    fun setLiquidGlass(enabled: Boolean, intensity: Float) =
+        repository.persistLiquidGlassSettings(enabled, intensity)
+
     fun updatePlayerControlPrefs(transform: (PlayerControlPrefs) -> PlayerControlPrefs) =
         repository.updateSettings { it.copy(playerControlPrefs = transform(it.playerControlPrefs)) }
     fun setPlaybackEngineMode(mode: String) = settingsPersistenceCoordinator.setPlaybackEngineMode(mode)

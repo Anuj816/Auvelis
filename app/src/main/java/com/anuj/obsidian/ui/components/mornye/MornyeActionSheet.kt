@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.ui.animation.LocalReducedMotion
 import com.anuj.obsidian.ui.animation.MotionSpec
+import com.anuj.obsidian.ui.theme.LocalGlassIntensity
 import com.anuj.obsidian.ui.theme.LocalMornyeTokens
 import com.anuj.obsidian.ui.theme.MornyeTypography
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
@@ -170,11 +171,14 @@ private fun MornyeActionRowItems(actions: List<MornyeSheetAction>) {
 private val MornyeMenuShape = RoundedCornerShape(24.dp)
 
 /** Dark glass fill: a white sheen fading into a deep translucent base over the artwork tint. */
-private val MornyeMenuGlassFill = Brush.verticalGradient(
-    0f to Color.White.copy(alpha = 0.10f),
-    0.55f to Color.Black.copy(alpha = 0.16f),
-    1f to Color.Black.copy(alpha = 0.35f)
-)
+private fun scaledMenuGlassFill(intensity: Float): Brush {
+    val s = if (intensity <= 0f) 2.4f else (0.6f + 0.4f * intensity)
+    return Brush.verticalGradient(
+        0f to Color.White.copy(alpha = (0.10f * s).coerceAtMost(1f)),
+        0.55f to Color.Black.copy(alpha = (0.16f * s).coerceAtMost(1f)),
+        1f to Color.Black.copy(alpha = (0.35f * s).coerceAtMost(1f))
+    )
+}
 
 /**
  * Popover presentation of the Mornye action sheet: a floating glass card over the
@@ -189,11 +193,13 @@ fun MornyeActionMenu(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     artworkModel: Any? = null,
-    actions: List<MornyeSheetAction>
+    actions: List<MornyeSheetAction>,
+    glassMenuBlur: Boolean = true
 ) {
     if (!expanded) return
     val tokens = LocalMornyeTokens.current
     val isReducedMotion = LocalReducedMotion.current
+    val glassIntensity = LocalGlassIntensity.current
     val blurAllowed by remember {
         DevicePerformanceManager.budgetFlow
             .map { it.enableBlurPasses }
@@ -272,7 +278,7 @@ fun MornyeActionMenu(
                                 .matchParentSize()
                                 .graphicsLayer { alpha = 0.26f }
                                 .then(
-                                    if (blurAllowed) {
+                                    if (blurAllowed && glassMenuBlur) {
                                         Modifier.blur(24.dp, BlurredEdgeTreatment.Unbounded)
                                     } else {
                                         Modifier
@@ -284,7 +290,7 @@ fun MornyeActionMenu(
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .background(MornyeMenuGlassFill)
+                            .background(remember(glassIntensity) { scaledMenuGlassFill(glassIntensity) })
                     )
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Column(

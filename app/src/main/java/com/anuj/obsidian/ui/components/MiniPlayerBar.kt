@@ -1,5 +1,7 @@
 package com.anuj.obsidian.ui.components
 
+import com.anuj.obsidian.ui.theme.LocalGlassIntensity
+import com.anuj.obsidian.ui.theme.glassAlphaFor
 import com.anuj.obsidian.ui.theme.DesignTokens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -150,10 +152,11 @@ fun MiniPlayerBar(
         contentAlignment = Alignment.Center
     ) {
         val colorScheme = MaterialTheme.colorScheme
+        val glassFillAlpha = glassAlphaFor(DesignTokens.Alpha.glassStrong, LocalGlassIntensity.current)
         val m3Border = BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f))
         // Tint an opaque palette surface: lerping the near-transparent glass token with
         // the accent produced a washed-out near-white bar whose light text was unreadable.
-        val miniBarBaseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
+        val miniBarBaseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = glassFillAlpha)
         val miniBarContainerColor = remember(miniBarBaseColor, colors.primary) {
             androidx.compose.ui.graphics.lerp(miniBarBaseColor, colors.primary, 0.07f).copy(alpha = 0.98f)
         }
@@ -164,7 +167,7 @@ fun MiniPlayerBar(
         if (isDraggingHorizontally && previousTrack != null) {
             Surface(
                 shape = MiniPreviewShape,
-                color = colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+                color = colorScheme.surfaceContainerHigh.copy(alpha = glassFillAlpha),
                 border = m3Border,
                 tonalElevation = 0.dp,
                 modifier = Modifier
@@ -191,7 +194,7 @@ fun MiniPlayerBar(
                                 shape = MiniThumbSmallShape
                                 clip = true
                             }
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = glassFillAlpha))
                     ) {
                         val hasPrevMiniArt = remember(previousTrack.id, previousTrack.albumArtUrl, previousTrack.localFilePath, playbackArtRevision) {
                             hasRealArtwork(previousTrack)
@@ -258,7 +261,7 @@ fun MiniPlayerBar(
                     onPlayNext()
                 },
                 shape = MiniPreviewShape,
-                color = colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+                color = colorScheme.surfaceContainerHigh.copy(alpha = glassFillAlpha),
                 border = m3Border,
                 tonalElevation = 0.dp,
                 modifier = Modifier
@@ -312,7 +315,7 @@ fun MiniPlayerBar(
                                 shape = MiniThumbNextShape
                                 clip = true
                             }
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = glassFillAlpha))
                     ) {
                         val hasNextMiniArt = remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, playbackArtRevision) {
                             hasRealArtwork(nextTrack)
@@ -541,7 +544,7 @@ fun MiniPlayerBar(
                             .size(46.dp)
                             .testTag("mini_player_artwork")
                             .sharedAlbumArt(currentTrack.id, MiniArtShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = glassFillAlpha))
                             .border(0.75.dp, miniArtRimColor, MiniArtShape),
                         contentAlignment = Alignment.Center
                     ) {

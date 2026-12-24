@@ -164,6 +164,56 @@ fun LazyListScope.settingsThemeVisualizerSection(
                 accentColor = activePalette.primary
             )
 
+            // Liquid Glass surfaces (YouTube-iOS style frosted chrome)
+            SettingsStudioCard(
+                title = "Liquid Glass",
+                subtitle = "Frosted translucent navigation, mini-player and menus — intensity scales the glass",
+                icon = Icons.Default.AutoAwesome,
+                accentColor = colors.primary
+            ) {
+                SettingsStudioToggleRow(
+                    title = "Liquid Glass Surfaces",
+                    description = "Bottom navigation, mini-player and player menus render as frosted glass over the page (off = solid surfaces)",
+                    checked = settings.liquidGlassEnabled,
+                    onCheckedChange = { viewModel.setLiquidGlass(it, settings.liquidGlassIntensity) },
+                    badge = if (settings.liquidGlassEnabled) "GLASS ON" else "SOLID",
+                    badgeHighlight = settings.liquidGlassEnabled,
+                    switchTestTag = "switch_liquid_glass"
+                )
+                if (settings.liquidGlassEnabled) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Glass Intensity",
+                            color = colors.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "${(settings.liquidGlassIntensity * 100).toInt()}%",
+                            color = colors.primary,
+                            fontSize = 13.sp,
+                            fontFamily = ObsidianTheme.monoFont,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Slider(
+                        value = settings.liquidGlassIntensity.coerceIn(0.25f, 1f),
+                        onValueChange = { viewModel.setLiquidGlass(true, it) },
+                        valueRange = 0.25f..1f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = colors.primary,
+                            activeTrackColor = colors.primary,
+                            inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                        ),
+                        modifier = Modifier.testTag("slider_liquid_glass_intensity")
+                    )
+                }
+            }
+
             // 0. Visualizer & OpenGL Engine Master Controls
             SettingsStudioCard(
                 title = "Visualizer & OpenGL Engine",
