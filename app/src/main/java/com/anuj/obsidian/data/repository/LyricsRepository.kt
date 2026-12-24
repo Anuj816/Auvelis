@@ -214,7 +214,7 @@ class LyricsRepository(
                     val file = File(resolvedAudioPath)
                     if (file.exists()) {
                         val lrcFile = File(file.parentFile, file.nameWithoutExtension + ".lrc")
-                        if (lrcFile.exists() && lrcFile.length() > 5) {
+                        if (lrcFile.exists() && lrcFile.length() in 6..(512L * 1024L)) {
                             val localLrc = try {
                                 lrcFile.readText(Charsets.UTF_8)
                             } catch (e: CancellationException) {

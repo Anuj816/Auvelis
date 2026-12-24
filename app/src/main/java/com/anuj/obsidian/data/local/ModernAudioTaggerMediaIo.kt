@@ -31,6 +31,20 @@ import java.net.URLEncoder
 internal object ModernAudioTaggerMediaIo {
     private const val TAG = "ModernAudioTagger"
     private const val BUFFER_SIZE = 64 * 1024
+    private const val MAX_ART_BYTES = 12 * 1024 * 1024
+
+    /** Bounded read: returns null past [maxBytes] instead of OOMing on huge/malicious bodies. */
+    private fun readBoundedBytes(stream: java.io.InputStream, maxBytes: Int = MAX_ART_BYTES): ByteArray? {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(BUFFER_SIZE)
+        while (true) {
+            val read = stream.read(buf)
+            if (read < 0) break
+            if (out.size() + read > maxBytes) return null
+            out.write(buf, 0, read)
+        }
+        return out.toByteArray()
+    }
 
     fun detectTrueAudioFormat(context: Context, filePathOrUri: String): String {
         try {
@@ -269,7 +283,7 @@ internal object ModernAudioTaggerMediaIo {
                                 .header("Accept", "image/jpeg,image/png,image/webp,image/*;q=0.9")
                                 .build()
                             val data = MusicApiService.apiClient.newCall(request).execute().use { response ->
-                                if (response.isSuccessful) response.body?.bytes() else null
+                                if (response.isSuccessful) response.body?.byteStream()?.let { readBoundedBytes(it) } else null
                             }
                             if (data != null && data.isNotEmpty()) return data
                         } catch (e: Exception) {
@@ -284,7 +298,7 @@ internal object ModernAudioTaggerMediaIo {
                         .header("User-Agent", MusicApiService.BROWSER_USER_AGENT)
                         .build()
                     MusicApiService.apiClient.newCall(request).execute().use { response ->
-                        if (response.isSuccessful) response.body?.bytes() else null
+                        if (response.isSuccessful) response.body?.byteStream()?.let { readBoundedBytes(it) } else null
                     }
                 } catch (_: Exception) {
                     null
@@ -292,7 +306,7 @@ internal object ModernAudioTaggerMediaIo {
             }
             urlOrPath.startsWith("content://") -> {
                 try {
-                    context.contentResolver.openInputStream(Uri.parse(urlOrPath))?.use { it.readBytes() }
+                    context.contentResolver.openInputStream(Uri.parse(urlOrPath))?.use { readBoundedBytes(it) }
                 } catch (_: Exception) { null }
             }
             urlOrPath.startsWith("/") || urlOrPath.startsWith("file://") -> {
@@ -301,7 +315,7 @@ internal object ModernAudioTaggerMediaIo {
                         Uri.parse(urlOrPath).path ?: urlOrPath.removePrefix("file://")
                     } else urlOrPath
                     val f = File(p)
-                    if (f.exists() && f.length() > 0) f.readBytes() else null
+                    if (f.exists() && f.length() in 1..MAX_ART_BYTES) f.inputStream().use { readBoundedBytes(it) } else null
                 } catch (_: Exception) { null }
             }
             else -> null
@@ -398,9 +412,16 @@ internal object ModernAudioTaggerMediaIo {
             var replaced = false
             try {
                 sandboxFile.inputStream().buffered(BUFFER_SIZE).use { input ->
-                    FileOutputStream(siblingTmp).buffered(BUFFER_SIZE).use { output ->
+                    val fos = FileOutputStream(siblingTmp)
+                    try {
+                        val output = fos.buffered(BUFFER_SIZE)
                         input.copyTo(output, bufferSize = BUFFER_SIZE)
                         output.flush()
+                        // fsync before close/rename: without it a crash can rename a
+                        // zero-filled file over the original on journaling filesystems.
+                        fos.fd.sync()
+                    } finally {
+                        fos.close()
                     }
                 }
                 if (siblingTmp.exists() && siblingTmp.length() == expectedLength) {

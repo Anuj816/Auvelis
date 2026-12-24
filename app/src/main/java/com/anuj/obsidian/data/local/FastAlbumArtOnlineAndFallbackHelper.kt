@@ -411,6 +411,12 @@ internal object FastAlbumArtOnlineAndFallbackHelper {
             }
             ""
         } catch (_: Exception) {
+            // Network failures also get the short negative TTL: without it every Coil bind
+            // re-runs the whole lookup (local extraction + two synchronous executes).
+            synchronized(onlineCoverQueryCache) {
+                onlineCoverQueryCache[cacheKey] = NEGATIVE_SENTINEL
+                onlineCoverNegativeExpiryMs[cacheKey] = System.currentTimeMillis() + ONLINE_COVER_NEGATIVE_TTL_MS
+            }
             ONLINE_LOOKUP_BUSY_SENTINEL
         } finally {
             onlineCoverLookupLimiter.release()
