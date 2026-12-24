@@ -229,7 +229,8 @@ object LyricsMetadataNormalizer {
             title = workingTitle,
             primaryArtist = primaryArtist,
             versionQualifiers = versionQualifiers,
-            isrc = cleanIsrc
+            isrc = cleanIsrc,
+            durationSeconds = input.durationSeconds
         )
 
         val extractedVideoId = extractYoutubeVideoId(
@@ -414,12 +415,16 @@ object LyricsMetadataNormalizer {
         title: String,
         primaryArtist: String,
         versionQualifiers: Set<String> = emptySet(),
-        isrc: String = ""
+        isrc: String = "",
+        durationSeconds: Int = 0
     ): String {
         val normArtist = normalizeForComparison(primaryArtist).replace(NON_ALNUM_CACHE_REGEX, "")
         val normTitle = normalizeForComparison(title).replace(NON_ALNUM_CACHE_REGEX, "")
         val qualTag = if (versionQualifiers.isEmpty()) "" else "_" + versionQualifiers.sorted().joinToString("+")
         val isrcTag = if (isrc.isNotBlank()) "_${isrc.lowercase(Locale.ROOT)}" else ""
-        return "norm_${normArtist}_${normTitle}${qualTag}${isrcTag}"
+        // Duration bucket (10s): same title+artist can be different recordings (live vs
+        // studio, sped-up, movie version); without it the cache crosses them.
+        val durTag = if (durationSeconds > 0) "_d${durationSeconds / 10}" else ""
+        return "norm_${normArtist}_${normTitle}${qualTag}${isrcTag}${durTag}"
     }
 }

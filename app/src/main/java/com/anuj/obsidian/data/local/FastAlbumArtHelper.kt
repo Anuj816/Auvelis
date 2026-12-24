@@ -81,6 +81,8 @@ object FastAlbumArtHelper {
         h = 31 * h + track.localFilePath.hashCode()
         h = 31 * h + track.title.hashCode()
         h = 31 * h + track.artist.hashCode()
+        // Retagging (new cover, same title/artist/path) must not reuse the stale thumb.
+        h = 31 * h + track.lastModifiedTimestamp.hashCode()
         return h
     }
 

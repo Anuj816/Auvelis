@@ -109,6 +109,12 @@ class ObsidianWidgetActionReceiver : BroadcastReceiver() {
                 ObsidianPlaybackService.updateNotification()
             }
 
+            ObsidianPlaybackService.ACTION_REPEAT -> {
+                pm.cycleAutoplayMode()
+                ObsidianPlaybackService.instance?.refreshCustomButtonPreferences()
+                ObsidianPlaybackService.updateNotification()
+            }
+
             ObsidianPlaybackService.ACTION_TOGGLE_FAVORITE -> {
                 val optimistic = currentTrack.copy(isFavorite = !currentTrack.isFavorite)
                 pm.updateTrackMetadataOnly(optimistic)

@@ -33,12 +33,12 @@ object ObsidianMediaItemFactory {
     }
 
     fun buildCanonicalArtworkUri(track: DownloadedTrack): String {
-        val safeArtUrl = com.anuj.obsidian.data.model.TrackSourceResolver.upgradePublicHttpToHttps(track.albumArtUrl)
+        // No path/art params: this URI is exposed to every browsing MediaSession client,
+        // so it must not leak absolute file paths or signed art URLs. The bitmap loader
+        // resolves the track by id from the DB.
         return "obsidian://art?trackId=${track.id}" +
             "&title=${Uri.encode(track.title)}" +
-            "&artist=${Uri.encode(track.artist)}" +
-            "&art=${Uri.encode(safeArtUrl)}" +
-            "&path=${Uri.encode(track.localFilePath)}"
+            "&artist=${Uri.encode(track.artist)}"
     }
 
     fun resolveArtworkUriString(context: Context, track: DownloadedTrack): String {

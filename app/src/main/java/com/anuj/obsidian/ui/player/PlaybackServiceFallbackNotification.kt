@@ -39,24 +39,21 @@ internal fun buildFallbackInitialMediaNotification(
     }
 
     fun getServicePendingIntent(intent: Intent, reqCode: Int): PendingIntent {
+        // Non-exported receiver: the exported service must not accept forged transport actions.
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            PendingIntent.getForegroundService(context, reqCode, intent, flags)
-        } else {
-            PendingIntent.getService(context, reqCode, intent, flags)
-        }
+        return PendingIntent.getBroadcast(context, reqCode, intent, flags)
     }
 
-    val prevIntent = Intent(context, ObsidianPlaybackService::class.java).apply { action = ObsidianPlaybackService.ACTION_PREVIOUS }
+    val prevIntent = Intent(context, ObsidianWidgetActionReceiver::class.java).apply { action = ObsidianPlaybackService.ACTION_PREVIOUS }
     val prevPendingIntent = getServicePendingIntent(prevIntent, 101)
 
-    val playPauseIntent = Intent(context, ObsidianPlaybackService::class.java).apply { action = ObsidianPlaybackService.ACTION_PLAY_PAUSE }
+    val playPauseIntent = Intent(context, ObsidianWidgetActionReceiver::class.java).apply { action = ObsidianPlaybackService.ACTION_PLAY_PAUSE }
     val playPausePendingIntent = getServicePendingIntent(playPauseIntent, 102)
 
-    val nextIntent = Intent(context, ObsidianPlaybackService::class.java).apply { action = ObsidianPlaybackService.ACTION_NEXT }
+    val nextIntent = Intent(context, ObsidianWidgetActionReceiver::class.java).apply { action = ObsidianPlaybackService.ACTION_NEXT }
     val nextPendingIntent = getServicePendingIntent(nextIntent, 103)
 
-    val shuffleIntent = Intent(context, ObsidianPlaybackService::class.java).apply { action = ObsidianPlaybackService.ACTION_SHUFFLE }
+    val shuffleIntent = Intent(context, ObsidianWidgetActionReceiver::class.java).apply { action = ObsidianPlaybackService.ACTION_SHUFFLE }
     val shufflePendingIntent = getServicePendingIntent(shuffleIntent, 105)
 
     val closeIntent = Intent(context, ObsidianNotificationDismissReceiver::class.java).apply { action = ObsidianPlaybackService.ACTION_CLOSE_NOTIFICATION }

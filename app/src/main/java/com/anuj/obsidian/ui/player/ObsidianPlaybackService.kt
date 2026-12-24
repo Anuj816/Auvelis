@@ -497,182 +497,26 @@ class ObsidianPlaybackService : MediaLibraryService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val incomingAction = intent?.action
-        if (incomingAction == ACTION_STOP || incomingAction == ACTION_CLOSE_NOTIFICATION) {
-            // Promote briefly if required by startForegroundService contract before immediate dismissal
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                runCatching {
-                    val notification = buildInitialMediaNotification()
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        startForeground(
-                            DEFAULT_NOTIFICATION_ID,
-                            notification,
-                            android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-                        )
-                    } else {
-                        startForeground(DEFAULT_NOTIFICATION_ID, notification)
-                    }
-                }
-            }
-            actionCallback?.invoke(incomingAction)
-            dismissNotificationAndPause()
-            return START_NOT_STICKY
-        }
-
+        // No custom transport handling here: the service is exported (Media3 requirement),
+        // so any app could forge these actions. Transport PendingIntents target the
+        // non-exported ObsidianWidgetActionReceiver / dismiss receiver instead; Media3 and
+        // MediaButton intents are delegated to super below.
         cancelPendingDismissRunnable()
         userRequestedStop = false
-        val cmdStartNs = System.nanoTime()
-
-        val isCustomTransportAction = incomingAction == ACTION_PLAY_PAUSE ||
-            incomingAction == ACTION_PREVIOUS ||
-            incomingAction == ACTION_NEXT ||
-            incomingAction == ACTION_FAST_FORWARD ||
-            incomingAction == ACTION_REWIND ||
-            incomingAction == ACTION_SEEK_TO ||
-            incomingAction == ACTION_SHUFFLE ||
-            incomingAction == ACTION_TOGGLE_FAVORITE ||
-            incomingAction == ACTION_REPEAT
 
         // Cold start: satisfy Android O+ startForegroundService() contract immediately.
-        // Warm foreground service: dispatch transport action FIRST with 0ms pre-rebuild latency!
         if (!isNotificationForeground) {
             val initialNotif = buildInitialMediaNotification()
             promoteForegroundNotification(initialNotif)
         }
 
-        incomingAction?.let { action ->
-            val pm = ObsidianApplication.getPlayerManagerOrNull()
-            if (pm == null) {
-                android.util.Log.w("ObsidianPlaybackService", "Ignoring onStartCommand($action): playerManager unavailable")
-                stopForegroundAndSelfSafely()
-                return START_NOT_STICKY
-            }
-            val curTrack = pm.getCurrentTrack()
-            val hasTrack = curTrack != null
-            when (action) {
-                ACTION_STOP, ACTION_CLOSE_NOTIFICATION -> {
-                    actionCallback?.invoke(action)
-                    dismissNotificationAndPause()
-                    return START_NOT_STICKY
-                }
-                ACTION_PLAY_PAUSE -> {
-                    if (hasTrack) {
-                        pm.togglePlayPause()
-                        val liveTrack = pm.getCurrentTrack() ?: curTrack
-                        val liveDurSec = pm.getDurationSeconds()
-                        val durMs = if (liveDurSec > 0) liveDurSec * 1000L else liveTrack.durationSeconds.coerceAtLeast(1) * 1000L
-                        ObsidianWidgetProvider.updateProgressTickIfNeeded(
-                            context = this,
-                            track = liveTrack,
-                            positionMs = runCatching { pm.getCurrentPositionMs().coerceAtLeast(0L) }.getOrDefault(0L),
-                            durationMs = durMs,
-                            isPlaying = pm.isPlaying() || pm.playWhenReady(),
-                            force = true
-                        )
-                        mainHandler.post { ObsidianPlaybackTileService.requestTileUpdate(this) }
-                    } else {
-                        recoverColdSessionAndDispatch(action)
-                    }
-                }
-                ACTION_PREVIOUS -> {
-                    if (hasTrack) {
-                        pm.skipToPrevious()
-                        mainHandler.post { ObsidianPlaybackTileService.requestTileUpdate(this) }
-                    } else {
-                        recoverColdSessionAndDispatch(action)
-                    }
-                }
-                ACTION_NEXT -> {
-                    if (hasTrack) {
-                        pm.skipToNext()
-                        mainHandler.post { ObsidianPlaybackTileService.requestTileUpdate(this) }
-                    } else {
-                        recoverColdSessionAndDispatch(action)
-                    }
-                }
-                ACTION_SEEK_TO -> {
-                    if (hasTrack) {
-                        val liveDurSec = pm.getDurationSeconds()
-                        val durMs = if (liveDurSec > 0) liveDurSec * 1000L else curTrack.durationSeconds.coerceAtLeast(1) * 1000L
-                        val targetMs = ObsidianWidgetActionReceiver.computeSeekTargetMs(
-                            durationMs = durMs,
-                            seekPercent = intent?.getFloatExtra(EXTRA_SEEK_PERCENT, -1f) ?: -1f,
-                            explicitPositionMs = intent?.getLongExtra(EXTRA_SEEK_POSITION_MS, -1L) ?: -1L
-                        )
-                        if (targetMs >= 0L) {
-                            pm.seekTo(targetMs / 1000f, isScrubbing = false)
-                        }
-                    } else {
-                        recoverColdSessionAndDispatch(action)
-                    }
-                }
-                ACTION_FAST_FORWARD -> {
-                    if (hasTrack) {
-                        val liveDurSec = pm.getDurationSeconds()
-                        val durMs = if (liveDurSec > 0) liveDurSec * 1000L else curTrack.durationSeconds.coerceAtLeast(1) * 1000L
-                        val curPos = runCatching { pm.getCurrentPositionMs().coerceAtLeast(0L) }.getOrDefault(0L)
-                        val maxSafe = if (durMs > 1_500L) durMs - 1_500L else durMs
-                        val newPos = if (maxSafe > 0L) (curPos + 10_000L).coerceAtMost(maxSafe) else curPos + 10_000L
-                        pm.seekTo(newPos / 1000f, isScrubbing = false)
-                    } else {
-                        recoverColdSessionAndDispatch(action)
-                    }
-                }
-                ACTION_REWIND -> {
-                    if (hasTrack) {
-                        val curPos = runCatching { pm.getCurrentPositionMs().coerceAtLeast(0L) }.getOrDefault(0L)
-                        val newPos = (curPos - 10_000L).coerceAtLeast(0L)
-                        pm.seekTo(newPos / 1000f, isScrubbing = false)
-                    } else {
-                        recoverColdSessionAndDispatch(action)
-                    }
-                }
-                ACTION_SHUFFLE -> {
-                    if (hasTrack) {
-                        pm.toggleShuffle()
-                        ObsidianWidgetProvider.updateToggleControlsImmediate(
-                            context = this,
-                            isShuffle = runCatching { pm.isShuffleEnabled() }.getOrDefault(false),
-                            isFavorite = curTrack.isFavorite
-                        )
-                        refreshCustomButtonPreferences()
-                    } else {
-                        recoverColdSessionAndDispatch(action)
-                    }
-                }
-                ACTION_TOGGLE_FAVORITE -> {
-                    if (hasTrack) {
-                        toggleCurrentTrackFavorite()
-                    } else {
-                        recoverColdSessionAndDispatch(action)
-                    }
-                }
-                ACTION_REPEAT -> {
-                    pm.cycleAutoplayMode()
-                    refreshCustomButtonPreferences()
-                }
-            }
-            val dispatchLatencyMs = (System.nanoTime() - cmdStartNs) / 1_000_000L
-            com.anuj.obsidian.audio.diagnostics.AudioLatencyDiagnosticEngine.recordCommandDispatchLatency(
-                action = action,
-                latencyMs = dispatchLatencyMs
-            )
-            // Custom transport actions are already executed authoritatively on AudioPlayerManager above;
-            // invoking actionCallback for them would double-toggle shuffle/repeat or double-seek.
-            if (!isCustomTransportAction) {
-                actionCallback?.invoke(action)
-            }
-        }
+        runCatching { super.onStartCommand(intent, flags, startId) }
 
         // Sync WakeLock strictly with active playback state (never hold 10h wakelock while paused)
         val pmNow = ObsidianApplication.getPlayerManagerOrNull()
         val isActiveNow = pmNow != null && (pmNow.isPlaying() || pmNow.playWhenReady() || pmNow.getExoPlayerPlaybackState() == Player.STATE_BUFFERING)
         syncWakeLockWithPlaybackState(isActiveNow)
 
-        // Only delegate to super.onStartCommand for standard Media3 intents (not already-handled custom actions)
-        if (!isCustomTransportAction) {
-            runCatching { super.onStartCommand(intent, flags, startId) }
-        }
         // Single coalesced live session + notification refresh (collapses burst callbacks into 1 rebuild)
         scheduleCoalescedNotificationUpdate()
         return START_STICKY

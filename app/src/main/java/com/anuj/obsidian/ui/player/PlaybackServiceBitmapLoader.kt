@@ -159,7 +159,10 @@ internal class PlaybackServiceBitmapLoader(
                 val uriFilePath = runCatching { uri.getQueryParameter("path") }.getOrNull().orEmpty()
 
                 // Always prioritize the currently playing track so old or prebuffered next tracks never leak into MediaSession
-                val targetTrack = activeTrack ?: DownloadedTrack(
+                val dbTrack = if (activeTrack == null && uriTrackId > 0L) {
+                    runCatching { ObsidianApplication.database.trackDao().getTrackById(uriTrackId) }.getOrNull()
+                } else null
+                val targetTrack = activeTrack ?: dbTrack ?: DownloadedTrack(
                     id = uriTrackId,
                     title = uriTitle,
                     artist = uriArtist,

@@ -225,14 +225,12 @@ class MediaNotificationManager(
     }
 
     private fun getServicePendingIntent(action: String, reqCode: Int): PendingIntent {
-        val intent = Intent(context, ObsidianPlaybackService::class.java).apply {
+        // Non-exported receiver, not the exported service: any app could otherwise
+        // startService the exported service with a forged transport action.
+        val intent = Intent(context, ObsidianWidgetActionReceiver::class.java).apply {
             this.action = action
         }
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            PendingIntent.getForegroundService(context, reqCode, intent, pendingIntentFlags)
-        } else {
-            PendingIntent.getService(context, reqCode, intent, pendingIntentFlags)
-        }
+        return PendingIntent.getBroadcast(context, reqCode, intent, pendingIntentFlags)
     }
 
     private val cachedPrevPI: PendingIntent by lazy { getServicePendingIntent(ObsidianPlaybackService.ACTION_PREVIOUS, 101) }
@@ -883,10 +881,10 @@ class MediaNotificationManager(
                     service.dismissNotificationAndPause()
                 } else {
                     ObsidianApplication.getPlayerManagerOrNull()?.pause()
-                    val intent = Intent(context, ObsidianPlaybackService::class.java).apply {
+                    val intent = Intent(context, ObsidianNotificationDismissReceiver::class.java).apply {
                         this.action = ObsidianPlaybackService.ACTION_CLOSE_NOTIFICATION
                     }
-                    runCatching { context.startService(intent) }
+                    runCatching { context.sendBroadcast(intent) }
                 }
                 true
             }

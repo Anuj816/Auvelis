@@ -84,7 +84,11 @@ class LyricsRepository(
 
     private fun generateLyricKey(title: String, artist: String, localPath: String, isrc: String = ""): String {
         return if (isActualLocalAudioPath(localPath)) {
-            "path_${localPath.hashCode()}"
+            // Include file identity so replacing the file in place cannot serve the old
+            // song's lyrics from cache.
+            val f = java.io.File(localPath)
+            val stamp = runCatching { "${f.length()}:${f.lastModified()}" }.getOrDefault("")
+            "path_${localPath.hashCode()}_$stamp"
         } else {
             val normalized = LyricsMetadataNormalizer.normalize(
                 LyricsTrackInput(title = title, artist = artist, isrc = isrc)
