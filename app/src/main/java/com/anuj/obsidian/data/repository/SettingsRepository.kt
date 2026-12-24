@@ -160,8 +160,8 @@ class SettingsRepository(
             val savedSmartShuffleMode = prefs.getString("smartShuffleMode", "OFF") ?: "OFF"
             val savedPlayerControlsFadeEnabled = prefs.getBoolean("playerControlsFadeEnabled", false)
             val savedPlayerControlsFadeOpacity = prefs.getFloat("playerControlsFadeOpacity", 0.25f)
-            val savedLiquidGlassEnabled = prefs.getBoolean("liquidGlassEnabled", false)
-            val savedLiquidGlassIntensity = prefs.getFloat("liquidGlassIntensity", 0.25f)
+            val savedLiquidGlassEnabled = prefs.getBoolean("liquidGlassEnabled", true)
+            val savedLiquidGlassIntensity = prefs.getFloat("liquidGlassIntensity", 0.8f)
             val savedLastFmEnabled = prefs.getBoolean("lastFmEnabled", false)
             val savedLastFmUsername = prefs.getString("lastFmUsername", "") ?: ""
             fun readSecret(name: String): String = secretCrypto.readMigrating(
@@ -615,6 +615,7 @@ class SettingsRepository(
             put("showFavoriteButton", prefs.showFavoriteButton)
             put("capsuleOrder", arr(prefs.capsuleOrder))
             put("capsuleButtonSize", prefs.capsuleButtonSize)
+            put("capsuleZone", prefs.capsuleZone)
             put("metadataOrder", arr(prefs.metadataOrder))
             put("glassMenuBlur", prefs.glassMenuBlur)
         }.toString()
@@ -639,7 +640,9 @@ class SettingsRepository(
                 showFavoriteButton = obj.optBoolean("showFavoriteButton", defaults.showFavoriteButton),
                 capsuleOrder = readOrder("capsuleOrder", defaults.capsuleOrder),
                 capsuleButtonSize = obj.optString("capsuleButtonSize", defaults.capsuleButtonSize)
-                    .takeIf { it in setOf("compact", "standard", "large") } ?: defaults.capsuleButtonSize,
+                    .takeIf { it in setOf("compact", "standard", "large", "xlarge") } ?: defaults.capsuleButtonSize,
+                capsuleZone = obj.optString("capsuleZone", defaults.capsuleZone)
+                    .takeIf { it in setOf("top", "middle", "bottom") } ?: defaults.capsuleZone,
                 metadataOrder = readOrder("metadataOrder", defaults.metadataOrder),
                 glassMenuBlur = obj.optBoolean("glassMenuBlur", defaults.glassMenuBlur)
             )

@@ -1108,6 +1108,25 @@ internal fun FullPlayerPortraitDeck(
                     .nonArtContentTransition(slideOffsetFraction = 0.06f),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                if (playerControlPrefs.capsuleZone == "top") {
+                FullPlayerActionCapsule(
+                    isSheet = isSheet,
+                    showInlineQueue = showInlineQueue,
+                    showInlineLyrics = showInlineLyrics,
+                    compactWidth = layoutMetrics.isNarrowWidth,
+                    buttonOrder = playerControlPrefs.capsuleOrder,
+                    buttonScale = when (playerControlPrefs.capsuleButtonSize) {
+                        "compact" -> 0.8f
+                        "large" -> 1.25f
+                        "xlarge" -> 1.45f
+                        else -> 1f
+                    },
+                    onOpenLyrics = onToggleInlineLyrics,
+                    onOpenDsp = onOpenDsp,
+                    onToggleInlineQueue = onToggleInlineQueue
+                )
+                }
+
                 WaveformSeekbar(
                     currentPositionFlow = currentPositionFlow,
                     durationSeconds = durationSeconds,
@@ -1143,6 +1162,27 @@ internal fun FullPlayerPortraitDeck(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
+                if (playerControlPrefs.capsuleZone == "middle") {
+                FullPlayerActionCapsule(
+                    isSheet = isSheet,
+                    showInlineQueue = showInlineQueue,
+                    showInlineLyrics = showInlineLyrics,
+                    compactWidth = layoutMetrics.isNarrowWidth,
+                    buttonOrder = playerControlPrefs.capsuleOrder,
+                    buttonScale = when (playerControlPrefs.capsuleButtonSize) {
+                        "compact" -> 0.8f
+                        "large" -> 1.25f
+                        "xlarge" -> 1.45f
+                        else -> 1f
+                    },
+                    onOpenLyrics = onToggleInlineLyrics,
+                    onOpenDsp = onOpenDsp,
+                    onToggleInlineQueue = onToggleInlineQueue
+                )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
                 FullPlayerTransportBar(
                     isPlaying = isPlaying,
                     loadingType = loadingType,
@@ -1176,6 +1216,7 @@ internal fun FullPlayerPortraitDeck(
 
                 Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 10.dp else 14.dp))
 
+                if (playerControlPrefs.capsuleZone == "bottom") {
                 FullPlayerActionCapsule(
                     isSheet = isSheet,
                     showInlineQueue = showInlineQueue,
@@ -1185,12 +1226,14 @@ internal fun FullPlayerPortraitDeck(
                     buttonScale = when (playerControlPrefs.capsuleButtonSize) {
                         "compact" -> 0.8f
                         "large" -> 1.25f
+                        "xlarge" -> 1.45f
                         else -> 1f
                     },
                     onOpenLyrics = onToggleInlineLyrics,
                     onOpenDsp = onOpenDsp,
                     onToggleInlineQueue = onToggleInlineQueue
                 )
+                }
 
                 if (showBottomExtras && playerControlPrefs.showOutputFooter) {
                     Spacer(modifier = Modifier.height(8.dp))

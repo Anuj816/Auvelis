@@ -243,7 +243,8 @@ class MainActivity : ComponentActivity() {
                     }
                 )
             } else {
-                val glassSettings by viewModel.settings.collectAsStateWithLifecycle()
+                val glassViewModel: ObsidianViewModel = viewModel()
+                val glassSettings by glassViewModel.settings.collectAsStateWithLifecycle()
                 CompositionLocalProvider(
                     com.anuj.obsidian.ui.theme.LocalGlassIntensity provides
                         if (glassSettings.liquidGlassEnabled) glassSettings.liquidGlassIntensity else 0f

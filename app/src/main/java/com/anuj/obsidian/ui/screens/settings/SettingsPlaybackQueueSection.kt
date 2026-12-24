@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -268,7 +269,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     letterSpacing = 0.8.sp
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (sizeOption in listOf("compact", "standard", "large")) {
+                    for (sizeOption in listOf("compact", "standard", "large", "xlarge")) {
                         val selected = playerPrefs.capsuleButtonSize == sizeOption
                         Surface(
                             shape = QueueCardShape13,
@@ -295,6 +296,50 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "CAPSULE PLACEMENT (THUMB ZONE)",
+                    color = colors.textSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+                Text(
+                    text = "Bottom puts the capsule in the natural thumb-rest zone; Top docks it above the seekbar; Middle sits between seekbar and transport.",
+                    color = colors.textSecondary,
+                    fontSize = 11.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (zoneOption in listOf("top", "middle", "bottom")) {
+                        val selected = playerPrefs.capsuleZone == zoneOption
+                        Surface(
+                            shape = QueueCardShape13,
+                            color = if (selected) colors.primary.copy(alpha = 0.16f)
+                            else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+                            border = BorderStroke(
+                                0.75.dp,
+                                if (selected) colors.primary.copy(alpha = 0.30f)
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            ),
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 76.dp, minHeight = 36.dp)
+                                .clickable { viewModel.updatePlayerControlPrefs { p -> p.copy(capsuleZone = zoneOption) } }
+                                .testTag("player_capsule_zone_$zoneOption")
+                        ) {
+                            Text(
+                                text = when (zoneOption) {
+                                    "top" -> "Top"
+                                    "middle" -> "Middle"
+                                    else -> "Bottom \u00b7 Thumb"
+                                },
+                                color = if (selected) colors.primary else colors.textSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = "TITLE ROW ACTIONS ORDER",
                     color = colors.textSecondary,

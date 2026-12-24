@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import com.anuj.obsidian.ui.theme.LocalGlassIntensity
+import com.anuj.obsidian.ui.theme.glassAlphaFor
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -102,9 +104,9 @@ fun SettingsQuickTile(
 
     val containerColor by animateColorAsState(
         targetValue = if (active) {
-            lerp(colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong), accentColor, 0.14f)
+            lerp(colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(DesignTokens.Alpha.glassStrong, LocalGlassIntensity.current)), accentColor, 0.14f)
         } else {
-            colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
+            colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(DesignTokens.Alpha.glassStrong, LocalGlassIntensity.current))
         },
         animationSpec = colorSpec,
         label = "quick_tile_bg_$title"
@@ -152,7 +154,7 @@ fun SettingsQuickTile(
             ) {
                 Surface(
                     shape = ObsidianShapes.Dp11,
-                    color = if (active) accentColor.copy(alpha = 0.16f) else colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+                    color = if (active) accentColor.copy(alpha = 0.16f) else colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(DesignTokens.Alpha.glassStrong, LocalGlassIntensity.current)),
                     border = BorderStroke(
                         0.75.dp,
                         if (active) accentColor.copy(alpha = 0.30f) else colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -214,7 +216,7 @@ fun SettingsStudioSectionHeader(
 
     Surface(
         shape = StudioSectionBannerShape,
-        color = colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+        color = colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(DesignTokens.Alpha.glassStrong, LocalGlassIntensity.current)),
         border = BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -329,7 +331,7 @@ fun SettingsStudioCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
+            containerColor = colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(DesignTokens.Alpha.glassStrong, LocalGlassIntensity.current))
         ),
         border = BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -421,7 +423,7 @@ fun SettingsStudioToggleRow(
     val isReducedMotion = DevicePerformanceManager.currentBudget.isReducedMotion
     val rowBgColor by animateColorAsState(
         targetValue = if (checked) {
-            lerp(colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong), colors.primary, 0.14f)
+            lerp(colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(DesignTokens.Alpha.glassStrong, LocalGlassIntensity.current)), colors.primary, 0.14f)
         } else {
             Color.Transparent
         },
@@ -479,7 +481,7 @@ fun SettingsStudioToggleRow(
                         val badgeFg = remember(colors.primary) { computeContrastOnColor(colors.primary) }
                         val badgeSpec = if (isReducedMotion) snap<Color>() else MotionSpec.SpringColor
                         val badgeBgColor by animateColorAsState(
-                            targetValue = if (badgeHighlight || checked) colors.primary else colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+                            targetValue = if (badgeHighlight || checked) colors.primary else colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(DesignTokens.Alpha.glassStrong, LocalGlassIntensity.current)),
                             animationSpec = badgeSpec,
                             label = "studio_toggle_badge_bg"
                         )

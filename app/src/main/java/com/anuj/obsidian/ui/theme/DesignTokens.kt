@@ -67,7 +67,7 @@ internal object DesignTokens {
  * Runtime liquid-glass intensity from settings: 0f = glass off (surfaces opaque),
  * otherwise 0.25..1.0 scaling factor over token alphas. Provided at the app root.
  */
-val LocalGlassIntensity = compositionLocalOf { 0f }
+val LocalGlassIntensity = compositionLocalOf { 0.8f }
 
 /** Maps a token alpha through the liquid-glass setting (off = opaque 1f). */
 fun glassAlphaFor(baseAlpha: Float, intensity: Float): Float =

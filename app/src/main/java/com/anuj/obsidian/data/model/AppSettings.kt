@@ -28,7 +28,8 @@ data class PlayerControlPrefs(
     val showFavoriteButton: Boolean = true,
     val capsuleOrder: List<String> = listOf("lyrics", "dsp", "queue"),
     val capsuleButtonSize: String = "standard",
-    val metadataOrder: List<String> = listOf("favorite", "more")
+    val capsuleZone: String = "bottom",
+    val metadataOrder: List<String> = listOf("favorite", "more"),
     val glassMenuBlur: Boolean = true
 )
 
@@ -114,8 +115,8 @@ data class AppSettings(
     val smartShuffleMode: String = "OFF", // OFF, ALL, RECENT_BIAS, ENERGY_FLOW, GENRE_TRANSITIONS, DISCOVERY, SMART_MIX
     val playerControlsFadeEnabled: Boolean = false, // Auto-dim player chrome when idle or visualizations disabled
     val playerControlsFadeOpacity: Float = 0.25f,
-    val liquidGlassEnabled: Boolean = false,
-    val liquidGlassIntensity: Float = 0f,
+    val liquidGlassEnabled: Boolean = true,
+    val liquidGlassIntensity: Float = 0.8f,
     // Scrobbling (Last.fm & ListenBrainz)
     val lastFmEnabled: Boolean = false,
     val lastFmUsername: String = "",
