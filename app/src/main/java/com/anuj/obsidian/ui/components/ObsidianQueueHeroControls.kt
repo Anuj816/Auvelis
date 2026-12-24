@@ -876,14 +876,20 @@ fun ObsidianHeroSwitchPill(
             .pointerInput(Unit) {
                 var longPressPending = false
                 detectTapGestures(
-                    onPress = { longPressPending = false },
-                    onLongPress = { longPressPending = true },
-                    onRelease = {
-                        if (longPressPending) {
+                    onPress = {
+                        longPressPending = false
+                        val released = try {
+                            awaitRelease()
+                            true
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            false
+                        }
+                        if (released && longPressPending) {
                             longPressPending = false
                             currentOnLongClick()
                         }
                     },
+                    onLongPress = { longPressPending = true },
                     onTap = { currentOnClick() }
                 )
             }
