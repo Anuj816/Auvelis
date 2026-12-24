@@ -22,6 +22,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.window.Dialog
+import com.anuj.obsidian.data.repository.discovery.DailyMixCollection
+import com.anuj.obsidian.ui.components.mornye.MornyeSquircleArtwork
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -1028,6 +1036,7 @@ private fun HomeDailyMixSlot(
     val dailyMixes by remember(viewModel) {
         viewModel.personalizedDiscoveryBundle.map { it.dailyMixes }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = viewModel.personalizedDiscoveryBundle.value.dailyMixes)
+    val inspectedMix = remember { mutableStateOf<DailyMixCollection?>(null) }
 
     if (dailyMixes.isNotEmpty()) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -1069,7 +1078,7 @@ private fun HomeDailyMixSlot(
                         )
                     }
                     val accentBadgeBg = remember(accent) { accent.copy(alpha = 0.20f) }
-                    val onMixClick = remember(viewModel, mix) { { viewModel.playDailyMix(mix) } }
+                    val onMixClick = remember(mix) { { inspectedMix.value = mix } }
                     Surface(
                         onClick = onMixClick,
                         shape = ObsidianShapes.Dp20,
@@ -1109,7 +1118,7 @@ private fun HomeDailyMixSlot(
                                 Surface(
                                     shape = CircleShape,
                                     color = accentBadgeBg,
-                                    modifier = Modifier.size(30.dp)
+                                    modifier = Modifier.size(30.dp).clickable { viewModel.playDailyMix(mix) }
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
@@ -1153,6 +1162,176 @@ private fun HomeDailyMixSlot(
             appColors = appColors,
             onTrackClick = onPlayListTrack
         )
+    }
+    val currentInspectedMix = inspectedMix.value
+    if (currentInspectedMix != null) {
+        DailyMixInspectSheet(
+            mix = currentInspectedMix,
+            appColors = appColors,
+            onDismiss = { inspectedMix.value = null },
+            onPlayAll = {
+                inspectedMix.value = null
+                viewModel.playDailyMix(currentInspectedMix)
+            },
+            onTrackClick = { index ->
+                inspectedMix.value = null
+                viewModel.playDailyMix(currentInspectedMix, startIndex = index)
+            }
+        )
+    }
+
+}
+
+
+private fun dailyMixDurationLabel(totalSeconds: Int): String {
+    if (totalSeconds <= 0) return ""
+    val mins = totalSeconds / 60
+    val secs = (totalSeconds % 60).toString().padStart(2, '0')
+    return "$mins:$secs"
+}
+
+@Composable
+private fun DailyMixInspectSheet(
+    mix: DailyMixCollection,
+    appColors: AppThemePalette,
+    onDismiss: () -> Unit,
+    onPlayAll: () -> Unit,
+    onTrackClick: (Int) -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = ObsidianShapes.Dp20,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+            border = BorderStroke(
+                0.75.dp,
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = DesignTokens.Alpha.hairline)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 430.dp)
+                .heightIn(max = 560.dp)
+                .testTag("daily_mix_inspect_sheet")
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = mix.title,
+                            color = appColors.textPrimary,
+                            fontFamily = ObsidianTheme.displayFont,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = mix.subtitle,
+                            color = appColors.textSecondary,
+                            fontSize = 11.5.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${mix.tracks.size} TRACKS",
+                            color = appColors.textMuted,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                    IconButton(onClick = onDismiss, modifier = Modifier.testTag("daily_mix_inspect_close")) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close",
+                            tint = appColors.textSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Surface(
+                    onClick = onPlayAll,
+                    shape = ObsidianShapes.Dp12,
+                    color = appColors.primary.copy(alpha = 0.90f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("daily_mix_inspect_play_all")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Play All",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                LazyColumn {
+                    itemsIndexed(
+                        items = mix.tracks,
+                        key = { index, track -> "${track.id}_$index" },
+                        contentType = { _, _ -> "daily_mix_inspect_row" }
+                    ) { index, track ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onTrackClick(index) }
+                                .padding(vertical = 6.dp)
+                                .testTag("daily_mix_inspect_row_$index")
+                        ) {
+                            MornyeSquircleArtwork(
+                                model = track,
+                                modifier = Modifier.size(40.dp),
+                                radius = 10.dp,
+                                decodeSizePx = 120
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = track.title.ifBlank { "Untitled Track" },
+                                    color = appColors.textPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = track.artist.ifBlank { "Unknown Artist" },
+                                    color = appColors.textSecondary,
+                                    fontSize = 11.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            val durationLabel = dailyMixDurationLabel(track.durationSeconds)
+                            if (durationLabel.isNotEmpty()) {
+                                Text(
+                                    text = durationLabel,
+                                    color = appColors.textMuted,
+                                    fontSize = 11.5.sp,
+                                    modifier = Modifier.padding(start = 8.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

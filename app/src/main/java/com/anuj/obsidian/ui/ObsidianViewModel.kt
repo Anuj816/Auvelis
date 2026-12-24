@@ -356,8 +356,11 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     fun playTrackRadio(seedTrack: DownloadedTrack) =
         playbackActionsCoordinator.playTrackRadio(seedTrack)
 
-    fun playDailyMix(mix: com.anuj.obsidian.data.repository.discovery.DailyMixCollection) =
-        playbackActionsCoordinator.playDailyMix(mix)
+    fun playDailyMix(
+        mix: com.anuj.obsidian.data.repository.discovery.DailyMixCollection,
+        startIndex: Int = 0
+    ) =
+        playbackActionsCoordinator.playDailyMix(mix, startIndex)
 
     fun playBecauseShelf(
         shelf: com.anuj.obsidian.data.repository.discovery.BecauseYouListenShelf,

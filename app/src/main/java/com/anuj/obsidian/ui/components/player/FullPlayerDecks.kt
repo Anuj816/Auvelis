@@ -133,6 +133,7 @@ import com.anuj.obsidian.ui.components.MadeByAnujPill
 import com.anuj.obsidian.ui.components.TimelineDisplayMode
 import com.anuj.obsidian.ui.components.WaveformSeekbar
 import com.anuj.obsidian.ui.components.launchShareTrackIntent
+import com.anuj.obsidian.ui.components.mornye.MornyeActionMenu
 import com.anuj.obsidian.ui.components.mornye.MornyeSheetAction
 import com.anuj.obsidian.ui.components.mornye.MornyeSquircleArtwork
 import com.anuj.obsidian.ui.player.ShuffleMode
@@ -1659,113 +1660,16 @@ private fun FullPlayerMoreToolsMenu(
     actions: List<MornyeSheetAction>,
     onDismiss: () -> Unit
 ) {
-    val colors = LocalObsidianColors.current
-    // Anchored Material3 popup: floats over the deck, dismisses on outside tap or back,
-    // and its built-in scroll keeps 19 rows usable on short screens.
-    DropdownMenu(
+    // Restored pre-popup-menu presentation: dark Mornye glass popover (translucent
+    // gradient fill + blurred artwork backdrop + edge sheen), narrower than the
+    // opaque elevated dropdown it replaced.
+    MornyeActionMenu(
         expanded = true,
-        onDismissRequest = onDismiss,
-        offset = DpOffset(x = 0.dp, y = 6.dp),
-        shape = ObsidianShapes.Dp20,
-        containerColor = colors.surfaceElevated,
-        tonalElevation = 0.dp,
-        shadowElevation = 10.dp,
-        border = BorderStroke(1.dp, colors.surfaceBorder.copy(alpha = 0.9f)),
-        modifier = Modifier.widthIn(min = 272.dp, max = 320.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 8.dp)
-        ) {
-            MornyeSquircleArtwork(
-                model = artworkModel,
-                modifier = Modifier.size(38.dp),
-                radius = 10.dp,
-                decodeSizePx = 144
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    color = colors.textPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    color = colors.textSecondary,
-                    fontSize = 12.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .size(36.dp)
-                    // Kept for existing full-player UI tests that close the overflow this way.
-                    .testTag("mornye_action_sheet_close")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Close",
-                    tint = colors.textSecondary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-        MoreToolsHairline(colors.surfaceBorder)
-        actions.forEachIndexed { index, action ->
-            val group = action.group
-            if (group != null && (index == 0 || actions[index - 1].group != group)) {
-                if (index != 0) MoreToolsHairline(colors.surfaceBorder)
-                Text(
-                    text = group.uppercase(),
-                    color = colors.textMuted,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                    modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp)
-                )
-            }
-            DropdownMenuItem(
-                text = {
-                    Text(
-                        text = action.label,
-                        color = if (action.enabled) colors.textPrimary else colors.textMuted,
-                        fontSize = 14.sp,
-                        letterSpacing = 0.3.sp
-                    )
-                },
-                onClick = action.onClick,
-                enabled = action.enabled,
-                leadingIcon = {
-                    Icon(
-                        imageVector = action.icon,
-                        contentDescription = null,
-                        tint = colors.textSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                },
-                modifier = if (action.testTag != null) Modifier.testTag(action.testTag) else Modifier
-            )
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-    }
-}
-
-@Composable
-private fun MoreToolsHairline(color: Color) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .height(0.5.dp)
-            .background(color.copy(alpha = 0.6f))
+        onDismiss = onDismiss,
+        title = title,
+        subtitle = subtitle,
+        artworkModel = artworkModel,
+        actions = actions
     )
 }
 

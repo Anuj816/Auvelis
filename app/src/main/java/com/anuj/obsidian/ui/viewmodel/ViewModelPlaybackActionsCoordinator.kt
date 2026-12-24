@@ -86,7 +86,10 @@ internal class ViewModelPlaybackActionsCoordinator(
 
     private val radioGeneration = AtomicLong(0L)
 
-    fun playDailyMix(mix: com.anuj.obsidian.data.repository.discovery.DailyMixCollection) {
+    fun playDailyMix(
+        mix: com.anuj.obsidian.data.repository.discovery.DailyMixCollection,
+        startIndex: Int = 0
+    ) {
         if (mix.tracks.isEmpty()) return
         val offline = settingsFlow.value.offlineMode
         val list = if (offline) {
@@ -95,7 +98,7 @@ internal class ViewModelPlaybackActionsCoordinator(
         } else {
             mix.tracks
         }
-        val target = list.firstOrNull() ?: return
+        val target = list.getOrNull(startIndex) ?: list.firstOrNull() ?: return
         playTrackFromList(
             track = target,
             list = list,
