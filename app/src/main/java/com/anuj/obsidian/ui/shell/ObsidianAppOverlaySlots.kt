@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anuj.obsidian.data.model.PlayerControlPrefs
 import com.anuj.obsidian.data.model.AdvancedShuffleMode
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.PlaybackLoadingType
@@ -61,7 +62,8 @@ internal data class FullPlayerOverlaySettingsSlice(
     val dynamicCanvasPreset: String,
     val dynamicCanvasAlpha: Float,
     val dualDeckAutoMixEnabled: Boolean,
-    val dualDeckAutoMixDurationSec: Float
+    val dualDeckAutoMixDurationSec: Float,
+    val playerControlPrefs: PlayerControlPrefs = PlayerControlPrefs()
 )
 
 @Immutable
@@ -255,7 +257,8 @@ internal fun ObsidianFullPlayerOverlaySlot(
                     dynamicCanvasPreset = s.dynamicCanvasPreset,
                     dynamicCanvasAlpha = s.dynamicCanvasAlpha,
                     dualDeckAutoMixEnabled = s.dualDeckAutoMixEnabled,
-                    dualDeckAutoMixDurationSec = s.dualDeckAutoMixDurationSec
+                    dualDeckAutoMixDurationSec = s.dualDeckAutoMixDurationSec,
+                    playerControlPrefs = s.playerControlPrefs
                 )
             }
             .distinctUntilChanged()

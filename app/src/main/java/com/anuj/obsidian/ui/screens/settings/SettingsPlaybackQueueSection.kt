@@ -296,51 +296,6 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "CAPSULE PLACEMENT (THUMB ZONE)",
-                    color = colors.textSecondary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
-                )
-                Text(
-                    text = "Bottom puts the capsule in the natural thumb-rest zone; Top docks it above the seekbar; Middle sits between seekbar and transport.",
-                    color = colors.textSecondary,
-                    fontSize = 11.sp
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (zoneOption in listOf("top", "middle", "bottom")) {
-                        val selected = playerPrefs.capsuleZone == zoneOption
-                        Surface(
-                            shape = QueueCardShape13,
-                            color = if (selected) colors.primary.copy(alpha = 0.16f)
-                            else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
-                            border = BorderStroke(
-                                0.75.dp,
-                                if (selected) colors.primary.copy(alpha = 0.30f)
-                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                            ),
-                            modifier = Modifier
-                                .defaultMinSize(minWidth = 76.dp, minHeight = 36.dp)
-                                .clickable { viewModel.updatePlayerControlPrefs { p -> p.copy(capsuleZone = zoneOption) } }
-                                .testTag("player_capsule_zone_$zoneOption")
-                        ) {
-                            Text(
-                                text = when (zoneOption) {
-                                    "top" -> "Top"
-                                    "middle" -> "Middle"
-                                    else -> "Bottom \u00b7 Thumb"
-                                },
-                                color = if (selected) colors.primary else colors.textSecondary,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-                fun pct(v: Float) = (v * 100).toInt()
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "SIZES \u2014 SHRINK OR GROW ANYTHING",
@@ -524,6 +479,125 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "BOTTOM CONTROLS ORDER (PORTRAIT PLAYER)",
+                    color = colors.textSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+                val bottomLabels = mapOf("seekbar" to "Seekbar", "transport" to "Transport buttons", "capsule" to "Capsule \u2014 Lyrics / DSP / Queue", "volume" to "Volume row", "footer" to "Output footer")
+                playerPrefs.bottomChromeOrder.forEachIndexed { idx, id ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = bottomLabels[id] ?: id,
+                            color = colors.textPrimary,
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                val order = playerPrefs.bottomChromeOrder.toMutableList()
+                                val target = idx - 1
+                                if (target >= 0) {
+                                    val item = order.removeAt(idx)
+                                    order.add(target, item)
+                                    viewModel.updatePlayerControlPrefs { pp -> pp.copy(bottomChromeOrder = order) }
+                                }
+                            },
+                            enabled = idx > 0,
+                            modifier = Modifier.testTag("player_bottom_up_$id")
+                        ) {
+                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move up", tint = colors.textSecondary)
+                        }
+                        IconButton(
+                            onClick = {
+                                val order = playerPrefs.bottomChromeOrder.toMutableList()
+                                val target = idx + 1
+                                if (target < order.size) {
+                                    val item = order.removeAt(idx)
+                                    order.add(target, item)
+                                    viewModel.updatePlayerControlPrefs { pp -> pp.copy(bottomChromeOrder = order) }
+                                }
+                            },
+                            enabled = idx < playerPrefs.bottomChromeOrder.lastIndex,
+                            modifier = Modifier.testTag("player_bottom_down_$id")
+                        ) {
+                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move down", tint = colors.textSecondary)
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "TITLE ROW + LYRIC PREVIEW PLACEMENT",
+                    color = colors.textSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+                Text(
+                    text = "Above Artwork docks the row at the top of the player; Below Artwork keeps it under the cover. The lyric preview is the karaoke ticker only \u2014 the opened lyrics view never changes.",
+                    color = colors.textSecondary,
+                    fontSize = 11.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (zoneOption in listOf("above", "below")) {
+                        val selected = playerPrefs.metadataZone == zoneOption
+                        Surface(
+                            shape = QueueCardShape13,
+                            color = if (selected) colors.primary.copy(alpha = 0.16f)
+                            else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+                            border = BorderStroke(
+                                0.75.dp,
+                                if (selected) colors.primary.copy(alpha = 0.30f)
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            ),
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 76.dp, minHeight = 36.dp)
+                                .clickable { viewModel.updatePlayerControlPrefs { pp -> pp.copy(metadataZone = zoneOption) } }
+                                .testTag("player_metadata_zone_$zoneOption")
+                        ) {
+                            Text(
+                                text = if (zoneOption == "above") "Title Row Above" else "Title Row Below",
+                                color = if (selected) colors.primary else colors.textSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (zoneOption in listOf("above", "below")) {
+                        val selected = playerPrefs.tickerZone == zoneOption
+                        Surface(
+                            shape = QueueCardShape13,
+                            color = if (selected) colors.primary.copy(alpha = 0.16f)
+                            else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+                            border = BorderStroke(
+                                0.75.dp,
+                                if (selected) colors.primary.copy(alpha = 0.30f)
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            ),
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 76.dp, minHeight = 36.dp)
+                                .clickable { viewModel.updatePlayerControlPrefs { pp -> pp.copy(tickerZone = zoneOption) } }
+                                .testTag("player_ticker_zone_$zoneOption")
+                        ) {
+                            Text(
+                                text = if (zoneOption == "above") "Lyric Preview Above" else "Lyric Preview Below",
+                                color = if (selected) colors.primary else colors.textSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
                 }
                 Text(
                     text = "TITLE ROW ACTIONS ORDER",

@@ -955,32 +955,7 @@ internal fun FullPlayerPortraitDeck(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    ArtworkCarousel(
-                        currentTrack = track,
-                        previousTrack = previousTrack,
-                        nextTrack = nextTrack,
-                        onPlayNext = onPlayNext,
-                        onPlayPrevious = onPlayPrevious,
-                        onOpenQueue = openInlineQueueMemo,
-                        onOpenTagInspector = onOpenTagInspector,
-                        onToggleFavorite = onToggleFavorite,
-                        onQuickSeekDelta = onQuickSeekDelta,
-                        isFavorite = track.isFavorite,
-                        appColors = appColors,
-                        isPlaying = isPlaying,
-                        dynamicPrimaryColor = dynamicPrimaryColor,
-                        loadingType = loadingType,
-                        isVisible = isArtworkVisible && !showInlineQueue,
-                        skipController = artworkSkipController,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .graphicsLayer {
-                                scaleX = playerControlPrefs.artworkScale
-                                scaleY = playerControlPrefs.artworkScale
-                            }
-                    )
-
+                    if (playerControlPrefs.metadataZone == "above") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1082,8 +1057,9 @@ internal fun FullPlayerPortraitDeck(
                             }
                         }
 
-                    }
+                    }                    }
 
+                    if (playerControlPrefs.tickerZone == "above") {
                     if (layoutMetrics.showInlineLyricTicker && playerControlPrefs.showLyricTicker) {
                         FullPlayerInlineLyricTickerSlot(
                             trackId = track.id,
@@ -1104,6 +1080,160 @@ internal fun FullPlayerPortraitDeck(
                                 .testTag("port_inline_lyric_ticker")
                         )
                     }
+                    }
+
+                    ArtworkCarousel(
+                        currentTrack = track,
+                        previousTrack = previousTrack,
+                        nextTrack = nextTrack,
+                        onPlayNext = onPlayNext,
+                        onPlayPrevious = onPlayPrevious,
+                        onOpenQueue = openInlineQueueMemo,
+                        onOpenTagInspector = onOpenTagInspector,
+                        onToggleFavorite = onToggleFavorite,
+                        onQuickSeekDelta = onQuickSeekDelta,
+                        isFavorite = track.isFavorite,
+                        appColors = appColors,
+                        isPlaying = isPlaying,
+                        dynamicPrimaryColor = dynamicPrimaryColor,
+                        loadingType = loadingType,
+                        isVisible = isArtworkVisible && !showInlineQueue,
+                        skipController = artworkSkipController,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .graphicsLayer {
+                                scaleX = playerControlPrefs.artworkScale
+                                scaleY = playerControlPrefs.artworkScale
+                            }
+                    )
+
+                    if (playerControlPrefs.metadataZone != "above") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .graphicsLayer { alpha = controlsAlphaProvider() }
+                            .nonArtContentTransition(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FullPlayerTrackMetadataText(
+                            track = track,
+                            isPlaying = isPlaying,
+                            isReducedMotion = playerIsReducedMotion,
+                            titleFontSize = layoutMetrics.titleFontSize,
+                            subtitleFontSize = layoutMetrics.subtitleFontSize,
+                            centered = false,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 2.dp, end = 2.dp)
+                        )
+
+                        playerControlPrefs.metadataOrder.forEach { actionId ->
+                            when (actionId) {
+                                "favorite" -> if (playerControlPrefs.showFavoriteButton) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size((48f * playerControlPrefs.controlScale).dp)
+                                .inlineQueueSharedFavorite(track.id)
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Button
+                                    contentDescription = if (track.isFavorite) {
+                                        "Remove from favorites"
+                                    } else {
+                                        "Add to favorites"
+                                    }
+                                }
+                                .circularBounceClickable(onClick = toggleFavoriteMemo)
+                                .testTag("full_player_favorite_button")
+                        ) {
+                            AnimatedFavoriteIcon(
+                                isFavorite = track.isFavorite,
+                                activeTint = Color.White,
+                                inactiveTint = Color.White,
+                                size = (24f * playerControlPrefs.controlScale).dp
+                            )
+                        }
+
+                                }
+                                "more" -> {
+                        Box {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size((48f * playerControlPrefs.controlScale).dp)
+                                    .semantics(mergeDescendants = true) {
+                                        role = Role.Button
+                                        contentDescription = "More player tools"
+                                    }
+                                    .circularBounceClickable(onClick = onToggleMoreTools)
+                                    .testTag("full_player_more_tools_button")
+                            ) {
+                                MoreToolsTriggerIcon(showMoreToolsState)
+                            }
+                            FullPlayerPortraitMoreToolsSheet(
+                                track = track,
+                                playerControlPrefs = playerControlPrefs,
+                                bookmarksFlow = bookmarksFlow,
+                                showMoreToolsState = showMoreToolsState,
+                                backgroundVisualizer = backgroundVisualizer,
+                                visualizerMasterEnabled = visualizerMasterEnabled,
+                                isVisualizerVisibleActive = isVisualizerVisibleActive,
+                                speed = speed,
+                                pitch = pitch,
+                                sleepTimerMinutes = sleepTimerMinutes,
+                                abLoopStartMs = abLoopStartMs,
+                                abLoopEndMs = abLoopEndMs,
+                                onToggleMoreTools = onToggleMoreTools,
+                                onOpenDsp = onOpenDsp,
+                                onToggleBackgroundVisualizer = onToggleBackgroundVisualizer,
+                                onOpenVisualizerSheet = onOpenVisualizerSheet,
+                                onOpenImmersiveVisualizer = onOpenImmersiveVisualizer,
+                                onOpenSpeedSheet = onOpenSpeedSheet,
+                                onOpenSleepTimerSheet = onOpenSleepTimerSheet,
+                                onOpenCanvasSheet = onOpenCanvasSheet,
+                                onOpenTrimmerSheet = onOpenTrimmerSheet,
+                                onCycleAbLoop = onCycleAbLoop,
+                                onOpenBookmarks = onOpenBookmarks,
+                                onOpenDlnaCast = onOpenDlnaCast,
+                                onOpenSonicDossier = onOpenSonicDossier,
+                                onOpenPartyLink = onOpenPartyLink,
+                                onOpenMasteringStudio = onOpenMasteringStudio,
+                                onToggleShuffle = onToggleShuffle,
+                                onToggleRepeat = onToggleRepeat,
+                                onOpenVolumeDialog = onOpenVolumeDialog,
+                                onOpenUsbDacDialog = onOpenUsbDacDialog
+                            )
+                        }                                }
+                            }
+                        }
+
+                    }                    }
+
+                    if (playerControlPrefs.tickerZone != "above") {
+                    if (layoutMetrics.showInlineLyricTicker && playerControlPrefs.showLyricTicker) {
+                        FullPlayerInlineLyricTickerSlot(
+                            trackId = track.id,
+                            fallbackLyrics = track.lyrics,
+                            liveLyricsFlow = liveLyricsFlow,
+                            currentPositionFlow = currentPositionFlow,
+                            isPlaying = isPlaying,
+                            accentColor = dynamicPrimaryColor,
+                            centered = true,
+                            plain = true,
+                            textScale = playerControlPrefs.lyricsTextScale,
+                            onClick = onToggleInlineLyrics,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                                .graphicsLayer { alpha = controlsAlphaProvider() }
+                                .nonArtContentTransition()
+                                .testTag("port_inline_lyric_ticker")
+                        )
+                    }
+                    }
                 }
             }
         }
@@ -1120,25 +1250,9 @@ internal fun FullPlayerPortraitDeck(
                     .nonArtContentTransition(slideOffsetFraction = 0.06f),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (playerControlPrefs.capsuleZone == "top") {
-                FullPlayerActionCapsule(
-                    isSheet = isSheet,
-                    showInlineQueue = showInlineQueue,
-                    showInlineLyrics = showInlineLyrics,
-                    compactWidth = layoutMetrics.isNarrowWidth,
-                    buttonOrder = playerControlPrefs.capsuleOrder,
-                    buttonScale = when (playerControlPrefs.capsuleButtonSize) {
-                        "compact" -> 0.8f
-                        "large" -> 1.25f
-                        "xlarge" -> 1.45f
-                        else -> 1f
-                    },
-                    onOpenLyrics = onToggleInlineLyrics,
-                    onOpenDsp = onOpenDsp,
-                    onToggleInlineQueue = onToggleInlineQueue
-                )
-                }
-
+                playerControlPrefs.bottomChromeOrder.forEach { moduleId ->
+                    when (moduleId) {
+                        "seekbar" -> {
                 WaveformSeekbar(
                     currentPositionFlow = currentPositionFlow,
                     durationSeconds = durationSeconds,
@@ -1172,28 +1286,10 @@ internal fun FullPlayerPortraitDeck(
                         .padding(horizontal = 10.dp)
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                if (playerControlPrefs.capsuleZone == "middle") {
-                FullPlayerActionCapsule(
-                    isSheet = isSheet,
-                    showInlineQueue = showInlineQueue,
-                    showInlineLyrics = showInlineLyrics,
-                    compactWidth = layoutMetrics.isNarrowWidth,
-                    buttonOrder = playerControlPrefs.capsuleOrder,
-                    buttonScale = when (playerControlPrefs.capsuleButtonSize) {
-                        "compact" -> 0.8f
-                        "large" -> 1.25f
-                        "xlarge" -> 1.45f
-                        else -> 1f
-                    },
-                    onOpenLyrics = onToggleInlineLyrics,
-                    onOpenDsp = onOpenDsp,
-                    onToggleInlineQueue = onToggleInlineQueue
-                )
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
+                        }
+                        "transport" -> {
+                            Spacer(modifier = Modifier.height(6.dp))
 
                 FullPlayerTransportBar(
                     isPlaying = isPlaying,
@@ -1221,14 +1317,15 @@ internal fun FullPlayerPortraitDeck(
                     skipController = artworkSkipController,
                     currentPositionSecondsProvider = currentPositionSecondsProvider
                 )
-
+                        }
+                        "volume" -> {
                 if (showBottomExtras && playerControlPrefs.showVolumeRow) {
                     FullPlayerVolumeRow(modifier = Modifier.padding(top = 10.dp))
                 }
+                        }
+                        "capsule" -> {
+                            Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 10.dp else 14.dp))
 
-                Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 10.dp else 14.dp))
-
-                if (playerControlPrefs.capsuleZone == "bottom") {
                 FullPlayerActionCapsule(
                     isSheet = isSheet,
                     showInlineQueue = showInlineQueue,
@@ -1245,11 +1342,14 @@ internal fun FullPlayerPortraitDeck(
                     onOpenDsp = onOpenDsp,
                     onToggleInlineQueue = onToggleInlineQueue
                 )
-                }
-
+                        }
+                        "footer" -> {
                 if (showBottomExtras && playerControlPrefs.showOutputFooter) {
                     Spacer(modifier = Modifier.height(8.dp))
                     FullPlayerOutputFooter()
+                }
+                        }
+                    }
                 }
             }
         }

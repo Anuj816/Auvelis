@@ -261,7 +261,8 @@ fun GlobalSearchBarOverlay(
             val filterEntries = remember { GlobalSearchFilter.entries }
             val colorScheme = MaterialTheme.colorScheme
             val selectedFilterContainer = remember(appColors.primary) { appColors.primary.copy(alpha = 0.16f) }
-            val unselectedFilterContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(DesignTokens.Alpha.glassStrong, LocalGlassIntensity.current)) }
+            val glassIntensity = LocalGlassIntensity.current
+            val unselectedFilterContainer = remember(colorScheme, glassIntensity) { colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(DesignTokens.Alpha.glassStrong, glassIntensity)) }
             val selectedFilterBorder = remember(appColors.primary) { appColors.primary.copy(alpha = 0.30f) }
             val unselectedFilterBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
             LazyRow(

@@ -35,7 +35,10 @@ data class PlayerControlPrefs(
     val lyricsTextScale: Float = 1f,
     val transportScale: Float = 1f,
     val seekbarScale: Float = 1f,
-    val controlScale: Float = 1f
+    val controlScale: Float = 1f,
+    val bottomChromeOrder: List<String> = listOf("seekbar", "transport", "volume", "capsule", "footer"),
+    val metadataZone: String = "below",
+    val tickerZone: String = "below"
 )
 
 @androidx.compose.runtime.Immutable

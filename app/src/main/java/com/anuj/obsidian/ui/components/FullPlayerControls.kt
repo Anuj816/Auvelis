@@ -484,6 +484,7 @@ internal fun InlineSyncedLyricTicker(
                 isReducedMotion = isReducedMotion,
                 accentColor = accentColor,
                 plain = true,
+                textScale = textScale,
                 modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -538,7 +539,8 @@ internal fun InlineSyncedLyricTicker(
                 currentPositionFlow = currentPositionFlow,
                 isPlaying = isPlaying,
                 isReducedMotion = isReducedMotion,
-                accentColor = accentColor
+                accentColor = accentColor,
+                textScale = textScale
             )
         }
     }
@@ -561,6 +563,7 @@ private fun InlineSyncedLyricTextLeaf(
     isReducedMotion: Boolean,
     accentColor: Color,
     plain: Boolean = false,
+    textScale: Float = 1f,
     modifier: Modifier = Modifier
 ) {
     InlineLyricRecompositionProbes.onLyricTextLeafRecompose?.invoke()

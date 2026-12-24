@@ -623,6 +623,9 @@ class SettingsRepository(
             put("transportScale", prefs.transportScale.toDouble())
             put("seekbarScale", prefs.seekbarScale.toDouble())
             put("controlScale", prefs.controlScale.toDouble())
+            put("bottomChromeOrder", arr(prefs.bottomChromeOrder))
+            put("metadataZone", prefs.metadataZone)
+            put("tickerZone", prefs.tickerZone)
         }.toString()
     }
 
@@ -654,7 +657,12 @@ class SettingsRepository(
                 lyricsTextScale = obj.optDouble("lyricsTextScale", defaults.lyricsTextScale.toDouble()).toFloat().coerceIn(0.7f, 1.6f),
                 transportScale = obj.optDouble("transportScale", defaults.transportScale.toDouble()).toFloat().coerceIn(0.7f, 1.5f),
                 seekbarScale = obj.optDouble("seekbarScale", defaults.seekbarScale.toDouble()).toFloat().coerceIn(0.6f, 1.8f),
-                controlScale = obj.optDouble("controlScale", defaults.controlScale.toDouble()).toFloat().coerceIn(0.75f, 1.4f)
+                controlScale = obj.optDouble("controlScale", defaults.controlScale.toDouble()).toFloat().coerceIn(0.75f, 1.4f),
+                bottomChromeOrder = readOrder("bottomChromeOrder", defaults.bottomChromeOrder),
+                metadataZone = obj.optString("metadataZone", defaults.metadataZone)
+                    .takeIf { it in setOf("below", "above") } ?: defaults.metadataZone,
+                tickerZone = obj.optString("tickerZone", defaults.tickerZone)
+                    .takeIf { it in setOf("below", "above") } ?: defaults.tickerZone
             )
         }.getOrDefault(defaults)
     }
