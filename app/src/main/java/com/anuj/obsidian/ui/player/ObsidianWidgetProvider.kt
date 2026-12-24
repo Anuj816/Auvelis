@@ -38,6 +38,10 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
             Log.w(TAG, "Ignoring unexpected broadcast action on compact widget provider: $action")
             return
         }
+        if (isForgedWidgetUpdate(context, intent, ObsidianWidgetProvider::class.java)) {
+            Log.w(TAG, "Ignoring forged APPWIDGET_UPDATE on compact widget provider")
+            return
+        }
         super.onReceive(context, intent)
     }
 
@@ -163,6 +167,21 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
                 action == AppWidgetManager.ACTION_APPWIDGET_DELETED ||
                 action == AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED ||
                 action == AppWidgetManager.ACTION_APPWIDGET_RESTORED
+        }
+
+        /** True when an APPWIDGET_UPDATE carries no id this provider actually owns (forged broadcast). */
+        internal fun isForgedWidgetUpdate(
+            context: Context,
+            intent: Intent,
+            providerClass: Class<*>
+        ): Boolean {
+            if (intent.action != AppWidgetManager.ACTION_APPWIDGET_UPDATE) return false
+            val claimed = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS) ?: return true
+            if (claimed.isEmpty()) return true
+            val owned = AppWidgetManager.getInstance(context)
+                .getAppWidgetIds(android.content.ComponentName(context, providerClass))
+                .toHashSet()
+            return claimed.none { it in owned }
         }
 
         internal fun trackIdentityKey(track: DownloadedTrack?): String {

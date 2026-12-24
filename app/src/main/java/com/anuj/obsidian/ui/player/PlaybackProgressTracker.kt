@@ -51,6 +51,10 @@ internal class PlaybackProgressTracker(
 
     @Volatile var scrobbleStartedEpochSec: Long = 0L
     @Volatile var scrobbleSubmittedForRequestId: Long = -1L
+    // Actually-heard milliseconds this play instance (wall-clock while playing), so a
+    // seek past halfway cannot scrobble a track that was never listened to.
+    @Volatile var scrobblePlayedMs: Long = 0L
+    @Volatile var scrobbleLastTickMs: Long = 0L
     @Volatile var lyricsAutoLoadedForRequestId: Long = -1L
 
     // One play instance counts exactly once, at completion or >= 90% heard. Survives
@@ -103,6 +107,8 @@ internal class PlaybackProgressTracker(
     fun resetTransitionTracking() {
         scrobbleStartedEpochSec = System.currentTimeMillis() / 1000L
         scrobbleSubmittedForRequestId = -1L
+        scrobblePlayedMs = 0L
+        scrobbleLastTickMs = 0L
         lyricsAutoLoadedForRequestId = -1L
     }
 
@@ -170,10 +176,19 @@ internal class PlaybackProgressTracker(
                                 Log.w(TAG, "Progress tick dispatch warning: ${it.message}")
                             }
 
-                            // Last.fm / ListenBrainz Scrobble Threshold: track >= 30s and played >= 50% or >= 240s
+                            // Accumulate actually-played time (only while playing, sane deltas),
+                            // then apply the Last.fm threshold to heard time, not position.
+                            val nowTickMs = System.currentTimeMillis()
+                            if (isPlaying && scrobbleLastTickMs > 0L) {
+                                val deltaMs = nowTickMs - scrobbleLastTickMs
+                                if (deltaMs in 0L..2_000L) scrobblePlayedMs += deltaMs
+                            }
+                            scrobbleLastTickMs = nowTickMs
+
+                            // Last.fm / ListenBrainz Scrobble Threshold: track >= 30s and heard >= 50% or >= 240s
                             if (scrobbleSubmittedForRequestId != requestId && durMs >= 30_000L) {
                                 val thresholdMs = minOf(durMs / 2L, 240_000L)
-                                if (currentMs >= thresholdMs) {
+                                if (scrobblePlayedMs >= thresholdMs) {
                                     scrobbleSubmittedForRequestId = requestId
                                     val scrobbleTrack = currentPlayingTrackProvider()
                                     val startedSec = scrobbleStartedEpochSecProvider().takeIf { it > 0L }

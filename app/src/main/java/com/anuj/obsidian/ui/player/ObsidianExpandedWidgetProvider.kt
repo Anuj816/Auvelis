@@ -16,6 +16,10 @@ class ObsidianExpandedWidgetProvider : AppWidgetProvider() {
             Log.w("ObsidianExpandedWidget", "Ignoring unexpected broadcast action on expanded widget provider: $action")
             return
         }
+        if (ObsidianWidgetProvider.isForgedWidgetUpdate(context, intent, ObsidianExpandedWidgetProvider::class.java)) {
+            Log.w("ObsidianExpandedWidget", "Ignoring forged APPWIDGET_UPDATE on expanded widget provider")
+            return
+        }
         super.onReceive(context, intent)
     }
 
@@ -58,9 +62,17 @@ class ObsidianExpandedWidgetProvider : AppWidgetProvider() {
             ObsidianWidgetProvider.invalidateWidgetPresenceCache(hasWidgets = true)
         }
         val appCtx = context.applicationContext
+        val queuedVersion = ObsidianWidgetProvider.widgetStateVersion.get()
         val pendingResult = runCatching { goAsync() }.getOrNull()
         ObsidianWidgetProvider.widgetIoScope.launch {
             try {
+                // Same coalescing guard as the compact provider: a newer state already
+                // superseding this queued rebuild makes it redundant.
+                if (ObsidianWidgetProvider.widgetStateVersion.get() != queuedVersion &&
+                    ObsidianWidgetProvider.lastPublishedSnapshot != null
+                ) {
+                    return@launch
+                }
                 ObsidianWidgetProvider.updateAllProviderInstances(appCtx, immediate = true, forceFullRebuild = true)
             } finally {
                 runCatching { pendingResult?.finish() }
