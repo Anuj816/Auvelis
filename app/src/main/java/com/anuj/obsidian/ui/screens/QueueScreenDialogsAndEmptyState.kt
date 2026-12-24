@@ -63,6 +63,7 @@ import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.components.MadeByAnujPill
 import com.anuj.obsidian.ui.components.ObsidianSwitch
 import com.anuj.obsidian.ui.theme.AppThemePalette
+import com.anuj.obsidian.ui.theme.DesignTokens
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -84,7 +85,7 @@ internal fun QueueImportPlaylistDialog(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(24.dp))
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(DesignTokens.Spacing.sm))
                 Text("Play Whole Playlist", color = appColors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             }
         },
@@ -93,12 +94,12 @@ internal fun QueueImportPlaylistDialog(
                 Text(
                     "Paste any playlist URL to stream all tracks seamlessly.",
                     color = appColors.textSecondary,
-                    fontSize = 13.sp
+                    fontSize = DesignTokens.Type.body
                 )
                 OutlinedTextField(
                     value = playlistUrlInput,
                     onValueChange = { playlistUrlInput = it },
-                    placeholder = { Text("https://...", fontSize = 11.5.sp, color = appColors.textMuted) },
+                    placeholder = { Text("https://...", fontSize = DesignTokens.Type.caption, color = appColors.textMuted) },
                     singleLine = true,
                     trailingIcon = {
                         IconButton(
@@ -121,14 +122,14 @@ internal fun QueueImportPlaylistDialog(
                         focusedTextColor = appColors.textPrimary,
                         unfocusedTextColor = appColors.textPrimary,
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)) {
                 Button(
                     onClick = {
                         if (playlistUrlInput.isNotBlank()) {
@@ -138,13 +139,13 @@ internal fun QueueImportPlaylistDialog(
                     },
                     enabled = playlistUrlInput.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                         contentColor = appColors.primary
                     )
                 ) {
                     Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Shuffle", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Shuffle", fontSize = DesignTokens.Type.caption, fontWeight = FontWeight.SemiBold)
                 }
 
                 Button(
@@ -162,7 +163,7 @@ internal fun QueueImportPlaylistDialog(
                 ) {
                     Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Play All", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    Text("Play All", fontSize = DesignTokens.Type.caption, fontWeight = FontWeight.Bold)
                 }
             }
         },
@@ -171,7 +172,7 @@ internal fun QueueImportPlaylistDialog(
                 Text("Cancel", color = appColors.textSecondary)
             }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
         shape = ObsidianShapes.Dp18
     )
 }
@@ -200,21 +201,21 @@ internal fun QueueSaveAsPlaylistDialog(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null, tint = appColors.primary, modifier = Modifier.size(24.dp))
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(DesignTokens.Spacing.sm))
                 Text("Save Queue as Playlist", color = appColors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md)) {
                 Text(
                     text = "Save your current listening session as a permanent playlist.",
                     color = appColors.textSecondary,
-                    fontSize = 13.sp
+                    fontSize = DesignTokens.Type.body
                 )
                 OutlinedTextField(
                     value = playlistNameInput,
                     onValueChange = { playlistNameInput = it },
-                    label = { Text("Playlist Name", fontSize = 11.5.sp) },
+                    label = { Text("Playlist Name", fontSize = DesignTokens.Type.caption) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = appColors.primary,
@@ -222,7 +223,7 @@ internal fun QueueSaveAsPlaylistDialog(
                         focusedTextColor = appColors.textPrimary,
                         unfocusedTextColor = appColors.textPrimary,
                         focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -231,9 +232,9 @@ internal fun QueueSaveAsPlaylistDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(ObsidianShapes.Dp12)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
                             .clickable { includeUpcoming = !includeUpcoming }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = DesignTokens.Spacing.md, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -241,7 +242,7 @@ internal fun QueueSaveAsPlaylistDialog(
                             Text(
                                 text = "Include Upcoming Tracks",
                                 color = appColors.textPrimary,
-                                fontSize = 13.sp,
+                                fontSize = DesignTokens.Type.body,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
@@ -281,7 +282,7 @@ internal fun QueueSaveAsPlaylistDialog(
                 Text("Cancel", color = appColors.textSecondary)
             }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
         shape = ObsidianShapes.Dp18
     )
 }
@@ -306,7 +307,7 @@ internal fun QueueEmptyStateView(
                 modifier = Modifier
                     .size(88.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -317,7 +318,7 @@ internal fun QueueEmptyStateView(
                 )
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(DesignTokens.Spacing.xl))
 
             Text(
                 text = "Your Queue is Empty",
@@ -326,19 +327,19 @@ internal fun QueueEmptyStateView(
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(DesignTokens.Spacing.sm))
 
             Text(
                 text = "Add songs to your queue or play a track from your library to start listening.",
                 color = appColors.textSecondary,
-                fontSize = 13.sp,
+                fontSize = DesignTokens.Type.body,
                 textAlign = TextAlign.Center,
                 lineHeight = 18.sp
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(DesignTokens.Spacing.xxl))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md)) {
                 Button(
                     onClick = onAddSongsClick,
                     colors = ButtonDefaults.buttonColors(
@@ -407,7 +408,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.QueueUndoBannerAndJumpF
         val activeUndo = queueUndoBanner
         Surface(
             shape = ObsidianShapes.Dp20,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
             tonalElevation = 0.dp,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
             modifier = Modifier
@@ -426,11 +427,11 @@ internal fun androidx.compose.foundation.layout.BoxScope.QueueUndoBannerAndJumpF
                     tint = appColors.primaryLight,
                     modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(DesignTokens.Spacing.sm))
                 Text(
                     text = activeUndo?.actionLabel.orEmpty(),
                     color = appColors.textPrimary,
-                    fontSize = 13.sp,
+                    fontSize = DesignTokens.Type.body,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -446,7 +447,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.QueueUndoBannerAndJumpF
                     Text(
                         text = "Undo",
                         color = appColors.primaryLight,
-                        fontSize = 13.sp,
+                        fontSize = DesignTokens.Type.body,
                         fontWeight = FontWeight.ExtraBold
                     )
                 }

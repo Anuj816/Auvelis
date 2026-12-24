@@ -86,12 +86,14 @@ import coil.request.ImageRequest
 import coil.size.Precision
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.animation.ObsidianMotion
+import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.components.SwipeQueueAction
 import com.anuj.obsidian.ui.components.SwipeQueueActionMath
 import com.anuj.obsidian.ui.components.TrackArtworkPlaceholder
 import com.anuj.obsidian.ui.components.formatSecToTime
 import com.anuj.obsidian.ui.components.hasRealArtwork
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
@@ -213,7 +215,7 @@ fun ObsidianSongCard(
                         val ox = swipeOffsetState.floatValue
                         alpha = if (abs(ox) > 2f) 1f else 0f
                     }
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = DesignTokens.Spacing.lg),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -247,7 +249,7 @@ fun ObsidianSongCard(
                     Text(
                         text = "Play Next",
                         color = appColors.primaryLight,
-                        fontSize = 11.5.sp,
+                        fontSize = DesignTokens.Type.caption,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -276,7 +278,7 @@ fun ObsidianSongCard(
                     Text(
                         text = "Queue",
                         color = appColors.secondary,
-                        fontSize = 11.5.sp,
+                        fontSize = DesignTokens.Type.caption,
                         fontWeight = FontWeight.Bold
                     )
                     Icon(
@@ -436,7 +438,7 @@ fun ObsidianSongCard(
                 .background(cardBase, SongCardShape)
                 .border(0.75.dp, cardBorderColor, SongCardShape)
                 .then(clickModifier)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = DesignTokens.Spacing.sm, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AnimatedVisibility(
@@ -446,7 +448,7 @@ fun ObsidianSongCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .padding(end = 8.dp)
+                        .padding(end = DesignTokens.Spacing.sm)
                         .width(3.dp)
                         .height(34.dp)
                         .clip(ObsidianShapes.Dp4)
@@ -462,7 +464,7 @@ fun ObsidianSongCard(
                 rimBorderColor = rimBorderColor
             )
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(DesignTokens.Spacing.md))
 
             val artistAlbumText = remember(track.id, track.artist, track.album) {
                 if (track.album.isNotBlank() && track.album != "Unknown Album") {
@@ -492,7 +494,7 @@ fun ObsidianSongCard(
                     text = track.title,
                     color = appColors.textPrimary,
                     fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 15.sp,
+                    fontSize = DesignTokens.Type.headline,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = (-0.2).sp,
                     maxLines = 1,
@@ -503,13 +505,13 @@ fun ObsidianSongCard(
                 Text(
                     text = artistAlbumText,
                     color = appColors.textSecondary,
-                    fontSize = 13.sp,
+                    fontSize = DesignTokens.Type.body,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(DesignTokens.Spacing.xxs))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -523,7 +525,7 @@ fun ObsidianSongCard(
                     Text(
                         text = specText,
                         color = appColors.textMuted,
-                        fontSize = 11.5.sp,
+                        fontSize = DesignTokens.Type.caption,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
@@ -599,7 +601,7 @@ private fun SongCardArtworkThumbnail(
     if (!hasArtwork) {
         TrackArtworkPlaceholder(
             modifier = Modifier.size(52.dp),
-            cornerRadius = 10.dp,
+            cornerRadius = DesignTokens.Radius.chip,
             iconSize = 22.dp
         )
         return
@@ -629,7 +631,7 @@ private fun SongCardArtworkThumbnail(
         if (artFailed || !artLoaded) {
             TrackArtworkPlaceholder(
                 modifier = Modifier.fillMaxSize(),
-                cornerRadius = 10.dp,
+                cornerRadius = DesignTokens.Radius.chip,
                 iconSize = 22.dp
             )
         }
@@ -680,20 +682,21 @@ internal fun BatchActionDockItem(
         modifier = modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .clip(BatchDockItemShape)
+            .pressSpring(scaleDown = 0.97f, shape = BatchDockItemShape)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 6.dp)
+            .padding(horizontal = DesignTokens.Spacing.xs, vertical = 6.dp)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
             tint = if (enabled) accentColor else appColors.textMuted.copy(alpha = 0.45f),
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(19.dp)
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(DesignTokens.Spacing.xxs))
         Text(
             text = label,
             color = if (enabled) appColors.textPrimary else appColors.textMuted.copy(alpha = 0.45f),
-            fontSize = 10.sp,
+            fontSize = DesignTokens.Type.micro,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

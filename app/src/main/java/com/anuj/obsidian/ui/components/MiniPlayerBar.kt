@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import com.anuj.obsidian.ui.theme.DesignTokens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
@@ -152,7 +153,7 @@ fun MiniPlayerBar(
         val m3Border = BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f))
         // Tint an opaque palette surface: lerping the near-transparent glass token with
         // the accent produced a washed-out near-white bar whose light text was unreadable.
-        val miniBarBaseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+        val miniBarBaseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
         val miniBarContainerColor = remember(miniBarBaseColor, colors.primary) {
             androidx.compose.ui.graphics.lerp(miniBarBaseColor, colors.primary, 0.07f).copy(alpha = 0.98f)
         }
@@ -163,7 +164,7 @@ fun MiniPlayerBar(
         if (isDraggingHorizontally && previousTrack != null) {
             Surface(
                 shape = MiniPreviewShape,
-                color = colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                color = colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                 border = m3Border,
                 tonalElevation = 0.dp,
                 modifier = Modifier
@@ -190,7 +191,7 @@ fun MiniPlayerBar(
                                 shape = MiniThumbSmallShape
                                 clip = true
                             }
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
                     ) {
                         val hasPrevMiniArt = remember(previousTrack.id, previousTrack.albumArtUrl, previousTrack.localFilePath, playbackArtRevision) {
                             hasRealArtwork(previousTrack)
@@ -238,7 +239,7 @@ fun MiniPlayerBar(
                             text = previousTrack.title,
                             color = colors.textPrimary,
                             fontFamily = ObsidianTheme.bodyFont,
-                            fontSize = 11.5.sp,
+                            fontSize = DesignTokens.Type.caption,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.15).sp,
                             maxLines = 1,
@@ -257,7 +258,7 @@ fun MiniPlayerBar(
                     onPlayNext()
                 },
                 shape = MiniPreviewShape,
-                color = colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                color = colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                 border = m3Border,
                 tonalElevation = 0.dp,
                 modifier = Modifier
@@ -297,7 +298,7 @@ fun MiniPlayerBar(
                             text = nextTrack.title,
                             color = colors.textPrimary,
                             fontFamily = ObsidianTheme.bodyFont,
-                            fontSize = 11.5.sp,
+                            fontSize = DesignTokens.Type.caption,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = (-0.15).sp,
                             maxLines = 1,
@@ -311,7 +312,7 @@ fun MiniPlayerBar(
                                 shape = MiniThumbNextShape
                                 clip = true
                             }
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
                     ) {
                         val hasNextMiniArt = remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, playbackArtRevision) {
                             hasRealArtwork(nextTrack)
@@ -540,7 +541,7 @@ fun MiniPlayerBar(
                             .size(46.dp)
                             .testTag("mini_player_artwork")
                             .sharedAlbumArt(currentTrack.id, MiniArtShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
                             .border(0.75.dp, miniArtRimColor, MiniArtShape),
                         contentAlignment = Alignment.Center
                     ) {
@@ -636,7 +637,7 @@ fun MiniPlayerBar(
                                 text = animTrack.title,
                                 color = colors.textPrimary,
                                 fontFamily = ObsidianTheme.displayFont,
-                                fontSize = 15.sp,
+                                fontSize = DesignTokens.Type.headline,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.25).sp,
                                 maxLines = 1,
@@ -651,7 +652,7 @@ fun MiniPlayerBar(
                                 text = animTrack.artist.ifBlank { "Unknown Artist" },
                                 color = colors.textSecondary,
                                 fontFamily = ObsidianTheme.bodyFont,
-                                fontSize = 13.sp,
+                                fontSize = DesignTokens.Type.body,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier

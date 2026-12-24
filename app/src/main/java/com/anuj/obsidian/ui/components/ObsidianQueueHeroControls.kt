@@ -90,6 +90,7 @@ import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.pressSpring
 import com.anuj.obsidian.ui.animation.safePerform
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
@@ -127,7 +128,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = DesignTokens.Spacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -137,7 +138,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                     shape = ObsidianHeaderArtShape
                     clip = true
                 }
-                .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                .background(colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
                 .border(0.75.dp, headerArtBorderColor, ObsidianHeaderArtShape)
                 .pressSpring(scaleDown = 0.92f, shape = ObsidianHeaderArtShape)
                 .clickable {
@@ -179,7 +180,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
             }
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(DesignTokens.Spacing.md))
 
         Column(
             modifier = Modifier
@@ -194,18 +195,18 @@ internal fun InlineQueueCompactNowPlayingHeader(
                 isPlaying = isPlaying,
                 isScrollingProvider = isQueueScrollingProvider
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(DesignTokens.Spacing.xxs))
             Text(
                 text = currentTrack.artist,
                 color = appColors.textSecondary,
-                fontSize = 13.sp,
+                fontSize = DesignTokens.Type.body,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
 
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(DesignTokens.Spacing.sm))
 
         val favScaleState = animateFloatAsState(
             targetValue = if (currentTrack.isFavorite) 1.08f else 1f,
@@ -217,7 +218,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
         }
         Surface(
             shape = CircleShape,
-            color = if (currentTrack.isFavorite) accentColor.copy(alpha = 0.16f) else colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+            color = if (currentTrack.isFavorite) accentColor.copy(alpha = 0.16f) else colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
             border = BorderStroke(0.75.dp, favBorderColor),
             modifier = Modifier
                 .size(48.dp)
@@ -252,7 +253,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
             }
             Surface(
                 shape = CircleShape,
-                color = colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                color = colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                 border = BorderStroke(0.75.dp, moreBorderColor),
                 modifier = Modifier
                     .size(48.dp)
@@ -283,7 +284,7 @@ internal fun InlineQueueCompactNowPlayingHeader(
                     // One menu surface language across the app.
                     shape = ObsidianShapes.Dp14,
                     containerColor = colorScheme.surfaceContainerHigh
-                        .copy(alpha = com.anuj.obsidian.ui.theme.DesignTokens.Alpha.glassStrong),
+                        .copy(alpha = DesignTokens.Alpha.glassStrong),
                     tonalElevation = 0.dp,
                     shadowElevation = 8.dp
                 ) {
@@ -380,7 +381,7 @@ internal fun ObsidianFourPillControlStrip(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         ObsidianHeroSwitchPill(
@@ -477,7 +478,7 @@ internal fun InlineQueueSectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 4.dp),
+            .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = DesignTokens.Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -491,7 +492,7 @@ internal fun InlineQueueSectionHeader(
             text = title,
             color = appColors.textPrimary,
             fontFamily = ObsidianTheme.displayFont,
-            fontSize = 13.sp,
+            fontSize = DesignTokens.Type.body,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -500,7 +501,7 @@ internal fun InlineQueueSectionHeader(
             text = count.toString(),
             color = appColors.textMuted,
             fontFamily = ObsidianTheme.monoFont,
-            fontSize = 10.sp,
+            fontSize = DesignTokens.Type.micro,
             fontWeight = FontWeight.Medium,
             maxLines = 1
         )
@@ -529,7 +530,7 @@ internal fun InlineQueueContinueHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
+            .padding(start = 14.dp, end = DesignTokens.Spacing.sm, top = DesignTokens.Spacing.sm, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -542,7 +543,7 @@ internal fun InlineQueueContinueHeader(
                     text = if (isShuffle) "Shuffled Queue" else "Continue Playing",
                     color = appColors.textPrimary,
                     fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 15.sp,
+                    fontSize = DesignTokens.Type.headline,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -568,16 +569,16 @@ internal fun InlineQueueContinueHeader(
                         Text(
                             text = modeChipText,
                             color = accentColor,
-                            fontSize = 10.sp,
+                            fontSize = DesignTokens.Type.micro,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = DesignTokens.Spacing.xxs)
                         )
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(DesignTokens.Spacing.xxs))
             InlineQueueSubtitleLeaf(
                 isShuffle = isShuffle,
                 autoplayMode = autoplayMode,
@@ -597,7 +598,7 @@ internal fun InlineQueueContinueHeader(
                         haptic.safePerform(HapticFeedbackType.TextHandleMove)
                         onReshuffleClick()
                     },
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = DesignTokens.Spacing.xs),
                     modifier = Modifier
                         .defaultMinSize(minWidth = 40.dp, minHeight = 48.dp)
                         .testTag("obsidian_queue_reshuffle_btn")
@@ -612,7 +613,7 @@ internal fun InlineQueueContinueHeader(
                     Text(
                         text = "Mix",
                         color = accentColor,
-                        fontSize = 13.sp,
+                        fontSize = DesignTokens.Type.body,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -624,7 +625,7 @@ internal fun InlineQueueContinueHeader(
                         haptic.safePerform(HapticFeedbackType.TextHandleMove)
                         onAddSongsClick()
                     },
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = DesignTokens.Spacing.xs),
                     modifier = Modifier
                         .defaultMinSize(minWidth = 40.dp, minHeight = 48.dp)
                         .testTag("obsidian_queue_add_btn")
@@ -639,7 +640,7 @@ internal fun InlineQueueContinueHeader(
                     Text(
                         text = "Add",
                         color = appColors.textSecondary,
-                        fontSize = 13.sp,
+                        fontSize = DesignTokens.Type.body,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -670,7 +671,7 @@ internal fun InlineQueueContinueHeader(
                         haptic.safePerform(HapticFeedbackType.LongPress)
                         onClearAll()
                     },
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = DesignTokens.Spacing.xs),
                     modifier = Modifier
                         .defaultMinSize(minWidth = 40.dp, minHeight = 48.dp)
                         .testTag("obsidian_queue_clear_btn")
@@ -678,7 +679,7 @@ internal fun InlineQueueContinueHeader(
                     Text(
                         text = "Clear",
                         color = appColors.textSecondary,
-                        fontSize = 13.sp,
+                        fontSize = DesignTokens.Type.body,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -716,7 +717,7 @@ internal fun InlineQueueSubtitleLeaf(
     Text(
         text = subtitleText,
         color = ObsidianTheme.colors.textSecondary,
-        fontSize = 11.5.sp,
+        fontSize = DesignTokens.Type.caption,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
@@ -740,26 +741,26 @@ internal fun InlineQueueUndoBanner(
     ) {
         Surface(
             shape = ObsidianShapes.Dp14,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
             border = BorderStroke(
                 0.75.dp,
                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 4.dp)
+                .padding(horizontal = 10.dp, vertical = DesignTokens.Spacing.xs)
                 .testTag("inline_queue_undo_banner")
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                    .padding(start = DesignTokens.Spacing.md, end = 6.dp, top = DesignTokens.Spacing.xs, bottom = DesignTokens.Spacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = queueUndoLabel.orEmpty(),
                     color = appColors.textPrimary,
-                    fontSize = 13.sp,
+                    fontSize = DesignTokens.Type.body,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -775,7 +776,7 @@ internal fun InlineQueueUndoBanner(
                     Text(
                         text = "Undo",
                         color = accentColor,
-                        fontSize = 13.sp,
+                        fontSize = DesignTokens.Type.body,
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
@@ -820,10 +821,10 @@ fun ObsidianHeroSwitchPill(
         label = "obsidian_pill_scale"
     )
     val selectedContainer = remember(colorScheme.surfaceContainerHigh, accentColor) {
-        lerp(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f), accentColor, 0.16f)
+        lerp(colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong), accentColor, 0.16f)
     }
     val unselectedContainer = remember(colorScheme.surfaceContainerHigh) {
-        colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+        colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)
     }
     val containerColorState = animateColorAsState(
         targetValue = if (isSelected) selectedContainer else unselectedContainer,
@@ -901,7 +902,7 @@ private fun HeroSwitchPillContentLeaf(
         Text(
             text = label,
             color = contentTint,
-            fontSize = 13.sp,
+            fontSize = DesignTokens.Type.body,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -913,7 +914,7 @@ private fun HeroSwitchPillContentLeaf(
         Text(
             text = badgeText,
             color = contentTint,
-            fontSize = 10.sp,
+            fontSize = DesignTokens.Type.micro,
             fontWeight = FontWeight.ExtraBold
         )
     }
@@ -934,12 +935,12 @@ fun ObsidianAudioMixDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
         shape = ObsidianShapes.Dp22,
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.sm)
             ) {
                 Icon(
                     imageVector = Icons.Default.GraphicEq,
@@ -951,17 +952,17 @@ fun ObsidianAudioMixDialog(
                     text = "Auvelis AudioMix",
                     color = appColors.textPrimary,
                     fontFamily = ObsidianTheme.displayFont,
-                    fontSize = 20.sp,
+                    fontSize = DesignTokens.Type.display,
                     fontWeight = FontWeight.ExtraBold
                 )
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(DesignTokens.Spacing.md)) {
                 Text(
                     text = "Dual-Deck beat-aware crossfade and ReplayGain loudness matching between songs.",
                     color = appColors.textSecondary,
-                    fontSize = 13.sp
+                    fontSize = DesignTokens.Type.body
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -971,7 +972,7 @@ fun ObsidianAudioMixDialog(
                     Text(
                         text = "Enable AudioMix",
                         color = appColors.textPrimary,
-                        fontSize = 15.sp,
+                        fontSize = DesignTokens.Type.headline,
                         fontWeight = FontWeight.SemiBold
                     )
                     ObsidianSwitch(
@@ -994,13 +995,13 @@ fun ObsidianAudioMixDialog(
                         Text(
                             text = "Mix Transition Window",
                             color = appColors.textSecondary,
-                            fontSize = 13.sp
+                            fontSize = DesignTokens.Type.body
                         )
                         Text(
                             text = "${safeDuration.roundToInt()}s",
                             color = accentColor,
                             fontFamily = ObsidianTheme.monoFont,
-                            fontSize = 13.sp,
+                            fontSize = DesignTokens.Type.body,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -1050,7 +1051,7 @@ internal fun QueueHeaderTitleMarqueeLeaf(
         text = title,
         color = ObsidianTheme.colors.textPrimary,
         fontFamily = ObsidianTheme.displayFont,
-        fontSize = 15.sp,
+        fontSize = DesignTokens.Type.headline,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         softWrap = false,
