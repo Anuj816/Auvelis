@@ -153,7 +153,7 @@ object DspDeviceProfileManager {
         }
     }
 
-    private fun encodeState(state: ObsidianDspState): String {
+    internal fun encodeState(state: ObsidianDspState): String {
         return JSONObject().apply {
             put("isMasterEnabled", state.isMasterEnabled)
             put("isDdcEnabled", state.isDdcEnabled)
@@ -239,7 +239,7 @@ object DspDeviceProfileManager {
         }.toString()
     }
 
-    private fun decodeState(raw: String): ObsidianDspState {
+    internal fun decodeState(raw: String): ObsidianDspState {
         val obj = JSONObject(raw)
         val eqArr = obj.optJSONArray("eqGains")
         val gains = buildList {

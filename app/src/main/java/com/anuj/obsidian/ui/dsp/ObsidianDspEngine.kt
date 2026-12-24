@@ -19,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -37,6 +38,10 @@ import kotlinx.coroutines.launch
  */
 object ObsidianDspEngine {
     private const val TAG = "ObsidianDspEngine"
+    private const val GLOBAL_STATE_KEY = "dsp_global_state_json_v1"
+
+    @Volatile private var persistContext: Context? = null
+    private var persistJob: Job? = null
 
     val pcmDspProcessor = ObsidianPcmDspAudioProcessor()
     private val registeredProcessors = java.util.concurrent.CopyOnWriteArrayList<ObsidianPcmDspAudioProcessor>()
@@ -105,6 +110,37 @@ object ObsidianDspEngine {
             _dspState.value = newState
             applyCurrentDspState()
         }
+        scheduleGlobalPersist()
+    }
+
+    /**
+     * Restores the full engine state persisted by [scheduleGlobalPersist] (parametric
+     * bands, tube/convolver/dynamics params, …). Without this, everything beyond the
+     * settings-side subset reset to defaults on every app restart. Call once from
+     * Application.onCreate before any player/processor creation.
+     */
+    fun initGlobalPersistence(context: Context) {
+        val appCtx = context.applicationContext ?: context
+        persistContext = appCtx
+        val raw = runCatching {
+            appCtx.getSharedPreferences("obsidian_audio_prefs", Context.MODE_PRIVATE)
+                .getString(GLOBAL_STATE_KEY, null)
+        }.getOrNull() ?: return
+        val decoded = runCatching { DspDeviceProfileManager.decodeState(raw) }.getOrNull() ?: return
+        updateDspState(decoded)
+    }
+
+    private fun scheduleGlobalPersist() {
+        val ctx = persistContext ?: return
+        persistJob?.cancel()
+        persistJob = dspScope.launch {
+            kotlinx.coroutines.delay(350L)
+            runCatching {
+                val json = DspDeviceProfileManager.encodeState(_dspState.value)
+                ctx.getSharedPreferences("obsidian_audio_prefs", Context.MODE_PRIVATE)
+                    .edit().putString(GLOBAL_STATE_KEY, json).apply()
+            }
+        }
     }
 
     fun updateState(transform: (ObsidianDspState) -> ObsidianDspState) {
@@ -113,6 +149,7 @@ object ObsidianDspEngine {
             _dspState.value = updated
             applyCurrentDspState()
         }
+        scheduleGlobalPersist()
     }
 
     private fun applyCurrentDspState() {

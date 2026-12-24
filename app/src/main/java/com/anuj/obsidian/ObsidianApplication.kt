@@ -86,6 +86,7 @@ class ObsidianApplication : Application(), ImageLoaderFactory {
         ObsidianCrashLogger.init(this)
         com.anuj.obsidian.util.NetworkReachabilityObserver.init(this)
         com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.initialize(this)
+        com.anuj.obsidian.ui.dsp.ObsidianDspEngine.initGlobalPersistence(this)
         com.anuj.obsidian.data.remote.ObsidianHttpClient.applyDeviceTierLimits(
             com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.getDeviceTier(this)
         )
