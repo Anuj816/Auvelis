@@ -251,10 +251,9 @@ object ListeningAnalyticsAndFolderManager {
                     KEY_LIFETIME_LOSSLESS_PLAYS,
                     prefs.getInt(KEY_LIFETIME_LOSSLESS_PLAYS, 0) + if (lossless) 1 else 0
                 )
-            // Keep the previous non-empty log as the recovery copy, in the same commit.
-            if (raw.isNotBlank() && raw.trim() != "[]") {
-                editor.putString(KEY_EVENTS_BACKUP, raw)
-            }
+            // NOTE: the recovery backup is intentionally NOT rewritten per event — it
+            // doubled every commit (~1MB at the 3,000-event cap). The last backup written
+            // by older builds remains as a parseable fallback (see resolveReadableRaw).
             if (!editor.commit()) {
                 Log.e(TAG, "Failed to persist play event for '${track.title}'")
                 return false

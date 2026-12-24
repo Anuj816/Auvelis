@@ -114,7 +114,9 @@ class TrendingChartsRefreshTest {
                 chartResult(id)
             },
             isNetworkAvailableProvider = { true },
-            clockProvider = { clockMs.get() }
+            clockProvider = { clockMs.get() },
+            stageDelayMs = 0L,
+            prewarmDelayMs = 0L
         )
 
         fun advanceMinutes(minutes: Long) {

@@ -24,6 +24,8 @@ import com.anuj.obsidian.ui.player.PrefetchTrackState
 import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 private val PrefetchChipShape = ObsidianShapes.Dp6
 private val PrefetchBlueBg = Color(0xFF00B0FF).copy(alpha = 0.16f)
@@ -98,7 +100,18 @@ internal fun QueueHeaderMetaSubtitle(
     is24HourClock: Boolean,
     accentColor: Color
 ) {
-    val prefetchStates by viewModel.prefetchStatusFlow.collectAsStateWithLifecycle()
+    // Slice to the two counts actually rendered: the raw map emits per prefetch
+    // progress tick and recomposed this leaf even when nothing visible changed.
+    val prefetchCounts by viewModel.prefetchStatusFlow
+        .map { states ->
+            var ready = 0
+            for (st in states.values) {
+                if (st.status == PrefetchStatus.READY_CACHED || st.status == PrefetchStatus.READY_LOCAL) ready++
+            }
+            states.size to ready
+        }
+        .distinctUntilChanged()
+        .collectAsStateWithLifecycle(initialValue = 0 to 0)
     var finishClockTickMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(currentTrack?.id, queueTracks.size, upcomingTracks.size, playbackSpeed, isPlaying) {
         finishClockTickMs = System.currentTimeMillis()
@@ -133,16 +146,8 @@ internal fun QueueHeaderMetaSubtitle(
     }
 
     val totalCount = queueTracks.size + upcomingTracks.size + (if (currentTrack != null) 1 else 0)
-    val readyNextCount = remember(prefetchStates) {
-        var ready = 0
-        for (st in prefetchStates.values) {
-            if (st.status == PrefetchStatus.READY_CACHED || st.status == PrefetchStatus.READY_LOCAL) {
-                ready++
-            }
-        }
-        ready
-    }
-    val targetNextCount = prefetchStates.size
+    val readyNextCount = prefetchCounts.second
+    val targetNextCount = prefetchCounts.first
     val endsSuffix = if (estimatedFinishLabel.isNotBlank()) " • ${estimatedFinishLabel.uppercase()}" else ""
 
     Text(

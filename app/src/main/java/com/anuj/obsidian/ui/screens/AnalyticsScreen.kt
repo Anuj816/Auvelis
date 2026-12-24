@@ -1186,8 +1186,9 @@ private fun MostHeardTrackSpotlightCard(
                             model = remember(track.id, track.albumArtUrl, track.localFilePath) {
                                 coil.request.ImageRequest.Builder(context)
                                     .data(track)
-                                    // Same key as the ranked rows so Coil serves one bitmap for both.
-                                    .memoryCacheKey("analytics_${track.id}_${track.albumArtUrl.hashCode()}")
+                                    // Role-suffixed key: rows/hero decode at different sizes and
+                                    // must not share one bitmap (interceptor prefix still matches).
+                                    .memoryCacheKey("analytics_spotlight_${track.id}_${track.albumArtUrl.hashCode()}")
                                     .size(200)
                                     .allowRgb565(true)
                                     .crossfade(false)
@@ -1377,8 +1378,8 @@ private fun MostPlayedStoryCard(
                                     model = remember(pageTrack.id, pageTrack.albumArtUrl, pageTrack.localFilePath) {
                                         coil.request.ImageRequest.Builder(context)
                                             .data(pageTrack)
-                                            // Same key as spotlight/ranked rows: one shared bitmap.
-                                            .memoryCacheKey("analytics_${pageTrack.id}_${pageTrack.albumArtUrl.hashCode()}")
+                                            // Role-suffixed key (see spotlight call site above).
+                                            .memoryCacheKey("analytics_story_${pageTrack.id}_${pageTrack.albumArtUrl.hashCode()}")
                                             .size(400)
                                             .allowRgb565(true)
                                             .crossfade(false)
@@ -1735,7 +1736,7 @@ private fun TrackStatItem(
                         model = remember(track.id, track.albumArtUrl, track.localFilePath) {
                             coil.request.ImageRequest.Builder(context)
                                 .data(track)
-                                .memoryCacheKey("analytics_${track.id}_${track.albumArtUrl.hashCode()}")
+                                .memoryCacheKey("analytics_row_${track.id}_${track.albumArtUrl.hashCode()}")
                                 .size(160)
                                 .allowRgb565(true)
                                 .precision(coil.size.Precision.INEXACT)

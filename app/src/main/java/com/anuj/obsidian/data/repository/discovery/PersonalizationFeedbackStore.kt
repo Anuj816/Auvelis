@@ -170,8 +170,14 @@ class PersonalizationFeedbackStore(
                 sessionSignals.removeFirst()
             }
 
-            persistLocked()
-            publishSnapshotLocked()
+            // PLAY_START mutates only the in-memory session signals (sets/stats unchanged):
+            // skip the prefs rewrite and the snapshot republish (the revision bump busts
+            // the discovery fingerprint cache every track). The signal rides along on the
+            // next COMPLETED/SKIPPED/favorite publish.
+            if (interaction != SessionInteractionType.PLAY_START) {
+                persistLocked()
+                publishSnapshotLocked()
+            }
         }
     }
 

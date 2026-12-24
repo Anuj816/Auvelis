@@ -1363,6 +1363,20 @@ class SettingsRepository(
         savePlaybackSessionSnapshotInternal(snapshot, bypassThrottle = true)
     }
 
+    // Hash with savedAtTimestamp normalized to 0: every snapshot build stamps a fresh
+    // timestamp inside the payload, which previously made the burst-dedup check miss
+    // even when the rest of the payload was byte-identical.
+    private fun snapshotPayloadHash(encoded: String): Int {
+        val marker = "\"savedAtTimestamp\":"
+        val idx = encoded.indexOf(marker)
+        if (idx < 0) return encoded.hashCode()
+        val digitsStart = idx + marker.length
+        var digitsEnd = digitsStart
+        while (digitsEnd < encoded.length && encoded[digitsEnd].isDigit()) digitsEnd++
+        if (digitsEnd == digitsStart) return encoded.hashCode()
+        return (encoded.substring(0, digitsStart) + "0" + encoded.substring(digitsEnd)).hashCode()
+    }
+
     private fun savePlaybackSessionSnapshotInternal(
         snapshot: com.anuj.obsidian.data.model.PlaybackSessionSnapshot,
         bypassThrottle: Boolean,
@@ -1374,7 +1388,7 @@ class SettingsRepository(
             try {
                 val encoded = snapshot.toJsonString()
                 val nowMs = android.os.SystemClock.elapsedRealtime()
-                val payloadHash = encoded.hashCode()
+                val payloadHash = snapshotPayloadHash(encoded)
                 if (!bypassThrottle && payloadHash == lastSnapshotEncodedHash && (nowMs - lastSnapshotWriteAtMs) < 350L) {
                     return true
                 }
@@ -1405,8 +1419,13 @@ class SettingsRepository(
                     return false
                 }
 
-                // Refresh secondary backup mirror only after primary target is safely committed.
-                updateBackupMirrorQuietly(payloadBytes, dir, backupFile)
+                // Refresh the backup mirror only on urgent (bypass-throttle) saves: mirroring
+                // every debounced save doubled the fsync/write cost per track/queue change.
+                // The primary file is authoritative; a lagging mirror only serves as
+                // corruption fallback for the previous committed state.
+                if (bypassThrottle) {
+                    updateBackupMirrorQuietly(payloadBytes, dir, backupFile)
+                }
 
                 lastSnapshotEncodedHash = payloadHash
                 lastSnapshotWriteAtMs = nowMs

@@ -177,7 +177,8 @@ fun MornyeSquircleArtwork(
     model: Any?,
     modifier: Modifier = Modifier,
     radius: Dp = 12.dp,
-    contentDescription: String? = null
+    contentDescription: String? = null,
+    decodeSizePx: Int = 256
 ) {
     val tokens = LocalMornyeTokens.current
     val shape = remember(radius) { RoundedCornerShape(radius) }
@@ -191,12 +192,13 @@ fun MornyeSquircleArtwork(
         contentAlignment = Alignment.Center
     ) {
         if (model != null && !failed) {
-            val request = remember(model, context) {
+            val request = remember(model, context, decodeSizePx) {
                 ImageRequest.Builder(context)
                     .data(model)
-                    .memoryCacheKey("thumb_mornye_${model.hashCode()}")
-                    .size(256)
+                    .memoryCacheKey("thumb_mornye_${model.hashCode()}_$decodeSizePx")
+                    .size(decodeSizePx)
                     .precision(Precision.INEXACT)
+                    .allowRgb565(true)
                     .crossfade(300)
                     .build()
             }

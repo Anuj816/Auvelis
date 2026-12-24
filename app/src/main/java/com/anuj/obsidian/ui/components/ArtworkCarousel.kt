@@ -450,8 +450,6 @@ fun ArtworkCarousel(
         val centerBorderColor = remember(restBorderColor, dynamicPrimaryColor, is3dParallaxZoomed) {
             if (is3dParallaxZoomed) dynamicPrimaryColor.copy(alpha = 0.50f) else restBorderColor
         }
-        val restScaleBase = playBreathScale.value * parallaxZoomScaleState.value
-
         // Drag-revealed neighbor cards converge to the exact center-card look at progress 1 so the
         // handoff track swap can replace the peek with the center layer without a visible jump.
         if (previousTrack != null) {
@@ -464,7 +462,10 @@ fun ArtworkCarousel(
                         val d = dragOffsetPx.floatValue
                         val progress = (d / pagePx).coerceIn(0f, 1f)
                         alpha = progress
-                        val neighborScale = lerp(0.82f, 1f, progress) * restScaleBase
+                        // Read in draw phase: reading these in composition recomposed the
+                        // whole carousel body on every breath/zoom animation frame.
+                        val neighborScale = lerp(0.82f, 1f, progress) *
+                            playBreathScale.value * parallaxZoomScaleState.value
                         scaleX = neighborScale
                         scaleY = neighborScale
                         translationX = d - pagePx
@@ -501,7 +502,10 @@ fun ArtworkCarousel(
                         val d = dragOffsetPx.floatValue
                         val progress = (-d / pagePx).coerceIn(0f, 1f)
                         alpha = progress
-                        val neighborScale = lerp(0.82f, 1f, progress) * restScaleBase
+                        // Read in draw phase: reading these in composition recomposed the
+                        // whole carousel body on every breath/zoom animation frame.
+                        val neighborScale = lerp(0.82f, 1f, progress) *
+                            playBreathScale.value * parallaxZoomScaleState.value
                         scaleX = neighborScale
                         scaleY = neighborScale
                         translationX = d + pagePx

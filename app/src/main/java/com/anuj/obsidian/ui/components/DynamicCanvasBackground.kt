@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @androidx.compose.runtime.Immutable
@@ -77,47 +78,61 @@ private class DynamicCanvasScratchPad {
         }
     }
 
+    // Bass-driven callers vary alpha continuously; unquantized alphas made the exact-value
+    // cache key miss (~every frame). Snap to 1/16 steps before keying/creation: <=1/32
+    // alpha error in glows is imperceptible and the cache now actually hits.
+    private fun quantizeAlpha(c: Color): Color {
+        val snapped = (c.alpha * 16f).roundToInt().coerceIn(0, 16) / 16f
+        return if (snapped == c.alpha) c else c.copy(alpha = snapped)
+    }
+
     fun getRadialGradient3(c1: Color, c2: Color, c3: Color, center: Offset, radius: Float): Brush {
+        val sc1 = quantizeAlpha(c1)
+        val sc2 = quantizeAlpha(c2)
+        val sc3 = quantizeAlpha(c3)
         val safeR = radius.coerceAtLeast(1f)
         val qR = (safeR / 8f).toInt()
         val qX = (center.x / 12f).toInt()
         val qY = (center.y / 12f).toInt()
-        var key = c1.value.toLong() * 31L + c2.value.toLong()
-        key = key * 31L + c3.value.toLong()
+        var key = sc1.value.toLong() * 31L + sc2.value.toLong()
+        key = key * 31L + sc3.value.toLong()
         key = key * 31L + qR.toLong()
         key = key * 31L + ((qX shl 16) xor qY).toLong()
         return brushCache.getOrPut(key) {
             if (brushCache.size > 64) brushCache.clear()
-            Brush.radialGradient(listOf(c1, c2, c3), center = center, radius = safeR)
+            Brush.radialGradient(listOf(sc1, sc2, sc3), center = center, radius = safeR)
         }
     }
 
     fun getVerticalGradient(c1: Color, c2: Color, startY: Float, endY: Float): Brush {
+        val sc1 = quantizeAlpha(c1)
+        val sc2 = quantizeAlpha(c2)
         val qS = (startY / 8f).toInt()
         val qE = (endY / 8f).toInt()
-        var key = c1.value.toLong() * 31L + c2.value.toLong()
+        var key = sc1.value.toLong() * 31L + sc2.value.toLong()
         key = key * 31L + ((qS.toLong() shl 20) xor qE.toLong())
         key = key xor 0x3A3A3A3AL
         return brushCache.getOrPut(key) {
             if (brushCache.size > 64) brushCache.clear()
             val safeEnd = if (endY > startY + 1f) endY else startY + 2f
-            Brush.verticalGradient(listOf(c1, c2), startY = startY, endY = safeEnd)
+            Brush.verticalGradient(listOf(sc1, sc2), startY = startY, endY = safeEnd)
         }
     }
 
     fun getVinylGlareBrush(glareColor: Color, center: Offset): Brush {
+        val snapped = quantizeAlpha(glareColor)
         val qX = (center.x / 8f).toInt()
         val qY = (center.y / 8f).toInt()
-        val key = glareColor.value.toLong() * 31L + ((qX shl 16) xor qY).toLong() xor 0x5C5C5C5CL
+        val key = snapped.value.toLong() * 31L + ((qX shl 16) xor qY).toLong() xor 0x5C5C5C5CL
         return brushCache.getOrPut(key) {
             if (brushCache.size > 64) brushCache.clear()
             Brush.sweepGradient(
                 colors = listOf(
                     Color.Transparent,
-                    glareColor,
+                    snapped,
                     Color.Transparent,
                     Color.Transparent,
-                    glareColor,
+                    snapped,
                     Color.Transparent
                 ),
                 center = center

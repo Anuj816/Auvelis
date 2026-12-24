@@ -195,7 +195,8 @@ internal fun LyricsHeaderBar(
                     model = track,
                     modifier = Modifier.fillMaxSize(),
                     radius = 11.dp,
-                    contentDescription = "Album artwork for ${track.title}"
+                    contentDescription = "Album artwork for ${track.title}",
+                    decodeSizePx = 144
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))

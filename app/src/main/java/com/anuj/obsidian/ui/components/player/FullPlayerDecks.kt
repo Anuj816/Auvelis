@@ -1683,7 +1683,8 @@ private fun FullPlayerMoreToolsMenu(
             MornyeSquircleArtwork(
                 model = artworkModel,
                 modifier = Modifier.size(38.dp),
-                radius = 10.dp
+                radius = 10.dp,
+                decodeSizePx = 144
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(

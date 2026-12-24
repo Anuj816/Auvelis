@@ -68,7 +68,11 @@ internal class HomeDiscoveryCoordinator(
     private val isNetworkAvailableProvider: () -> Boolean = { NetworkReachabilityObserver.isNetworkAvailable },
     private val clockProvider: () -> Long = { System.currentTimeMillis() },
     private val chartRefreshIntervalMs: () -> Long = { DEFAULT_CHART_REFRESH_INTERVAL_MS },
-    private val onRefreshPersonalizedPool: suspend (Boolean) -> Unit = {}
+    private val onRefreshPersonalizedPool: suspend (Boolean) -> Unit = {},
+    // Cooperative UI yields between stages. stageDelayMs < 0 keeps production values
+    // (220ms / 550ms on low tiers); tests pass 0 so refreshes don't sleep for real.
+    private val stageDelayMs: Long = -1L,
+    private val prewarmDelayMs: Long = 750L
 ) {
     private val discoveryMutex = Mutex()
     @Volatile
@@ -319,7 +323,8 @@ internal class HomeDiscoveryCoordinator(
             }
 
             // Cooperative pause before Stage 2 so Compose finishes laying out Stage 1 frames smoothly
-            delay(if (isPotatoOrLow) 550L else 220L)
+            val stagePauseMs = if (stageDelayMs >= 0L) stageDelayMs else if (isPotatoOrLow) 550L else 220L
+            if (stagePauseMs > 0L) delay(stagePauseMs)
             if (settingsFlow.value.offlineMode || !isNetworkAvailableProvider()) return
 
             // STAGE 2: Currently selected non-India chart (on-demand for others)
@@ -363,7 +368,7 @@ internal class HomeDiscoveryCoordinator(
                 isNetworkAvailableProvider() &&
                 selectedChartIdFlow.value != GLOBAL_CHART_ID
             ) {
-                delay(750L)
+                if (prewarmDelayMs > 0L) delay(prewarmDelayMs)
                 if (!settingsFlow.value.offlineMode && isNetworkAvailableProvider()) {
                     val globalRaw = stageSemaphore.withPermit {
                         runCatching { fetchChart(GLOBAL_CHART_ID, forceRefresh) }

@@ -205,6 +205,11 @@ android {
         // Robolectric + Compose tests routinely exceed the forked JVM's default heap;
         // an OOM there poisons AppOpsManager's class init and mass-fails unrelated tests.
         it.maxHeapSize = "2g"
+        // Recycle the test JVM periodically: a single never-recycled fork accumulated
+        // native/heap state and died with a Robolectric SQLite SIGSEGV (exit 134),
+        // losing every result. 200 caps the blast radius; 1 fork at a time bounds heap.
+        it.forkEvery = 200
+        it.maxParallelForks = 1
         // Serve the android-all runtime jar from a Gradle-resolved local directory instead
         // of downloading it mid-test (a flaky Maven fetch used to fail whole CI runs).
         it.systemProperty("robolectric.offline", "true")

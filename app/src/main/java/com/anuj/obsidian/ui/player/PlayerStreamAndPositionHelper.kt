@@ -84,9 +84,11 @@ internal class PlayerStreamAndPositionHelper(
     fun hasHealthyPlaybackBufferHeadroom(): Boolean {
         if (!isPlayingStateProvider()) return true
         if (currentPlaybackStateProvider() == Player.STATE_BUFFERING) return false
+        // Buffered-ahead check first: it short-circuits the cache-directory probes in
+        // isLikelyLocalTrack(), which run on every prefetch pacing decision.
+        if (lastObservedBufferedAheadMs >= 12_000L) return true
         val cur = currentPlayingTrackProvider()
-        if (cur != null && isLikelyLocalTrack(cur)) return true
-        return lastObservedBufferedAheadMs >= 12_000L
+        return cur != null && isLikelyLocalTrack(cur)
     }
 
     fun clampSeekTargetMs(requestedMs: Long, playerDurationMs: Long, trackDurationSec: Int): Long {

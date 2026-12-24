@@ -6,8 +6,6 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.annotation.VisibleForTesting
-import coil.Coil
-import coil.request.ImageRequest
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.QueueEntry
 import com.anuj.obsidian.data.model.SearchResultItem
@@ -518,19 +516,9 @@ class QueuePrefetchCacheManager(
             ensureActive()
             if (!shouldContinue()) return@launch
 
-            // Pre-warm only the single immediate next track's artwork when UI is idle and device has headroom
-            val perfBudget = com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.currentBudget
-            val firstUpcoming = orderedTargets.firstOrNull { it.first == 1 }?.second?.track
-            if (firstUpcoming != null &&
-                !isOfflineMode &&
-                !dataSaverActive &&
-                !perfBudget.isReducedMotion &&
-                perfBudget.tier != com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.LOW &&
-                !com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.isListScrollingActive &&
-                isDirectLocalDiskTrack(firstUpcoming) == null
-            ) {
-                prewarmArtwork(firstUpcoming)
-            }
+            // (Artwork warming for peek cards happens on track/queue change via
+            // FastAlbumArtHelper with the consumers' exact cache keys; a second
+            // prewarm here decoded under a key nobody reads.)
 
             // Sequentially pre-cache in priority order (immediate next #1 first, then current #0, then #2, #3)
             for ((order, entry) in orderedTargets) {
@@ -841,24 +829,6 @@ class QueuePrefetchCacheManager(
             }
         }
         return null
-    }
-
-    private fun prewarmArtwork(track: DownloadedTrack) {
-        try {
-            if (track.albumArtUrl.isBlank() && track.localFilePath.isBlank()) return
-            val request = ImageRequest.Builder(context)
-                .data(track)
-                .memoryCacheKey("peek_art_${track.id}_${track.albumArtUrl}")
-                .size(320)
-                .precision(coil.size.Precision.INEXACT)
-                .allowRgb565(true)
-                .build()
-            Coil.imageLoader(context).enqueue(request)
-        } catch (e: Exception) {
-            if (com.anuj.obsidian.BuildConfig.DEBUG) {
-                Log.d(TAG, "prewarmArtwork notice: ${e.message}")
-            }
-        }
     }
 
     private fun updateTrackState(

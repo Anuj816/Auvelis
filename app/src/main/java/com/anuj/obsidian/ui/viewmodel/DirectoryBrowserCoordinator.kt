@@ -51,8 +51,12 @@ internal class DirectoryBrowserCoordinator(
         if (!forceRefresh) {
             synchronized(directoryCacheLock) {
                 val cached = directoryCache[normalizedPath]
+                // Keyed on count + 30s TTL only: list identity changes on every library
+                // row write (lyrics/favorite/tag enrich), which used to miss the cache
+                // and re-run the O(N) grouping scan on each navigation. Folder contents
+                // are display-only, so a <=30s stale count is acceptable; forceRefresh
+                // still bypasses.
                 if (cached != null &&
-                    cached.tracksIdentityHash == tracksIdentity &&
                     cached.tracksCount == tracksCount &&
                     (nowMs - cached.timestampMs) < 30_000L
                 ) {

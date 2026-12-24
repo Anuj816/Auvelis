@@ -121,6 +121,9 @@ private val SmallBadgeCornerShape = ObsidianShapes.Dp4
 private val ProgressCornerShape = ObsidianShapes.Dp2
 private val ForYouArtShape = ObsidianShapes.Dp16
 private val CategoryArtShape = ObsidianShapes.Dp18
+private val CategoryArtScrimBrush = Brush.verticalGradient(
+    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.42f))
+)
 
 private val RankSilverColor = Color(0xFFC0C0C0)
 private val RankBronzeColor = Color(0xFFCD7F32)
@@ -1222,15 +1225,7 @@ fun CategoryArtworkCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.42f)
-                            )
-                        ),
-                        CategoryArtShape
-                    )
+                    .background(CategoryArtScrimBrush, CategoryArtShape)
                     .clickable(onClick = onPlay),
                 contentAlignment = Alignment.BottomEnd
             ) {

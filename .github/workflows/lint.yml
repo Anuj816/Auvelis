@@ -41,7 +41,7 @@ jobs:
       - name: Run lint
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:lintDebug --max-workers=1 || true
+          ./gradlew :app:lintDebug --max-workers=1
 
       - name: Show NewApi findings
         if: always()
