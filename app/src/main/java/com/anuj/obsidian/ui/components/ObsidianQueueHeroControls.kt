@@ -10,6 +10,8 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -843,6 +845,8 @@ fun ObsidianHeroSwitchPill(
         animationSpec = MotionSpec.SpringColor,
         label = "obsidian_pill_tint"
     )
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnLongClick by rememberUpdatedState(onLongClick)
 
     Row(
         modifier = modifier
@@ -863,10 +867,25 @@ fun ObsidianHeroSwitchPill(
                     drawOutline(outline = outline, color = borderColorState.value, style = stroke)
                 }
             }
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
+            // Long-press opens a dialog/sheet: fire it on RELEASE, not at the timeout.
+            // combinedClickable's onLongClick fires while the finger is still down, the
+            // dialog window opens mid-gesture, and the finger-up then lands as an
+            // outside-tap dismiss (AudioMix config "never opens"). detectTapGestures
+            // suppresses onTap once long-press fires; onRelease delivers the long action.
+            .pointerInput(Unit) {
+                var longPressPending = false
+                detectTapGestures(
+                    onPress = { longPressPending = false },
+                    onLongPress = { longPressPending = true },
+                    onRelease = {
+                        if (longPressPending) {
+                            longPressPending = false
+                            currentOnLongClick()
+                        }
+                    },
+                    onTap = { currentOnClick() }
+                )
+            }
             .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
