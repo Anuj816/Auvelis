@@ -41,6 +41,7 @@ import com.anuj.obsidian.data.model.ObsidianDspState
 import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.dsp.ObsidianDspEngine
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
@@ -59,7 +60,7 @@ internal fun EqualizerAndPresetsTab(
 ) {
     val isReducedMotion = isObsidianReducedMotion()
     val colorScheme = MaterialTheme.colorScheme
-    val idleCardContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = 0.48f) }
+    val idleCardContainer = remember(colorScheme) { colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong) }
     val activeCardContainer = remember(colorScheme) { colorScheme.primary.copy(alpha = 0.14f) }
     val idleCardBorder = remember(colorScheme) { colorScheme.outlineVariant.copy(alpha = 0.35f) }
     val activeCardBorder = remember(colorScheme) { colorScheme.primary.copy(alpha = 0.30f) }
@@ -85,6 +86,51 @@ internal fun EqualizerAndPresetsTab(
 
         Spacer(modifier = Modifier.height(14.dp))
 
+        // Draggable live EQ curve (shared component with Settings)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            shape = ObsidianShapes.Dp14,
+            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Text(
+                    text = "LIVE EQ CURVE — DRAG POINTS",
+                    color = appColors.textSecondary,
+                    fontSize = DesignTokens.Type.caption,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                FrequencyResponseCurveCanvas(
+                    eqGains = dspState.eqGains,
+                    bandCount = dspState.eqBandMode,
+                    freqLabels = when (dspState.eqBandMode) {
+                        15 -> FREQ_LABELS_15
+                        25 -> FREQ_LABELS_25
+                        31 -> FREQ_LABELS_31
+                        else -> FREQ_LABELS
+                    },
+                    primaryColor = appColors.primary,
+                    secondaryColor = appColors.secondary,
+                    gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                    backgroundColor = MaterialTheme.colorScheme.surface,
+                    gainRange = 15f,
+                    onGainChange = { idx, gain ->
+                        ObsidianDspEngine.updateState { cur ->
+                            val count = cur.eqBandMode.coerceAtLeast(10)
+                            val list = MutableList(count) { cur.eqGains.getOrElse(it) { 0f } }
+                            if (idx in list.indices) list[idx] = gain
+                            cur.copy(eqGains = list)
+                        }
+                    }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
         // Presets Header & Chips
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -94,7 +140,7 @@ internal fun EqualizerAndPresetsTab(
             Text(
                 text = "AUDIOPHILE PRESETS",
                 color = appColors.textSecondary,
-                fontSize = 11.5.sp,
+                fontSize = DesignTokens.Type.caption,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp
             )
@@ -117,7 +163,7 @@ internal fun EqualizerAndPresetsTab(
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Reset Flat", color = appColors.textMuted, fontSize = 11.5.sp)
+                Text("Reset Flat", color = appColors.textMuted, fontSize = DesignTokens.Type.caption)
             }
         }
 
@@ -149,7 +195,7 @@ internal fun EqualizerAndPresetsTab(
                             )
                         }
                     },
-                    fontSize = 11.5.sp,
+                    fontSize = DesignTokens.Type.caption,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -159,7 +205,7 @@ internal fun EqualizerAndPresetsTab(
 
         // Preamp Gain Slider
         Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong)),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = ObsidianShapes.Dp14,
             border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
@@ -172,11 +218,11 @@ internal fun EqualizerAndPresetsTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("PREAMP MASTER GAIN", color = appColors.textSecondary, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    Text("PREAMP MASTER GAIN", color = appColors.textSecondary, fontSize = DesignTokens.Type.caption, fontWeight = FontWeight.Bold)
                     Text(
                         text = "${formatSignedFixed(dspState.preampGainDb, 1, includePlusOnZero = true)} dB",
                         color = appColors.primary,
-                        fontSize = 13.sp,
+                        fontSize = DesignTokens.Type.body,
                         fontFamily = ObsidianTheme.monoFont,
                         fontWeight = FontWeight.Bold
                     )
