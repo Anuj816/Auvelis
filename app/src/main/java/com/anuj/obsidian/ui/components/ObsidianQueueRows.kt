@@ -45,6 +45,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -113,7 +115,7 @@ internal fun ObsidianQueueSongRow(
     showDragHandle: Boolean = true,
     isScrollingProvider: () -> Boolean = { false },
     trimOffscreenMemory: Boolean = false,
-    playbackArtRevisionState: State<Int> = ArtworkAvailabilityCache.playbackArtworkRevision,
+    playbackArtRevisionFlow: StateFlow<Int> = ArtworkAvailabilityCache.playbackArtworkRevision,
     allowRgb565: Boolean = DevicePerformanceManager.currentBudget.allowRgb565,
     modifier: Modifier = Modifier
 ) {
@@ -365,7 +367,7 @@ internal fun ObsidianQueueSongRow(
                     isPlaying = isPlaying,
                     accentColor = accentColor,
                     isScrollingProvider = isScrollingProvider,
-                    playbackArtRevisionState = playbackArtRevisionState,
+                    playbackArtRevisionFlow = playbackArtRevisionFlow,
                     allowRgb565 = allowRgb565
                 )
 
@@ -705,10 +707,10 @@ internal fun QueueRowArtworkThumbnail(
     isPlaying: Boolean,
     accentColor: Color = ObsidianTheme.colors.primary,
     isScrollingProvider: () -> Boolean,
-    playbackArtRevisionState: State<Int> = ArtworkAvailabilityCache.playbackArtworkRevision,
+    playbackArtRevisionFlow: StateFlow<Int> = ArtworkAvailabilityCache.playbackArtworkRevision,
     allowRgb565: Boolean = DevicePerformanceManager.currentBudget.allowRgb565
 ) {
-    val playbackArtRevision = playbackArtRevisionState.value
+    val playbackArtRevision by playbackArtRevisionFlow.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val hasArt = remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
         hasRealArtwork(track)
