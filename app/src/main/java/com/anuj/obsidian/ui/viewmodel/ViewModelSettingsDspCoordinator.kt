@@ -4,6 +4,7 @@ import com.anuj.obsidian.ObsidianApplication
 import com.anuj.obsidian.audio.usb.UsbDacOutputManager
 import com.anuj.obsidian.data.model.AppSettings
 import com.anuj.obsidian.data.model.DspPreset
+import com.anuj.obsidian.data.model.PREMADE_DSP_PRESETS
 import com.anuj.obsidian.data.model.DspState
 import com.anuj.obsidian.data.model.ObsidianDspPreset
 import com.anuj.obsidian.data.model.ObsidianDspState
@@ -83,16 +84,19 @@ internal class ViewModelSettingsDspCoordinator(
                 isDynamicSystemEnabled = preset.dynamicRangeCompression
             )
         }
+        persistDsp()
     }
 
     fun setBassBoost(db: Float) {
         dspStateFlow.update { it.copy(bassBoostDb = db, activePresetId = "custom") }
         ObsidianDspEngine.updateState { it.copy(isBassEnabled = db > 0f, bassGainDb = db) }
+        persistDsp()
     }
 
     fun setTrebleBoost(db: Float) {
         dspStateFlow.update { it.copy(trebleBoostDb = db, activePresetId = "custom") }
         ObsidianDspEngine.updateState { it.copy(isClarityEnabled = db > 0f, clarityGainDb = db.coerceAtLeast(0f)) }
+        persistDsp()
     }
 
     fun setSoundstageWidth(width: Float) {
@@ -103,6 +107,7 @@ internal class ViewModelSettingsDspCoordinator(
                 surroundWidthPercent = (width * 100f).coerceIn(50f, 200f)
             )
         }
+        persistDsp()
     }
 
     fun setEqGain(bandIndex: Int, gainDb: Float) {
@@ -120,23 +125,109 @@ internal class ViewModelSettingsDspCoordinator(
             }
             current.copy(eqGains = list)
         }
+        persistDsp()
+    }
+
+    private fun persistDsp() {
+        repository.persistDspState(dspStateFlow.value)
+    }
+
+    private fun resizeGains(gains: List<Float>, count: Int): List<Float> =
+        List(count) { idx -> gains.getOrElse(idx) { 0f }.let { if (it.isFinite()) it else 0f } }
+
+    fun setEqBandCount(count: Int) {
+        if (count !in setOf(10, 15, 25, 31)) return
+        val current = dspStateFlow.value
+        if (current.eqBandCount == count) return
+        val resized = resizeGains(current.eqGains, count)
+        dspStateFlow.update { it.copy(eqBandCount = count, eqGains = resized, activePresetId = "custom") }
+        ObsidianDspEngine.updateState { it.copy(eqBandMode = count, eqGains = resizeGains(it.eqGains, count)) }
+        persistDsp()
+    }
+
+    fun setPreampGain(db: Float) {
+        val clamped = db.coerceIn(-12f, 12f)
+        dspStateFlow.update { it.copy(preampGainDb = clamped) }
+        ObsidianDspEngine.updateState { it.copy(preampGainDb = clamped) }
+        persistDsp()
+    }
+
+    /**
+     * Loads the persisted settings-side DSP state into both holders. No-op on first
+     * run (nothing persisted yet): the engine's current state is the truth then, and
+     * [syncDspStateFromEngine] seeds + persists from it, so boot sound is unchanged.
+     */
+    fun loadPersistedDspState() {
+        if (!repository.hasPersistedDspState()) return
+        val saved = repository.loadDspState()
+        dspStateFlow.value = saved
+        ObsidianDspEngine.updateState {
+            it.copy(
+                isMasterEnabled = saved.isDspEnabled,
+                eqBandMode = saved.eqBandCount,
+                eqGains = resizeGains(saved.eqGains, saved.eqBandCount),
+                preampGainDb = saved.preampGainDb.coerceIn(-12f, 12f),
+                isBassEnabled = saved.bassBoostDb > 0f,
+                bassGainDb = saved.bassBoostDb.coerceIn(0f, 18f),
+                isClarityEnabled = saved.trebleBoostDb > 0f,
+                clarityGainDb = saved.trebleBoostDb.coerceIn(0f, 14f),
+                isFieldSurroundEnabled = saved.soundstageWidth > 1.0f,
+                surroundWidthPercent = (saved.soundstageWidth * 100f).coerceIn(50f, 200f),
+                isTubeEnabled = saved.tubeWarmth,
+                isDynamicSystemEnabled = saved.dynamicRangeCompression
+            )
+        }
+    }
+
+    /**
+     * Reverse-syncs engine-side changes (DSP sheet, parametric edits, device profiles)
+     * into the settings-side [DspState] so the Settings equalizer never shows stale
+     * values. Writes only the settings flow + persistence, never the engine, so the
+     * forward setters cannot loop through this.
+     */
+    fun syncDspStateFromEngine(engine: ObsidianDspState) {
+        val current = dspStateFlow.value
+        val bandCount = engine.eqBandMode.takeIf { it in setOf(10, 15, 25, 31) } ?: current.eqBandCount
+        val newGains = resizeGains(engine.eqGains, bandCount)
+        val matchedPreset = PREMADE_DSP_PRESETS.firstOrNull { it.eqGains == newGains }?.id
+        val mapped = current.copy(
+            isDspEnabled = engine.isMasterEnabled,
+            bassBoostDb = if (engine.isBassEnabled) engine.bassGainDb else 0f,
+            trebleBoostDb = if (engine.isClarityEnabled) engine.clarityGainDb else 0f,
+            soundstageWidth = (engine.surroundWidthPercent / 100f).coerceIn(0.5f, 2f),
+            eqBandCount = bandCount,
+            eqGains = newGains,
+            preampGainDb = engine.preampGainDb.coerceIn(-12f, 12f),
+            tubeWarmth = engine.isTubeEnabled,
+            dynamicRangeCompression = engine.isDynamicSystemEnabled,
+            activePresetId = matchedPreset
+                ?: if (newGains != current.eqGains || bandCount != current.eqBandCount) "custom"
+                else current.activePresetId
+        )
+        if (mapped != current) {
+            dspStateFlow.value = mapped
+            repository.persistDspState(mapped)
+        }
     }
 
     fun setBitPerfectDac(enabled: Boolean) {
         dspStateFlow.update { it.copy(isBitPerfectDac = enabled) }
         UsbDacOutputManager.setBitPerfectPreference(enabled)
+        persistDsp()
     }
 
     fun toggleTubeWarmth() {
         val next = !dspStateFlow.value.tubeWarmth
         dspStateFlow.update { it.copy(tubeWarmth = next) }
         ObsidianDspEngine.updateState { it.copy(isTubeEnabled = next) }
+        persistDsp()
     }
 
     fun toggleDynamicRangeCompression() {
         val next = !dspStateFlow.value.dynamicRangeCompression
         dspStateFlow.update { it.copy(dynamicRangeCompression = next) }
         ObsidianDspEngine.updateState { it.copy(isDynamicSystemEnabled = next) }
+        persistDsp()
     }
 
     fun resetToStandardPlayback() {
@@ -172,6 +263,7 @@ internal class ViewModelSettingsDspCoordinator(
                 eqGains = List(it.eqGains.size.coerceAtLeast(10)) { 0f }
             )
         }
+        persistDsp()
         UsbDacOutputManager.setBitPerfectPreference(false)
         playerManager.setPlaybackParameters(speed = 1.0f, pitch = 1.0f)
         repository.updateSettings {

@@ -201,5 +201,7 @@ data class DspState(
     val replayGainMode: String = "Track Peak Normalization", // Off, Track Peak, Album Peak
     val ditheringMode: String = "Triangular TPDF (32-bit float)",
     val tubeWarmth: Boolean = false,
-    val dynamicRangeCompression: Boolean = false
+    val dynamicRangeCompression: Boolean = false,
+    val eqBandCount: Int = 10,
+    val preampGainDb: Float = 0f
 )

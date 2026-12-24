@@ -13,6 +13,7 @@ import com.anuj.obsidian.data.local.TrackDao
 import com.anuj.obsidian.data.model.AnalyticsSummary
 import com.anuj.obsidian.data.model.AppSettings
 import com.anuj.obsidian.data.model.DownloadTask
+import com.anuj.obsidian.data.model.DspState
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.ExtensionItem
 import com.anuj.obsidian.data.model.FullPlaybackState
@@ -165,6 +166,9 @@ class ObsidianRepository(
         aAudioLowLatency = aAudioLowLatency,
         replayGainMode = replayGainMode
     )
+    fun persistDspState(state: DspState) = settingsRepository.persistDspState(state)
+    fun loadDspState(): DspState = settingsRepository.loadDspState()
+    fun hasPersistedDspState(): Boolean = settingsRepository.hasPersistedDspState()
     fun persistLiquidGlassSettings(
         enabled: Boolean = settings.value.liquidGlassEnabled,
         intensity: Float = settings.value.liquidGlassIntensity

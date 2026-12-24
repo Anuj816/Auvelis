@@ -5,6 +5,7 @@ import android.util.Log
 import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.data.local.TrackDao
 import com.anuj.obsidian.data.model.AppSettings
+import com.anuj.obsidian.data.model.DspState
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.FullPlaybackState
 import com.anuj.obsidian.util.safeLaunch
@@ -541,6 +542,63 @@ class SettingsRepository(
             dualDeckAAudioLowLatency = aAudioLowLatency,
             dualDeckReplayGainMode = replayGainMode
         )
+    }
+
+    fun persistDspState(state: DspState) {
+        runCatching {
+            val gainsArray = JSONArray()
+            state.eqGains.forEach { gainsArray.put(it.toDouble()) }
+            val obj = JSONObject().apply {
+                put("enabled", state.isDspEnabled)
+                put("activePresetId", state.activePresetId)
+                put("bassBoostDb", state.bassBoostDb.toDouble())
+                put("trebleBoostDb", state.trebleBoostDb.toDouble())
+                put("soundstageWidth", state.soundstageWidth.toDouble())
+                put("eqBandCount", state.eqBandCount)
+                put("preampGainDb", state.preampGainDb.toDouble())
+                put("eqGains", gainsArray)
+                put("isBitPerfectDac", state.isBitPerfectDac)
+                put("resamplingRate", state.resamplingRate)
+                put("replayGainMode", state.replayGainMode)
+                put("ditheringMode", state.ditheringMode)
+                put("tubeWarmth", state.tubeWarmth)
+                put("dynamicRangeCompression", state.dynamicRangeCompression)
+            }
+            prefs.edit().putString("dsp_settings_json_v1", obj.toString()).apply()
+        }
+    }
+
+    fun hasPersistedDspState(): Boolean = prefs.contains("dsp_settings_json_v1")
+
+    fun loadDspState(): DspState {
+        val raw = prefs.getString("dsp_settings_json_v1", null) ?: return DspState()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val defaults = DspState()
+            val count = obj.optInt("eqBandCount", defaults.eqBandCount)
+                .takeIf { it in setOf(10, 15, 25, 31) } ?: defaults.eqBandCount
+            val gainsRaw = obj.optJSONArray("eqGains")
+            val gains = List(count) { idx ->
+                val v = gainsRaw?.optDouble(idx, 0.0)?.toFloat() ?: 0f
+                if (v.isFinite()) v.coerceIn(-15f, 15f) else 0f
+            }
+            DspState(
+                isDspEnabled = obj.optBoolean("enabled", defaults.isDspEnabled),
+                activePresetId = obj.optString("activePresetId", defaults.activePresetId),
+                bassBoostDb = obj.optDouble("bassBoostDb", defaults.bassBoostDb.toDouble()).toFloat(),
+                trebleBoostDb = obj.optDouble("trebleBoostDb", defaults.trebleBoostDb.toDouble()).toFloat(),
+                soundstageWidth = obj.optDouble("soundstageWidth", defaults.soundstageWidth.toDouble()).toFloat().coerceIn(0.5f, 2f),
+                eqGains = gains,
+                isBitPerfectDac = obj.optBoolean("isBitPerfectDac", defaults.isBitPerfectDac),
+                resamplingRate = obj.optString("resamplingRate", defaults.resamplingRate),
+                replayGainMode = obj.optString("replayGainMode", defaults.replayGainMode),
+                ditheringMode = obj.optString("ditheringMode", defaults.ditheringMode),
+                tubeWarmth = obj.optBoolean("tubeWarmth", defaults.tubeWarmth),
+                dynamicRangeCompression = obj.optBoolean("dynamicRangeCompression", defaults.dynamicRangeCompression),
+                eqBandCount = count,
+                preampGainDb = obj.optDouble("preampGainDb", defaults.preampGainDb.toDouble()).toFloat().coerceIn(-12f, 12f)
+            )
+        }.getOrDefault(DspState())
     }
 
     fun persistLiquidGlassSettings(

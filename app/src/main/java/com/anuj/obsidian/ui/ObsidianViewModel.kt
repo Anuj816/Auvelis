@@ -521,6 +521,15 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
 
     init {
         stateSyncHelper.attachAndObserve(AUTOPLAY_MODE_BY_NAME)
+        // DSP state unification: restore persisted settings-side state into both the
+        // settings flow and the engine, then mirror engine-side changes (DSP sheet,
+        // parametric edits, device profiles) back into the settings flow forever.
+        settingsDspCoordinator.loadPersistedDspState()
+        safeViewModelScope.launch {
+            com.anuj.obsidian.ui.dsp.ObsidianDspEngine.dspState.collect { engineState ->
+                settingsDspCoordinator.syncDspStateFromEngine(engineState)
+            }
+        }
         safeViewModelScope.launch(Dispatchers.IO) {
             discoveryCandidatePoolManager.hydrateFromCache()
         }
@@ -1084,6 +1093,8 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     fun setTrebleBoost(db: Float) = settingsDspCoordinator.setTrebleBoost(db)
     fun setSoundstageWidth(width: Float) = settingsDspCoordinator.setSoundstageWidth(width)
     fun setEqGain(bandIndex: Int, gainDb: Float) = settingsDspCoordinator.setEqGain(bandIndex, gainDb)
+    fun setEqBandCount(count: Int) = settingsDspCoordinator.setEqBandCount(count)
+    fun setPreampGain(db: Float) = settingsDspCoordinator.setPreampGain(db)
     fun setBitPerfectDac(enabled: Boolean) = settingsDspCoordinator.setBitPerfectDac(enabled)
     fun toggleTubeWarmth() = settingsDspCoordinator.toggleTubeWarmth()
     fun toggleDynamicRangeCompression() = settingsDspCoordinator.toggleDynamicRangeCompression()

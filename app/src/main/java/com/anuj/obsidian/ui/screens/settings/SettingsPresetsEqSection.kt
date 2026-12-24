@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,8 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,21 +51,35 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.data.model.DspState
 import com.anuj.obsidian.data.model.EQ_BAND_FREQUENCIES
 import com.anuj.obsidian.data.model.PREMADE_DSP_PRESETS
 import com.anuj.obsidian.ui.ObsidianViewModel
+import com.anuj.obsidian.ui.components.ParametricEqSection
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.util.formatFixed
 import com.anuj.obsidian.util.formatSignedFixed
+import kotlin.math.roundToInt
 
 private val EqCurveAxisLabels = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
+private val EqFreqLabels15 = listOf("25", "40", "63", "100", "160", "250", "400", "630", "1k", "1.6k", "2.5k", "4k", "6.3k", "10k", "16k")
+private val EqFreqLabels25 = listOf("20", "28", "40", "56", "80", "112", "160", "224", "315", "450", "630", "900", "1.2k", "1.8k", "2.5k", "3.5k", "5k", "7.1k", "10k", "12.5k", "14k", "16k", "18k", "20k", "22k")
+private val EqFreqLabels31 = listOf("20", "25", "31.5", "40", "50", "63", "80", "100", "125", "160", "200", "250", "315", "400", "500", "630", "800", "1k", "1.25k", "1.6k", "2k", "2.5k", "3.15k", "4k", "5k", "6.3k", "8k", "10k", "12.5k", "16k", "20k")
+
+private fun eqFreqLabelsFor(bandCount: Int): List<String> = when (bandCount) {
+    15 -> EqFreqLabels15
+    25 -> EqFreqLabels25
+    31 -> EqFreqLabels31
+    else -> EqCurveAxisLabels
+}
 private val EqPresetShape14 = ObsidianShapes.Dp14
 private val EqPresetShape12 = ObsidianShapes.Dp12
 private val EqPresetShape10 = ObsidianShapes.Dp10
@@ -119,10 +136,13 @@ fun LazyListScope.settingsPresetsEqSection(
             ) {
                 FrequencyResponseCurveCanvas(
                     eqGains = dspState.eqGains,
+                    bandCount = dspState.eqBandCount,
+                    freqLabels = eqFreqLabelsFor(dspState.eqBandCount),
                     primaryColor = colors.primary,
                     secondaryColor = colors.secondary,
                     gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    backgroundColor = colors.surface
+                    backgroundColor = colors.surface,
+                    onGainChange = { index, gain -> viewModel.setEqGain(index, gain) }
                 )
             }
 
@@ -163,11 +183,44 @@ fun LazyListScope.settingsPresetsEqSection(
 
             // 3. 10-Band Graphic Equalizer Card
             SettingsStudioCard(
-                title = "10-Band Audiophile Equalizer",
-                subtitle = "32-bit Floating Point Precision (±12 dB)",
+                title = "${dspState.eqBandCount}-Band Audiophile Equalizer",
+                subtitle = "32-bit Floating Point Precision (±12 dB) · drag the curve or use sliders",
                 icon = Icons.Default.GraphicEq
             ) {
-                for ((bandIndex, freqLabel) in EQ_BAND_FREQUENCIES.withIndex()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    for (count in listOf(10, 15, 25, 31)) {
+                        val selected = dspState.eqBandCount == count
+                        Surface(
+                            shape = EqPresetShape10,
+                            color = if (selected) colors.primary.copy(alpha = 0.18f)
+                            else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                            border = BorderStroke(
+                                0.75.dp,
+                                if (selected) colors.primary.copy(alpha = 0.30f)
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            ),
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 44.dp, minHeight = 36.dp)
+                                .clickable { viewModel.setEqBandCount(count) }
+                                .testTag("settings_eq_band_$count")
+                        ) {
+                            Text(
+                                text = "${count}B",
+                                color = if (selected) colors.primary else colors.textSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                val bandFreqLabels = eqFreqLabelsFor(dspState.eqBandCount)
+                for (bandIndex in 0 until dspState.eqBandCount) {
+                    val freqLabel = bandFreqLabels.getOrElse(bandIndex) { "$bandIndex" } + " Hz" 
                     val currentGain = dspState.eqGains.getOrElse(bandIndex) { 0f }
                     val bandAccent = when {
                         currentGain > 0.05f -> colors.primary
@@ -220,6 +273,14 @@ fun LazyListScope.settingsPresetsEqSection(
                         }
                     }
                 }
+                ToneSliderSurface(
+                    label = "Preamp Master Gain",
+                    valueText = "${formatSignedFixed(dspState.preampGainDb, 1, includePlusOnZero = true)} dB",
+                    value = dspState.preampGainDb,
+                    range = -12f..12f,
+                    accent = colors.primary,
+                    onValueChange = { viewModel.setPreampGain(it) }
+                )
             }
 
             // 4. Pre-Made Audiophile Presets Catalog
@@ -299,6 +360,10 @@ fun LazyListScope.settingsPresetsEqSection(
                     }
                 }
             }
+
+            // 5. Parametric EQ bands (engine-state backed; same section as the DSP sheet)
+            val engineDspState by viewModel.obsidianDspState.collectAsStateWithLifecycle()
+            ParametricEqSection(dspState = engineDspState, appColors = colors)
         }
     }
 }
@@ -363,11 +428,16 @@ private fun ToneSliderSurface(
 @Composable
 private fun FrequencyResponseCurveCanvas(
     eqGains: List<Float>,
+    bandCount: Int,
+    freqLabels: List<String>,
     primaryColor: Color,
     secondaryColor: Color,
     gridColor: Color,
-    backgroundColor: Color
+    backgroundColor: Color,
+    onGainChange: (Int, Float) -> Unit
 ) {
+    val currentOnGainChange by rememberUpdatedState(onGainChange)
+    val safeBandCount = bandCount.coerceIn(2, 31)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Surface(
             shape = EqPresetShape14,
@@ -376,6 +446,26 @@ private fun FrequencyResponseCurveCanvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(132.dp)
+                .pointerInput(safeBandCount) {
+                    val padXPx = 12.dp.toPx()
+                    val padYPx = 14.dp.toPx()
+                    fun applyDrag(pos: Offset) {
+                        val innerW = (size.width - padXPx * 2f).coerceAtLeast(1f)
+                        val innerH = (size.height - padYPx * 2f).coerceAtLeast(1f)
+                        val stepX = innerW / (safeBandCount - 1).toFloat()
+                        val idx = (((pos.x - padXPx) / stepX).roundToInt()).coerceIn(0, safeBandCount - 1)
+                        val normY = ((pos.y - padYPx) / innerH).coerceIn(0f, 1f)
+                        val db = ((0.5f - normY) * 24f).coerceIn(-12f, 12f)
+                        currentOnGainChange(idx, db)
+                    }
+                    detectDragGestures(
+                        onDragStart = { offset -> applyDrag(offset) },
+                        onDrag = { change, _ ->
+                            applyDrag(change.position)
+                            change.consume()
+                        }
+                    )
+                }
         ) {
             val gainsSnapshot = remember(eqGains) { eqGains.toList() }
             val curvePath = remember { Path() }
@@ -397,7 +487,7 @@ private fun FrequencyResponseCurveCanvas(
                         val outerDotR = 5.dp.toPx()
                         val innerDotR = 3.2.dp.toPx()
 
-                        val count = EQ_BAND_FREQUENCIES.size.coerceAtLeast(2)
+                        val count = safeBandCount
                         val safeW = w.coerceAtLeast(1f)
                         val safeH = h.coerceAtLeast(10f)
                         val stepX = safeW / (count - 1).toFloat()
@@ -481,7 +571,17 @@ private fun FrequencyResponseCurveCanvas(
                 .padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            EqCurveAxisLabels.forEach { lbl ->
+            val axisLabels = remember(freqLabels) {
+                if (freqLabels.size <= 10) freqLabels
+                else listOf(
+                    freqLabels.first(),
+                    freqLabels[freqLabels.size / 4],
+                    freqLabels[freqLabels.size / 2],
+                    freqLabels[(freqLabels.size * 3) / 4],
+                    freqLabels.last()
+                )
+            }
+            axisLabels.forEach { lbl ->
                 Text(
                     text = lbl,
                     color = ObsidianTheme.colors.textMuted,
@@ -490,5 +590,12 @@ private fun FrequencyResponseCurveCanvas(
                 )
             }
         }
+        Text(
+            text = "Drag points on the curve to adjust bands",
+            color = ObsidianTheme.colors.textMuted,
+            fontSize = 10.sp,
+            fontFamily = ObsidianTheme.bodyFont,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
     }
 }
