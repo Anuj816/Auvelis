@@ -548,11 +548,21 @@ object UnifiedExtractionCoordinator {
         )
     }
 
+    // Playback callers never pass a quality; honor the persisted setting instead of
+    // the hardcoded default so the user's quality choice actually applies to playback.
+    private fun readSavedAudioQualityId(context: Context): String {
+        val saved = runCatching {
+            context.getSharedPreferences("obsidian_audio_prefs", Context.MODE_PRIVATE)
+                .getString("audioQualityId", null)
+        }.getOrNull()
+        return if (saved in setOf("hi_res_192", "hi_res_96", "cd_44", "high_320")) saved!! else "hi_res_96"
+    }
+
     suspend fun resolveForPlayback(
         context: Context,
         item: SearchResultItem,
         ytDlpEngine: YtDlpEngine = ChaquopyYtDlpEngine.getInstance(context),
-        audioQualityId: String = "hi_res_96",
+        audioQualityId: String? = null,
         candidateStore: UnifiedTrackCandidateStore = UnifiedTrackCandidateStore,
         enabledIdsOverride: Set<String>? = null,
         catalogStreamOverride: (suspend (SearchResultItem) -> String)? = null,
@@ -562,6 +572,7 @@ object UnifiedExtractionCoordinator {
         excludedProviders: Set<String> = emptySet()
     ): PlaybackResolution = withContext(Dispatchers.IO) {
         val totalStartNs = System.nanoTime()
+        val effectiveAudioQualityId = audioQualityId ?: readSavedAudioQualityId(context)
         currentCoroutineContext().ensureActive()
         val enabledIds = enabledIdsOverride ?: MusicApiService.getEnabledExtensionIds()
         val catalogStreamEnabled = "jiosaavn" in enabledIds || "soundcloud" in enabledIds
@@ -593,7 +604,7 @@ object UnifiedExtractionCoordinator {
             videoId = ytCandidate?.youtubeVideoId.orEmpty(),
             title = item.title,
             artist = item.artist,
-            qualityId = audioQualityId,
+            qualityId = effectiveAudioQualityId,
             durationSeconds = item.durationSeconds
         )
         val fallbackMetaCacheKey = if (!ytCandidate?.youtubeVideoId.isNullOrBlank()) {
@@ -601,7 +612,7 @@ object UnifiedExtractionCoordinator {
                 videoId = "",
                 title = item.title,
                 artist = item.artist,
-                qualityId = audioQualityId,
+                qualityId = effectiveAudioQualityId,
                 durationSeconds = item.durationSeconds
             )
         } else {
@@ -693,11 +704,21 @@ object UnifiedExtractionCoordinator {
                 .filter { it !in failedUrls && isUsablePlaybackStreamUrl(it) }
                 .distinct()
 
+            // Probe lossless-extension URLs first unless the user picked the 320 tier:
+            // first-reachable-wins otherwise made quality depend on candidate order.
+            val orderedDirectUrls = if (effectiveAudioQualityId == "high_320") directUrls else {
+                val (losslessFirst, rest) = directUrls.partition { url ->
+                    val path = url.substringBefore('?').lowercase()
+                    path.endsWith(".flac") || path.endsWith(".wav") ||
+                        path.endsWith(".alac") || path.endsWith(".dsf") || path.endsWith(".dff")
+                }
+                losslessFirst + rest
+            }
             if (directUrls.isNotEmpty()) {
                 val catDirectStartNs = System.nanoTime()
                 val chosen = withTimeoutOrNull(4500L) {
                     MusicApiService.selectFirstWorkingStreamUrl(
-                        item.copy(streamUrl = directUrls.joinToString(","), isMetadataOnly = false)
+                        item.copy(streamUrl = orderedDirectUrls.joinToString(","), isMetadataOnly = false)
                     )
                 }.orEmpty()
                 val catDirectElapsedMs = (System.nanoTime() - catDirectStartNs) / 1_000_000L
@@ -808,7 +829,7 @@ object UnifiedExtractionCoordinator {
                     videoId = ytVideoId,
                     title = item.title,
                     artist = item.artist,
-                    qualityId = audioQualityId
+                    qualityId = effectiveAudioQualityId
                 )
 
                 // Deduplicate concurrent playback download requests for the same track/quality
@@ -834,7 +855,7 @@ object UnifiedExtractionCoordinator {
                             ytUrl = ytUrl,
                             outputDir = stagingDir,
                             stem = stem,
-                            audioQualityId = audioQualityId,
+                            audioQualityId = effectiveAudioQualityId,
                             preferredExt = "M4A",
                             expectedDurationSec = item.durationSeconds,
                             ytDlpEngine = ytDlpEngine,
