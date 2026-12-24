@@ -296,6 +296,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
+                fun pct(v: Float) = (v * 100).toInt()
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "SIZES \u2014 SHRINK OR GROW ANYTHING",
