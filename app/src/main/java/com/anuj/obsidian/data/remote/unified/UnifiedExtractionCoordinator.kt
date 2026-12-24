@@ -704,21 +704,28 @@ object UnifiedExtractionCoordinator {
                 .filter { it !in failedUrls && isUsablePlaybackStreamUrl(it) }
                 .distinct()
 
-            // Probe lossless-extension URLs first unless the user picked the 320 tier:
-            // first-reachable-wins otherwise made quality depend on candidate order.
-            val orderedDirectUrls = if (effectiveAudioQualityId == "high_320") directUrls else {
-                val (losslessFirst, rest) = directUrls.partition { url ->
+            // Lossless-first probing, but phased so a dead/slow lossless URL can never
+            // starve normal (lossy) playback: lossless gets a short probe window, then
+            // the lossy candidates run with the original full timeout, exactly as before.
+            // Only the phase that actually failed has its URLs invalidated.
+            val (losslessUrls, lossyUrls) = if (effectiveAudioQualityId == "high_320") {
+                emptyList<String>() to directUrls
+            } else {
+                directUrls.partition { url ->
                     val path = url.substringBefore('?').lowercase()
                     path.endsWith(".flac") || path.endsWith(".wav") ||
                         path.endsWith(".alac") || path.endsWith(".dsf") || path.endsWith(".dff")
                 }
-                losslessFirst + rest
             }
-            if (directUrls.isNotEmpty()) {
+            val probePhases = ArrayList<Pair<List<String>, Long>>(2)
+            if (losslessUrls.isNotEmpty()) probePhases.add(losslessUrls to 2_500L)
+            if (lossyUrls.isNotEmpty()) probePhases.add(lossyUrls to 4_500L)
+            for ((phaseUrls, phaseTimeoutMs) in probePhases) {
+                currentCoroutineContext().ensureActive()
                 val catDirectStartNs = System.nanoTime()
-                val chosen = withTimeoutOrNull(4500L) {
+                val chosen = withTimeoutOrNull(phaseTimeoutMs) {
                     MusicApiService.selectFirstWorkingStreamUrl(
-                        item.copy(streamUrl = orderedDirectUrls.joinToString(","), isMetadataOnly = false)
+                        item.copy(streamUrl = phaseUrls.joinToString(","), isMetadataOnly = false)
                     )
                 }.orEmpty()
                 val catDirectElapsedMs = (System.nanoTime() - catDirectStartNs) / 1_000_000L
@@ -731,11 +738,10 @@ object UnifiedExtractionCoordinator {
                         providerLabel = label,
                         durationSeconds = item.durationSeconds
                     )
-                } else {
-                    directUrls.forEach { bad ->
-                        failedUrls.add(bad)
-                        candidateStore.invalidateStreamUrl(bad)
-                    }
+                }
+                phaseUrls.forEach { bad ->
+                    failedUrls.add(bad)
+                    candidateStore.invalidateStreamUrl(bad)
                 }
             }
 
