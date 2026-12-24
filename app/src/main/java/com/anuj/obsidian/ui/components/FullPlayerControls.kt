@@ -392,6 +392,7 @@ internal fun InlineSyncedLyricTicker(
     isPlaying: Boolean = true,
     showPlaceholderWhenEmpty: Boolean = false,
     plain: Boolean = false,
+    textScale: Float = 1f,
     modifier: Modifier = Modifier
 ) {
     InlineLyricRecompositionProbes.onTickerOuterRecompose?.invoke()
@@ -439,10 +440,10 @@ internal fun InlineSyncedLyricTicker(
         if (showPlaceholderWhenEmpty) {
             if (plain) {
                 Row(modifier = modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height((20f * textScale).dp))
                 }
             } else {
-                Spacer(modifier = modifier.defaultMinSize(minHeight = 36.dp))
+                Spacer(modifier = modifier.defaultMinSize(minHeight = (36f * textScale).dp))
             }
         }
         return
@@ -685,7 +686,7 @@ private fun InlineSyncedLyricTextLeaf(
         val karaokeActive = !isFallbackHint && parsedData.lines.any { it.startMs >= 0L }
         val fontWeight = if (isFallbackHint || plain) FontWeight.Medium else FontWeight.SemiBold
         val textStyle = LocalTextStyle.current.copy(
-            fontSize = if (plain) 15.sp else 13.sp,
+            fontSize = (if (plain) 15.sp else 13.sp) * textScale,
             fontWeight = fontWeight,
             letterSpacing = (-0.15).sp,
             shadow = if (isFallbackHint) {

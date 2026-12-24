@@ -618,6 +618,11 @@ class SettingsRepository(
             put("capsuleZone", prefs.capsuleZone)
             put("metadataOrder", arr(prefs.metadataOrder))
             put("glassMenuBlur", prefs.glassMenuBlur)
+            put("artworkScale", prefs.artworkScale.toDouble())
+            put("lyricsTextScale", prefs.lyricsTextScale.toDouble())
+            put("transportScale", prefs.transportScale.toDouble())
+            put("seekbarScale", prefs.seekbarScale.toDouble())
+            put("controlScale", prefs.controlScale.toDouble())
         }.toString()
     }
 
@@ -644,7 +649,12 @@ class SettingsRepository(
                 capsuleZone = obj.optString("capsuleZone", defaults.capsuleZone)
                     .takeIf { it in setOf("top", "middle", "bottom") } ?: defaults.capsuleZone,
                 metadataOrder = readOrder("metadataOrder", defaults.metadataOrder),
-                glassMenuBlur = obj.optBoolean("glassMenuBlur", defaults.glassMenuBlur)
+                glassMenuBlur = obj.optBoolean("glassMenuBlur", defaults.glassMenuBlur),
+                artworkScale = obj.optDouble("artworkScale", defaults.artworkScale.toDouble()).toFloat().coerceIn(0.6f, 1.4f),
+                lyricsTextScale = obj.optDouble("lyricsTextScale", defaults.lyricsTextScale.toDouble()).toFloat().coerceIn(0.7f, 1.6f),
+                transportScale = obj.optDouble("transportScale", defaults.transportScale.toDouble()).toFloat().coerceIn(0.7f, 1.5f),
+                seekbarScale = obj.optDouble("seekbarScale", defaults.seekbarScale.toDouble()).toFloat().coerceIn(0.6f, 1.8f),
+                controlScale = obj.optDouble("controlScale", defaults.controlScale.toDouble()).toFloat().coerceIn(0.75f, 1.4f)
             )
         }.getOrDefault(defaults)
     }

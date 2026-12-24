@@ -849,8 +849,24 @@ fun FullPlayerSheet(
                     .navigationBarsPadding()
                     .padding(vertical = 2.dp)
             ) {
-                val layoutMetrics = remember(maxWidth, maxHeight) {
-                    computeFullPlayerLayoutMetrics(maxWidth, maxHeight)
+                val layoutMetrics = remember(
+                    maxWidth, maxHeight,
+                    playerControlPrefs.transportScale, playerControlPrefs.seekbarScale
+                ) {
+                    val baseMetrics = computeFullPlayerLayoutMetrics(maxWidth, maxHeight)
+                    val transportScale = playerControlPrefs.transportScale
+                    val seekbarScale = playerControlPrefs.seekbarScale
+                    if (transportScale != 1f || seekbarScale != 1f) {
+                        baseMetrics.copy(
+                            playBtnSize = (baseMetrics.playBtnSize.value * transportScale).dp,
+                            playIconSize = (baseMetrics.playIconSize.value * transportScale).dp,
+                            sideBtnSize = (baseMetrics.sideBtnSize.value * transportScale).dp,
+                            sideIconSize = (baseMetrics.sideIconSize.value * transportScale).dp,
+                            waveformHeight = (baseMetrics.waveformHeight.value * seekbarScale).dp
+                        )
+                    } else {
+                        baseMetrics
+                    }
                 }
 
                 if (layoutMetrics.isLandscape) {

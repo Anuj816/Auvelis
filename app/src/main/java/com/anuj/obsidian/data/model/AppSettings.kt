@@ -30,7 +30,12 @@ data class PlayerControlPrefs(
     val capsuleButtonSize: String = "standard",
     val capsuleZone: String = "bottom",
     val metadataOrder: List<String> = listOf("favorite", "more"),
-    val glassMenuBlur: Boolean = true
+    val glassMenuBlur: Boolean = true,
+    val artworkScale: Float = 1f,
+    val lyricsTextScale: Float = 1f,
+    val transportScale: Float = 1f,
+    val seekbarScale: Float = 1f,
+    val controlScale: Float = 1f
 )
 
 @androidx.compose.runtime.Immutable

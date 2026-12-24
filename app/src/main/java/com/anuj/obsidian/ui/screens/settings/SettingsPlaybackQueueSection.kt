@@ -340,6 +340,191 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         }
                     }
                 }
+                fun pct(v: Float) = (v * 100).toInt()
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "SIZES \u2014 SHRINK OR GROW ANYTHING",
+                    color = colors.textSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+                Text(
+                    text = "Every player element scales live and stays usable at any size \u2014 hidden rows keep their reserved space so nothing jumps.",
+                    color = colors.textSecondary,
+                    fontSize = 11.sp
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Artwork",
+                        color = colors.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${pct(playerPrefs.artworkScale)}%",
+                        color = colors.primary,
+                        fontSize = 13.sp,
+                        fontFamily = ObsidianTheme.monoFont,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Slider(
+                    value = playerPrefs.artworkScale,
+                    onValueChange = { v -> viewModel.updatePlayerControlPrefs { p -> p.copy(artworkScale = v) } },
+                    valueRange = 0.6f..1.4f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = colors.primary,
+                        activeTrackColor = colors.primary,
+                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    ),
+                    modifier = Modifier.testTag("slider_player_artwork_scale")
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Lyrics Text",
+                        color = colors.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${pct(playerPrefs.lyricsTextScale)}%",
+                        color = colors.primary,
+                        fontSize = 13.sp,
+                        fontFamily = ObsidianTheme.monoFont,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Slider(
+                    value = playerPrefs.lyricsTextScale,
+                    onValueChange = { v -> viewModel.updatePlayerControlPrefs { p -> p.copy(lyricsTextScale = v) } },
+                    valueRange = 0.7f..1.6f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = colors.primary,
+                        activeTrackColor = colors.primary,
+                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    ),
+                    modifier = Modifier.testTag("slider_player_lyrics_scale")
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Transport Buttons",
+                        color = colors.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${pct(playerPrefs.transportScale)}%",
+                        color = colors.primary,
+                        fontSize = 13.sp,
+                        fontFamily = ObsidianTheme.monoFont,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Slider(
+                    value = playerPrefs.transportScale,
+                    onValueChange = { v -> viewModel.updatePlayerControlPrefs { p -> p.copy(transportScale = v) } },
+                    valueRange = 0.7f..1.5f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = colors.primary,
+                        activeTrackColor = colors.primary,
+                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    ),
+                    modifier = Modifier.testTag("slider_player_transport_scale")
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Seekbar",
+                        color = colors.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${pct(playerPrefs.seekbarScale)}%",
+                        color = colors.primary,
+                        fontSize = 13.sp,
+                        fontFamily = ObsidianTheme.monoFont,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Slider(
+                    value = playerPrefs.seekbarScale,
+                    onValueChange = { v -> viewModel.updatePlayerControlPrefs { p -> p.copy(seekbarScale = v) } },
+                    valueRange = 0.6f..1.8f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = colors.primary,
+                        activeTrackColor = colors.primary,
+                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    ),
+                    modifier = Modifier.testTag("slider_player_seekbar_scale")
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Icon Buttons \u2014 Favorite / More / Queue",
+                        color = colors.textPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${pct(playerPrefs.controlScale)}%",
+                        color = colors.primary,
+                        fontSize = 13.sp,
+                        fontFamily = ObsidianTheme.monoFont,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Slider(
+                    value = playerPrefs.controlScale,
+                    onValueChange = { v -> viewModel.updatePlayerControlPrefs { p -> p.copy(controlScale = v) } },
+                    valueRange = 0.75f..1.4f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = colors.primary,
+                        activeTrackColor = colors.primary,
+                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    ),
+                    modifier = Modifier.testTag("slider_player_control_scale")
+                )
+                Surface(
+                    shape = QueueCardShape13,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 76.dp, minHeight = 36.dp)
+                        .clickable {
+                            viewModel.updatePlayerControlPrefs { p ->
+                                p.copy(artworkScale = 1f, lyricsTextScale = 1f, transportScale = 1f, seekbarScale = 1f, controlScale = 1f)
+                            }
+                        }
+                        .testTag("player_sizes_reset")
+                ) {
+                    Text(
+                        text = "Reset Sizes",
+                        color = colors.textSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
                 Text(
                     text = "TITLE ROW ACTIONS ORDER",
                     color = colors.textSecondary,

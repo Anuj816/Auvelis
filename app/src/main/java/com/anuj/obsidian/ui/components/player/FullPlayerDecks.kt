@@ -195,7 +195,8 @@ private fun FullPlayerInlineLyricTickerSlot(
     centered: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    plain: Boolean = false
+    plain: Boolean = false,
+    textScale: Float = 1f
 ) {
     val fetchedLiveLyrics by if (liveLyricsFlow != null) {
         liveLyricsFlow.collectAsStateWithLifecycle()
@@ -213,6 +214,7 @@ private fun FullPlayerInlineLyricTickerSlot(
         accentColor = accentColor,
         centered = centered,
         plain = plain,
+        textScale = textScale,
         showPlaceholderWhenEmpty = true,
         onClick = onClick,
         modifier = modifier
@@ -455,6 +457,10 @@ internal fun FullPlayerLandscapeDeck(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
+                        .graphicsLayer {
+                            scaleX = playerControlPrefs.artworkScale
+                            scaleY = playerControlPrefs.artworkScale
+                        }
                 )
 
                 if (layoutMetrics.showInlineLyricTicker && playerControlPrefs.showLyricTicker) {
@@ -467,6 +473,7 @@ internal fun FullPlayerLandscapeDeck(
                         isPlaying = isPlaying,
                         accentColor = dynamicPrimaryColor,
                         centered = true,
+                        textScale = playerControlPrefs.lyricsTextScale,
                         onClick = onOpenLyrics,
                         modifier = Modifier
                             .padding(horizontal = 6.dp)
@@ -502,7 +509,7 @@ internal fun FullPlayerLandscapeDeck(
                         shape = CircleShape,
                         color = if (track.isFavorite) dynamicPrimaryColor.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f),
                         modifier = Modifier
-                            .size(48.dp)
+                            .size((48f * playerControlPrefs.controlScale).dp)
                             .circularBounceClickable(onClick = toggleFavMemo)
                             .testTag("land_player_favorite")
                     ) {
@@ -511,7 +518,7 @@ internal fun FullPlayerLandscapeDeck(
                                 isFavorite = track.isFavorite,
                                 activeTint = dynamicPrimaryColor,
                                 inactiveTint = Color.White.copy(alpha = 0.88f),
-                                size = 19.dp
+                                size = (19f * playerControlPrefs.controlScale).dp
                             )
                         }
                     }
@@ -520,7 +527,7 @@ internal fun FullPlayerLandscapeDeck(
                         shape = CircleShape,
                         color = Color.White.copy(alpha = 0.08f),
                         modifier = Modifier
-                            .size(48.dp)
+                            .size((48f * playerControlPrefs.controlScale).dp)
                             .circularBounceClickable(onClick = onOpenQueue)
                             .testTag("land_player_open_queue")
                     ) {
@@ -529,7 +536,7 @@ internal fun FullPlayerLandscapeDeck(
                                 imageVector = Icons.AutoMirrored.Filled.QueueMusic,
                                 contentDescription = "Open Queue",
                                 tint = Color.White.copy(alpha = 0.88f),
-                                modifier = Modifier.size(19.dp)
+                                modifier = Modifier.size((19f * playerControlPrefs.controlScale).dp)
                             )
                         }
                     }
@@ -968,6 +975,10 @@ internal fun FullPlayerPortraitDeck(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
+                            .graphicsLayer {
+                                scaleX = playerControlPrefs.artworkScale
+                                scaleY = playerControlPrefs.artworkScale
+                            }
                     )
 
                     Row(
@@ -997,7 +1008,7 @@ internal fun FullPlayerPortraitDeck(
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(48.dp)
+                                .size((48f * playerControlPrefs.controlScale).dp)
                                 .inlineQueueSharedFavorite(track.id)
                                 .semantics(mergeDescendants = true) {
                                     role = Role.Button
@@ -1014,7 +1025,7 @@ internal fun FullPlayerPortraitDeck(
                                 isFavorite = track.isFavorite,
                                 activeTint = Color.White,
                                 inactiveTint = Color.White,
-                                size = 24.dp
+                                size = (24f * playerControlPrefs.controlScale).dp
                             )
                         }
 
@@ -1024,7 +1035,7 @@ internal fun FullPlayerPortraitDeck(
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size((48f * playerControlPrefs.controlScale).dp)
                                     .semantics(mergeDescendants = true) {
                                         role = Role.Button
                                         contentDescription = "More player tools"
@@ -1083,6 +1094,7 @@ internal fun FullPlayerPortraitDeck(
                             accentColor = dynamicPrimaryColor,
                             centered = true,
                             plain = true,
+                            textScale = playerControlPrefs.lyricsTextScale,
                             onClick = onToggleInlineLyrics,
                             modifier = Modifier
                                 .fillMaxWidth()
