@@ -2,8 +2,11 @@ package com.anuj.obsidian.util
 
 import android.content.Intent
 import android.util.Log
+import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.AppTab
 import com.anuj.obsidian.ui.ObsidianViewModel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * Parses Auvelis deep links and routes them to the appropriate ViewModel action.
@@ -62,8 +65,10 @@ object DeepLinkHandler {
                 ?.let { DeepLinkAction.PlayTrack(trackId = it) } ?: DeepLinkAction.Invalid
             "playlist" -> value.toLongOrNull()?.takeIf { it > 0L }
                 ?.let { DeepLinkAction.OpenPlaylist(playlistId = it) } ?: DeepLinkAction.Invalid
-            "album" -> DeepLinkAction.SearchAlbum(albumName = value)
-            "artist" -> DeepLinkAction.SearchArtist(artistName = value)
+            "album" -> value.trim().takeIf { it.length in 1..200 }
+                ?.let { DeepLinkAction.SearchAlbum(albumName = it) } ?: DeepLinkAction.Invalid
+            "artist" -> value.trim().takeIf { it.length in 1..200 }
+                ?.let { DeepLinkAction.SearchArtist(artistName = it) } ?: DeepLinkAction.Invalid
             else -> DeepLinkAction.Invalid
         }
     }
@@ -77,24 +82,55 @@ object DeepLinkHandler {
     ) {
         when (action) {
             is DeepLinkAction.PlayTrack -> {
-                val track = viewModel.tracks.value.firstOrNull { it.id == action.trackId }
-                if (track != null) {
+                fun playNow(track: DownloadedTrack) {
                     viewModel.playTrack(track)
                     if (action.showFullPlayer) {
                         viewModel.showFullPlayer(true)
                     }
-                } else {
-                    Log.w(TAG, "Deep link: track id=${action.trackId} not in library")
+                }
+                val track = viewModel.tracks.value.firstOrNull { it.id == action.trackId }
+                when {
+                    track != null -> playNow(track)
+                    // Cold start: tracks flow is still empty (stateIn Lazily before Room
+                    // emits). Defer instead of silently dropping the intent.
+                    viewModel.tracks.value.isEmpty() -> {
+                        com.anuj.obsidian.ObsidianApplication.applicationScope.launch {
+                            val loaded = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                                viewModel.tracks.first { it.isNotEmpty() }
+                            }
+                            val deferred = loaded?.firstOrNull { it.id == action.trackId }
+                            if (deferred != null) {
+                                playNow(deferred)
+                            } else {
+                                Log.w(TAG, "Deep link: track id=${action.trackId} not in library (after load)")
+                            }
+                        }
+                    }
+                    else -> Log.w(TAG, "Deep link: track id=${action.trackId} not in library")
                 }
                 Log.i(TAG, "Deep link: play track id=${action.trackId}")
             }
             is DeepLinkAction.OpenPlaylist -> {
                 val playlist = viewModel.playlists.value.firstOrNull { it.id == action.playlistId }
-                if (playlist != null) {
-                    viewModel.playPlaylist(action.playlistId)
-                    viewModel.setTab(AppTab.LIBRARY)
-                } else {
-                    Log.w(TAG, "Deep link: playlist id=${action.playlistId} not found")
+                when {
+                    playlist != null -> {
+                        viewModel.playPlaylist(action.playlistId)
+                        viewModel.setTab(AppTab.LIBRARY)
+                    }
+                    viewModel.playlists.value.isEmpty() -> {
+                        com.anuj.obsidian.ObsidianApplication.applicationScope.launch {
+                            val loaded = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                                viewModel.playlists.first { it.isNotEmpty() }
+                            }
+                            if (loaded?.any { it.id == action.playlistId } == true) {
+                                viewModel.playPlaylist(action.playlistId)
+                                viewModel.setTab(AppTab.LIBRARY)
+                            } else {
+                                Log.w(TAG, "Deep link: playlist id=${action.playlistId} not found (after load)")
+                            }
+                        }
+                    }
+                    else -> Log.w(TAG, "Deep link: playlist id=${action.playlistId} not found")
                 }
             }
             is DeepLinkAction.SearchAlbum -> {

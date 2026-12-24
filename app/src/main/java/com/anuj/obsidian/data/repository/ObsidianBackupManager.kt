@@ -659,7 +659,7 @@ object ObsidianBackupManager {
                                     artist = oObj.optString("artist", ""),
                                     album = oObj.optString("album", ""),
                                     durationSeconds = oObj.optInt("durationSeconds", 0).coerceAtLeast(0),
-                                    albumArtUrl = oObj.optString("albumArtUrl", ""),
+                                    albumArtUrl = sanitizePathOrUrlForBackup(oObj.optString("albumArtUrl", "")),
                                     provider = oObj.optString("provider", ""),
                                     searchId = oObj.optString("searchId", ""),
                                     isrc = oObj.optString("isrc", ""),
@@ -725,14 +725,17 @@ object ObsidianBackupManager {
                         historyDao.upsert(
                             PlayedSongHistory(
                                 songKey = songKey,
-                                trackId = matched?.id ?: hObj.optLong("trackId", existingHistory?.trackId ?: 0L),
+                                // Never trust a backup-supplied trackId: it may point at a
+                                // different song in the restored DB. Matched or existing only.
+                                trackId = matched?.id ?: existingHistory?.trackId ?: 0L,
                                 title = title,
                                 artist = artist,
                                 album = hObj.optString("album", ""),
                                 genre = hObj.optString("genre", ""),
                                 durationSeconds = hObj.optInt("durationSeconds", 0).coerceAtLeast(0),
-                                albumArtUrl = hObj.optString("albumArtUrl", ""),
-                                localFilePath = matched?.localFilePath ?: hObj.optString("localFilePath", ""),
+                                albumArtUrl = sanitizePathOrUrlForBackup(hObj.optString("albumArtUrl", "")),
+                                localFilePath = matched?.localFilePath
+                                    ?: sanitizePathOrUrlForBackup(hObj.optString("localFilePath", "")),
                                 providerSource = hObj.optString("providerSource", "Local"),
                                 isrc = hObj.optString("isrc", ""),
                                 playCount = maxOf(existingHistory?.playCount ?: 0, hObj.optInt("playCount", 1).coerceAtLeast(0)),
@@ -785,15 +788,15 @@ object ObsidianBackupManager {
                     val dedupKey = "$trackKey|$positionMs"
                     if (!existingKeys.add(dedupKey)) continue
                     val matched = matcher.find(
-                        trackId = bObj.optLong("trackId", 0L),
-                        localFilePath = bObj.optString("localFilePath", ""),
+                        trackId = 0L,
+                        localFilePath = sanitizePathOrUrlForBackup(bObj.optString("localFilePath", "")),
                         isrc = bObj.optString("isrc", ""),
                         title = bObj.optString("title", ""),
                         artist = bObj.optString("artist", "")
                     )
                     bookmarkDao.insertBookmark(
                         TrackBookmarkEntity(
-                            trackId = matched?.id ?: bObj.optLong("trackId", 0L).coerceAtLeast(0L),
+                            trackId = matched?.id ?: 0L,
                             trackKey = trackKey,
                             positionMs = positionMs,
                             label = bObj.optString("label", ""),
@@ -841,7 +844,7 @@ object ObsidianBackupManager {
         val effectiveContext = context ?: settingsRepository.appContextForBackup()
         var playbackResumeRestored = false
         if (playbackResumeObj != null) {
-            playbackResumeRestored = restorePlaybackResumeState(effectiveContext, playbackResumeObj)
+            playbackResumeRestored = restorePlaybackResumeState(effectiveContext, settingsRepository, playbackResumeObj)
         }
         if (dspProfilesObj != null) {
             restoreDspDeviceProfiles(effectiveContext, dspProfilesObj)
@@ -1106,7 +1109,11 @@ object ObsidianBackupManager {
         }
     }
 
-    private fun restorePlaybackResumeState(context: Context, obj: JSONObject): Boolean {
+    private fun restorePlaybackResumeState(
+        context: Context,
+        settingsRepository: SettingsRepository,
+        obj: JSONObject
+    ): Boolean {
         return try {
             val appCtx = context.applicationContext
             val prefs = appCtx.getSharedPreferences("obsidian_audio_prefs", Context.MODE_PRIVATE)
@@ -1122,8 +1129,9 @@ object ObsidianBackupManager {
             if (snapshotJson.isNotBlank() && snapshotJson.length <= 512 * 1024) {
                 val parsed = com.anuj.obsidian.data.model.PlaybackSessionSnapshot.fromJsonString(snapshotJson)
                 if (parsed != null) {
-                    val targetFile = File(appCtx.filesDir, SettingsRepository.SNAPSHOT_FILE_NAME)
-                    writeBackupFileAtomically(targetFile, snapshotJson)
+                    // Through the repository so the epoch guard/pending-write state stays
+                    // consistent (a direct file write can be overwritten by an in-flight save).
+                    settingsRepository.savePlaybackSessionSnapshotSync(parsed)
                 }
             }
             true
@@ -1172,13 +1180,6 @@ object ObsidianBackupManager {
     }
 
     private fun applySafeSettings(settingsRepository: SettingsRepository, obj: JSONObject) {
-        val current = settingsRepository.settings.value
-        val themeMode = obj.optString("themeMode", current.themeMode)
-        val themePreset = obj.optString("themePreset", current.themePreset)
-        val customPrimary = obj.optLong("customPrimaryColor", current.customPrimaryColor)
-        val customSecondary = obj.optLong("customSecondaryColor", current.customSecondaryColor)
-        val customBackground = obj.optLong("customBackgroundColor", current.customBackgroundColor)
-        val perfMode = obj.optString("visualizerPerformanceMode", current.visualizerPerformanceMode)
 
         settingsRepository.updateSettings { s ->
             s.copy(
@@ -1192,110 +1193,110 @@ object ObsidianBackupManager {
                 embedLyrics = obj.optBoolean("embedLyrics", s.embedLyrics),
                 generateLrcFile = obj.optBoolean("generateLrcFile", s.generateLrcFile),
                 embedMaxCoverArt = obj.optBoolean("embedMaxCoverArt", s.embedMaxCoverArt),
-                themeMode = themeMode,
-                themePreset = themePreset,
-                customPrimaryColor = customPrimary,
-                customSecondaryColor = customSecondary,
-                customBackgroundColor = customBackground,
-                visualizerPerformanceMode = perfMode,
+                themeMode = obj.optString("themeMode", s.themeMode),
+                themePreset = obj.optString("themePreset", s.themePreset),
+                customPrimaryColor = obj.optLong("customPrimaryColor", s.customPrimaryColor),
+                customSecondaryColor = obj.optLong("customSecondaryColor", s.customSecondaryColor),
+                customBackgroundColor = obj.optLong("customBackgroundColor", s.customBackgroundColor),
+                visualizerPerformanceMode = obj.optString("visualizerPerformanceMode", s.visualizerPerformanceMode),
                 singleProviderMode = obj.optBoolean("singleProviderMode", s.singleProviderMode),
                 preferredProviderId = obj.optString("preferredProviderId", s.preferredProviderId),
                 defaultLibraryTab = obj.optString("defaultLibraryTab", s.defaultLibraryTab)
             )
         }
         settingsRepository.persistGaplessSettings(
-            gapless = obj.optBoolean("gaplessPlayback", current.gaplessPlayback),
-            crossfadeSec = obj.optDouble("crossfadeDurationSec", current.crossfadeDurationSec.toDouble()).toFloat()
+            gapless = obj.optBoolean("gaplessPlayback", settingsRepository.settings.value.gaplessPlayback),
+            crossfadeSec = obj.optDouble("crossfadeDurationSec", settingsRepository.settings.value.crossfadeDurationSec.toDouble()).toFloat()
         )
         settingsRepository.persistVolumeNormalization(
-            obj.optBoolean("volumeNormalizationEnabled", current.volumeNormalizationEnabled)
+            obj.optBoolean("volumeNormalizationEnabled", settingsRepository.settings.value.volumeNormalizationEnabled)
         )
         settingsRepository.setOfflineMode(
-            obj.optBoolean("offlineMode", current.offlineMode)
+            obj.optBoolean("offlineMode", settingsRepository.settings.value.offlineMode)
         )
         settingsRepository.persistAutoplayOnLaunch(
-            obj.optBoolean("autoplayOnLaunch", current.autoplayOnLaunch)
+            obj.optBoolean("autoplayOnLaunch", settingsRepository.settings.value.autoplayOnLaunch)
         )
         settingsRepository.persistVisualizerMasterEnabled(
-            obj.optBoolean("visualizerMasterEnabled", current.visualizerMasterEnabled)
+            obj.optBoolean("visualizerMasterEnabled", settingsRepository.settings.value.visualizerMasterEnabled)
         )
         settingsRepository.persistVisualizerSettings(
-            presetId = obj.optInt("lastVisualizerPresetId", current.lastVisualizerPresetId),
-            bgEnabled = obj.optBoolean("backgroundVisualizerEnabled", current.backgroundVisualizerEnabled),
-            alpha = obj.optDouble("visualizerAlpha", current.visualizerAlpha.toDouble()).toFloat(),
-            presetName = obj.optString("lastVisualizerPresetName", current.lastVisualizerPresetName),
-            presetPath = obj.optString("lastVisualizerPresetPath", current.lastVisualizerPresetPath)
+            presetId = obj.optInt("lastVisualizerPresetId", settingsRepository.settings.value.lastVisualizerPresetId),
+            bgEnabled = obj.optBoolean("backgroundVisualizerEnabled", settingsRepository.settings.value.backgroundVisualizerEnabled),
+            alpha = obj.optDouble("visualizerAlpha", settingsRepository.settings.value.visualizerAlpha.toDouble()).toFloat(),
+            presetName = obj.optString("lastVisualizerPresetName", settingsRepository.settings.value.lastVisualizerPresetName),
+            presetPath = obj.optString("lastVisualizerPresetPath", settingsRepository.settings.value.lastVisualizerPresetPath)
         )
         settingsRepository.persistVisualizerAboveChrome(
-            obj.optBoolean("visualizerAboveChrome", current.visualizerAboveChrome)
+            obj.optBoolean("visualizerAboveChrome", settingsRepository.settings.value.visualizerAboveChrome)
         )
         settingsRepository.persistVisualizerBackgroundMode(
-            obj.optString("visualizerBackgroundMode", current.visualizerBackgroundMode)
+            obj.optString("visualizerBackgroundMode", settingsRepository.settings.value.visualizerBackgroundMode)
         )
         settingsRepository.persistVisualizerFpsLimit(
-            obj.optInt("visualizerFpsLimit", current.visualizerFpsLimit)
+            obj.optInt("visualizerFpsLimit", settingsRepository.settings.value.visualizerFpsLimit)
         )
         settingsRepository.persistVisualizerStyleCategory(
-            obj.optString("visualizerStyleCategory", current.visualizerStyleCategory)
+            obj.optString("visualizerStyleCategory", settingsRepository.settings.value.visualizerStyleCategory)
         )
         settingsRepository.persistVisualizerCycleMode(
-            obj.optString("visualizerCycleMode", current.visualizerCycleMode)
+            obj.optString("visualizerCycleMode", settingsRepository.settings.value.visualizerCycleMode)
         )
         settingsRepository.persistVisualizerShowEverywhere(
-            obj.optBoolean("visualizerShowEverywhere", current.visualizerShowEverywhere)
+            obj.optBoolean("visualizerShowEverywhere", settingsRepository.settings.value.visualizerShowEverywhere)
         )
         settingsRepository.persistVisualizerColorMode(
-            obj.optString("visualizerColorMode", current.visualizerColorMode)
+            obj.optString("visualizerColorMode", settingsRepository.settings.value.visualizerColorMode)
         )
         settingsRepository.persistInactivityTimeout(
-            obj.optInt("inactivityTimeoutMinutes", current.inactivityTimeoutMinutes)
+            obj.optInt("inactivityTimeoutMinutes", settingsRepository.settings.value.inactivityTimeoutMinutes)
         )
         settingsRepository.persistAutoplayMode(
-            obj.optString("autoplayMode", current.autoplayMode)
+            obj.optString("autoplayMode", settingsRepository.settings.value.autoplayMode)
         )
         settingsRepository.persistAdvancedShuffleMode(
-            obj.optString("advancedShuffleMode", current.advancedShuffleMode)
+            obj.optString("advancedShuffleMode", settingsRepository.settings.value.advancedShuffleMode)
         )
         settingsRepository.persistQueueReturnMode(
-            obj.optString("queueReturnMode", current.queueReturnMode)
+            obj.optString("queueReturnMode", settingsRepository.settings.value.queueReturnMode)
         )
         settingsRepository.persistHeadsetActions(
-            autoresume = obj.optBoolean("headsetAutoresume", current.headsetAutoresume),
-            fadeOut = obj.optBoolean("headsetFadeOutOnDisconnect", current.headsetFadeOutOnDisconnect),
-            fadeOutDurSec = obj.optDouble("headsetFadeOutDurationSec", current.headsetFadeOutDurationSec.toDouble()).toFloat()
+            autoresume = obj.optBoolean("headsetAutoresume", settingsRepository.settings.value.headsetAutoresume),
+            fadeOut = obj.optBoolean("headsetFadeOutOnDisconnect", settingsRepository.settings.value.headsetFadeOutOnDisconnect),
+            fadeOutDurSec = obj.optDouble("headsetFadeOutDurationSec", settingsRepository.settings.value.headsetFadeOutDurationSec.toDouble()).toFloat()
         )
         settingsRepository.persistDynamicCanvasSettings(
-            enabled = obj.optBoolean("dynamicCanvasEnabled", current.dynamicCanvasEnabled),
-            preset = obj.optString("dynamicCanvasPreset", current.dynamicCanvasPreset),
-            alpha = obj.optDouble("dynamicCanvasAlpha", current.dynamicCanvasAlpha.toDouble()).toFloat()
+            enabled = obj.optBoolean("dynamicCanvasEnabled", settingsRepository.settings.value.dynamicCanvasEnabled),
+            preset = obj.optString("dynamicCanvasPreset", settingsRepository.settings.value.dynamicCanvasPreset),
+            alpha = obj.optDouble("dynamicCanvasAlpha", settingsRepository.settings.value.dynamicCanvasAlpha.toDouble()).toFloat()
         )
         settingsRepository.persistDynamicMaterialYou(
-            obj.optBoolean("dynamicMaterialYouEnabled", current.dynamicMaterialYouEnabled)
+            obj.optBoolean("dynamicMaterialYouEnabled", settingsRepository.settings.value.dynamicMaterialYouEnabled)
         )
         settingsRepository.persistDeviceDspAutoSwitch(
-            obj.optBoolean("autoSwitchDspByDevice", current.autoSwitchDspByDevice)
+            obj.optBoolean("autoSwitchDspByDevice", settingsRepository.settings.value.autoSwitchDspByDevice)
         )
         settingsRepository.persistAutoBackupConfig(
-            enabled = obj.optBoolean("scheduledAutoBackupEnabled", current.scheduledAutoBackupEnabled)
+            enabled = obj.optBoolean("scheduledAutoBackupEnabled", settingsRepository.settings.value.scheduledAutoBackupEnabled)
         )
         if (obj.has("discordRichPresenceEnabled")) {
             settingsRepository.persistDiscordRichPresence(
-                obj.optBoolean("discordRichPresenceEnabled", current.discordRichPresenceEnabled)
+                obj.optBoolean("discordRichPresenceEnabled", settingsRepository.settings.value.discordRichPresenceEnabled)
             )
         }
         if (obj.has("liveLyricsInNotificationEnabled")) {
             settingsRepository.persistLiveLyricsInNotification(
-                obj.optBoolean("liveLyricsInNotificationEnabled", current.liveLyricsInNotificationEnabled)
+                obj.optBoolean("liveLyricsInNotificationEnabled", settingsRepository.settings.value.liveLyricsInNotificationEnabled)
             )
         }
         if (obj.has("playerControlsFadeEnabled") || obj.has("playerControlsFadeOpacity")) {
             settingsRepository.persistPlayerControlsFade(
-                enabled = obj.optBoolean("playerControlsFadeEnabled", current.playerControlsFadeEnabled),
-                opacity = obj.optDouble("playerControlsFadeOpacity", current.playerControlsFadeOpacity.toDouble()).toFloat()
+                enabled = obj.optBoolean("playerControlsFadeEnabled", settingsRepository.settings.value.playerControlsFadeEnabled),
+                opacity = obj.optDouble("playerControlsFadeOpacity", settingsRepository.settings.value.playerControlsFadeOpacity.toDouble()).toFloat()
             )
         }
         if (obj.has("smartShuffleMode")) {
-            settingsRepository.persistSmartShuffleMode(obj.optString("smartShuffleMode", current.smartShuffleMode))
+            settingsRepository.persistSmartShuffleMode(obj.optString("smartShuffleMode", settingsRepository.settings.value.smartShuffleMode))
         }
         if (obj.has("dualDeckAutoMixEnabled") ||
             obj.has("dualDeckAutoMixDurationSec") ||
@@ -1303,22 +1304,22 @@ object ObsidianBackupManager {
             obj.has("dualDeckReplayGainMode")
         ) {
             settingsRepository.persistDualDeckEngineSettings(
-                autoMixEnabled = obj.optBoolean("dualDeckAutoMixEnabled", current.dualDeckAutoMixEnabled),
-                autoMixDurationSec = obj.optDouble("dualDeckAutoMixDurationSec", current.dualDeckAutoMixDurationSec.toDouble()).toFloat(),
-                aAudioLowLatency = obj.optBoolean("dualDeckAAudioLowLatency", current.dualDeckAAudioLowLatency),
-                replayGainMode = obj.optString("dualDeckReplayGainMode", current.dualDeckReplayGainMode)
+                autoMixEnabled = obj.optBoolean("dualDeckAutoMixEnabled", settingsRepository.settings.value.dualDeckAutoMixEnabled),
+                autoMixDurationSec = obj.optDouble("dualDeckAutoMixDurationSec", settingsRepository.settings.value.dualDeckAutoMixDurationSec.toDouble()).toFloat(),
+                aAudioLowLatency = obj.optBoolean("dualDeckAAudioLowLatency", settingsRepository.settings.value.dualDeckAAudioLowLatency),
+                replayGainMode = obj.optString("dualDeckReplayGainMode", settingsRepository.settings.value.dualDeckReplayGainMode)
             )
         }
         if (obj.has("skipSilenceEnabled") || obj.has("customRepoUrl")) {
             val skipSilence = if (obj.has("skipSilenceEnabled")) {
-                obj.optBoolean("skipSilenceEnabled", current.skipSilenceEnabled)
+                obj.optBoolean("skipSilenceEnabled", settingsRepository.settings.value.skipSilenceEnabled)
             } else {
-                current.skipSilenceEnabled
+                settingsRepository.settings.value.skipSilenceEnabled
             }
             val repoUrl = if (obj.has("customRepoUrl")) {
-                obj.optString("customRepoUrl", current.customRepoUrl).takeIf { it.isNotBlank() } ?: current.customRepoUrl
+                obj.optString("customRepoUrl", settingsRepository.settings.value.customRepoUrl).takeIf { it.isNotBlank() } ?: settingsRepository.settings.value.customRepoUrl
             } else {
-                current.customRepoUrl
+                settingsRepository.settings.value.customRepoUrl
             }
             settingsRepository.updateSettings { latest ->
                 latest.copy(
