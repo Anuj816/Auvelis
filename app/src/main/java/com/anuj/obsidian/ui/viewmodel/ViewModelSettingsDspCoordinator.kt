@@ -5,6 +5,7 @@ import com.anuj.obsidian.audio.usb.UsbDacOutputManager
 import com.anuj.obsidian.data.model.AppSettings
 import com.anuj.obsidian.data.model.DspPreset
 import com.anuj.obsidian.data.model.PREMADE_DSP_PRESETS
+import com.anuj.obsidian.data.model.STUDIO_DEFAULT_PRESET_ID
 import com.anuj.obsidian.data.model.DspState
 import com.anuj.obsidian.data.model.ObsidianDspPreset
 import com.anuj.obsidian.data.model.ObsidianDspState
@@ -82,6 +83,24 @@ internal class ViewModelSettingsDspCoordinator(
                 eqGains = preset.eqGains,
                 isTubeEnabled = preset.tubeWarmth,
                 isDynamicSystemEnabled = preset.dynamicRangeCompression
+            )
+        }
+        persistDsp()
+    }
+
+    fun applyStudioDefault() {
+        ObsidianDspEngine.updateState { ObsidianDspEngine.studioDefaultState(it) }
+        dspStateFlow.update {
+            it.copy(
+                activePresetId = STUDIO_DEFAULT_PRESET_ID,
+                isDspEnabled = true,
+                bassBoostDb = 0f,
+                trebleBoostDb = 0f,
+                soundstageWidth = 1f,
+                eqGains = List(it.eqBandCount.coerceAtLeast(10)) { 0f },
+                preampGainDb = 0f,
+                tubeWarmth = false,
+                dynamicRangeCompression = false
             )
         }
         persistDsp()

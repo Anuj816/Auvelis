@@ -169,6 +169,45 @@ object ObsidianDspEngine {
         }
     }
 
+    /**
+     * Clean-chain starting point: master on, graphic/parametric EQ at unity, safety
+     * limiter only — every character stage (bass/clarity/tube/analog-X/spectrum/
+     * surround/reverb/convolver/dynamics/AGC/FET/protection/speaker) bypassed so
+     * individual controls become clearly audible when enabled.
+     */
+    fun studioDefaultState(current: ObsidianDspState): ObsidianDspState = current.copy(
+        isMasterEnabled = true,
+        isDdcEnabled = false,
+        isBassEnabled = false,
+        bassGainDb = 0f,
+        isClarityEnabled = false,
+        clarityGainDb = 0f,
+        isTubeEnabled = false,
+        isAnalogXEnabled = false,
+        isSpectrumExtensionEnabled = false,
+        isConvolverEnabled = false,
+        convolverWetPercent = 0f,
+        isFieldSurroundEnabled = false,
+        surroundWidthPercent = 100f,
+        isDifferentialSurroundEnabled = false,
+        isHeadphoneSurroundPlusEnabled = false,
+        isReverbEnabled = false,
+        isDynamicSystemEnabled = false,
+        dynamicSystemXBassPercent = 0f,
+        dynamicSystemXClarityPercent = 0f,
+        isPlaybackGainEnabled = false,
+        isFetCompressorEnabled = false,
+        isAuditoryProtectionEnabled = false,
+        isSpeakerOptimizationEnabled = false,
+        isParametricEqEnabled = false,
+        isEqEnabled = true,
+        eqGains = List(current.eqBandMode.coerceAtLeast(10)) { 0f },
+        preampGainDb = 0f,
+        limiterThresholdDb = -1f,
+        outputGainDb = 0f,
+        channelPan = 0f
+    )
+
     fun hasActiveProcessing(state: ObsidianDspState = _dspState.value): Boolean {
         if (!state.isMasterEnabled) return false
         val hasEqChange = state.isEqEnabled && (

@@ -62,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.data.model.DspState
 import com.anuj.obsidian.data.model.EQ_BAND_FREQUENCIES
 import com.anuj.obsidian.data.model.PREMADE_DSP_PRESETS
+import com.anuj.obsidian.data.model.STUDIO_DEFAULT_PRESET
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.components.FrequencyResponseCurveCanvas
 import com.anuj.obsidian.ui.components.ParametricEqSection
@@ -286,11 +287,11 @@ fun LazyListScope.settingsPresetsEqSection(
 
             // 4. Pre-Made Audiophile Presets Catalog
             SettingsStudioCard(
-                title = "Pre-Made Audiophile Presets (${PREMADE_DSP_PRESETS.size})",
+                title = "Pre-Made Audiophile Presets (${PREMADE_DSP_PRESETS.size + 1})",
                 subtitle = "Instant acoustic reference curves crafted for studio & hi-fi listening",
                 icon = Icons.Default.Tune
             ) {
-                val chunked = PREMADE_DSP_PRESETS.chunked(2)
+                val chunked = (listOf(STUDIO_DEFAULT_PRESET) + PREMADE_DSP_PRESETS).chunked(2)
                 chunked.forEach { rowPresets ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -303,7 +304,10 @@ fun LazyListScope.settingsPresetsEqSection(
                                 modifier = Modifier
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 96.dp)
-                                    .clickable { viewModel.applyDspPreset(preset) }
+                                    .clickable {
+                                        if (preset.id == STUDIO_DEFAULT_PRESET.id) viewModel.applyStudioDefault()
+                                        else viewModel.applyDspPreset(preset)
+                                    }
                                     .testTag("preset_${preset.id}"),
                                 colors = CardDefaults.cardColors(
                                     containerColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)),

@@ -1103,6 +1103,7 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     fun updateDspState(transform: (ObsidianDspState) -> ObsidianDspState) = ObsidianDspEngine.updateState(transform)
     fun applyObsidianDspPreset(preset: ObsidianDspPreset) = settingsDspCoordinator.applyObsidianDspPreset(preset)
     fun applyDspPreset(preset: DspPreset) = settingsDspCoordinator.applyDspPreset(preset)
+    fun applyStudioDefault() = settingsDspCoordinator.applyStudioDefault()
     fun setBassBoost(db: Float) = settingsDspCoordinator.setBassBoost(db)
     fun setTrebleBoost(db: Float) = settingsDspCoordinator.setTrebleBoost(db)
     fun setSoundstageWidth(width: Float) = settingsDspCoordinator.setSoundstageWidth(width)

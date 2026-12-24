@@ -173,6 +173,16 @@ internal fun EqualizerAndPresetsTab(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            ObsidianChoiceChip(
+                label = "Studio Default",
+                selected = false,
+                onClick = {
+                    ObsidianDspEngine.updateState { ObsidianDspEngine.studioDefaultState(it) }
+                },
+                fontSize = DesignTokens.Type.caption,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.testTag("dsp_studio_default_chip")
+            )
             OBSIDIAN_DSP_PRESETS.forEach { preset ->
                 val isSelected = dspState.eqGains == preset.eqGains
                 ObsidianChoiceChip(

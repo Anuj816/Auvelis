@@ -14,6 +14,22 @@ data class DspPreset(
     val tubeWarmth: Boolean = false
 )
 
+const val STUDIO_DEFAULT_PRESET_ID = "studio_default"
+
+val STUDIO_DEFAULT_PRESET = DspPreset(
+    id = STUDIO_DEFAULT_PRESET_ID,
+    name = "Studio Default",
+    subtitle = "Clean Chain",
+    iconEmoji = "🎛️",
+    description = "Transparent starting point: only preamp, EQ, parametric and the safety limiter are live — every character stage bypassed, so each control you touch is clearly audible.",
+    bassBoostDb = 0.0f,
+    trebleBoostDb = 0.0f,
+    soundstageWidth = 1.0f,
+    eqGains = listOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+    dynamicRangeCompression = false,
+    tubeWarmth = false
+)
+
 val PREMADE_DSP_PRESETS = listOf(
     DspPreset(
         id = "preset_viper_fx_simulation",
