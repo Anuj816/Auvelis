@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.ObsidianApplication
 import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.audio.lyrics.SyncedLyricsParser
+import com.anuj.obsidian.data.model.PlayerControlPrefs
 import com.anuj.obsidian.data.model.AdvancedShuffleMode
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.PlaybackLoadingType
@@ -133,6 +134,7 @@ fun FullPlayerSheet(
     upcomingEntries: List<QueueEntry> = emptyList(),
     isAudioMixEnabled: Boolean = false,
     audioMixDurationSec: Float = 6.0f,
+    playerControlPrefs: PlayerControlPrefs = PlayerControlPrefs(),
     onToggleAudioMix: (Boolean, Float) -> Unit = { _, _ -> },
     onPlayQueueIndex: (Int) -> Unit = {},
     onPlayUpcomingTrack: (DownloadedTrack) -> Unit = {},
@@ -854,6 +856,7 @@ fun FullPlayerSheet(
                 if (layoutMetrics.isLandscape) {
                     FullPlayerLandscapeDeck(
                         track = track,
+                        playerControlPrefs = playerControlPrefs,
                         previousTrack = previousTrack,
                         nextTrack = nextTrack,
                         liveLyricsFlow = liveLyricsFlow,
@@ -924,6 +927,7 @@ fun FullPlayerSheet(
                 } else {
                     FullPlayerPortraitDeck(
                         track = track,
+                        playerControlPrefs = playerControlPrefs,
                         previousTrack = previousTrack,
                         nextTrack = nextTrack,
                         liveLyricsFlow = liveLyricsFlow,

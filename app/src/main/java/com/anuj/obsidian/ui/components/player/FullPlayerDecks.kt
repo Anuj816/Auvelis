@@ -107,6 +107,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.anuj.obsidian.audio.usb.UsbDacOutputManager
+import com.anuj.obsidian.data.model.PlayerControlPrefs
 import com.anuj.obsidian.data.model.AdvancedShuffleMode
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.PlaybackLoadingType
@@ -224,8 +225,10 @@ internal fun FullPlayerAudioSpecSlot(
     dynamicPrimaryColor: Color,
     onOpenTagInspector: (DownloadedTrack) -> Unit,
     onOpenUsbDacDialog: () -> Unit,
-    compact: Boolean = false
+    compact: Boolean = false,
+    showAudioSpec: Boolean = true
 ) {
+    if (!showAudioSpec) return
     val usbHardwareStatus by UsbDacOutputManager.hardwareStatus.collectAsStateWithLifecycle()
     val btAudioInfo by BluetoothAudioCodecManager.bluetoothAudioInfo.collectAsStateWithLifecycle()
     FullPlayerAudioSpecPill(
@@ -274,13 +277,14 @@ internal fun FullPlayerToolsStripSlot(
     onOpenSonicDossier: () -> Unit,
     onOpenPartyLink: () -> Unit,
     onOpenMasteringStudio: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showToolsStrip: Boolean = true
 ) {
     val bookmarksCount by remember(bookmarksFlow) {
         bookmarksFlow.map { it.size }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = 0)
 
-    FullPlayerToolsStrip(
+    if (showToolsStrip) FullPlayerToolsStrip(
         track = track,
         isLandscape = isLandscape,
         showDspSheet = showDspSheet,
@@ -386,7 +390,8 @@ internal fun FullPlayerLandscapeDeck(
     onOpenSonicDossier: () -> Unit,
     onOpenPartyLink: () -> Unit,
     onOpenMasteringStudio: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    playerControlPrefs: PlayerControlPrefs = PlayerControlPrefs()
 ) {
     val toggleFavMemo = remember(track, onToggleFavorite) { { onToggleFavorite(track) } }
     val artworkSkipController = remember { ArtworkSkipController() }
@@ -452,7 +457,7 @@ internal fun FullPlayerLandscapeDeck(
                         .weight(1f)
                 )
 
-                if (layoutMetrics.showInlineLyricTicker) {
+                if (layoutMetrics.showInlineLyricTicker && playerControlPrefs.showLyricTicker) {
                     Spacer(modifier = Modifier.height(4.dp))
                     FullPlayerInlineLyricTickerSlot(
                         trackId = track.id,
@@ -596,7 +601,8 @@ internal fun FullPlayerLandscapeDeck(
                     track = track,
                     dynamicPrimaryColor = dynamicPrimaryColor,
                     onOpenTagInspector = onOpenTagInspector,
-                    onOpenUsbDacDialog = onOpenUsbDacDialog
+                    onOpenUsbDacDialog = onOpenUsbDacDialog,
+                    showAudioSpec = playerControlPrefs.showAudioSpecPill
                 )
             }
         }
@@ -638,7 +644,8 @@ internal fun FullPlayerLandscapeDeck(
             modifier = Modifier
                 .padding(top = 2.dp, bottom = 4.dp)
                 .graphicsLayer { alpha = controlsAlphaProvider() }
-                .nonArtContentTransition(slideOffsetFraction = 0.06f)
+                .nonArtContentTransition(slideOffsetFraction = 0.06f),
+            showToolsStrip = playerControlPrefs.showToolsStrip
         )
     }
 }
@@ -732,7 +739,8 @@ internal fun FullPlayerPortraitDeck(
     onOpenSonicDossier: () -> Unit,
     onOpenPartyLink: () -> Unit,
     onOpenMasteringStudio: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    playerControlPrefs: PlayerControlPrefs = PlayerControlPrefs()
 ) {
     val portraitScrollModifier = if (layoutMetrics.needsVerticalScrollFallback && !showInlineQueue && !showInlineLyrics) {
         Modifier.verticalScroll(rememberScrollState())
@@ -983,6 +991,9 @@ internal fun FullPlayerPortraitDeck(
                                 .padding(start = 2.dp, end = 2.dp)
                         )
 
+                        playerControlPrefs.metadataOrder.forEach { actionId ->
+                            when (actionId) {
+                                "favorite" -> if (playerControlPrefs.showFavoriteButton) {
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
@@ -1007,6 +1018,8 @@ internal fun FullPlayerPortraitDeck(
                             )
                         }
 
+                                }
+                                "more" -> {
                         Box {
                             Box(
                                 contentAlignment = Alignment.Center,
@@ -1053,10 +1066,13 @@ internal fun FullPlayerPortraitDeck(
                                 onOpenVolumeDialog = onOpenVolumeDialog,
                                 onOpenUsbDacDialog = onOpenUsbDacDialog
                             )
+                        }                                }
+                            }
                         }
+
                     }
 
-                    if (layoutMetrics.showInlineLyricTicker) {
+                    if (layoutMetrics.showInlineLyricTicker && playerControlPrefs.showLyricTicker) {
                         FullPlayerInlineLyricTickerSlot(
                             trackId = track.id,
                             fallbackLyrics = track.lyrics,
@@ -1114,7 +1130,8 @@ internal fun FullPlayerPortraitDeck(
                                 dynamicPrimaryColor = dynamicPrimaryColor,
                                 onOpenTagInspector = onOpenTagInspector,
                                 onOpenUsbDacDialog = onOpenUsbDacDialog,
-                                compact = true
+                                compact = true,
+                                showAudioSpec = playerControlPrefs.showAudioSpecPill
                             )
                         }
                     },
@@ -1152,7 +1169,7 @@ internal fun FullPlayerPortraitDeck(
                     currentPositionSecondsProvider = currentPositionSecondsProvider
                 )
 
-                if (showBottomExtras) {
+                if (showBottomExtras && playerControlPrefs.showVolumeRow) {
                     FullPlayerVolumeRow(modifier = Modifier.padding(top = 10.dp))
                 }
 
@@ -1163,12 +1180,18 @@ internal fun FullPlayerPortraitDeck(
                     showInlineQueue = showInlineQueue,
                     showInlineLyrics = showInlineLyrics,
                     compactWidth = layoutMetrics.isNarrowWidth,
+                    buttonOrder = playerControlPrefs.capsuleOrder,
+                    buttonScale = when (playerControlPrefs.capsuleButtonSize) {
+                        "compact" -> 0.8f
+                        "large" -> 1.25f
+                        else -> 1f
+                    },
                     onOpenLyrics = onToggleInlineLyrics,
                     onOpenDsp = onOpenDsp,
                     onToggleInlineQueue = onToggleInlineQueue
                 )
 
-                if (showBottomExtras) {
+                if (showBottomExtras && playerControlPrefs.showOutputFooter) {
                     Spacer(modifier = Modifier.height(8.dp))
                     FullPlayerOutputFooter()
                 }

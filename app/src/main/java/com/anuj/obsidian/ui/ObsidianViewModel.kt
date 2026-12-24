@@ -13,6 +13,7 @@ import com.anuj.obsidian.ObsidianApplication
 import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.RecurringCrashGroup
 import com.anuj.obsidian.audio.fingerprint.LibraryMetadataEnricher
+import com.anuj.obsidian.data.model.PlayerControlPrefs
 import com.anuj.obsidian.data.model.AdvancedShuffleMode
 import com.anuj.obsidian.data.model.AlbumInfo
 import com.anuj.obsidian.data.model.AnalyticsSummary
@@ -1172,6 +1173,9 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
         repository.persistGaplessSettings(settings.value.gaplessPlayback, seconds)
     fun setCrossfadeDuration(seconds: Int) = setCrossfadeDuration(seconds.toFloat())
     fun setOfflineMode(enabled: Boolean) = repository.setOfflineMode(enabled)
+
+    fun updatePlayerControlPrefs(transform: (PlayerControlPrefs) -> PlayerControlPrefs) =
+        repository.updateSettings { it.copy(playerControlPrefs = transform(it.playerControlPrefs)) }
     fun setPlaybackEngineMode(mode: String) = settingsPersistenceCoordinator.setPlaybackEngineMode(mode)
     fun setDualDeckAutoMixConfig(enabled: Boolean, durationSec: Float) =
         repository.persistDualDeckEngineSettings(autoMixEnabled = enabled, autoMixDurationSec = durationSec)

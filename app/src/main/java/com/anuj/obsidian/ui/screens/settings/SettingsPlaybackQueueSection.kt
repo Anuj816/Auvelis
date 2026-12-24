@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -30,11 +31,15 @@ import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -142,6 +147,206 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 icon = Icons.Default.Shuffle,
                 badgeText = if (settings.offlineMode) "OFFLINE ENGINE" else curAdvancedShuffle.shortName.uppercase()
             )
+
+
+            // 0. Player Controls Customization Card
+            SettingsStudioCard(
+                title = "Player Controls",
+                subtitle = "Show, hide, reorder and resize player buttons — layout stays stable, hidden areas stay clear",
+                icon = Icons.Default.Tune,
+                accentColor = colors.secondary
+            ) {
+                val playerPrefs = settings.playerControlPrefs
+                SettingsStudioToggleRow(
+                    title = "Lyric Ticker",
+                    description = "Live synced line under the artwork (reserved space stays clear when hidden)",
+                    checked = playerPrefs.showLyricTicker,
+                    onCheckedChange = { viewModel.updatePlayerControlPrefs { p -> p.copy(showLyricTicker = it) } },
+                    switchTestTag = "switch_player_lyric_ticker"
+                )
+                SettingsStudioToggleRow(
+                    title = "Audio Spec Pill",
+                    description = "Format / sample-rate pill in the transport row",
+                    checked = playerPrefs.showAudioSpecPill,
+                    onCheckedChange = { viewModel.updatePlayerControlPrefs { p -> p.copy(showAudioSpecPill = it) } },
+                    switchTestTag = "switch_player_audio_spec"
+                )
+                SettingsStudioToggleRow(
+                    title = "Tools Strip (Landscape)",
+                    description = "Quick tool buttons beside the landscape player",
+                    checked = playerPrefs.showToolsStrip,
+                    onCheckedChange = { viewModel.updatePlayerControlPrefs { p -> p.copy(showToolsStrip = it) } },
+                    switchTestTag = "switch_player_tools_strip"
+                )
+                SettingsStudioToggleRow(
+                    title = "Volume Row",
+                    description = "Volume slider row under the transport controls",
+                    checked = playerPrefs.showVolumeRow,
+                    onCheckedChange = { viewModel.updatePlayerControlPrefs { p -> p.copy(showVolumeRow = it) } },
+                    switchTestTag = "switch_player_volume_row"
+                )
+                SettingsStudioToggleRow(
+                    title = "Output Footer",
+                    description = "Output/DAC status footer at the very bottom of the player",
+                    checked = playerPrefs.showOutputFooter,
+                    onCheckedChange = { viewModel.updatePlayerControlPrefs { p -> p.copy(showOutputFooter = it) } },
+                    switchTestTag = "switch_player_output_footer"
+                )
+                SettingsStudioToggleRow(
+                    title = "Favorite Button",
+                    description = "Heart button beside the track title (also in the ⋮ menu)",
+                    checked = playerPrefs.showFavoriteButton,
+                    onCheckedChange = { viewModel.updatePlayerControlPrefs { p -> p.copy(showFavoriteButton = it) } },
+                    switchTestTag = "switch_player_favorite_button"
+                )
+                SettingsStudioToggleRow(
+                    title = "Glass Menu Backdrop Blur",
+                    description = "Blurred artwork behind the player ⋮ glass menu",
+                    checked = playerPrefs.glassMenuBlur,
+                    onCheckedChange = { viewModel.updatePlayerControlPrefs { p -> p.copy(glassMenuBlur = it) } },
+                    switchTestTag = "switch_player_glass_menu_blur"
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "ACTION CAPSULE ORDER",
+                    color = colors.textSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+                val capsuleLabels = mapOf("lyrics" to "Lyrics button", "dsp" to "DSP button", "queue" to "Queue button")
+                playerPrefs.capsuleOrder.forEachIndexed { idx, id ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = capsuleLabels[id] ?: id,
+                            color = colors.textPrimary,
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                val order = playerPrefs.capsuleOrder.toMutableList()
+                                val target = idx - 1
+                                if (target >= 0) {
+                                    val item = order.removeAt(idx)
+                                    order.add(target, item)
+                                    viewModel.updatePlayerControlPrefs { p -> p.copy(capsuleOrder = order) }
+                                }
+                            },
+                            enabled = idx > 0,
+                            modifier = Modifier.testTag("player_capsule_up_$id")
+                        ) {
+                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move up", tint = colors.textSecondary)
+                        }
+                        IconButton(
+                            onClick = {
+                                val order = playerPrefs.capsuleOrder.toMutableList()
+                                val target = idx + 1
+                                if (target < order.size) {
+                                    val item = order.removeAt(idx)
+                                    order.add(target, item)
+                                    viewModel.updatePlayerControlPrefs { p -> p.copy(capsuleOrder = order) }
+                                }
+                            },
+                            enabled = idx < playerPrefs.capsuleOrder.lastIndex,
+                            modifier = Modifier.testTag("player_capsule_down_$id")
+                        ) {
+                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move down", tint = colors.textSecondary)
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "CAPSULE BUTTON SIZE",
+                    color = colors.textSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (sizeOption in listOf("compact", "standard", "large")) {
+                        val selected = playerPrefs.capsuleButtonSize == sizeOption
+                        Surface(
+                            shape = QueueCardShape13,
+                            color = if (selected) colors.primary.copy(alpha = 0.16f)
+                            else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+                            border = BorderStroke(
+                                0.75.dp,
+                                if (selected) colors.primary.copy(alpha = 0.30f)
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                            ),
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 76.dp, minHeight = 36.dp)
+                                .clickable { viewModel.updatePlayerControlPrefs { p -> p.copy(capsuleButtonSize = sizeOption) } }
+                                .testTag("player_capsule_size_$sizeOption")
+                        ) {
+                            Text(
+                                text = sizeOption.replaceFirstChar { it.uppercase() },
+                                color = if (selected) colors.primary else colors.textSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "TITLE ROW ACTIONS ORDER",
+                    color = colors.textSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp
+                )
+                val metadataLabels = mapOf("favorite" to "Favorite button", "more" to "More tools (⋮) button")
+                playerPrefs.metadataOrder.forEachIndexed { idx, id ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = metadataLabels[id] ?: id,
+                            color = colors.textPrimary,
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                val order = playerPrefs.metadataOrder.toMutableList()
+                                val target = idx - 1
+                                if (target >= 0) {
+                                    val item = order.removeAt(idx)
+                                    order.add(target, item)
+                                    viewModel.updatePlayerControlPrefs { p -> p.copy(metadataOrder = order) }
+                                }
+                            },
+                            enabled = idx > 0,
+                            modifier = Modifier.testTag("player_meta_up_$id")
+                        ) {
+                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move up", tint = colors.textSecondary)
+                        }
+                        IconButton(
+                            onClick = {
+                                val order = playerPrefs.metadataOrder.toMutableList()
+                                val target = idx + 1
+                                if (target < order.size) {
+                                    val item = order.removeAt(idx)
+                                    order.add(target, item)
+                                    viewModel.updatePlayerControlPrefs { p -> p.copy(metadataOrder = order) }
+                                }
+                            },
+                            enabled = idx < playerPrefs.metadataOrder.lastIndex,
+                            modifier = Modifier.testTag("player_meta_down_$id")
+                        ) {
+                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move down", tint = colors.textSecondary)
+                        }
+                    }
+                }
+            }
 
             // 1. Offline Playback & Continuity Card
             SettingsStudioCard(

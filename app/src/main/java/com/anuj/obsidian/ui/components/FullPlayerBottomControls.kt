@@ -343,9 +343,12 @@ internal fun FullPlayerActionCapsule(
     onOpenLyrics: () -> Unit,
     onOpenDsp: () -> Unit,
     onToggleInlineQueue: () -> Unit,
+    buttonOrder: List<String> = listOf("lyrics", "dsp", "queue"),
+    buttonScale: Float = 1f,
     modifier: Modifier = Modifier
 ) {
     // Borderless Apple-style action row: three evenly spaced icon targets, no container chrome.
+    // Order and size are user-customizable (Player Controls settings).
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -354,36 +357,44 @@ internal fun FullPlayerActionCapsule(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        FullPlayerCapsuleIconButton(
-            icon = Icons.Default.FormatQuote,
-            contentDescription = if (showInlineLyrics) "Close Lyrics" else "Open Lyrics",
-            testTag = "full_player_lyrics_button",
-            isActive = showInlineLyrics,
-            onClick = onOpenLyrics,
-            modifier = Modifier.weight(1f)
-        )
-
-        FullPlayerCapsuleIconButton(
-            icon = Icons.Default.Tune,
-            contentDescription = "DSP / Equalizer",
-            testTag = "full_player_dsp_capsule_button",
-            isActive = false,
-            onClick = onOpenDsp,
-            modifier = Modifier.weight(1f)
-        )
-
-        FullPlayerCapsuleIconButton(
-            icon = Icons.AutoMirrored.Filled.QueueMusic,
-            contentDescription = if (showInlineQueue) "Close queue" else "Open playback queue",
-            testTag = if (isSheet && !showInlineQueue) {
-                "full_player_queue_btn"
-            } else {
-                "full_player_portrait_queue_btn"
-            },
-            isActive = showInlineQueue,
-            onClick = onToggleInlineQueue,
-            modifier = Modifier.weight(1f)
-        )
+        buttonOrder.forEach { buttonId ->
+            when (buttonId) {
+                "lyrics" -> FullPlayerCapsuleIconButton(
+                    icon = Icons.Default.FormatQuote,
+                    contentDescription = if (showInlineLyrics) "Close Lyrics" else "Open Lyrics",
+                    testTag = "full_player_lyrics_button",
+                    isActive = showInlineLyrics,
+                    onClick = onOpenLyrics,
+                    iconSizeDp = 26f * buttonScale,
+                    buttonHeightDp = 48f * buttonScale,
+                    modifier = Modifier.weight(1f)
+                )
+                "dsp" -> FullPlayerCapsuleIconButton(
+                    icon = Icons.Default.Tune,
+                    contentDescription = "DSP / Equalizer",
+                    testTag = "full_player_dsp_capsule_button",
+                    isActive = false,
+                    onClick = onOpenDsp,
+                    iconSizeDp = 26f * buttonScale,
+                    buttonHeightDp = 48f * buttonScale,
+                    modifier = Modifier.weight(1f)
+                )
+                "queue" -> FullPlayerCapsuleIconButton(
+                    icon = Icons.AutoMirrored.Filled.QueueMusic,
+                    contentDescription = if (showInlineQueue) "Close queue" else "Open playback queue",
+                    testTag = if (isSheet && !showInlineQueue) {
+                        "full_player_queue_btn"
+                    } else {
+                        "full_player_portrait_queue_btn"
+                    },
+                    isActive = showInlineQueue,
+                    onClick = onToggleInlineQueue,
+                    iconSizeDp = 26f * buttonScale,
+                    buttonHeightDp = 48f * buttonScale,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
     }
 }
 
@@ -394,12 +405,14 @@ private fun FullPlayerCapsuleIconButton(
     testTag: String,
     isActive: Boolean,
     onClick: () -> Unit,
+    iconSizeDp: Float = 26f,
+    buttonHeightDp: Float = 48f,
     modifier: Modifier = Modifier
 ) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .height(48.dp)
+            .height(buttonHeightDp.dp)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 selected = isActive
@@ -412,7 +425,7 @@ private fun FullPlayerCapsuleIconButton(
             imageVector = icon,
             contentDescription = null,
             tint = if (isActive) MaterialTheme.colorScheme.primary else Color.White,
-            modifier = Modifier.size(26.dp)
+            modifier = Modifier.size(iconSizeDp.dp)
         )
     }
 }

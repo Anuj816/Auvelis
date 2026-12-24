@@ -5,6 +5,7 @@ import android.util.Log
 import com.anuj.obsidian.ObsidianCrashLogger
 import com.anuj.obsidian.data.local.TrackDao
 import com.anuj.obsidian.data.model.AppSettings
+import com.anuj.obsidian.data.model.PlayerControlPrefs
 import com.anuj.obsidian.data.model.DspState
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.FullPlaybackState
@@ -204,6 +205,7 @@ class SettingsRepository(
 
             _settings.value = _settings.value.copy(
                 audioQualityId = savedAudioQuality,
+                playerControlPrefs = loadPlayerControlPrefs(),
                 filenameFormat = savedFilenameFormat,
                 downloadFormat = savedDownloadFormat,
                 downloadDestinationMode = savedDownloadDestMode,
@@ -303,6 +305,7 @@ class SettingsRepository(
 
         prefs.edit()
             .putString("audioQualityId", updated.audioQualityId)
+            .putString("player_control_prefs_v1", encodePlayerControlPrefs(updated.playerControlPrefs))
             .putString("filenameFormat", updated.filenameFormat)
             .putString("downloadFormat", updated.downloadFormat)
             .putString("downloadDestinationMode", updated.downloadDestinationMode)
@@ -599,6 +602,48 @@ class SettingsRepository(
                 preampGainDb = obj.optDouble("preampGainDb", defaults.preampGainDb.toDouble()).toFloat().coerceIn(-12f, 12f)
             )
         }.getOrDefault(DspState())
+    }
+
+    private fun encodePlayerControlPrefs(prefs: PlayerControlPrefs): String {
+        fun arr(items: List<String>) = JSONArray().apply { items.forEach { put(it) } }
+        return JSONObject().apply {
+            put("showLyricTicker", prefs.showLyricTicker)
+            put("showAudioSpecPill", prefs.showAudioSpecPill)
+            put("showToolsStrip", prefs.showToolsStrip)
+            put("showVolumeRow", prefs.showVolumeRow)
+            put("showOutputFooter", prefs.showOutputFooter)
+            put("showFavoriteButton", prefs.showFavoriteButton)
+            put("capsuleOrder", arr(prefs.capsuleOrder))
+            put("capsuleButtonSize", prefs.capsuleButtonSize)
+            put("metadataOrder", arr(prefs.metadataOrder))
+            put("glassMenuBlur", prefs.glassMenuBlur)
+        }.toString()
+    }
+
+    private fun loadPlayerControlPrefs(): PlayerControlPrefs {
+        val defaults = PlayerControlPrefs()
+        val raw = prefs.getString("player_control_prefs_v1", null) ?: return defaults
+        return runCatching {
+            val obj = JSONObject(raw)
+            fun readOrder(key: String, known: List<String>): List<String> {
+                val arr = obj.optJSONArray(key) ?: return known
+                val stored = buildList { for (i in 0 until arr.length()) add(arr.optString(i)) }
+                return stored.filter { it in known }.distinct() + known.filter { it !in stored }
+            }
+            PlayerControlPrefs(
+                showLyricTicker = obj.optBoolean("showLyricTicker", defaults.showLyricTicker),
+                showAudioSpecPill = obj.optBoolean("showAudioSpecPill", defaults.showAudioSpecPill),
+                showToolsStrip = obj.optBoolean("showToolsStrip", defaults.showToolsStrip),
+                showVolumeRow = obj.optBoolean("showVolumeRow", defaults.showVolumeRow),
+                showOutputFooter = obj.optBoolean("showOutputFooter", defaults.showOutputFooter),
+                showFavoriteButton = obj.optBoolean("showFavoriteButton", defaults.showFavoriteButton),
+                capsuleOrder = readOrder("capsuleOrder", defaults.capsuleOrder),
+                capsuleButtonSize = obj.optString("capsuleButtonSize", defaults.capsuleButtonSize)
+                    .takeIf { it in setOf("compact", "standard", "large") } ?: defaults.capsuleButtonSize,
+                metadataOrder = readOrder("metadataOrder", defaults.metadataOrder),
+                glassMenuBlur = obj.optBoolean("glassMenuBlur", defaults.glassMenuBlur)
+            )
+        }.getOrDefault(defaults)
     }
 
     fun persistLiquidGlassSettings(

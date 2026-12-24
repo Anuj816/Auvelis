@@ -19,8 +19,23 @@ val AvailableAudioQualities = listOf(
 )
 
 @androidx.compose.runtime.Immutable
+data class PlayerControlPrefs(
+    val showLyricTicker: Boolean = true,
+    val showAudioSpecPill: Boolean = true,
+    val showToolsStrip: Boolean = true,
+    val showVolumeRow: Boolean = true,
+    val showOutputFooter: Boolean = true,
+    val showFavoriteButton: Boolean = true,
+    val capsuleOrder: List<String> = listOf("lyrics", "dsp", "queue"),
+    val capsuleButtonSize: String = "standard",
+    val metadataOrder: List<String> = listOf("favorite", "more")
+    val glassMenuBlur: Boolean = true
+)
+
+@androidx.compose.runtime.Immutable
 data class AppSettings(
     val audioQualityId: String = "hi_res_96",
+    val playerControlPrefs: PlayerControlPrefs = PlayerControlPrefs(),
     val filenameFormat: String = "{artist} - {title}",
     val downloadFormat: String = "FLAC", // FLAC, WAV, MP3, M4A
     val downloadDestinationMode: String = "APP_MUSIC", // APP_MUSIC, CUSTOM_FOLDER, SYSTEM_MUSIC
