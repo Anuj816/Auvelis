@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.16.0] - 2026-12-24
+
+### Added
+- Daily Mix cards open an inspect sheet (browse tracks with artwork, Play All, or tap a track to start there); the play badge still plays instantly.
+- Settings equalizer rebuilt: draggable live frequency-response curve, 10/15/25/31-band selector, preamp slider, and the parametric section embedded in the page; the DSP sheet gained the same draggable curve.
+- Settings DSP state now persists across restarts and stays in sync with the DSP engine/sheet (no more stale sliders after changes elsewhere).
+
+### Changed
+- Player ⋮ menu restored to the dark-glass Mornye popover (narrower, width-capped); queue upcoming list uncapped so explicit queues show in full.
+- Playback honors the saved audio-quality setting (previously ignored by all playback callers) and probes lossless candidates first unless the 320 tier is selected, with phased fallback so unavailable lossless never blocks normal playback.
+- Settings hub decluttered: hero console and quick-tile bento removed (their toggles live in their sections); hero pills deliver long-press on release so hold-to-configure (AudioMix, shuffle) actually opens.
+
+### Fixed
+- Release workflow pinned the wrong action SHA for artifact download (upload-artifact's commit); corrected to the real download-artifact v4.3.0.
+- EQ curve drags no longer hijack page scroll unless they start on a curve point.
+
 ## [2.14.0] - 2026-12-23
 
 ### Added
