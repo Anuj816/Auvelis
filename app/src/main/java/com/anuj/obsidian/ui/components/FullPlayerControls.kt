@@ -431,8 +431,21 @@ internal fun InlineSyncedLyricTicker(
         }
     }
     // The preview is karaoke-only: without time-synced lines there is nothing to sweep, so it
-    // stays hidden instead of showing a static plain-lyric line.
-    if (parsedData.lines.none { it.startMs >= 0L }) return
+    // stays hidden instead of showing a static plain-lyric line. When the caller asked for a
+    // placeholder, reserve the ticker's exact visible height anyway so surrounding layout
+    // (artwork/metadata) never shifts between synced and unsynced tracks.
+    if (parsedData.lines.none { it.startMs >= 0L }) {
+        if (showPlaceholderWhenEmpty) {
+            if (plain) {
+                Row(modifier = modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    Spacer(modifier = Modifier.height(20.dp))
+                }
+            } else {
+                Spacer(modifier = modifier.defaultMinSize(minHeight = 36.dp))
+            }
+        }
+        return
+    }
     // Keep track offset in an un-read State<Long> here so async IO load never recomposes the outer pill.
     val offsetMsState = remember(trackId) { mutableLongStateOf(0L) }
     LaunchedEffect(trackId) {
