@@ -256,10 +256,12 @@ class FileLoadingAndOptimize6RegressionTest {
             uri = Uri.parse(track.localFilePath)
         )
         assertNull("LAN HTTP streams should not bind a custom SimpleCache key", lanMediaItem.localConfiguration?.customCacheKey)
-        assertTrue(
-            "LAN cover art URL must preserve http://",
-            Uri.decode(lanMediaItem.mediaMetadata.artworkUri.toString()).contains("http://192.168.1.44:4533/rest/getCoverArt")
-        )
+        // The canonical artwork URI is credential-free: track id only, no LAN art URL or
+        // local path exposed to MediaSession clients.
+        val lanArtworkUri = lanMediaItem.mediaMetadata.artworkUri.toString()
+        assertTrue(lanArtworkUri.startsWith("obsidian://art?trackId=77"))
+        assertFalse(lanArtworkUri.contains("getCoverArt"))
+        assertFalse(lanArtworkUri.contains("192.168.1.44"))
     }
 
     @Test

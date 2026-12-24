@@ -200,7 +200,9 @@ class CoreEngineOptimizationTest {
         assertEquals(androidx.media3.common.MimeTypes.APPLICATION_M3U8, hlsItem.localConfiguration?.mimeType)
         val artworkUri = hlsItem.mediaMetadata.artworkUri
         assertTrue(artworkUri.toString().startsWith("obsidian://art?trackId=77"))
-        assertEquals("https://cdn.example.com/cover.jpg", artworkUri?.getQueryParameter("art"))
+        // Credential-free artwork URI: no signed art URL or local path leaks to clients.
+        assertNull(artworkUri?.getQueryParameter("art"))
+        assertNull(artworkUri?.getQueryParameter("path"))
         assertEquals(15_000L, hlsItem.clippingConfiguration.startPositionMs)
         assertEquals(135_000L, hlsItem.clippingConfiguration.endPositionMs)
 

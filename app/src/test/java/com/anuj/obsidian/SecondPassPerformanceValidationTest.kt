@@ -55,6 +55,7 @@ import com.anuj.obsidian.ui.components.WaveformSeekbar
 import com.anuj.obsidian.ui.dsp.ObsidianPcmDspAudioProcessor
 import com.anuj.obsidian.ui.player.AudioOffloadController
 import com.anuj.obsidian.ui.player.ObsidianPlaybackService
+import com.anuj.obsidian.ui.player.ObsidianWidgetActionReceiver
 import com.anuj.obsidian.ui.player.PlaybackServiceArtworkCoordinator
 import com.anuj.obsidian.ui.player.ShuffleManager
 import com.anuj.obsidian.ui.theme.ObsidianTheme
@@ -752,13 +753,9 @@ class SecondPassPerformanceValidationTest {
             )
             ShadowLooper.idleMainLooper()
             val tCmd0 = System.nanoTime()
-            service.onStartCommand(
-                Intent(service, ObsidianPlaybackService::class.java).apply {
+            ObsidianWidgetActionReceiver().onReceive(service, Intent(service, ObsidianWidgetActionReceiver::class.java).apply {
                     action = ObsidianPlaybackService.ACTION_NEXT
-                },
-                0,
-                1
-            )
+                })
             val cmdDispatchMs = (System.nanoTime() - tCmd0) / 1_000_000.0
             ShadowLooper.idleMainLooper()
             assertEquals(6002L, pm.getCurrentTrack()?.id)

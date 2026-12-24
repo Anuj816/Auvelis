@@ -76,6 +76,7 @@ import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.safePerform
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.AppThemePalette
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
@@ -582,7 +583,7 @@ fun ObsidianSlidingBottomNavBar(
             ObsidianNavSearchOrb(
                 isSearchActive = isSearchActive,
                 activeBgColor = colorScheme.primaryContainer,
-                inactiveBgColor = colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+                inactiveBgColor = colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
                 activeTintColor = appColors.primary,
                 inactiveTintColor = colorScheme.onSurface,
                 activeBorder = activeSearchBorder,
@@ -677,7 +678,7 @@ private fun ObsidianNavTabContentLeaf(
         text = item.label,
         color = contentTint,
         fontFamily = ObsidianTheme.bodyFont,
-        fontSize = 10.sp,
+        fontSize = DesignTokens.Type.micro,
         letterSpacing = 0.1.sp,
         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
         maxLines = 1,

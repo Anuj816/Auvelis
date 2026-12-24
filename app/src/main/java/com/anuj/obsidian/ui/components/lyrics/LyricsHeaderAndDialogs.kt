@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -237,7 +238,7 @@ internal fun LyricsHeaderBar(
                             .size(38.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.10f))
-                            .border(0.75.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                            .border(0.75.dp, Color.White.copy(alpha = DesignTokens.Alpha.hairline), CircleShape)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Share,
@@ -294,7 +295,7 @@ internal fun LyricsSecondaryActionBar(
             onClick = onOpenCustomSearch,
             shape = ObsidianShapes.Dp18,
             color = Color.White.copy(alpha = 0.08f),
-            border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
+            border = BorderStroke(0.75.dp, Color.White.copy(alpha = DesignTokens.Alpha.hairline)),
             modifier = Modifier
                 .defaultMinSize(minHeight = 36.dp)
                 .testTag("lyrics_custom_search_dialog_btn")
@@ -353,7 +354,7 @@ internal fun LyricsSyncOffsetBar(
             Surface(
                 shape = ObsidianShapes.Dp14,
                 color = Color.White.copy(alpha = 0.09f),
-                border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
+                border = BorderStroke(0.75.dp, Color.White.copy(alpha = DesignTokens.Alpha.hairline)),
                 modifier = Modifier
                     .clickable(onClick = onAdjustMinus50)
                     .testTag("lyrics_offset_minus_50")
@@ -387,7 +388,7 @@ internal fun LyricsSyncOffsetBar(
             Surface(
                 shape = ObsidianShapes.Dp14,
                 color = Color.White.copy(alpha = 0.09f),
-                border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.14f)),
+                border = BorderStroke(0.75.dp, Color.White.copy(alpha = DesignTokens.Alpha.hairline)),
                 modifier = Modifier
                     .clickable(onClick = onAdjustPlus50)
                     .testTag("lyrics_offset_plus_50")

@@ -93,15 +93,24 @@ class LibraryScannerRepository(
         // Sources mix seconds (MediaStore, legacy dateAdded) and milliseconds: normalize
         // sec-like values, then compare with 1s tolerance (MediaStore granularity is 1s).
         // Any direction of drift counts - a retag can move mtime backwards.
-        val rawReference = existing.lastModifiedTimestamp.takeIf { it > 0L }
-            ?: existing.dateAddedTimestamp
+        val storedMtime = existing.lastModifiedTimestamp.takeIf { it > 0L }
+        val rawReference = storedMtime ?: existing.dateAddedTimestamp
+        // Only treat the reference as seconds when it is in a plausible epoch-seconds range
+        // AND the current value is ms-scale; small/synthetic ms values compare raw.
         val referenceModifiedMs = when {
             rawReference <= 0L -> 0L
-            rawReference < 100_000_000_000L -> rawReference * 1000L
+            rawReference in 1_000_000_000L until 100_000_000_000L &&
+                currentLastModifiedMs >= 100_000_000_000L -> rawReference * 1000L
             else -> rawReference
         }
-        val modifiedChanged = referenceModifiedMs > 0L &&
+        // Real stored mtime: any drift counts (retags can move mtime backwards).
+        // Legacy dateAdded fallback: forward-only, because dateAdded is unrelated to file
+        // mtime and the scan-time repair path handles older-than-dateAdded files.
+        val modifiedChanged = referenceModifiedMs > 0L && if (storedMtime != null) {
             abs(currentLastModifiedMs - referenceModifiedMs) > 1_000L
+        } else {
+            currentLastModifiedMs > referenceModifiedMs + 1_000L
+        }
         return sizeChanged || modifiedChanged
     }
 

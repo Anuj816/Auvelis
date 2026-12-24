@@ -21,6 +21,7 @@ import com.anuj.obsidian.ui.dsp.DspRealtimeTelemetry
 import com.anuj.obsidian.ui.dsp.ObsidianPcmDspAudioProcessor
 import com.anuj.obsidian.ui.player.AudioFocusCoordinator
 import com.anuj.obsidian.ui.player.ObsidianPlaybackService
+import com.anuj.obsidian.ui.player.ObsidianWidgetActionReceiver
 import com.anuj.obsidian.ui.visualizer.AudioAnalysisEngine
 import com.anuj.obsidian.ui.visualizer.AudioPlaybackState
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
@@ -503,25 +504,17 @@ class AudioStabilityAndNotificationLatencyTest {
             assertTrue(ObsidianPlaybackService.isServiceNotificationActive())
 
             // Warm notification ACTION_NEXT command
-            service.onStartCommand(
-                Intent(service, ObsidianPlaybackService::class.java).apply {
+            ObsidianWidgetActionReceiver().onReceive(service, Intent(service, ObsidianWidgetActionReceiver::class.java).apply {
                     action = ObsidianPlaybackService.ACTION_NEXT
-                },
-                0,
-                2
-            )
+                })
             ShadowLooper.idleMainLooper()
             assertEquals("ACTION_NEXT must advance to Track 2", 8102L, pm.getCurrentTrack()?.id)
 
             // Wait just 100ms (> 80ms bounce guard, well below old 450ms drop window) and send second rapid ACTION_NEXT
             Thread.sleep(100L)
-            service.onStartCommand(
-                Intent(service, ObsidianPlaybackService::class.java).apply {
+            ObsidianWidgetActionReceiver().onReceive(service, Intent(service, ObsidianWidgetActionReceiver::class.java).apply {
                     action = ObsidianPlaybackService.ACTION_NEXT
-                },
-                0,
-                3
-            )
+                })
             ShadowLooper.idleMainLooper()
             assertEquals("Rapid second ACTION_NEXT after 100ms must NOT be dropped", 8103L, pm.getCurrentTrack()?.id)
 
