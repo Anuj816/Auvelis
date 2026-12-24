@@ -765,7 +765,7 @@ fun ObsidianInlineQueueView(
             showDragHandle = false,
             isScrollingProvider = isQueueScrollingProvider,
             trimOffscreenMemory = shouldTrimQueueMemory,
-            playbackArtRevision = playbackArtRevisionState.value,
+            playbackArtRevisionState = playbackArtRevisionState,
             allowRgb565 = allowRgb565,
             modifier = Modifier.fillMaxWidth()
         )
@@ -892,7 +892,7 @@ fun ObsidianInlineQueueView(
                 showDragHandle = canDragReorder,
                 isScrollingProvider = isQueueScrollingProvider,
                 trimOffscreenMemory = shouldTrimQueueMemory,
-                playbackArtRevision = playbackArtRevisionState.value,
+                playbackArtRevisionState = playbackArtRevisionState,
                 allowRgb565 = allowRgb565,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1197,7 +1197,7 @@ fun ObsidianInlineQueueView(
                             showDragHandle = false,
                             isScrollingProvider = isQueueScrollingProvider,
                             trimOffscreenMemory = shouldTrimQueueMemory,
-                            playbackArtRevision = playbackArtRevisionState.value,
+                            playbackArtRevisionState = playbackArtRevisionState,
                             allowRgb565 = allowRgb565,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1304,7 +1304,7 @@ fun ObsidianInlineQueueView(
                                 showDragHandle = canDragReorder,
                                 isScrollingProvider = isQueueScrollingProvider,
                                 trimOffscreenMemory = shouldTrimQueueMemory,
-                                playbackArtRevision = playbackArtRevisionState.value,
+                                playbackArtRevisionState = playbackArtRevisionState,
                                 allowRgb565 = allowRgb565,
                                 modifier = Modifier
                                     .fillMaxWidth()

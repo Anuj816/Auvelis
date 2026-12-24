@@ -564,7 +564,14 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
                 )
             }
                 .distinctUntilChanged()
-                .collect { discordRichPresenceManager.refresh() }
+                .collect { tick ->
+                    discordRichPresenceManager.refreshWithLyricSnapshot(
+                        DiscordLyricSnapshot(
+                            currentLyric = (tick.getOrNull(9) as? String).orEmpty(),
+                            nextLyric = (tick.getOrNull(10) as? String).orEmpty()
+                        )
+                    )
+                }
         }
     }
 

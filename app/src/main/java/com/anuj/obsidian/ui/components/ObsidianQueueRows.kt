@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -112,7 +113,7 @@ internal fun ObsidianQueueSongRow(
     showDragHandle: Boolean = true,
     isScrollingProvider: () -> Boolean = { false },
     trimOffscreenMemory: Boolean = false,
-    playbackArtRevision: Int = ArtworkAvailabilityCache.playbackArtworkRevision.value,
+    playbackArtRevisionState: State<Int> = ArtworkAvailabilityCache.playbackArtworkRevision,
     allowRgb565: Boolean = DevicePerformanceManager.currentBudget.allowRgb565,
     modifier: Modifier = Modifier
 ) {
@@ -364,7 +365,7 @@ internal fun ObsidianQueueSongRow(
                     isPlaying = isPlaying,
                     accentColor = accentColor,
                     isScrollingProvider = isScrollingProvider,
-                    playbackArtRevision = playbackArtRevision,
+                    playbackArtRevisionState = playbackArtRevisionState,
                     allowRgb565 = allowRgb565
                 )
 
@@ -704,9 +705,10 @@ internal fun QueueRowArtworkThumbnail(
     isPlaying: Boolean,
     accentColor: Color = ObsidianTheme.colors.primary,
     isScrollingProvider: () -> Boolean,
-    playbackArtRevision: Int = ArtworkAvailabilityCache.playbackArtworkRevision.value,
+    playbackArtRevisionState: State<Int> = ArtworkAvailabilityCache.playbackArtworkRevision,
     allowRgb565: Boolean = DevicePerformanceManager.currentBudget.allowRgb565
 ) {
+    val playbackArtRevision = playbackArtRevisionState.value
     val context = LocalContext.current
     val hasArt = remember(track.id, track.albumArtUrl, track.localFilePath, playbackArtRevision) {
         hasRealArtwork(track)

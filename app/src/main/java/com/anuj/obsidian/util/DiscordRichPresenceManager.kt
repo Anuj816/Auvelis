@@ -102,7 +102,11 @@ class DiscordRichPresenceManager(
     /** Recomputes the payload from the current playback state, if it changed meaningfully. */
     fun refresh() = refresh(force = false)
 
-    private fun refresh(force: Boolean) {
+    /** [refresh] with an already-resolved lyric snapshot (avoids resolving twice per tick). */
+    fun refreshWithLyricSnapshot(snapshot: DiscordLyricSnapshot) =
+        refresh(force = false, precomputedLyricSnapshot = snapshot)
+
+    private fun refresh(force: Boolean, precomputedLyricSnapshot: DiscordLyricSnapshot? = null) {
         if (!active) {
             clear()
             return
@@ -117,7 +121,7 @@ class DiscordRichPresenceManager(
         val duration = durationSecondsProvider()
         val startMs = System.currentTimeMillis() - (position * 1000f).toLong()
 
-        val lyricSnapshot = resolveDiscordLyricSnapshot(
+        val lyricSnapshot = precomputedLyricSnapshot ?: resolveDiscordLyricSnapshot(
             rawLyrics = lyricsProvider(),
             positionMs = (position * 1000f).toLong()
         )

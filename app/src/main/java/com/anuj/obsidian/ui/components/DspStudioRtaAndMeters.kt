@@ -148,8 +148,6 @@ fun ParametricEqResponseAndRtaCanvas(
     }
 
     val lufsScratchState = remember { com.anuj.obsidian.ui.visualizer.VisualizationState.createScratch() }
-    val rtaScratchState = remember { com.anuj.obsidian.ui.visualizer.VisualizationState.createScratch() }
-    val vectorscopeScratchState = remember { com.anuj.obsidian.ui.visualizer.VisualizationState.createScratch() }
 
     LaunchedEffect(lifecycleOwner, perfFrameDelayMs, perfReducedMotion) {
         val pollDelayMs = if (perfReducedMotion) {
@@ -334,9 +332,10 @@ fun ParametricEqResponseAndRtaCanvas(
             Box(modifier = Modifier.fillMaxSize()) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val _unused = frameTickState.longValue
-                    AudioAnalysisEngine.readVisualizationStateInto(rtaScratchState)
-                    val bins = rtaScratchState.normalizedBins
-                    val peaks = rtaScratchState.peakBins
+                    // Reuse the metering loop's snapshot (same tick) instead of a second
+                    // seqlock read + full copy per canvas per frame.
+                    val bins = lufsScratchState.normalizedBins
+                    val peaks = lufsScratchState.peakBins
                     val w = size.width
                     val h = size.height
                     if (w <= 0f || h <= 0f) return@Canvas
@@ -551,8 +550,7 @@ fun ParametricEqResponseAndRtaCanvas(
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val _unused = frameTickState.longValue
                         if (size.width <= 0f || size.height <= 0f) return@Canvas
-                        AudioAnalysisEngine.readVisualizationStateInto(vectorscopeScratchState)
-                        val wave = vectorscopeScratchState.waveform
+                        val wave = lufsScratchState.waveform
                         val cx = size.width * 0.5f
                         val cy = size.height * 0.5f
                         val radius = size.minDimension * 0.42f
