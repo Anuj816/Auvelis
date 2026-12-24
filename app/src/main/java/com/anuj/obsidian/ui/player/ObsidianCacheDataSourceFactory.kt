@@ -1,5 +1,7 @@
 package com.anuj.obsidian.ui.player
 
+import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
+import com.anuj.obsidian.ui.visualizer.DevicePerformanceTier
 import android.content.Context
 import android.net.Uri
 import android.os.Process
@@ -523,7 +525,12 @@ class ObsidianCacheDataSourceFactory(
             simpleCacheInstance?.let { return it }
             val appCtx = context.applicationContext ?: context
             val cacheDir = File(appCtx.cacheDir, CACHE_DIR_NAME)
-            val evictor = LeastRecentlyUsedCacheEvictor(MAX_SIMPLE_CACHE_BYTES)
+            val simpleCacheMaxBytes = when (DevicePerformanceManager.getDeviceTier(appCtx)) {
+                DevicePerformanceTier.POTATO -> 128L * 1024L * 1024L
+                DevicePerformanceTier.LOW -> 256L * 1024L * 1024L
+                else -> MAX_SIMPLE_CACHE_BYTES
+            }
+            val evictor = LeastRecentlyUsedCacheEvictor(simpleCacheMaxBytes)
             try {
                 val databaseProvider = StandaloneDatabaseProvider(appCtx)
                 databaseProviderInstance = databaseProvider

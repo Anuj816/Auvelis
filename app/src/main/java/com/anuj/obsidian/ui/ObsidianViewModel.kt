@@ -52,6 +52,7 @@ import com.anuj.obsidian.ui.viewmodel.ViewModelLibraryFlows
 import com.anuj.obsidian.ui.viewmodel.FavoriteOverrideLookup
 import com.anuj.obsidian.ui.viewmodel.patchTracksFavorites
 import com.anuj.obsidian.ui.visualizer.VisualizerFadeController
+import com.anuj.obsidian.util.DiscordLyricSnapshot
 import com.anuj.obsidian.util.AvailableUpdate
 import com.anuj.obsidian.util.DiscordRpcState
 import com.anuj.obsidian.util.DiscordRichPresenceManager
@@ -538,10 +539,16 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
         safeViewModelScope.launch {
             combine(_playerState, _currentPositionSeconds, _currentTrackLyrics) { state, pos, lyrics ->
                 val positionMs = (pos.coerceAtLeast(0f) * 1000f).toLong()
-                val lyricSnapshot = resolveDiscordLyricSnapshot(
-                    lyrics.ifBlank { state.currentTrack?.lyrics.orEmpty() },
-                    positionMs
-                )
+                // Gate: resolving on every 250ms tick while Discord presence is off is
+                // pure waste (parse-cache lookups + sanitize for a discarded result).
+                val lyricSnapshot = if (discordRichPresenceManager.isActiveForLyrics) {
+                    resolveDiscordLyricSnapshot(
+                        lyrics.ifBlank { state.currentTrack?.lyrics.orEmpty() },
+                        positionMs
+                    )
+                } else {
+                    DiscordLyricSnapshot()
+                }
                 listOf(
                     state.currentTrack?.id,
                     state.currentTrack?.localFilePath,

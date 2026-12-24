@@ -53,6 +53,9 @@ class DiscordRichPresenceManager(
 
     @Volatile
     private var active: Boolean = false
+
+    /** Cheap gate for per-tick lyric resolution callers (avoids resolve work while disabled). */
+    val isActiveForLyrics: Boolean get() = active
     private var hasPayload: Boolean = false
     private var lastTrackId: Long = Long.MIN_VALUE
     private var lastPlaying: Boolean = false
@@ -308,9 +311,22 @@ internal fun truncateDiscordField(
 }
 
 /** Sanitizes a lyric line to a single Discord-safe line of text. */
+private val discordSanitizeCache = LinkedHashMap<String, String>(64, 0.75f, true)
+private val discordSanitizeCacheLock = Any()
+
 internal fun sanitizeDiscordLyricText(raw: String): String {
     if (raw.isBlank()) return ""
-    return raw.replace(DISCORD_WHITESPACE_RUN, " ").trim()
+    synchronized(discordSanitizeCacheLock) {
+        discordSanitizeCache[raw]?.let { return it }
+    }
+    val cleaned = raw.replace(DISCORD_WHITESPACE_RUN, " ").trim()
+    synchronized(discordSanitizeCacheLock) {
+        discordSanitizeCache[raw] = cleaned
+        if (discordSanitizeCache.size > 256) {
+            discordSanitizeCache.remove(discordSanitizeCache.keys.first())
+        }
+    }
+    return cleaned
 }
 
 private val DISCORD_WHITESPACE_RUN = Regex("\\s+")
