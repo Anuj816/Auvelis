@@ -509,6 +509,16 @@ object ObsidianDjDeckEngine {
                     player.playWhenReady = autoPlay
                     player.prepare()
                     applyCrossfaderVolumes()
+                }.onFailure { e ->
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    Log.w(TAG, "Failed to prepare track on $deckId: ${e.message}", e)
+                    updateDeckState(deckId) {
+                        it.copy(
+                            isBuffering = false,
+                            isPlaying = false,
+                            errorMessage = e.localizedMessage ?: "Failed to load track"
+                        )
+                    }
                 }
                 if (autoPlay) {
                     try {
@@ -839,7 +849,8 @@ object ObsidianDjDeckEngine {
     }
 
     fun setBandGain(deckId: String, band: String, gain: Float) {
-        val clamped = gain.coerceIn(0f, 2f)
+        // coerceIn leaves NaN untouched, which would silence the deck permanently.
+        val clamped = if (gain.isFinite()) gain.coerceIn(0f, 2f) else 1f
         val cur = _mixerState.value
         val deck = if (deckId == "DECK_A") cur.deckA else cur.deckB
         val updated = when (band.lowercase()) {

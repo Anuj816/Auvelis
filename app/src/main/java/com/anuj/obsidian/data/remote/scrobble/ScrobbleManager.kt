@@ -364,8 +364,14 @@ object ScrobbleManager {
         client.newCall(request).execute().use { resp ->
             val raw = resp.body?.string().orEmpty()
             if (!resp.isSuccessful) return false
-            val json = runCatching { JSONObject(raw) }.getOrNull() ?: return true
-            return !json.has("error")
+            val json = runCatching { JSONObject(raw) }.getOrNull() ?: return false
+            if (json.has("error")) return false
+            // A 200 can still reject the scrobble (accepted=0); queue it for retry instead
+            // of dropping it.
+            val accepted = json.optJSONObject("scrobbles")
+                ?.optJSONObject("@attr")
+                ?.optInt("accepted", -1)
+            return accepted != 0
         }
     }
 

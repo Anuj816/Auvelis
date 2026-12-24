@@ -279,15 +279,18 @@ internal object ViewModelLibraryFlows {
         val hasLinked = compiledLinked.isNotEmpty()
         for (i in list.indices) {
             val path = list[i].localFilePath
+            var countedInLinked = false
             if (hasLinked) {
                 for (j in compiledLinked.indices) {
                     val linked = compiledLinked[j]
                     if (linked.boundaryMatcher != null && linked.boundaryMatcher.matchesBoundary(path)) {
                         folderMap[linked.displayName] = (folderMap[linked.displayName] ?: 0) + 1
+                        countedInLinked = true
                     }
                 }
             }
-            if (path.startsWith("/")) {
+            // Linked-folder tracks must not also count toward their leaf folder.
+            if (!countedInLinked && path.startsWith("/")) {
                 val lastSlash = path.lastIndexOf('/')
                 if (lastSlash > 0) {
                     val prevSlash = path.lastIndexOf('/', lastSlash - 1)

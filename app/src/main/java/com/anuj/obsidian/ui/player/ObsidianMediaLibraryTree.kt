@@ -334,7 +334,9 @@ object ObsidianMediaLibraryTree {
                 }
             }
             else -> null
-        } ?: com.anuj.obsidian.util.runCatchingCancellable { trackDao.getTracksPaged(1, 0).firstOrNull() }.getOrNull()
+        }
+        // Unknown id/title: play nothing instead of silently playing the first library
+        // track (voice/Auto misfires must not start the wrong song).
 
         if (selectedTrack != null) {
             val (contextList, sourceType, sourceId) = when {

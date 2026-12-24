@@ -739,6 +739,9 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun stopPlayback() {
+        // A manual stop must also cancel a pending sleep timer, or the end-of-track
+        // timer would pause the next track the user plays.
+        settingsDspCoordinator.cancelSleepTimer()
         playerManager.stopPlayback()
         syncPlayerState()
     }

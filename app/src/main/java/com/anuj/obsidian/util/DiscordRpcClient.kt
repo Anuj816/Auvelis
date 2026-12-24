@@ -71,9 +71,10 @@ class DiscordRpcClient(
                 return@post
             }
             if (retry != null) {
-                // Discord may be back (reopened/updated): retry now instead of waiting out the backoff.
-                cancelRetry()
-                failures = 0
+                // Backoff is already scheduled and will pick up the latest `wanted`.
+                // Cancelling it here would let lyric-driven updates defeat the backoff
+                // entirely during an outage.
+                return@post
             }
             connect()
             sendFrame(activity)

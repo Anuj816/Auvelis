@@ -281,11 +281,11 @@ internal object AndroidNativeAudioProbeExecutor : NativeAudioProbeExecutor {
                 bottleneckNote = t.message ?: "AudioTrack exception"
             )
         } finally {
-            runCatching {
-                track?.pause()
-                track?.flush()
-                track?.release()
-            }
+            // Separate guards: pause/flush on an uninitialized track throws, and must not
+            // skip release() (native leak per failed profile).
+            runCatching { track?.pause() }
+            runCatching { track?.flush() }
+            runCatching { track?.release() }
             runCatching { Process.setThreadPriority(prevPriority) }
         }
     }

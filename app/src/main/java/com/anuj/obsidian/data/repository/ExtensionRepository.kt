@@ -83,12 +83,12 @@ class ExtensionRepository(
                             author = entry.author,
                             description = entry.description,
                             repoUrl = entry.downloadUrl,
-                            isEnabled = true,
+                            isEnabled = entry.isCompatibleWithApp(com.anuj.obsidian.BuildConfig.VERSION_NAME),
                             isInstalled = true,
                             capabilities = capabilitiesStr,
                             pingMs = Random.nextInt(15, 45),
                             sourceProvider = providerName,
-                            isOfficial = true,
+                            isOfficial = id in OFFICIAL_EXTENSION_IDS,
                             downloadUrl = entry.downloadUrl,
                             category = entry.category,
                             iconUrl = entry.iconUrl,
@@ -135,6 +135,11 @@ class ExtensionRepository(
             0
         }
     }
+
+    private val OFFICIAL_EXTENSION_IDS = setOf(
+        "spotify-web", "amazon", "apple-music", "soundcloud", "ytmusic-spotiflac",
+        "deezer", "qobuz-web", "tidal-web", "jiosaavn", "bugs-music", "melon-music", "genie-music"
+    )
 
     private fun resolveProviderName(id: String, fallbackDisplayName: String): String = when (id) {
         "spotify-web" -> "Spotify Web"

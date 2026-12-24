@@ -1046,6 +1046,9 @@ object AlacContainerParser {
             return Triple(sampleCount, constantSize, null)
         }
         val neededBytes = countLong * 4L
+        // Cap the staging allocation itself: a crafted header can claim 20M samples
+        // (80 MB raw + 80 MB IntArray) and OOM the process before validation runs.
+        if (neededBytes > 32L * 1024L * 1024L) return null
         if (box.payloadSize < 12L + neededBytes) return null
         val raw = ByteArray(neededBytes.toInt())
         if (!source.readFully(box.payloadStart + 12L, raw, 0, raw.size)) return null
@@ -1116,6 +1119,7 @@ object AlacContainerParser {
         if (entryCountLong <= 0L || entryCountLong > MAX_SAMPLE_COUNT.toLong()) return null
         val entryCount = entryCountLong.toInt()
         val needed = entryCountLong * 12L
+        if (needed > 32L * 1024L * 1024L) return null
         if (box.payloadSize < 8L + needed) return null
         val raw = ByteArray(needed.toInt())
         if (!source.readFully(box.payloadStart + 8L, raw, 0, raw.size)) return null

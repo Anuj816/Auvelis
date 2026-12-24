@@ -64,7 +64,11 @@ class AutoBackupWorker(
                 com.anuj.obsidian.util.runCatchingCancellable {
                     val appCtx = context.applicationContext
                     val db = AppDatabase.getDatabase(appCtx, com.anuj.obsidian.ObsidianApplication.applicationScope)
-                    val settingsRepo = SettingsRepository(appCtx, db.trackDao(), workerScope)
+                    // Reuse the singleton repository: a second SettingsRepository has its own
+                    // write lock and stale _settings, so its writes get clobbered by (and
+                    // clobber) the main instance.
+                    val settingsRepo = com.anuj.obsidian.ObsidianApplication.getRepositoryOrNull()?.settingsRepository
+                        ?: SettingsRepository(appCtx, db.trackDao(), workerScope)
                     val now = System.currentTimeMillis()
                     val json = ObsidianBackupManager.buildBackupJson(
                         database = db,
@@ -72,6 +76,9 @@ class AutoBackupWorker(
                         exportedAtMs = now,
                         context = appCtx
                     )
+                    if (json.toByteArray(Charsets.UTF_8).size > ObsidianBackupManager.MAX_BACKUP_BYTES) {
+                        throw IllegalStateException("Auto-backup exceeds the ${ObsidianBackupManager.MAX_BACKUP_BYTES / (1024 * 1024)} MB restore limit; skipping write")
+                    }
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     val dir = File(appCtx.filesDir, "backups").apply { mkdirs() }
                     val outFile = File(dir, "obsidian_auto_backup.json")

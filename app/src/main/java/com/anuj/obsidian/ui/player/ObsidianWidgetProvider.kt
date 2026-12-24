@@ -907,13 +907,15 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
             val subtitleChanged = subtitle != lastWidgetSubtitle ||
                 (lastAppliedSubtitle != null && subtitle != lastAppliedSubtitle)
 
+            // Progress-only movement must wait for the 4s throttle; track/play/duration/
+            // discontinuity/subtitle changes push immediately. (progressMoved alone no longer
+            // bypasses the throttle every second.)
             val shouldPush = force ||
                 trackChanged ||
                 playingChanged ||
                 durationChanged ||
                 positionDiscontinuity ||
                 subtitleChanged ||
-                progressMoved ||
                 throttleElapsed
 
             if (!shouldPush) {

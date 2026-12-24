@@ -158,8 +158,8 @@ class SettingsRepository(
             val savedSmartShuffleMode = prefs.getString("smartShuffleMode", "OFF") ?: "OFF"
             val savedPlayerControlsFadeEnabled = prefs.getBoolean("playerControlsFadeEnabled", false)
             val savedPlayerControlsFadeOpacity = prefs.getFloat("playerControlsFadeOpacity", 0.25f)
-            val savedLiquidGlassEnabled = false
-            val savedLiquidGlassIntensity = 0f
+            val savedLiquidGlassEnabled = prefs.getBoolean("liquidGlassEnabled", false)
+            val savedLiquidGlassIntensity = prefs.getFloat("liquidGlassIntensity", 0.25f)
             val savedLastFmEnabled = prefs.getBoolean("lastFmEnabled", false)
             val savedLastFmUsername = prefs.getString("lastFmUsername", "") ?: ""
             fun readSecret(name: String): String = secretCrypto.readMigrating(
@@ -172,7 +172,8 @@ class SettingsRepository(
             val savedListenBrainzEnabled = prefs.getBoolean("listenBrainzEnabled", false)
             val savedListenBrainzToken = readSecret("listenBrainzToken")
             val savedLiveLyricsInNotificationEnabled = prefs.getBoolean("liveLyricsInNotificationEnabled", true)
-            val savedProgressiveBlurEnabled = false
+            val savedProgressiveBlurEnabled = prefs.getBoolean("progressiveBlurEnabled", false)
+            val savedStoragePath = prefs.getString("storagePath", "") ?: ""
             val savedAutoSwitchDspByDevice = prefs.getBoolean("autoSwitchDspByDevice", true)
             val savedScheduledAutoBackupEnabled = prefs.getBoolean("scheduledAutoBackupEnabled", false)
             val savedLastAutoBackupTimestamp = prefs.getLong("lastAutoBackupTimestamp", 0L)
@@ -207,6 +208,7 @@ class SettingsRepository(
                 downloadDestinationMode = savedDownloadDestMode,
                 customDownloadFolderUri = savedCustomDownloadUri,
                 customDownloadFolderName = savedCustomDownloadName,
+                storagePath = savedStoragePath,
                 embedLyrics = savedEmbedLyrics,
                 generateLrcFile = savedGenerateLrc,
                 embedMaxCoverArt = savedEmbedMaxArt,

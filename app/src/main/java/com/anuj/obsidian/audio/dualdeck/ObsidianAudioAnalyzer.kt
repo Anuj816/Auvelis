@@ -222,8 +222,16 @@ object ObsidianAudioAnalyzer {
                                 var i = 0
                                 while (i + frameStride <= fb.remaining() && collectedCount < collected.size) {
                                     var sum = 0f
-                                    for (c in 0 until frameStride) sum += fb.get(i + c)
-                                    collected[collectedCount++] = (sum / frameStride).coerceIn(-2f, 2f)
+                                    var finiteCount = 0
+                                    for (c in 0 until frameStride) {
+                                        val v = fb.get(i + c)
+                                        if (v.isFinite()) {
+                                            sum += v
+                                            finiteCount++
+                                        }
+                                    }
+                                    val avg = if (finiteCount > 0) sum / finiteCount else 0f
+                                    collected[collectedCount++] = avg.coerceIn(-2f, 2f)
                                     i += frameStride
                                 }
                             } else {

@@ -174,9 +174,10 @@ class ListeningAggregationTest {
     @Test
     fun thirtyDayWindowIsCalendarBasedNotTwentyNineHours() {
         val now = millis(2024, 3, 1, 10, 0)
+        // 2024 is a leap year: the 30-day calendar window ending Mar 1 starts Feb 1.
         val events = listOf(
-            event("Inside", timestamp = millis(2024, 1, 31, 0, 30)),
-            event("Outside", timestamp = millis(2024, 1, 30, 23, 30))
+            event("Inside", timestamp = millis(2024, 2, 1, 0, 30)),
+            event("Outside", timestamp = millis(2024, 1, 31, 23, 30))
         )
 
         val snapshot = buildListeningHabitSnapshot(events, now, calendar())

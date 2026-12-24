@@ -260,13 +260,28 @@ internal class ViewModelDerivedLibraryState(
         personalizedDiscoveryBundle,
         dailyMixSmartPlaylist,
         onRepeatSmartPlaylist,
-        coalescedTracksFlow
-    ) { bundle, daily, repeat, all ->
+        coalescedTracksFlow,
+        repository.personalizationFeedbackStore.snapshot
+    ) { bundle, daily, repeat, all, feedback ->
         val enginePicks = bundle.discoverForYou.map { it.track }
         if (enginePicks.isNotEmpty()) {
             enginePicks
         } else {
-            ViewModelLibraryFlows.takeDistinctTracks(16, daily, repeat, all)
+            // The fallback must respect "Not interested" too - it is exactly the path taken
+            // when negative feedback filtered everything the engine would have picked.
+            val picks = ViewModelLibraryFlows.takeDistinctTracks(16, daily, repeat, all)
+            if (feedback.notInterestedSongKeys.isEmpty() && feedback.notInterestedArtists.isEmpty()) {
+                picks
+            } else {
+                picks.filterNot { track ->
+                    val primary = com.anuj.obsidian.data.repository.discovery.MusicSimilarityScorer
+                        .extractPrimaryArtistNorm(track.artist)
+                    val blockedArtist = primary.isNotBlank() && primary in feedback.notInterestedArtists
+                    val songKey = com.anuj.obsidian.data.model.PlayedSongHistory
+                        .buildSongKey(track.title, track.artist)
+                    blockedArtist || songKey in feedback.notInterestedSongKeys
+                }
+            }
         }
     }
         .flowOn(Dispatchers.Default)

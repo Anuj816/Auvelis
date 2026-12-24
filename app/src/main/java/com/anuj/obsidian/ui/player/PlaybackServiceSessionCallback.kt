@@ -357,6 +357,12 @@ internal class PlaybackServiceSessionCallback(
         mediaItems: MutableList<MediaItem>
     ): ListenableFuture<MutableList<MediaItem>> {
         val future = SettableFuture.create<MutableList<MediaItem>>()
+        // onAddMediaItems starts playback as a side effect; only trusted/automotive
+        // controllers may trigger that. Everyone else gets their items back untouched.
+        if (!isTrustedLifecycleController(mediaSession, controller)) {
+            future.set(mediaItems)
+            return future
+        }
         serviceScope.launch(Dispatchers.IO) {
             try {
                 val resolved = ObsidianMediaLibraryTree.resolveAndPlayMediaItems(mediaItems)

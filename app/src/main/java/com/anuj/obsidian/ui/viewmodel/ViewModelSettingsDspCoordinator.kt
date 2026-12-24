@@ -319,12 +319,19 @@ internal class ViewModelSettingsDspCoordinator(
             }
             return
         }
+        // Wall-clock anchored (elapsedRealtime), not per-minute decrement loops that drift
+        // or stretch under Doze.
+        val deadlineMs = android.os.SystemClock.elapsedRealtime() + minutes * 60_000L
         sleepTimerJob = ObsidianApplication.applicationScope.launch {
-            var remaining = minutes
-            while (remaining > 0) {
-                delay(60_000L)
-                remaining--
-                sleepTimerMinutesFlow.value = remaining
+            while (true) {
+                val remainingMs = deadlineMs - android.os.SystemClock.elapsedRealtime()
+                if (remainingMs <= 0L) {
+                    sleepTimerMinutesFlow.value = 0
+                    break
+                }
+                sleepTimerMinutesFlow.value = ((remainingMs + 59_999L) / 60_000L).toInt()
+                delay(minOf(remainingMs, 1000L))
+                currentCoroutineContext().ensureActive()
             }
             if (playerStateFlow.value.isPlaying) {
                 playerManager.fadeOutAndPause(5000L) {

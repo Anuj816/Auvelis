@@ -49,13 +49,17 @@ object TrackShareHelper {
             return
         }
 
-        val deepLink = buildTrackDeepLink(track.id.takeIf { it > 0L } ?: -hashCodeOf(track).toLong())
+        // Unsaved tracks (id <= 0) have no stable deep link: a negated hash can collide with
+        // a real track id and opens the wrong song, so omit the link line entirely.
+        val deepLink = if (track.id > 0L) buildTrackDeepLink(track.id) else null
         val shareText = buildString {
             append(track.title.ifBlank { "Untitled" })
             if (track.artist.isNotBlank()) {
                 append(" • ${track.artist}")
             }
-            append("\nListen on Auvelis: $deepLink")
+            if (deepLink != null) {
+                append("\nListen on Auvelis: $deepLink")
+            }
         }
 
         val shareSubject = sanitizeShareMetadataField(track.title).ifBlank { "Untitled" }
@@ -93,8 +97,10 @@ object TrackShareHelper {
         runCatching {
             val chooser = Intent.createChooser(intent, chooserTitle).apply {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                // NEW_TASK is required when starting from a non-Activity context, and
+                // harmful when the context already is an Activity.
                 val activity = context as? Activity
-                if (activity != null) {
+                if (activity == null) {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             }

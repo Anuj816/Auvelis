@@ -567,13 +567,12 @@ class ObsidianDualDeckEngine(
         if (sec != null) {
             runOnMain {
                 try {
-                    runCatching {
-                        sec.pause()
-                        sec.stop()
-                        sec.clearMediaItems()
-                        sec.volume = 0f
-                        sec.release()
-                    }.onFailure {
+                    // Separate guards: one failing call must not skip release().
+                    runCatching { sec.pause() }.onFailure { Log.w(TAG, "Secondary deck pause failed: ${it.message}") }
+                    runCatching { sec.stop() }.onFailure { Log.w(TAG, "Secondary deck stop failed: ${it.message}") }
+                    runCatching { sec.clearMediaItems() }.onFailure { Log.w(TAG, "Secondary deck clear failed: ${it.message}") }
+                    runCatching { sec.volume = 0f }.onFailure { Log.w(TAG, "Secondary deck volume failed: ${it.message}") }
+                    runCatching { sec.release() }.onFailure {
                         Log.w(TAG, "Error releasing secondary dual deck: ${it.message}")
                     }
                 } finally {

@@ -649,6 +649,10 @@ object AlacAudioDecoder {
             var emptyOutputSpins = 0
             var totalPcmBytes = 0L
             var copyBuf = ByteArray(65_536)
+            // No-progress deadline: a wedged codec must not spin the loop (each dequeue can
+            // block 10s) forever holding the per-source decode lock. 60s without any input
+            // consumed or output produced means wedged; fall through to the reference decoder.
+            var lastProgressNs = System.nanoTime()
 
             BufferedOutputStream(FileOutputStream(outFile), 65_536).use { out ->
                 out.write(ByteArray(44))
@@ -671,6 +675,7 @@ object AlacAudioDecoder {
                                 val pts = extractor.sampleTime.coerceAtLeast(0L)
                                 codec.queueInputBuffer(inIdx, 0, sampleSize, pts, 0)
                                 extractor.advance()
+                                lastProgressNs = System.nanoTime()
                             }
                         }
                     }
@@ -679,6 +684,7 @@ object AlacAudioDecoder {
                     when {
                         outIdx >= 0 -> {
                             emptyOutputSpins = 0
+                            lastProgressNs = System.nanoTime()
                             try {
                                 val isConfig = (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
                                 if (!isConfig && bufferInfo.size > 0) {
@@ -723,6 +729,9 @@ object AlacAudioDecoder {
                             emptyOutputSpins++
                             if (inputDone && emptyOutputSpins >= MAX_MEDIACODEC_EMPTY_RETRIES) {
                                 // Never accept partial output without EOS
+                                return null
+                            }
+                            if (System.nanoTime() - lastProgressNs > 60_000_000_000L) {
                                 return null
                             }
                         }

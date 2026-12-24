@@ -83,16 +83,26 @@ class LibraryScannerRepository(
         currentSizeBytes: Long,
         currentLastModifiedMs: Long
     ): Boolean {
-        val sizeChanged = currentSizeBytes > 0L &&
-            abs((currentSizeBytes / (1024f * 1024f)) - existing.fileSizeMb) > 0.01f
+        // 1 KiB tolerance absorbs float-MiB rounding in fileSizeMb but catches retags
+        // well under the old ~10 KB blind spot.
+        val sizeChanged = currentSizeBytes > 0L && existing.fileSizeMb > 0f &&
+            abs(currentSizeBytes - (existing.fileSizeMb * 1024f * 1024f).toLong()) > 1_024L
         if (currentLastModifiedMs <= 0L) return sizeChanged
         // Compare mtime with mtime. Legacy rows have no stored mtime yet: fall back to
         // dateAdded for one scan; the scanners persist the real mtime afterwards.
-        val referenceModifiedMs = existing.lastModifiedTimestamp.takeIf { it > 0L }
+        // Sources mix seconds (MediaStore, legacy dateAdded) and milliseconds: normalize
+        // sec-like values, then compare with 1s tolerance (MediaStore granularity is 1s).
+        // Any direction of drift counts - a retag can move mtime backwards.
+        val rawReference = existing.lastModifiedTimestamp.takeIf { it > 0L }
             ?: existing.dateAddedTimestamp
-        val modifiedNewer = referenceModifiedMs > 0L &&
-            currentLastModifiedMs > referenceModifiedMs + 2_000L
-        return sizeChanged || modifiedNewer
+        val referenceModifiedMs = when {
+            rawReference <= 0L -> 0L
+            rawReference < 100_000_000_000L -> rawReference * 1000L
+            else -> rawReference
+        }
+        val modifiedChanged = referenceModifiedMs > 0L &&
+            abs(currentLastModifiedMs - referenceModifiedMs) > 1_000L
+        return sizeChanged || modifiedChanged
     }
 
     private val _extractionStatus = MutableStateFlow(LibraryExtractionStatus())
@@ -1617,10 +1627,6 @@ class LibraryScannerRepository(
         val normalizedList = folders.distinctBy { normalizeFolderIdentifier(it.first) }
         settingsRepository.setLinkedMusicFolders(normalizedList)
 
-        if (pruneUnselectedTracks && normalizedList.isNotEmpty()) {
-            pruneLocalTracksOutsideFolders(normalizedList.map { it.first })
-        }
-
         if (normalizedList.isEmpty()) {
             val outcome = scanMediaStoreDetailed(context)
             return@withContext listOf(
@@ -1657,6 +1663,12 @@ class LibraryScannerRepository(
             results.add(res)
         }
         _extractionStatus.value = LibraryExtractionStatus()
+        // Prune only after every selected folder synced successfully: pruning first deleted
+        // still-selected tracks (favorites/playlists cascaded away) whose FS rows were then
+        // re-added by the SAF sync under new ids.
+        if (pruneUnselectedTracks && results.isNotEmpty() && results.all { it.isComplete }) {
+            pruneLocalTracksOutsideFolders(normalizedList.map { it.first })
+        }
         results
     }
 
@@ -2436,7 +2448,12 @@ class LibraryScannerRepository(
                         trackPath.startsWith("$normFolder%2F")
                 }
                 val mappedPrimary = safTreeToPrimaryFsPath(normFolder)
-                return mappedPrimary != null && isPathWithinDirectory(trackPath, mappedPrimary)
+                if (mappedPrimary != null && isPathWithinDirectory(trackPath, mappedPrimary)) return true
+                // Any-volume mapping (SD cards etc.): without this, FS rows under a selected
+                // SD-card SAF folder never match and get pruned as "unselected".
+                val mappedAnyVolume = com.anuj.obsidian.data.local.FastAlbumArtHelper
+                    .resolveRealFilePathFromPathOrSafUri(normFolder)
+                return mappedAnyVolume.startsWith("/") && isPathWithinDirectory(trackPath, mappedAnyVolume)
             }
             return isPathWithinDirectory(trackPath, normFolder)
         }

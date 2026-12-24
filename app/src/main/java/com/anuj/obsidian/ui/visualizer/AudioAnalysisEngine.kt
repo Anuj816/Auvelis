@@ -584,6 +584,11 @@ object AudioAnalysisEngine {
         }
         engineScope.launch {
             try {
+                // Re-validate session: an out-of-order launch must not tear down a newer
+                // session's just-installed visualizer.
+                synchronized(visualizerLock) {
+                    if (sessionId != currentSessionId) return@launch
+                }
                 releaseHardwareVisualizerLockedOnly()
                 val stillOffload = com.anuj.obsidian.audio.usb.UsbDacOutputManager.dacInfo.value.offloadActiveBySink
                 if (!shouldProcessAudioPcm() || !stillOffload || HardwareVisualizerBuffer.hasRecentFloatPcm()) {

@@ -46,8 +46,12 @@ class ObsidianNotificationDismissReceiver : BroadcastReceiver() {
                         .onFailure { Log.w(TAG, "Failed cancelling stale notification: ${it.message}") }
                 }
 
-                if (action == ObsidianPlaybackService.ACTION_CLOSE_APP ||
-                    action == ObsidianPlaybackService.ACTION_STOP
+                // ACTION_STOP with a live service is already handled by
+                // dismissNotificationAndPause above; running stopPlayback + the CLOSE_APP
+                // rebroadcast here would stop twice.
+                if ((action == ObsidianPlaybackService.ACTION_CLOSE_APP ||
+                    action == ObsidianPlaybackService.ACTION_STOP) &&
+                    !(action == ObsidianPlaybackService.ACTION_STOP && service != null)
                 ) {
                     if (pm != null) {
                         runCatching { pm.stopPlayback() }
