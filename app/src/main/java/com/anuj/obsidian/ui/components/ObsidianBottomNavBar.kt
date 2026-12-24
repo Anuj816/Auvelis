@@ -330,24 +330,26 @@ fun ObsidianSlidingBottomNavBar(
         }
     }
 
+    // Pure Apple-style glass: neutral frosted material only — no theme/accent tint
+    // anywhere in the dock. Fill adapts via surfaceContainerHigh alpha (opaque when
+    // liquid glass is off), hairlines derive from onSurface, and a drawn specular
+    // sheen sells the glass over scrolling page content.
     val glassIntensity = LocalGlassIntensity.current
-    val activePillBg = remember(colorScheme.surfaceContainerHigh, appColors.primary, glassIntensity) {
-        lerp(colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(0.35f, glassIntensity)), appColors.primary, 0.22f)
+    val activePillBg = remember(colorScheme.surfaceContainerHigh, colorScheme.onSurface, glassIntensity) {
+        lerp(
+            colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(0.35f, glassIntensity)),
+            colorScheme.onSurface,
+            0.12f
+        )
     }
-    val activePillBorderColor = remember(appColors.primary) {
-        lerp(Color.White.copy(alpha = 0.20f), appColors.primary, 0.40f)
+    val activePillBorderColor = remember(colorScheme.onSurface) {
+        colorScheme.onSurface.copy(alpha = 0.22f)
     }
-    val dockBorder = remember(colorScheme.outlineVariant) {
-        BorderStroke(0.75.dp, colorScheme.outlineVariant.copy(alpha = 0.35f))
+    val dockBorder = remember(colorScheme.onSurface) {
+        BorderStroke(0.75.dp, colorScheme.onSurface.copy(alpha = 0.14f))
     }
-    // Same fix as the mini-player: tint an opaque palette surface so the dock stays
-    // dark glass instead of collapsing to near-white under the accent lerp.
-    // Lower alpha + a drawn sheen makes it read as glass over the page content.
-    val dockColor = remember(colorScheme.surfaceContainerHigh, appColors.primary, glassIntensity) {
-        lerp(colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(0.58f, glassIntensity)), appColors.primary, 0.10f)
-    }
-    val activeSearchBorder = remember(appColors.primary) {
-        BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.30f))
+    val dockColor = remember(colorScheme.surfaceContainerHigh, glassIntensity) {
+        colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(0.58f, glassIntensity))
     }
 
     Row(
@@ -382,7 +384,7 @@ fun ObsidianSlidingBottomNavBar(
                         // Glass sheen: light catches the top edge and the base shades off.
                         drawRect(
                             brush = Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = 0.12f),
+                                0f to Color.White.copy(alpha = 0.18f),
                                 0.45f to Color.Transparent,
                                 1f to Color.Black.copy(alpha = 0.12f)
                             )
@@ -539,7 +541,7 @@ fun ObsidianSlidingBottomNavBar(
                                     // Glass edge on the indicator: light catches its top half.
                                     drawRect(
                                         brush = Brush.verticalGradient(
-                                            0f to Color.White.copy(alpha = 0.16f),
+                                            0f to Color.White.copy(alpha = 0.22f),
                                             0.55f to Color.Transparent
                                         )
                                     )
@@ -566,7 +568,7 @@ fun ObsidianSlidingBottomNavBar(
                             ObsidianNavTabItem(
                                 item = item,
                                 isSelected = isSelected,
-                                selectedColor = appColors.primary,
+                                selectedColor = colorScheme.onSurface,
                                 unselectedColor = colorScheme.onSurfaceVariant,
                                 isReducedMotion = isReducedMotion,
                                 indication = tabRipple,
@@ -585,11 +587,11 @@ fun ObsidianSlidingBottomNavBar(
         if (onOpenSearch != null) {
             ObsidianNavSearchOrb(
                 isSearchActive = isSearchActive,
-                activeBgColor = colorScheme.primaryContainer,
-                inactiveBgColor = colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
-                activeTintColor = appColors.primary,
+                activeBgColor = colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(DesignTokens.Alpha.glassStrong, glassIntensity)),
+                inactiveBgColor = colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(DesignTokens.Alpha.glassStrong, glassIntensity)),
+                activeTintColor = colorScheme.onSurface,
                 inactiveTintColor = colorScheme.onSurface,
-                activeBorder = activeSearchBorder,
+                activeBorder = dockBorder,
                 inactiveBorder = dockBorder,
                 isReducedMotion = isReducedMotion,
                 onOpenSearch = onOpenSearch
