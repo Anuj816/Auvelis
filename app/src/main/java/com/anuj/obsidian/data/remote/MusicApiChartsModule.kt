@@ -984,9 +984,16 @@ internal object MusicApiChartsModule {
                     addUnique(secondary)
                 }
 
-                combined.take(16)
+                // Featured This Week is deliberately non-YouTube: drop any YouTube-sourced
+                // provider that leaked in through the multi-provider search.
+                combined.filterNot { isYouTubeProvider(it.provider) }.take(16)
             }
         }
+    }
+
+    private fun isYouTubeProvider(provider: String): Boolean {
+        val p = provider.trim().lowercase()
+        return p.contains("youtube") || p.startsWith("yt")
     }
 
     suspend fun fetchLiveStayIndie(

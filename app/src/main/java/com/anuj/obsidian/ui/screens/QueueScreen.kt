@@ -559,7 +559,12 @@ fun QueueScreen(
                             DropdownMenu(
                                 expanded = true,
                                 onDismissRequest = { showOptionsMenu = false },
-                                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong))
+                                // One menu surface language across the app.
+                                shape = ObsidianShapes.Dp14,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                    .copy(alpha = DesignTokens.Alpha.glassStrong),
+                                tonalElevation = 0.dp,
+                                shadowElevation = 8.dp
                             ) {
                             if (currentTrack != null) {
                                 DropdownMenuItem(

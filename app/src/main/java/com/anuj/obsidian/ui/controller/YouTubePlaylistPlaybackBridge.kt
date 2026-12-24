@@ -30,15 +30,29 @@ internal class YouTubePlaylistPlaybackBridge(
     private val showToast: (String) -> Unit
 ) : YouTubePlaylistPlayback {
 
+    /**
+     * Maps playable rows (native OR revived through another provider) to playback items.
+     * Substituted rows keep their original metadata and carry the alternate provider's stream.
+     */
     private suspend fun toItems(entries: List<YouTubePlaylistEntry>): List<SearchResultItem> =
         withContext(Dispatchers.IO) {
-            val playable = entries.filter { it.isAvailable }
+            val playable = entries.filter { it.isPlayable }
             if (playable.isEmpty()) return@withContext emptyList()
             val enabledIds = MusicApiService.getEnabledExtensionIds()
-            UnifiedTrackCandidateStore.registerYtDlpTracks(
-                tracks = playable.map { it.track },
-                enabledIds = enabledIds
-            )
+            val nativeEntries = playable.filter { it.alternate == null }
+            val nativeItems = if (nativeEntries.isEmpty()) {
+                emptyList()
+            } else {
+                UnifiedTrackCandidateStore.registerYtDlpTracks(
+                    tracks = nativeEntries.map { it.track },
+                    enabledIds = enabledIds
+                )
+            }
+            var nativeIndex = 0
+            playable.map { entry ->
+                val alternate = entry.alternate
+                if (alternate != null) alternate.playableItem else nativeItems[nativeIndex++]
+            }
         }
 
     override fun playAll(entries: List<YouTubePlaylistEntry>, playlistId: String) {
@@ -101,7 +115,7 @@ internal class YouTubePlaylistPlaybackBridge(
         playlistId: String
     ) {
         scope.launch(Dispatchers.Main) {
-            val available = context.filter { it.isAvailable }
+            val available = context.filter { it.isPlayable }
             val targetIndex = available.indexOfFirst { it.stableKey == entry.stableKey }
             if (targetIndex < 0) return@launch
             val items = toItems(available)

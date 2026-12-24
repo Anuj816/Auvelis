@@ -1,7 +1,19 @@
 package com.anuj.obsidian.data.remote.youtubeplaylist
 
+import com.anuj.obsidian.data.model.SearchResultItem
 import com.anuj.obsidian.data.remote.YouTubePlaylistLink
 import com.anuj.obsidian.data.remote.ytdlp.YtDlpTrackInfo
+
+/**
+ * Same song found on another enabled provider when the native YouTube entry is dead.
+ * [playableItem] keeps the entry's original title/artist/album metadata and carries the
+ * substituted provider + stream honestly.
+ */
+internal data class YouTubePlaylistAlternateMatch(
+    val playableItem: SearchResultItem
+) {
+    val providerLabel: String get() = playableItem.provider
+}
 
 /**
  * One row of a YouTube playlist in its original position. Unavailable rows stay in the list
@@ -11,12 +23,17 @@ import com.anuj.obsidian.data.remote.ytdlp.YtDlpTrackInfo
 internal data class YouTubePlaylistEntry(
     val position: Int,
     val track: YtDlpTrackInfo,
-    val unavailableReason: String = ""
+    val unavailableReason: String = "",
+    val alternate: YouTubePlaylistAlternateMatch? = null
 ) {
     val isAvailable: Boolean
         get() = unavailableReason.isBlank() &&
             track.title.isNotBlank() &&
             (track.videoId.isNotBlank() || track.webpageUrl.isNotBlank())
+
+    /** Native availability OR a verified same-song substitute from another provider. */
+    val isPlayable: Boolean
+        get() = isAvailable || alternate != null
 
     val stableKey: String
         get() = if (track.videoId.isNotBlank()) "yt_${track.videoId}" else "pos_$position"

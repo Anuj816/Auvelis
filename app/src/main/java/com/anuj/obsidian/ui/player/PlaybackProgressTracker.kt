@@ -51,8 +51,11 @@ internal class PlaybackProgressTracker(
 
     @Volatile var scrobbleStartedEpochSec: Long = 0L
     @Volatile var scrobbleSubmittedForRequestId: Long = -1L
-    @Volatile var analyticsRecordedForRequestId: Long = -1L
     @Volatile var lyricsAutoLoadedForRequestId: Long = -1L
+
+    // One play instance counts exactly once, at completion or >= 90% heard. Survives
+    // pause/resume and progress-job restarts because it is owned by the tracker, not the job.
+    private val playCountGate = PlayCountGate()
 
     private val powerManager: android.os.PowerManager? by lazy {
         runCatching {
@@ -100,7 +103,6 @@ internal class PlaybackProgressTracker(
     fun resetTransitionTracking() {
         scrobbleStartedEpochSec = System.currentTimeMillis() / 1000L
         scrobbleSubmittedForRequestId = -1L
-        analyticsRecordedForRequestId = -1L
         lyricsAutoLoadedForRequestId = -1L
     }
 
@@ -108,12 +110,6 @@ internal class PlaybackProgressTracker(
         progressJob?.cancel()
         val initialTrack = currentPlayingTrackProvider()
         if (initialTrack != null && initialTrack.id == trackId) {
-            if (analyticsRecordedForRequestId != requestId) {
-                analyticsRecordedForRequestId = requestId
-                scope.safeLaunch("RecordRewindAnalyticsPlay", Dispatchers.IO) {
-                    ListeningAnalyticsAndFolderManager.recordTrackPlay(context, initialTrack)
-                }
-            }
             if (lyricsAutoLoadedForRequestId != requestId && initialTrack.lyrics.isBlank()) {
                 lyricsAutoLoadedForRequestId = requestId
                 scope.safeLaunch("AutoLoadTrackLyrics", Dispatchers.IO) {
@@ -331,6 +327,31 @@ internal class PlaybackProgressTracker(
                                 if (abs(this.volume - basePlaybackVolume) > 0.002f) {
                                     this.volume = basePlaybackVolume
                                 }
+                            }
+                        }
+                    }
+                    // Exactly-once play accounting: 90% heard or a real completion, one event
+                    // per play instance. Pause/resume and repeat wraps are handled by the gate.
+                    val gateTrack = currentPlayingTrackProvider()
+                    if (gateTrack != null) {
+                        val ended = playbackState == Player.STATE_ENDED
+                        val gatePosMs = currentPosition.coerceAtLeast(0L)
+                            .let { if (ended) maxOf(it, duration.coerceAtLeast(0L)) else it }
+                        val gateDurMs = duration.takeIf { it > 0L } ?: (fallbackDurationSec * 1000L)
+                        val counted = playCountGate.onSample(
+                            trackId = gateTrack.id,
+                            positionMs = gatePosMs,
+                            durationMs = gateDurMs,
+                            isPlaying = isPlaying,
+                            isSettlingSeek = isSettlingSeek(),
+                            playbackEnded = ended,
+                            nowMs = System.currentTimeMillis()
+                        )
+                        if (counted != null) {
+                            scope.safeLaunch("RecordRewindAnalyticsPlay", Dispatchers.IO) {
+                                val persisted = ListeningAnalyticsAndFolderManager
+                                    .recordTrackPlay(context, gateTrack, counted.startedAtMs)
+                                if (!persisted) playCountGate.onPersistFailed(counted)
                             }
                         }
                     }

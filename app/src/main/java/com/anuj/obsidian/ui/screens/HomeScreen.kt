@@ -193,6 +193,8 @@ fun HomeScreen(
 
     val downloadedLookupState: State<Map<String, DownloadedTrack>> =
         viewModel.downloadedTrackLookup.collectAsStateWithLifecycle()
+    val downloadedIndexState: State<com.anuj.obsidian.util.DownloadedTrackIndex> =
+        viewModel.downloadedTrackIndex.collectAsStateWithLifecycle()
 
     val downloadedScopeSnapshot = if (selectedSearchScope == HomeSearchScope.DOWNLOADED && searchResults.isNotEmpty()) {
         downloadedLookupState.value
@@ -959,7 +961,7 @@ fun HomeScreen(
                 HomeSearchResultItemRow(
                     item = item,
                     rank = null,
-                    downloadedLookupState = downloadedLookupState,
+                    downloadedIndexState = downloadedIndexState,
                     onPlayItem = onPlayDiscoveryItem,
                     onAddToQueueItem = onAddToQueueDiscoveryItem,
                     onStartArtistRadioItem = onStartArtistRadioDiscoveryItem,
@@ -1303,7 +1305,7 @@ fun HomeScreen(
                     HomeSearchResultItemRow(
                         item = item,
                         rank = index + 1,
-                        downloadedLookupState = downloadedLookupState,
+                        downloadedIndexState = downloadedIndexState,
                         onPlayItem = onPlayDiscoveryItem,
                         onAddToQueueItem = onAddToQueueDiscoveryItem,
                         onStartArtistRadioItem = onStartArtistRadioDiscoveryItem,
@@ -1353,7 +1355,7 @@ fun HomeScreen(
 private fun HomeSearchResultItemRow(
     item: SearchResultItem,
     rank: Int?,
-    downloadedLookupState: State<Map<String, DownloadedTrack>>,
+    downloadedIndexState: State<com.anuj.obsidian.util.DownloadedTrackIndex>,
     onPlayItem: (SearchResultItem) -> Unit,
     onAddToQueueItem: (SearchResultItem) -> Unit,
     onStartArtistRadioItem: (SearchResultItem) -> Unit,
@@ -1363,8 +1365,12 @@ private fun HomeSearchResultItemRow(
     val lookupKey = remember(item.title, item.artist) {
         "${item.title.trim().lowercase(Locale.ROOT)}::${item.artist.trim().lowercase(Locale.ROOT)}"
     }
+    // Exact match first, then normalized-title + artist-compatible match, so decorated
+    // online titles ("(feat. X)", " - Remastered") still recognize an installed song.
     val isDownloaded by remember(lookupKey) {
-        androidx.compose.runtime.derivedStateOf { downloadedLookupState.value.containsKey(lookupKey) }
+        androidx.compose.runtime.derivedStateOf {
+            downloadedIndexState.value.find(item.title, item.artist) != null
+        }
     }
     val onPlay = remember(item, onPlayItem) { { onPlayItem(item) } }
     val onAddToQueue = remember(item, onAddToQueueItem) { { onAddToQueueItem(item) } }

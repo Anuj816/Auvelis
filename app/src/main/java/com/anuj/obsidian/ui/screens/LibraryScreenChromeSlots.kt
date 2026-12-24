@@ -464,7 +464,12 @@ internal fun LibraryStatusAndSortBarSlot(
                             DropdownMenu(
                                 expanded = showSortMenu,
                                 onDismissRequest = { onShowSortMenuChanged(false) },
-                                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                                // One menu surface language across the app.
+                                shape = ObsidianShapes.Dp14,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                    .copy(alpha = com.anuj.obsidian.ui.theme.DesignTokens.Alpha.glassStrong),
+                                tonalElevation = 0.dp,
+                                shadowElevation = 8.dp
                             ) {
                                 val directionMenuLabel = when (currentSortMode) {
                                     SortMode.DATE_ADDED -> if (isDescending) {

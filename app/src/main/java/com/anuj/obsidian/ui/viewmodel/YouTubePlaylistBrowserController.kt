@@ -1,7 +1,11 @@
 package com.anuj.obsidian.ui.viewmodel
 
+import com.anuj.obsidian.data.model.SearchResultItem
+import com.anuj.obsidian.data.remote.MusicApiService
 import com.anuj.obsidian.data.remote.YouTubePlaylistLink
+import com.anuj.obsidian.data.remote.unified.UnifiedTrackCandidateStore
 import com.anuj.obsidian.data.remote.youtubeplaylist.InMemoryYouTubePlaylistCache
+import com.anuj.obsidian.data.remote.youtubeplaylist.YouTubePlaylistAlternateMatch
 import com.anuj.obsidian.data.remote.youtubeplaylist.YouTubePlaylistCache
 import com.anuj.obsidian.data.remote.youtubeplaylist.YouTubePlaylistDetails
 import com.anuj.obsidian.data.remote.youtubeplaylist.YouTubePlaylistEntry
@@ -57,7 +61,7 @@ internal data class YouTubePlaylistUiState(
         }
 
     val availableEntries: List<YouTubePlaylistEntry>
-        get() = entries.filter { it.isAvailable }
+        get() = entries.filter { it.isPlayable }
 }
 
 /** Explicit playback requests coming from the playlist browser. */
@@ -73,7 +77,12 @@ internal class YouTubePlaylistBrowserController(
     private val cache: YouTubePlaylistCache = InMemoryYouTubePlaylistCache(),
     private val pageSize: Int = 50,
     private val nowMillis: () -> Long = { System.currentTimeMillis() },
-    private val playbackPreloadLimit: Int = 300
+    private val playbackPreloadLimit: Int = 300,
+    /**
+     * Shared cross-provider resolver (see CrossProviderTrackFallback): takes the row's item and
+     * returns a playable same-song substitute from another enabled provider, or null.
+     */
+    private val alternateResolver: (suspend (SearchResultItem) -> SearchResultItem?)? = null
 ) {
     private val _state = MutableStateFlow(YouTubePlaylistUiState())
     val state: StateFlow<YouTubePlaylistUiState> = _state.asStateFlow()
@@ -86,6 +95,10 @@ internal class YouTubePlaylistBrowserController(
     private var nextPageStart = 1
     private var lastRequestedPageStart = 1
     private var loadToken = 0L
+
+    // Main-confined (launched from the browser scope): rows ask for one resolution each and
+    // duplicates are dropped here before the shared resolver's own single-flight sees them.
+    private val resolvingAlternateKeys = HashSet<String>()
 
     fun open(
         link: YouTubePlaylistLink,
@@ -133,6 +146,7 @@ internal class YouTubePlaylistBrowserController(
         loadJob = null
         prepareJob = null
         loadToken++
+        resolvingAlternateKeys.clear()
         link = null
         scope = null
         playback = null
@@ -173,14 +187,57 @@ internal class YouTubePlaylistBrowserController(
 
     fun addEntryToQueue(entry: YouTubePlaylistEntry) {
         val current = _state.value
-        if (!current.isOpen || !entry.isAvailable) return
+        if (!current.isOpen || !entry.isPlayable) return
         playback?.addToQueue(listOf(entry), current.playlistId)
     }
 
     fun playEntry(entry: YouTubePlaylistEntry) {
         val current = _state.value
-        if (!current.isOpen || !entry.isAvailable) return
+        if (!current.isOpen || !entry.isPlayable) return
         playback?.playEntry(entry, current.availableEntries, current.playlistId)
+    }
+
+    /**
+     * Resolves ONE unavailable row on demand (called when the row becomes visible) through the
+     * shared cross-provider resolver. Never resolves the whole playlist; the resolver bounds
+     * concurrency and caches both hits and misses.
+     */
+    fun resolveEntry(entry: YouTubePlaylistEntry) {
+        val scope = scope ?: return
+        val resolver = alternateResolver ?: return
+        if (entry.isAvailable || entry.alternate != null) return
+        if (entry.track.isLive || entry.track.isUpcoming) return
+        if (!resolvingAlternateKeys.add(entry.stableKey)) return
+        scope.launch {
+            try {
+                val alternate = resolveAlternateForEntry(entry, resolver)
+                if (alternate != null && _state.value.isOpen) {
+                    _state.update { state ->
+                        state.copy(
+                            entries = state.entries.map { row ->
+                                if (row.stableKey == entry.stableKey) row.copy(alternate = alternate) else row
+                            }
+                        )
+                    }
+                }
+            } finally {
+                resolvingAlternateKeys.remove(entry.stableKey)
+            }
+        }
+    }
+
+    private suspend fun resolveAlternateForEntry(
+        entry: YouTubePlaylistEntry,
+        resolver: suspend (SearchResultItem) -> SearchResultItem?
+    ): YouTubePlaylistAlternateMatch? {
+        val enabledIds = MusicApiService.getEnabledExtensionIds()
+        if (enabledIds.isEmpty()) return null
+        val canResolve = MusicApiService.canResolveStreamsOnDemand(enabledIds)
+        val item = UnifiedTrackCandidateStore
+            .toSearchResultItemAndCandidate(entry.track, canResolve)
+            .first
+        val alternate = resolver(item) ?: return null
+        return YouTubePlaylistAlternateMatch(playableItem = alternate)
     }
 
     private fun startLoad(pageStart: Int, isRefresh: Boolean) {

@@ -115,7 +115,8 @@ internal fun YouTubePlaylistDetailHost(
             onShuffle = YouTubePlaylistBrowser::shuffle,
             onAddToQueue = YouTubePlaylistBrowser::addToQueue,
             onPlayEntry = YouTubePlaylistBrowser::playEntry,
-            onAddEntryToQueue = YouTubePlaylistBrowser::addEntryToQueue
+            onAddEntryToQueue = YouTubePlaylistBrowser::addEntryToQueue,
+            onResolveEntry = YouTubePlaylistBrowser::resolveEntry
         )
     }
 }
@@ -132,7 +133,8 @@ internal fun YouTubePlaylistDetailScreen(
     onShuffle: () -> Unit,
     onAddToQueue: () -> Unit,
     onPlayEntry: (YouTubePlaylistEntry) -> Unit,
-    onAddEntryToQueue: (YouTubePlaylistEntry) -> Unit
+    onAddEntryToQueue: (YouTubePlaylistEntry) -> Unit,
+    onResolveEntry: (YouTubePlaylistEntry) -> Unit = {}
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val visible = state.visibleEntries
@@ -363,7 +365,8 @@ internal fun YouTubePlaylistDetailScreen(
                                     entry.track.videoId == state.highlightVideoId,
                                 appColors = appColors,
                                 onPlay = { onPlayEntry(entry) },
-                                onAddToQueue = { onAddEntryToQueue(entry) }
+                                onAddToQueue = { onAddEntryToQueue(entry) },
+                                onResolve = { onResolveEntry(entry) }
                             )
                         }
                     }
@@ -585,10 +588,16 @@ private fun PlaylistEntryRow(
     isHighlighted: Boolean,
     appColors: AppThemePalette,
     onPlay: () -> Unit,
-    onAddToQueue: () -> Unit
+    onAddToQueue: () -> Unit,
+    onResolve: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val available = entry.isAvailable
+    val playable = entry.isPlayable
+    // Resolve only when the row is actually on screen; the shared resolver bounds concurrency
+    // and caches misses, so scrolling never fans out over the whole playlist.
+    LaunchedEffect(entry.stableKey, entry.alternate != null) {
+        if (!entry.isAvailable && entry.alternate == null) onResolve()
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -599,7 +608,7 @@ private fun PlaylistEntryRow(
                 }
             )
             .pressSpring(scaleDown = 0.98f)
-            .clickable(enabled = available, onClick = onPlay)
+            .clickable(enabled = playable, onClick = onPlay)
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .testTag("youtube_playlist_row_${entry.stableKey}"),
         verticalAlignment = Alignment.CenterVertically
@@ -650,7 +659,7 @@ private fun PlaylistEntryRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = entry.displayTitle,
-                color = if (available) appColors.textPrimary else appColors.textMuted,
+                color = if (playable) appColors.textPrimary else appColors.textMuted,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -665,9 +674,17 @@ private fun PlaylistEntryRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (!available && entry.unavailableReason.isNotBlank()) {
+                // Native availability is untouched: a dead row shows its reason unless the same
+                // song was found elsewhere, in which case it shows that provider honestly.
+                val alternate = entry.alternate
+                val statusLabel = when {
+                    entry.isAvailable -> ""
+                    alternate != null -> alternate.providerLabel
+                    else -> entry.unavailableReason
+                }
+                if (statusLabel.isNotBlank()) {
                     Text(
-                        text = " • ${entry.unavailableReason}",
+                        text = " • $statusLabel",
                         color = appColors.textMuted,
                         fontSize = 10.sp,
                         maxLines = 1,
@@ -698,11 +715,17 @@ private fun PlaylistEntryRow(
             }
             DropdownMenu(
                 expanded = menuOpen,
-                onDismissRequest = { menuOpen = false }
+                onDismissRequest = { menuOpen = false },
+                // One menu surface language across the app.
+                shape = ObsidianShapes.Dp14,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    .copy(alpha = DesignTokens.Alpha.glassStrong),
+                tonalElevation = 0.dp,
+                shadowElevation = 8.dp
             ) {
                 DropdownMenuItem(
                     text = { Text("Play now", fontSize = 13.sp) },
-                    enabled = available,
+                    enabled = playable,
                     onClick = {
                         menuOpen = false
                         onPlay()
@@ -710,7 +733,7 @@ private fun PlaylistEntryRow(
                 )
                 DropdownMenuItem(
                     text = { Text("Add to queue", fontSize = 13.sp) },
-                    enabled = available,
+                    enabled = playable,
                     onClick = {
                         menuOpen = false
                         onAddToQueue()

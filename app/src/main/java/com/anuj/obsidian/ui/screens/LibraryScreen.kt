@@ -266,6 +266,21 @@ fun LibraryScreen(
     val onOpenTrackOptionsStable = remember {
         { track: DownloadedTrack -> activeOptionsTrack = track }
     }
+    val onDismissTrackOptionsStable = remember {
+        { activeOptionsTrack = null }
+    }
+    val onViewAlbumFromTrackStable = remember {
+        { album: AlbumInfo ->
+            selectedAlbum = album
+            selectedCategory = LibraryCategory.ALBUMS
+        }
+    }
+    val onViewArtistFromTrackStable = remember {
+        { artist: ArtistInfo ->
+            selectedArtist = artist
+            selectedCategory = LibraryCategory.ARTISTS
+        }
+    }
     val onOpenPlaylistPickerStable = remember {
         { tracks: List<DownloadedTrack> -> playlistPickerTracks = tracks }
     }
@@ -273,6 +288,7 @@ fun LibraryScreen(
         androidx.compose.runtime.snapshotFlow { songListState.isScrollInProgress }
             .distinctUntilChanged()
             .collect { scrolling ->
+                if (scrolling) activeOptionsTrack = null
                 com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(songListState, scrolling)
             }
     }
@@ -339,16 +355,6 @@ fun LibraryScreen(
         onDismissCreatePlaylist = { showCreatePlaylistDialog = false },
         showImportPlaylistDialog = showImportPlaylistDialog,
         onDismissImportPlaylist = { showImportPlaylistDialog = false },
-        activeOptionsTrack = activeOptionsTrack,
-        onDismissOptionsTrack = { activeOptionsTrack = null },
-        onViewAlbumFromTrack = { album ->
-            selectedAlbum = album
-            selectedCategory = LibraryCategory.ALBUMS
-        },
-        onViewArtistFromTrack = { artist ->
-            selectedArtist = artist
-            selectedCategory = LibraryCategory.ARTISTS
-        },
         playlistPickerTracks = playlistPickerTracks,
         onOpenPlaylistPicker = { tracks -> playlistPickerTracks = tracks },
         onDismissPlaylistPicker = { playlistPickerTracks = emptyList() },
@@ -555,6 +561,10 @@ fun LibraryScreen(
                         onToggleSelectedKey = onToggleSelectedKeyStable,
                         onExitSelectionMode = onExitSelectionModeStable,
                         onOpenTrackOptions = onOpenTrackOptionsStable,
+                        activeOptionsTrack = activeOptionsTrack,
+                        onDismissOptionsTrack = onDismissTrackOptionsStable,
+                        onViewAlbumFromTrack = onViewAlbumFromTrackStable,
+                        onViewArtistFromTrack = onViewArtistFromTrackStable,
                         onOpenPlaylistPicker = onOpenPlaylistPickerStable
                     )
                 }

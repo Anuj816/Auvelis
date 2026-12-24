@@ -122,6 +122,7 @@ fun ObsidianSongCard(
     onLongPressTrack: ((DownloadedTrack) -> Unit)? = null,
     onToggleFavorite: (DownloadedTrack) -> Unit,
     onOptionsClicked: (DownloadedTrack) -> Unit,
+    optionsMenu: (@Composable () -> Unit)? = null,
     onSwipePlayNext: ((DownloadedTrack) -> Unit)? = null,
     onSwipeAddToQueue: ((DownloadedTrack) -> Unit)? = null,
     trimOffscreenMemory: Boolean = false,
@@ -562,16 +563,20 @@ fun ObsidianSongCard(
                     )
                 }
 
-                IconButton(
-                    onClick = onMoreOptionsClick,
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = "Options",
-                        tint = appColors.textSecondary,
-                        modifier = Modifier.size(22.dp)
-                    )
+                // Anchored popup: DropdownMenu positions against this Box, i.e. the 3-dot button.
+                Box {
+                    IconButton(
+                        onClick = onMoreOptionsClick,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Options",
+                            tint = appColors.textSecondary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    optionsMenu?.invoke()
                 }
             }
         }

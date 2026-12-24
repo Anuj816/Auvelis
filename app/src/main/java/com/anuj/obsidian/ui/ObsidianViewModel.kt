@@ -343,6 +343,7 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     val recommendedForYou: StateFlow<List<DownloadedTrack>> get() = derivedLibraryState.recommendedForYou
     val recommendationSubtitle: StateFlow<String> get() = derivedLibraryState.recommendationSubtitle
     internal val downloadedTrackLookup: StateFlow<Map<String, DownloadedTrack>> get() = derivedLibraryState.downloadedTrackLookup
+    internal val downloadedTrackIndex: StateFlow<com.anuj.obsidian.util.DownloadedTrackIndex> get() = derivedLibraryState.downloadedTrackIndex
 
     companion object {
         private val AUTOPLAY_MODE_BY_NAME: Map<String, AutoplayMode> =

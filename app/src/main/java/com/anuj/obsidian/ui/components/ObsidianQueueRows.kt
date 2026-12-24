@@ -77,6 +77,7 @@ import com.anuj.obsidian.ui.animation.MotionSpec
 import com.anuj.obsidian.ui.animation.ObsidianMotion
 import com.anuj.obsidian.ui.animation.isObsidianReducedMotion
 import com.anuj.obsidian.ui.animation.safePerform
+import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
@@ -518,9 +519,13 @@ internal fun ObsidianQueueSongRow(
                                 expanded = true,
                                 // Back press and outside taps must close the menu like any popup.
                                 onDismissRequest = { showRowMenu = false },
-                                modifier = Modifier
-                                    .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
-                                    .then(Modifier.clickable {})  // consume clicks to block background
+                                // One menu surface language across the app.
+                                shape = ObsidianShapes.Dp14,
+                                containerColor = colorScheme.surfaceContainerHigh
+                                    .copy(alpha = DesignTokens.Alpha.glassStrong),
+                                tonalElevation = 0.dp,
+                                shadowElevation = 8.dp,
+                                modifier = Modifier.then(Modifier.clickable {})  // consume clicks to block background
                             ) {
                             if (onMoveToPlayNext != null) {
                                 DropdownMenuItem(

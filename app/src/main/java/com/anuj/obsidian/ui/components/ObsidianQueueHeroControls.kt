@@ -280,7 +280,12 @@ internal fun InlineQueueCompactNowPlayingHeader(
                 DropdownMenu(
                     expanded = true,
                     onDismissRequest = { onShowHeaderMenuChange(false) },
-                    modifier = Modifier.background(colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                    // One menu surface language across the app.
+                    shape = ObsidianShapes.Dp14,
+                    containerColor = colorScheme.surfaceContainerHigh
+                        .copy(alpha = com.anuj.obsidian.ui.theme.DesignTokens.Alpha.glassStrong),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 8.dp
                 ) {
                     DropdownMenuItem(
                         text = { Text("AudioMix Crossfade Settings", color = appColors.textPrimary) },

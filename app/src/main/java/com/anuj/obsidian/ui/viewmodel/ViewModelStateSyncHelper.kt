@@ -264,10 +264,11 @@ internal class ViewModelStateSyncHelper(
     ) {
         if (prevTrack == null || activeTrackTerminalRecorded) return
         val dur = if (resolvedDurationSec > 0) resolvedDurationSec else prevTrack.durationSeconds
-        val isCompleted = dur > 0 && maxReachedSec >= dur * 0.70f
+        // One canonical rule across both analytics stores: a play counts at >= 90% heard.
+        val isCompleted = dur > 0 && maxReachedSec >= dur * 0.90f
         val isEarlySkip = !isCompleted &&
             maxReachedSec >= 1.5f &&
-            (dur <= 0 || maxReachedSec < dur * 0.70f)
+            (dur <= 0 || maxReachedSec < dur * 0.90f)
         if (!isCompleted && !isEarlySkip) return
         activeTrackTerminalRecorded = true
         scope.launch(Dispatchers.IO) {
@@ -317,11 +318,15 @@ internal class ViewModelStateSyncHelper(
             },
             onCompletion = {
                 scope.launch(Dispatchers.Main) {
+                    // One terminal outcome per tracked play: the completion callback, the
+                    // 90% transition finalizer and the completion record must not stack.
+                    if (activeTrackTerminalRecorded) return@launch
                     val track = playerStateFlow.value.currentTrack ?: activeTrackedTrack
                     if (track != null) {
                         activeTrackTerminalRecorded = true
                         scope.launch(Dispatchers.IO) {
-                            repository.recordTrackPlayed(track.id)
+                            // recordSongCompleted records the track play itself, so a second
+                            // recordTrackPlayed here would be a double count.
                             repository.recordSongCompleted(track)
                             repository.personalizationFeedbackStore.recordSessionInteraction(
                                 track = track,

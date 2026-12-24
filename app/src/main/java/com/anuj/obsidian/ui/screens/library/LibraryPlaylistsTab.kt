@@ -37,17 +37,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Share
-import com.anuj.obsidian.ui.components.mornye.MornyeActionSheet
-import com.anuj.obsidian.ui.components.mornye.MornyeSheetAction
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
@@ -83,8 +72,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.anuj.obsidian.data.model.AlbumInfo
-import com.anuj.obsidian.data.model.ArtistInfo
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.model.Playlist
 import com.anuj.obsidian.data.repository.RuleField
@@ -127,10 +114,6 @@ internal fun LibraryModalsHost(
     onDismissCreatePlaylist: () -> Unit,
     showImportPlaylistDialog: Boolean,
     onDismissImportPlaylist: () -> Unit,
-    activeOptionsTrack: DownloadedTrack?,
-    onDismissOptionsTrack: () -> Unit,
-    onViewAlbumFromTrack: (AlbumInfo) -> Unit,
-    onViewArtistFromTrack: (ArtistInfo) -> Unit,
     playlistPickerTracks: List<DownloadedTrack>,
     onOpenPlaylistPicker: (List<DownloadedTrack>) -> Unit,
     onDismissPlaylistPicker: () -> Unit,
@@ -311,129 +294,6 @@ internal fun LibraryModalsHost(
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
             shape = ObsidianShapes.Dp18
-        )
-    }
-
-    activeOptionsTrack?.let { track ->
-        MornyeActionSheet(
-            visible = true,
-            onDismiss = onDismissOptionsTrack,
-            title = track.title,
-            subtitle = "${track.artist} • ${track.album}",
-            artworkModel = track,
-            actions = listOf(
-                MornyeSheetAction(
-                    label = "Play Next",
-                    icon = Icons.AutoMirrored.Filled.QueueMusic,
-                    onClick = {
-                        viewModel.playNext(track)
-                        Toast.makeText(context, "Playing next", Toast.LENGTH_SHORT).show()
-                        onDismissOptionsTrack()
-                    }
-                ),
-                MornyeSheetAction(
-                    label = "Add to Queue",
-                    icon = Icons.Default.Add,
-                    onClick = {
-                        viewModel.addToQueue(track)
-                        Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
-                        onDismissOptionsTrack()
-                    }
-                ),
-                MornyeSheetAction(
-                    label = "Add to Playlist...",
-                    icon = Icons.AutoMirrored.Filled.PlaylistAdd,
-                    onClick = {
-                        onDismissOptionsTrack()
-                        onOpenPlaylistPicker(listOf(track))
-                    }
-                ),
-                MornyeSheetAction(
-                    label = "Share Song",
-                    icon = Icons.Default.Share,
-                    onClick = {
-                        com.anuj.obsidian.util.TrackShareHelper.shareTrack(context, track)
-                        onDismissOptionsTrack()
-                    }
-                ),
-                MornyeSheetAction(
-                    label = "Start Song Radio",
-                    icon = Icons.Default.GraphicEq,
-                    onClick = {
-                        viewModel.playTrackRadio(track)
-                        Toast.makeText(context, "Starting ${track.title} Radio", Toast.LENGTH_SHORT).show()
-                        onDismissOptionsTrack()
-                    }
-                ),
-                MornyeSheetAction(
-                    label = if (track.isFavorite) "Remove from Favorites" else "Add to Favorites",
-                    icon = if (track.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    onClick = {
-                        viewModel.toggleFavorite(track)
-                        onDismissOptionsTrack()
-                    }
-                ),
-                MornyeSheetAction(
-                    label = "View Album (${track.album})",
-                    icon = Icons.Default.Album,
-                    onClick = {
-                        val cachedAlbum = viewModel.libraryAlbums.value.firstOrNull {
-                            it.title.equals(track.album.ifBlank { "Unknown Album" }, ignoreCase = true)
-                        }
-                        val resolvedAlbum = cachedAlbum ?: run {
-                            val albumTracks = viewModel.tracks.value.filter { it.album.equals(track.album, ignoreCase = true) }
-                            AlbumInfo(
-                                title = track.album.ifBlank { "Unknown Album" },
-                                artist = track.artist,
-                                coverArtUrl = track.albumArtUrl,
-                                year = track.releaseDate.ifBlank { "2024" },
-                                tracks = albumTracks.ifEmpty { listOf(track) }
-                            )
-                        }
-                        onViewAlbumFromTrack(resolvedAlbum)
-                        onDismissOptionsTrack()
-                    }
-                ),
-                MornyeSheetAction(
-                    label = "View Artist (${track.artist})",
-                    icon = Icons.Default.Person,
-                    onClick = {
-                        val cachedArtist = viewModel.libraryArtists.value.firstOrNull {
-                            it.name.equals(track.artist.ifBlank { "Unknown Artist" }, ignoreCase = true)
-                        }
-                        val resolvedArtist = cachedArtist ?: run {
-                            val artistTracks = viewModel.tracks.value.filter { it.artist.equals(track.artist, ignoreCase = true) }
-                            val distinctAlbums = HashSet<String>(minOf(artistTracks.size, 8))
-                            for (t in artistTracks) distinctAlbums.add(t.album)
-                            ArtistInfo(
-                                name = track.artist.ifBlank { "Unknown Artist" },
-                                albumCount = distinctAlbums.size.coerceAtLeast(1),
-                                tracks = artistTracks.ifEmpty { listOf(track) }
-                            )
-                        }
-                        onViewArtistFromTrack(resolvedArtist)
-                        onDismissOptionsTrack()
-                    }
-                ),
-                MornyeSheetAction(
-                    label = "Edit Tags & Metadata",
-                    icon = Icons.Default.Edit,
-                    onClick = {
-                        viewModel.openTagInspector(track)
-                        onDismissOptionsTrack()
-                    }
-                ),
-                MornyeSheetAction(
-                    label = "Delete Track",
-                    icon = Icons.Default.Delete,
-                    destructive = true,
-                    onClick = {
-                        viewModel.deleteTrack(track)
-                        Toast.makeText(context, "Track deleted", Toast.LENGTH_SHORT).show()
-                        onDismissOptionsTrack()
-                    }
-                )
-            )
         )
     }
 

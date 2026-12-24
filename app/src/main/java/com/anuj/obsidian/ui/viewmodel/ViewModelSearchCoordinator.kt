@@ -208,7 +208,12 @@ internal class ViewModelSearchCoordinator(
                     query.startsWith("https://", ignoreCase = true) ||
                     query.startsWith("spotify:", ignoreCase = true) ||
                     query.startsWith("deezer:", ignoreCase = true)
-                if (saveHistory && isLinkQuery && availableResults.isNotEmpty()) {
+                // Only single songs auto-play: playlist/album links stay a browse-only list.
+                val looksLikeCollection = query.contains("playlist", ignoreCase = true) ||
+                    query.contains("album", ignoreCase = true) ||
+                    query.contains("list=", ignoreCase = true) ||
+                    query.contains("/sets/", ignoreCase = true)
+                if (saveHistory && isLinkQuery && !looksLikeCollection && availableResults.size == 1) {
                     playSearchResult(availableResults.first(), openFullPlayer = false)
                 }
             } catch (e: CancellationException) {
@@ -578,7 +583,14 @@ internal class ViewModelSearchCoordinator(
                     showFullPlayer = { visible -> showFullPlayer(visible) },
                     syncPlayerState = { syncPlayerState() },
                     showToast = { message -> showToast(message, Toast.LENGTH_SHORT) }
-                )
+                ),
+                // One shared cross-provider resolver for browsing AND playback; rows call it
+                // on demand, it bounds concurrency and caches hits and misses.
+                alternateResolver = { item ->
+                    com.anuj.obsidian.data.remote.unified.CrossProviderTrackFallback
+                        .findAlternateSource(item)
+                        ?.item
+                }
             )
             return
         }

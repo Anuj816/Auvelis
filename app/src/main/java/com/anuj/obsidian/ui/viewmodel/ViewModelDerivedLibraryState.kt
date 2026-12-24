@@ -127,6 +127,12 @@ internal class ViewModelDerivedLibraryState(
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Lazily, emptyMap())
 
+    /** Exact + normalized-title lookup, so decorated online titles still match the library. */
+    val downloadedTrackIndex: StateFlow<com.anuj.obsidian.util.DownloadedTrackIndex> = coalescedTracksFlow
+        .map { list -> com.anuj.obsidian.util.DownloadedTrackIndex(list) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(scope, SharingStarted.Lazily, com.anuj.obsidian.util.DownloadedTrackIndex(emptyList()))
+
     val dailyMixSmartPlaylist: StateFlow<List<DownloadedTrack>> = combine(
         repository.recentlyPlayedTracksFlow,
         recentOnlinePlayedTracks,
@@ -285,10 +291,10 @@ internal class ViewModelDerivedLibraryState(
         .stateIn(scope, SharingStarted.Lazily, "Curated lossless & Hi-Res picks based on your library")
 
     fun findDownloadedTrack(item: SearchResultItem, allTracks: List<DownloadedTrack>): DownloadedTrack? {
-        val key = "${item.title.trim().lowercase(java.util.Locale.ROOT)}::${item.artist.trim().lowercase(java.util.Locale.ROOT)}"
-        return downloadedTrackLookup.value[key] ?: allTracks.firstOrNull {
-            it.title.equals(item.title, ignoreCase = true) &&
-                it.artist.equals(item.artist, ignoreCase = true)
+        downloadedTrackIndex.value.find(item.title, item.artist)?.let { return it }
+        // The index may lag a just-added track; scan the caller's list with the same fuzzy rule.
+        return allTracks.firstOrNull {
+            com.anuj.obsidian.util.DownloadedTrackMatcher.matches(item.title, item.artist, it)
         }
     }
 

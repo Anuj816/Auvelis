@@ -102,10 +102,17 @@ internal object OnlinePlaylistCatalog {
 
     @Volatile
     private var cachedCharts: List<OnlinePlaylist>? = null
+    @Volatile
+    private var cachedChartsAtMs: Long = 0L
 
-    /** Public Deezer chart playlists for browsing, fetched once per process. */
-    suspend fun browseCharts(): List<OnlinePlaylist> {
-        cachedCharts?.let { return it }
+    private const val CHARTS_TTL_MS = 60L * 60L * 1000L
+
+    /** Public Deezer chart playlists for browsing, refreshed hourly (or on demand). */
+    suspend fun browseCharts(forceRefresh: Boolean = false): List<OnlinePlaylist> {
+        val nowMs = System.currentTimeMillis()
+        cachedCharts
+            ?.takeIf { !forceRefresh && nowMs - cachedChartsAtMs in 0 until CHARTS_TTL_MS }
+            ?.let { return it }
         val request = okhttp3.Request.Builder()
             .url("$DEEZER_CHART_PLAYLISTS_URL?limit=20")
             .header("User-Agent", MusicApiService.BROWSER_USER_AGENT)
@@ -118,7 +125,10 @@ internal object OnlinePlaylistCatalog {
                 }
             }.getOrDefault(emptyList())
         }
-        if (parsed.isNotEmpty()) cachedCharts = parsed
+        if (parsed.isNotEmpty()) {
+            cachedCharts = parsed
+            cachedChartsAtMs = nowMs
+        }
         return parsed
     }
 }

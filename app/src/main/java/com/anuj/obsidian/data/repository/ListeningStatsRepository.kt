@@ -102,7 +102,13 @@ class ListeningStatsRepository(
         }
 
         for (entry in historyList) {
-            val plays = maxOf(entry.playCount, entry.completedCount)
+            // completedCount is the honest play count; playCount also counts bare starts.
+            // Fall back to playCount only for legacy rows that predate completion tracking.
+            val plays = when {
+                entry.completedCount > 0 -> entry.completedCount
+                entry.skipCount == 0 -> entry.playCount
+                else -> 0
+            }
             if (plays <= 0 || entry.title.isBlank()) continue
             val key = entry.songKey.ifBlank { PlayedSongHistory.buildSongKey(entry.title, entry.artist) }
             val resolvedTrack = tracksMap[entry.trackId] ?: run {

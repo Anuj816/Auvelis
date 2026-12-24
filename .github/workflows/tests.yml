@@ -2,6 +2,7 @@ name: Unit tests
 
 on:
   workflow_dispatch:
+  pull_request:
   push:
     branches:
       - main
@@ -42,15 +43,17 @@ jobs:
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
 
       - name: Run JVM and Robolectric tests
-        # AGP 9 only creates unit tests for the tested build type (debug), so run the
-        # top-level `test` task instead of pinning a per-variant task name.
+        # Per-variant task: `:app:test` also configures the CMake/NDK block that unit
+        # tests do not need (see the isUnitTestTask guard in app/build.gradle.kts).
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:test --max-workers=1
+          ./gradlew :app:testDebugUnitTest --max-workers=1
 
       - name: Fail if no tests ran
         run: |
-          test -n "$(find app/build/test-results -name 'TEST-*.xml' -print -quit)"
+          total=$(grep -rhoE '<testsuite[^>]* tests="[0-9]+"' app/build/test-results --include='TEST-*.xml' | grep -oE '[0-9]+' | awk '{s+=$1} END {print s+0}')
+          echo "tests executed: $total"
+          test "$total" -gt 0
 
       - name: Upload test reports on failure
         if: failure()

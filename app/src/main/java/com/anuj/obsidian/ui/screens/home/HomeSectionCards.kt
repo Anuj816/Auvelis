@@ -397,7 +397,14 @@ fun SearchResultCard(
                     )
                     DropdownMenu(
                         expanded = showMoreActions,
-                        onDismissRequest = { showMoreActions = false }
+                        onDismissRequest = { showMoreActions = false },
+                        // One menu surface language: same glass, radius and elevation as the
+                        // library track popup and the sort menu.
+                        shape = ObsidianShapes.Dp14,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                            .copy(alpha = DesignTokens.Alpha.glassStrong),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 8.dp
                     ) {
                         if (onAddToQueue != null) {
                             DropdownMenuItem(
@@ -973,7 +980,12 @@ fun ForYouSubsectionRow(
                                     }
                                     DropdownMenu(
                                         expanded = menuExpanded,
-                                        onDismissRequest = { menuExpanded = false }
+                                        onDismissRequest = { menuExpanded = false },
+                                        shape = ObsidianShapes.Dp14,
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                            .copy(alpha = DesignTokens.Alpha.glassStrong),
+                                        tonalElevation = 0.dp,
+                                        shadowElevation = 8.dp
                                     ) {
                                         if (onStartRadio != null) {
                                             DropdownMenuItem(
@@ -1214,7 +1226,7 @@ fun CategoryArtworkCard(
                         Brush.verticalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                Color.Black.copy(alpha = 0.30f)
+                                Color.Black.copy(alpha = 0.42f)
                             )
                         ),
                         CategoryArtShape
@@ -1225,7 +1237,8 @@ fun CategoryArtworkCard(
                 Box(
                     modifier = Modifier
                         .padding(8.dp)
-                        .size(34.dp)
+                        .size(40.dp)
+                        .pressSpring(scaleDown = 0.90f, shape = CircleShape)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong), CircleShape)
                         .padding(4.dp),
@@ -1253,6 +1266,8 @@ fun CategoryArtworkCard(
             softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
+
+        Spacer(modifier = Modifier.height(1.dp))
 
         Text(
             text = item.artist,

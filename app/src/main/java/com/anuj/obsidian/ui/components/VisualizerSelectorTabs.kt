@@ -677,7 +677,13 @@ internal fun VisualizerMilkdropTab(
                             }
                             DropdownMenu(
                                 expanded = showMenu,
-                                onDismissRequest = { showMenu = false }
+                                onDismissRequest = { showMenu = false },
+                                // One menu surface language across the app.
+                                shape = ObsidianShapes.Dp14,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                    .copy(alpha = com.anuj.obsidian.ui.theme.DesignTokens.Alpha.glassStrong),
+                                tonalElevation = 0.dp,
+                                shadowElevation = 8.dp
                             ) {
                                 DropdownMenuItem(
                                     text = { Text("Edit in Studio") },

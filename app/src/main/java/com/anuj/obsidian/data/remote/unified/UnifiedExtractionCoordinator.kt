@@ -8,6 +8,7 @@ import com.anuj.obsidian.data.remote.FlacStreamBufferManager
 import com.anuj.obsidian.data.remote.MusicApiMatchScoring
 import com.anuj.obsidian.data.remote.MusicApiService
 import com.anuj.obsidian.data.remote.MusicApiStreamResolver
+import com.anuj.obsidian.data.remote.ObsidianHttpClient
 import com.anuj.obsidian.data.remote.ytdlp.ChaquopyYtDlpEngine
 import com.anuj.obsidian.data.remote.ytdlp.YtDlpEngine
 import com.anuj.obsidian.data.remote.ytdlp.YtDlpErrorKind
@@ -975,6 +976,35 @@ object UnifiedExtractionCoordinator {
                         "ytDlp=${engineStatus.ytDlpVersion}, ejs=${engineStatus.ytDlpEjsVersion}, outcome=success, fromCache=${it.fromCache})"
                 )
                 return@withContext it
+            }
+        }
+
+        // Universal last resort: neither the item's native provider nor the catalog produced a
+        // stream, so look for the SAME song on another enabled provider (shared resolver with
+        // playlist browsing). Bounded by a timeout and skipped offline / on storage failures.
+        if (!ObsidianHttpClient.isAppOfflineMode &&
+            lastErrorCategory != DownloadErrorCategory.INSUFFICIENT_STORAGE
+        ) {
+            val alternateSource = withTimeoutOrNull(15_000L) {
+                CrossProviderTrackFallback.findAlternateSource(
+                    item = item,
+                    enabledIds = enabledIds,
+                    verifyReachable = true,
+                    excludedProviderIds = normalizedExcludedProviders
+                )
+            }
+            if (alternateSource != null) {
+                recordProfile(providerLabel = alternateSource.providerLabel)
+                Log.i(
+                    TAG,
+                    "resolveForPlayback(trackId=${item.id}, provider=${alternateSource.providerLabel}, " +
+                        "stage=cross_provider_fallback, outcome=success, score=${alternateSource.score})"
+                )
+                return@withContext PlaybackResolution.Success(
+                    playableUriOrUrl = alternateSource.item.streamUrl,
+                    providerLabel = alternateSource.providerLabel,
+                    durationSeconds = item.durationSeconds
+                )
             }
         }
 
