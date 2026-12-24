@@ -75,9 +75,9 @@ object AudioFingerprintRecognizer {
         val channelConfig = AudioFormat.CHANNEL_IN_MONO
         val audioFormat = AudioFormat.ENCODING_PCM_16BIT
 
+        var record: AudioRecord? = null
         try {
             var activeSampleRate = SAMPLE_RATE
-            var record: AudioRecord? = null
             for (candidateRate in intArrayOf(SAMPLE_RATE, 16000)) {
                 val minBuf = runCatching {
                     AudioRecord.getMinBufferSize(candidateRate, channelConfig, audioFormat)
@@ -227,11 +227,12 @@ object AudioFingerprintRecognizer {
                 )
             }
         } catch (e: CancellationException) {
-            releaseRecordLocked(null)
-            isRecording.set(false)
+            // Release only THIS session's record: a fast stop->start may already own a new one.
+            releaseRecordLocked(record)
+            synchronized(recordLock) { if (audioRecord == null) isRecording.set(false) }
             throw e
         } catch (_: SecurityException) {
-            releaseRecordLocked(null)
+            releaseRecordLocked(record)
             _recognitionState.value = RecognitionState(
                 isListening = false,
                 hasError = true,
@@ -247,8 +248,8 @@ object AudioFingerprintRecognizer {
                 errorMessage = e.message ?: "Failed to process audio"
             )
         } finally {
-            releaseRecordLocked(null)
-            isRecording.set(false)
+            releaseRecordLocked(record)
+            synchronized(recordLock) { if (audioRecord == null) isRecording.set(false) }
         }
     }
 

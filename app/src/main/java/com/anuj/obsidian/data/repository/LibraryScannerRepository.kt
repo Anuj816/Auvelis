@@ -146,7 +146,9 @@ class LibraryScannerRepository(
 
     suspend fun deduplicateDatabaseTracks() = withContext(Dispatchers.IO) {
         try {
-            if (trackDao.hasDuplicateTrackPaths()) {
+            // No exact-path gate: canonical duplicates (FS path vs SAF URI for one file)
+            // don't trip hasDuplicateTrackPaths(), so always scan.
+            run {
                 val survivorByPath = HashMap<String, Long>()
                 val toDeleteIds = ArrayList<Long>()
                 val toDeleteOrphans = ArrayList<DownloadedTrack>()
@@ -154,7 +156,12 @@ class LibraryScannerRepository(
 
                 trackDao.forEachTrackPage(500) { page ->
                     for (track in page) {
-                        val basePath = track.localFilePath.trim().lowercase()
+                        // Canonicalize FS paths and SAF document URIs to the same key so the
+                        // same file scanned via both routes dedupes to one row.
+                        val resolvedPath = com.anuj.obsidian.data.local.FastAlbumArtHelper
+                            .resolveRealFilePathFromPathOrSafUri(track.localFilePath)
+                        val basePath = (resolvedPath.takeIf { it.isNotBlank() } ?: track.localFilePath)
+                            .trim().lowercase()
                         val pathKey = if (track.isVirtualCueTrack) {
                             "$basePath#cue#${track.cueStartOffsetMs}#${track.trackNumber}"
                         } else {
@@ -530,7 +537,9 @@ class LibraryScannerRepository(
                             else -> latest.bitrateKbps
                         }
                         latest.copy(
-                            tagsLoaded = true,
+                            // Only mark loaded when extraction actually produced something:
+                            // a transient SD/permission failure must stay retryable.
+                            tagsLoaded = jtagUseful || fallbackExtracted != null,
                             title = AudioMetadataExtractor.sanitizeExtractedText(
                                 meta.title.ifBlank { fallbackExtracted?.title.orEmpty() }.ifBlank { latest.title }
                             ).ifBlank { latest.title },
@@ -590,10 +599,13 @@ class LibraryScannerRepository(
                                 genre = extracted.genre.ifBlank { latest.genre }
                             )
                         } else {
-                            latest.copy(tagsLoaded = true)
+                            // Extraction failed: leave tagsLoaded=false so it can retry.
+                            latest
                         }
                     }
-                    else -> latest.copy(tagsLoaded = true)
+                    // Missing/unreadable file may be a transient unmounted volume: don't
+                    // permanently mark tags loaded.
+                    else -> latest
                 }
             }
 
