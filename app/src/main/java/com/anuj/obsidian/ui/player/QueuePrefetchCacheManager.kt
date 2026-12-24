@@ -86,6 +86,9 @@ class QueuePrefetchCacheManager(
     private val cachedFilesByTrackKey = ConcurrentHashMap<String, File>()
     private val lastAccessTouchMsByKey = ConcurrentHashMap<String, Long>()
     private val knownMissingKeys = ConcurrentHashMap.newKeySet<String>()
+    // Last reusable-temp probe attempt per missing key: negative results are memoized
+    // for 10s so pacing checks don't re-list temp dirs on every chunk callback.
+    private val tempProbeMissAtMs = ConcurrentHashMap<String, Long>()
     private val failureBackoffByTrackId = ConcurrentHashMap<Long, PrefetchFailureRecord>()
     private val cacheMutex = Mutex()
     private var coordinatorJob: Job? = null
@@ -156,10 +159,13 @@ class QueuePrefetchCacheManager(
         }
 
         if (knownMissingKeys.contains(key)) {
-            findReusableTempMusicFile(track)?.let { tempMusicFile ->
-                cachedFilesByTrackKey[key] = tempMusicFile
-                knownMissingKeys.remove(key)
-                return tempMusicFile
+            if (shouldProbeReusableTemp(key)) {
+                findReusableTempMusicFile(track)?.let { tempMusicFile ->
+                    cachedFilesByTrackKey[key] = tempMusicFile
+                    knownMissingKeys.remove(key)
+                    tempProbeMissAtMs.remove(key)
+                    return tempMusicFile
+                }
             }
             return null
         }
@@ -192,10 +198,13 @@ class QueuePrefetchCacheManager(
         }
 
         // Also reuse validated temporary audio already cached by UnifiedExtractionCoordinator (TempMusic)
-        findReusableTempMusicFile(track)?.let { tempMusicFile ->
-            cachedFilesByTrackKey[key] = tempMusicFile
-            knownMissingKeys.remove(key)
-            return tempMusicFile
+        if (shouldProbeReusableTemp(key)) {
+            findReusableTempMusicFile(track)?.let { tempMusicFile ->
+                cachedFilesByTrackKey[key] = tempMusicFile
+                knownMissingKeys.remove(key)
+                tempProbeMissAtMs.remove(key)
+                return tempMusicFile
+            }
         }
 
         if (knownMissingKeys.size > 512) {
@@ -209,6 +218,14 @@ class QueuePrefetchCacheManager(
         }
         knownMissingKeys.add(key)
         return null
+    }
+
+    private fun shouldProbeReusableTemp(key: String): Boolean {
+        val nowMs = android.os.SystemClock.elapsedRealtime()
+        val lastMs = tempProbeMissAtMs[key]
+        if (lastMs != null && nowMs - lastMs < 10_000L) return false
+        tempProbeMissAtMs[key] = nowMs
+        return true
     }
 
     private fun findReusableTempMusicFile(track: DownloadedTrack): File? {
@@ -241,6 +258,7 @@ class QueuePrefetchCacheManager(
         val key = getTrackKey(track)
         val removed = cachedFilesByTrackKey.remove(key)
         lastAccessTouchMsByKey.remove(key)
+        tempProbeMissAtMs.remove(key)
         knownMissingKeys.add(key)
         failureBackoffByTrackId.remove(track.id)
         if (removed != null && removed.exists()) {
@@ -763,7 +781,7 @@ class QueuePrefetchCacheManager(
                             ensureActive()
                             if (!shouldContinue()) return@launch
                             // Fallback: even if full file pre-cache failed, pre-resolve and warm stream URL
-                            val fallbackUrl = MusicApiService.selectFirstWorkingStreamUrl(searchItem)
+                            val fallbackUrl = MusicApiService.selectFirstWorkingStreamUrl(searchItem, shouldContinue = shouldContinue)
                                 .split(",")
                                 .map { it.trim() }
                                 .firstOrNull { it.isNotBlank() && MusicApiService.isSafeFullLengthUrl(it) }

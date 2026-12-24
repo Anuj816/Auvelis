@@ -513,7 +513,10 @@ internal object MusicApiStreamResolver {
         ""
     }
 
-    suspend fun selectFirstWorkingStreamUrl(item: SearchResultItem): String = withContext(Dispatchers.IO) {
+    suspend fun selectFirstWorkingStreamUrl(
+        item: SearchResultItem,
+        shouldContinue: () -> Boolean = { true }
+    ): String = withContext(Dispatchers.IO) {
         val enabledIds = getEnabledExtensionIds()
         val hasPlayableProvider = canResolveStreamsOnDemand(enabledIds)
         if (item.isMetadataOnly && item.streamUrl.isBlank() && !hasPlayableProvider) {
@@ -531,6 +534,7 @@ internal object MusicApiStreamResolver {
             }
 
         if (candidates.isEmpty()) {
+            if (!shouldContinue()) return@withContext ""
             val resolved = resolveFullLengthStreamUrl(
                 title = item.title,
                 artist = item.artist,
@@ -552,6 +556,9 @@ internal object MusicApiStreamResolver {
         }
 
         for (url in candidates) {
+            // A skip/supersede mid-probe must abort remaining candidates instead of
+            // probing the whole list for a track nobody wants anymore.
+            if (!shouldContinue()) return@withContext ""
             val probe = probeStreamUrlReachable(url)
             if (probe.reachable) {
                 Log.i(TAG, "selectFirstWorkingStreamUrl for '${item.title}': streamUrl=SET (verified ${probe.httpCode})")

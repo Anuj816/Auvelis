@@ -48,6 +48,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import com.anuj.obsidian.data.model.DownloadStatus
 import com.anuj.obsidian.data.model.DownloadTask
 import com.anuj.obsidian.ui.ObsidianViewModel
@@ -65,10 +67,20 @@ internal fun HomeDownloadQueueSection(
     viewModel: ObsidianViewModel,
     appColors: AppThemePalette
 ) {
-    val downloadTasks by viewModel.downloadTasks.collectAsStateWithLifecycle()
-    val activeTasks by viewModel.activeTasks.collectAsStateWithLifecycle()
+    // Slice to (taskId,status) pairs: per-task progress ticks (250ms) no longer
+    // recompose the whole section; each card leaf collects its own task, and the
+    // sync summary collects its own computed slice. The root only re-renders when
+    // membership or a status changes.
+    val taskStateFlow = remember(viewModel) {
+        viewModel.downloadTasks.map { tasks -> tasks.map { it.taskId to it.status } }.distinctUntilChanged()
+    }
+    val taskStates by taskStateFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val activeCountFlow = remember(viewModel) {
+        viewModel.activeTasks.map { it.size }.distinctUntilChanged()
+    }
+    val activeCount by activeCountFlow.collectAsStateWithLifecycle(initialValue = 0)
 
-    if (downloadTasks.isEmpty()) return
+    if (taskStates.isEmpty()) return
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -86,7 +98,7 @@ internal fun HomeDownloadQueueSection(
                 modifier = Modifier.weight(1f, fill = false)
             ) {
                 Text(
-                    text = "DOWNLOAD QUEUE (${activeTasks.size} active)",
+                    text = "DOWNLOAD QUEUE ($activeCount active)",
                     color = appColors.textMuted,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
@@ -95,7 +107,7 @@ internal fun HomeDownloadQueueSection(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (activeTasks.size > 1) {
+                if (activeCount > 1) {
                     Spacer(modifier = Modifier.width(6.dp))
                     Surface(
                         shape = ObsidianShapes.Dp10,
@@ -118,7 +130,7 @@ internal fun HomeDownloadQueueSection(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (downloadTasks.any { it.status == DownloadStatus.FAILED }) {
+                if (taskStates.any { it.second == DownloadStatus.FAILED }) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -140,7 +152,7 @@ internal fun HomeDownloadQueueSection(
                     }
                 }
 
-                if (downloadTasks.any { it.status == DownloadStatus.COMPLETED || it.status == DownloadStatus.COMPLETED_WITHOUT_TAGS }) {
+                if (taskStates.any { it.second == DownloadStatus.COMPLETED || it.second == DownloadStatus.COMPLETED_WITHOUT_TAGS }) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -164,56 +176,39 @@ internal fun HomeDownloadQueueSection(
             }
         }
 
-        val batchNodeSyncSummary by remember(downloadTasks) {
-            derivedStateOf { computeBatchNodeSyncSummary(downloadTasks) }
-        }
-
-        BatchDownloadNodeSyncIndicator(
-            summary = batchNodeSyncSummary,
-            appColors = appColors
-        )
+        BatchNodeSyncSummaryLeaf(viewModel = viewModel, appColors = appColors)
 
         val batchRefreshKey = remember(
-            downloadTasks.size,
-            downloadTasks.firstOrNull()?.taskId,
-            downloadTasks.lastOrNull()?.taskId
+            taskStates.size,
+            taskStates.firstOrNull()?.first,
+            taskStates.lastOrNull()?.first
         ) {
-            "dl_batch_${downloadTasks.size}_${downloadTasks.firstOrNull()?.taskId ?: 0L}_${downloadTasks.lastOrNull()?.taskId ?: 0L}"
+            "dl_batch_${taskStates.size}_${taskStates.firstOrNull()?.first ?: 0L}_${taskStates.lastOrNull()?.first ?: 0L}"
         }
 
-        if (downloadTasks.size >= 2) {
-            val taskPairs = remember(downloadTasks) { downloadTasks.chunked(2) }
+        if (taskStates.size >= 2) {
+            val taskPairs = remember(taskStates) { taskStates.chunked(2) }
             taskPairs.forEachIndexed { pairIndex, pair ->
-                key(pair.joinToString("_") { it.taskId.toString() }) {
+                key(pair.joinToString("_") { it.first.toString() }) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Box(modifier = Modifier.weight(1f)) {
-                            DownloadTaskCard(
-                                task = pair[0],
-                                onCancel = { viewModel.cancelDownload(pair[0].taskId) },
-                                onRetryTag = { viewModel.retryTagging(it) },
-                                onRetryFailed = { viewModel.retryDownload(it) },
-                                modifier = Modifier.staggeredListItemEnter(
-                                    index = pairIndex * 2,
-                                    maxAnimatedIndex = 8,
-                                    refreshKey = batchRefreshKey
-                                )
+                            DownloadTaskCardLeaf(
+                                viewModel = viewModel,
+                                taskId = pair[0].first,
+                                index = pairIndex * 2,
+                                refreshKey = batchRefreshKey
                             )
                         }
                         if (pair.size > 1) {
                             Box(modifier = Modifier.weight(1f)) {
-                                DownloadTaskCard(
-                                    task = pair[1],
-                                    onCancel = { viewModel.cancelDownload(pair[1].taskId) },
-                                    onRetryTag = { viewModel.retryTagging(it) },
-                                    onRetryFailed = { viewModel.retryDownload(it) },
-                                    modifier = Modifier.staggeredListItemEnter(
-                                        index = pairIndex * 2 + 1,
-                                        maxAnimatedIndex = 8,
-                                        refreshKey = batchRefreshKey
-                                    )
+                                DownloadTaskCardLeaf(
+                                    viewModel = viewModel,
+                                    taskId = pair[1].first,
+                                    index = pairIndex * 2 + 1,
+                                    refreshKey = batchRefreshKey
                                 )
                             }
                         } else {
@@ -223,25 +218,56 @@ internal fun HomeDownloadQueueSection(
                 }
             }
         } else {
-            downloadTasks.forEachIndexed { index, task ->
-                key(task.taskId) {
+            taskStates.forEachIndexed { index, state ->
+                key(state.first) {
                     Box(modifier = Modifier.fillMaxWidth()) {
-                        DownloadTaskCard(
-                            task = task,
-                            onCancel = { viewModel.cancelDownload(task.taskId) },
-                            onRetryTag = { viewModel.retryTagging(it) },
-                            onRetryFailed = { viewModel.retryDownload(it) },
-                            modifier = Modifier.staggeredListItemEnter(
-                                index = index,
-                                maxAnimatedIndex = 8,
-                                refreshKey = batchRefreshKey
-                            )
+                        DownloadTaskCardLeaf(
+                            viewModel = viewModel,
+                            taskId = state.first,
+                            index = index,
+                            refreshKey = batchRefreshKey
                         )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun DownloadTaskCardLeaf(
+    viewModel: ObsidianViewModel,
+    taskId: Long,
+    index: Int,
+    refreshKey: String
+) {
+    val taskFlow = remember(viewModel, taskId) {
+        viewModel.downloadTasks.map { tasks -> tasks.firstOrNull { it.taskId == taskId } }.distinctUntilChanged()
+    }
+    val task by taskFlow.collectAsStateWithLifecycle(initialValue = null)
+    val currentTask = task ?: return
+    DownloadTaskCard(
+        task = currentTask,
+        onCancel = { viewModel.cancelDownload(taskId) },
+        onRetryTag = { viewModel.retryTagging(it) },
+        onRetryFailed = { viewModel.retryDownload(it) },
+        modifier = Modifier.staggeredListItemEnter(
+            index = index,
+            maxAnimatedIndex = 8,
+            refreshKey = refreshKey
+        )
+    )
+}
+
+@Composable
+private fun BatchNodeSyncSummaryLeaf(viewModel: ObsidianViewModel, appColors: AppThemePalette) {
+    val summaryFlow = remember(viewModel) {
+        viewModel.downloadTasks.map { computeBatchNodeSyncSummary(it) }.distinctUntilChanged()
+    }
+    val summary by summaryFlow.collectAsStateWithLifecycle(
+        initialValue = computeBatchNodeSyncSummary(emptyList())
+    )
+    BatchDownloadNodeSyncIndicator(summary = summary, appColors = appColors)
 }
 
 enum class DecentralizedNodeSyncPhase {

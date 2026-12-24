@@ -319,8 +319,11 @@ object MusicApiService {
         providerSource = providerSource
     )
 
-    suspend fun selectFirstWorkingStreamUrl(item: SearchResultItem): String =
-        MusicApiStreamResolver.selectFirstWorkingStreamUrl(item)
+    suspend fun selectFirstWorkingStreamUrl(
+        item: SearchResultItem,
+        shouldContinue: () -> Boolean = { true }
+    ): String =
+        MusicApiStreamResolver.selectFirstWorkingStreamUrl(item, shouldContinue)
 
     suspend fun resolveMetadataStreamFromAlternativeProviders(
         title: String,
