@@ -45,6 +45,7 @@ fun FrequencyResponseCurveCanvas(
     onGainChange: (Int, Float) -> Unit
 ) {
     val currentOnGainChange by rememberUpdatedState(onGainChange)
+    val currentGains by rememberUpdatedState(eqGains)
     val safeBandCount = bandCount.coerceIn(2, 31)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Surface(
@@ -66,11 +67,33 @@ fun FrequencyResponseCurveCanvas(
                         val db = ((0.5f - normY) * 2f * gainRange).coerceIn(-gainRange, gainRange)
                         currentOnGainChange(idx, db)
                     }
+                    // Scroll-friendly ownership: a drag only edits EQ when it starts near
+                    // an actual curve point. Touches elsewhere on the graph are left
+                    // unconsumed so the surrounding LazyColumn/page owns the scroll.
+                    var eqMode = false
                     detectDragGestures(
-                        onDragStart = { offset -> applyDrag(offset) },
+                        onDragStart = { offset ->
+                            val innerW = (size.width - padXPx * 2f).coerceAtLeast(1f)
+                            val innerH = (size.height - padYPx * 2f).coerceAtLeast(1f)
+                            val stepX = innerW / (safeBandCount - 1).toFloat()
+                            val gains = currentGains
+                            var nearest = Float.MAX_VALUE
+                            for (i in 0 until safeBandCount) {
+                                val db = gains.getOrElse(i) { 0f }.coerceIn(-gainRange, gainRange)
+                                val normY = 0.5f - (db / (2f * gainRange))
+                                val px = padXPx + i * stepX
+                                val py = padYPx + (normY * innerH).coerceIn(4f, innerH - 4f)
+                                val d = kotlin.math.hypot(offset.x - px, offset.y - py)
+                                if (d < nearest) nearest = d
+                            }
+                            eqMode = nearest <= 32.dp.toPx()
+                            if (eqMode) applyDrag(offset)
+                        },
                         onDrag = { change, _ ->
-                            applyDrag(change.position)
-                            change.consume()
+                            if (eqMode) {
+                                applyDrag(change.position)
+                                change.consume()
+                            }
                         }
                     )
                 }
