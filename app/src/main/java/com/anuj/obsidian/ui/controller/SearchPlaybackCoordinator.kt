@@ -77,7 +77,7 @@ class SearchPlaybackCoordinator {
                     val file = runCatching { File(URI(cached)) }.getOrNull()
                     file != null && TempAudioCacheManager.validateCachedAudioFile(file, item.durationSeconds)
                 } else {
-                    (nowMs - entry.cachedAtMs) < REMOTE_STREAM_CACHE_TTL_MS &&
+                    (nowMs - entry.cachedAtMs) < streamCacheTtlFor(cached) &&
                         UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(cached, nowMs / 1000L)
                 }
                 if (valid) return cached
@@ -89,6 +89,13 @@ class SearchPlaybackCoordinator {
                 it.isNotBlank() && UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(it, nowMs / 1000L)
             }
     }
+
+    // googlevideo URL expiry is carried in the URL itself (validated on
+    // every cache hit), so YT entries can safely live far longer than
+    // generic CDN URLs — avoids 20-min forced re-extractions abroad.
+    private fun streamCacheTtlFor(url: String): Long =
+        if (url.contains("googlevideo.com", ignoreCase = true)) YOUTUBE_STREAM_CACHE_TTL_MS
+        else REMOTE_STREAM_CACHE_TTL_MS
 
     fun prewarmStreamUrl(item: SearchResultItem, primaryUrl: String) {
         val trimmed = primaryUrl.trim()
@@ -163,7 +170,7 @@ class SearchPlaybackCoordinator {
                     val file = runCatching { File(URI(cached)) }.getOrNull()
                     file != null && TempAudioCacheManager.validateCachedAudioFile(file, item.durationSeconds)
                 } else {
-                    val withinTtl = (nowMs - entry.cachedAtMs) < REMOTE_STREAM_CACHE_TTL_MS
+                    val withinTtl = (nowMs - entry.cachedAtMs) < streamCacheTtlFor(cached)
                     withinTtl && UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(cached, nowMs / 1000L)
                 }
                 if (validCache) {
@@ -333,5 +340,6 @@ class SearchPlaybackCoordinator {
     companion object {
         const val MAX_STREAM_CACHE_ENTRIES = 256
         const val REMOTE_STREAM_CACHE_TTL_MS = 20L * 60L * 1000L
+        const val YOUTUBE_STREAM_CACHE_TTL_MS = 3L * 60L * 60L * 1000L
     }
 }
