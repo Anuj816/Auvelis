@@ -273,7 +273,8 @@ fun ObsidianSlidingBottomNavBar(
     isSearchActive: Boolean = false,
     onOpenSearch: (() -> Unit)? = null,
     dockCollapseProgressProvider: (() -> Float)? = null,
-    isDockCollapsed: Boolean = false
+    isDockCollapsed: Boolean = false,
+    isPlayerOpen: Boolean = false
 ) {
     if (items.isEmpty()) return
     val haptic = LocalHapticFeedback.current
@@ -433,12 +434,15 @@ fun ObsidianSlidingBottomNavBar(
         }
     }
 
-    LaunchedEffect(glassOn, backdropWindow, pagerState.settledPage) {
+    LaunchedEffect(glassOn, backdropWindow, pagerState.settledPage, isPlayerOpen) {
         if (!glassOn || backdropWindow == null || Build.VERSION.SDK_INT < 26) return@LaunchedEffect
+        if (isPlayerOpen) return@LaunchedEffect
         // Let pager edge-zoom settle transforms finish before sampling.
         kotlinx.coroutines.delay(250)
         val rect = dockWindowRect ?: return@LaunchedEffect
         if (rect.width() <= 0 || rect.height() <= 0) return@LaunchedEffect
+        val collapseNow = dockCollapseProgressProvider?.invoke() ?: fallbackDockCollapseState.value
+        if (collapseNow.isFinite() && collapseNow > 0.5f) return@LaunchedEffect
         // Skip redundant recaptures (effect restarts from key changes that
         // don't affect the backdrop: glass toggles, window rebinds).
         val captureKey = "${pagerState.settledPage}:${rect.width()}x${rect.height()}"
@@ -521,38 +525,52 @@ fun ObsidianSlidingBottomNavBar(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .drawBehind {
-                        val backdrop = backdropImage
-                        if (glassOn && backdrop != null && !pagerState.isScrollInProgress) {
-                            drawImage(
-                                backdrop,
-                                alpha = backdropAlpha.value,
-                                dstSize = IntSize(size.width.toInt(), size.height.toInt())
+                    .drawWithCache {
+                        // Rim + base-shade brushes cached per size — the dock
+                        // redraws during collapse/fade animations; rebuilding
+                        // gradients per draw would churn allocations.
+                        val rimBrush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.55f),
+                                Color.White.copy(alpha = 0.28f),
+                                Color.White.copy(alpha = 0.12f)
+                            ),
+                            start = Offset(0f, 0f),
+                            end = Offset(size.width, size.height)
+                        )
+                        val shadeBrush = Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.10f)),
+                            startY = size.height * 0.55f,
+                            endY = size.height
+                        )
+                        val corner = CornerRadius(size.height / 2f, size.height / 2f)
+                        val specularColor = Color.White.copy(alpha = 0.30f)
+                        onDrawBehind {
+                            val backdrop = backdropImage
+                            if (glassOn && backdrop != null && !pagerState.isScrollInProgress) {
+                                drawImage(
+                                    backdrop,
+                                    alpha = backdropAlpha.value,
+                                    dstSize = IntSize(size.width.toInt(), size.height.toInt())
+                                )
+                            }
+                            // Glass sheen + specular top edge: the 1px light catch
+                            // along the rim is what makes frosted material read as glass.
+                            drawRect(brush = dockSheen)
+                            drawRoundRect(brush = shadeBrush, cornerRadius = corner)
+                            drawLine(
+                                color = specularColor,
+                                start = Offset(0f, 0.75.dp.toPx()),
+                                end = Offset(size.width, 0.75.dp.toPx()),
+                                strokeWidth = 1.dp.toPx()
+                            )
+                            // Rim light around the whole capsule (brightest top-left).
+                            drawRoundRect(
+                                brush = rimBrush,
+                                cornerRadius = corner,
+                                style = Stroke(width = 1.dp.toPx())
                             )
                         }
-                        // Glass sheen + specular top edge: the 1px light catch
-                        // along the rim is what makes frosted material read as glass.
-                        drawRect(brush = dockSheen)
-                        drawLine(
-                            color = Color.White.copy(alpha = 0.30f),
-                            start = Offset(0f, 0.75.dp.toPx()),
-                            end = Offset(size.width, 0.75.dp.toPx()),
-                            strokeWidth = 1.dp.toPx()
-                        )
-                        // Rim light around the whole capsule (brightest top-left).
-                        drawRoundRect(
-                            brush = Brush.linearGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = 0.55f),
-                                    Color.White.copy(alpha = 0.28f),
-                                    Color.White.copy(alpha = 0.12f)
-                                ),
-                                start = Offset(0f, 0f),
-                                end = Offset(size.width, size.height)
-                            ),
-                            cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
-                            style = Stroke(width = 1.dp.toPx())
-                        )
                     }
                     .padding(horizontal = 5.dp, vertical = 5.dp)
             ) {
@@ -733,8 +751,14 @@ fun ObsidianSlidingBottomNavBar(
                                         end = Offset(size.width, size.height)
                                     )
                                     val corner = CornerRadius(size.height / 2f, size.height / 2f)
+                                    val shadeBrush = Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.10f)),
+                                        startY = size.height * 0.55f,
+                                        endY = size.height
+                                    )
                                     onDrawBehind {
                                         drawRect(brush = pillSheen)
+                                        drawRoundRect(brush = shadeBrush, cornerRadius = corner)
                                         drawRoundRect(
                                             brush = rimBrush,
                                             cornerRadius = corner,

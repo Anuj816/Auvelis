@@ -181,7 +181,8 @@ internal fun ObsidianBottomNavigationSection(
                         onSelectTab(tab)
                     },
                     dockCollapseProgressProvider = dockCollapseProgressProvider,
-                    isDockCollapsed = isDockCollapsed
+                    isDockCollapsed = isDockCollapsed,
+                    isPlayerOpen = isFullPlayerVisible
                 )
             }
         }
