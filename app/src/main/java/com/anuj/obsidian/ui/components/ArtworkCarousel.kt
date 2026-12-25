@@ -784,7 +784,22 @@ fun ArtworkCarousel(
 
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        // Page transform: outgoing pages shrink/dim/settle as
+                        // the swipe progresses (draw-phase pager read, smooth
+                        // at any refresh rate, zero recomposition).
+                        val pageOffset = pagerState.calculateCurrentOffsetForPage(page)
+                        val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
+                        if (absOffset > 0.001f) {
+                            val eased = absOffset * (2f - absOffset)
+                            scaleX = 1f - 0.07f * eased
+                            scaleY = 1f - 0.07f * eased
+                            alpha = 1f - 0.35f * eased
+                            translationY = eased * 8.dp.toPx()
+                        }
+                    }
             ) {
                 Box(
                     modifier = Modifier
