@@ -408,6 +408,7 @@ fun ObsidianSlidingBottomNavBar(
     var backdropBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var dockWindowRect by remember { mutableStateOf<android.graphics.Rect?>(null) }
     var hideBarForCapture by remember { mutableStateOf(false) }
+    var lastBackdropCaptureKey by remember { mutableStateOf("") }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -420,13 +421,17 @@ fun ObsidianSlidingBottomNavBar(
     LaunchedEffect(glassOn, backdropWindow, pagerState.settledPage) {
         if (!glassOn || backdropWindow == null || Build.VERSION.SDK_INT < 26) return@LaunchedEffect
         // Let pager edge-zoom settle transforms finish before sampling.
-        kotlinx.coroutines.delay(350)
+        kotlinx.coroutines.delay(250)
         val rect = dockWindowRect ?: return@LaunchedEffect
         if (rect.width() <= 0 || rect.height() <= 0) return@LaunchedEffect
+        // Skip redundant recaptures (effect restarts from key changes that
+        // don't affect the backdrop: glass toggles, window rebinds).
+        val captureKey = "${pagerState.settledPage}:${rect.width()}x${rect.height()}"
+        if (captureKey == lastBackdropCaptureKey) return@LaunchedEffect
         hideBarForCapture = true
-        try {
-            kotlinx.coroutines.delay(48)
-            val captured = withContext(Dispatchers.Main) {
+        val captured = try {
+            kotlinx.coroutines.delay(34)
+            withContext(Dispatchers.Main) {
                 suspendCancellableCoroutine<Bitmap?> { cont ->
                     val dest = Bitmap.createBitmap(rect.width(), rect.height(), Bitmap.Config.ARGB_8888)
                     PixelCopy.request(
@@ -442,20 +447,22 @@ fun ObsidianSlidingBottomNavBar(
                         Handler(Looper.getMainLooper())
                     )
                 }
-            } ?: return@LaunchedEffect
-            val blurred = withContext(Dispatchers.Default) { downscaleAndBlurBackdrop(captured) }
-            captured.recycle()
-            val previous = backdropBitmap
-            backdropBitmap = blurred
-            backdropImage = blurred?.asImageBitmap()
-            if (previous != null && previous !== blurred) {
-                scope.launch {
-                    kotlinx.coroutines.delay(96)
-                    runCatching { previous.recycle() }
-                }
             }
         } finally {
+            // Unhide the moment the capture lands — blur runs offscreen.
             hideBarForCapture = false
+        } ?: return@LaunchedEffect
+        lastBackdropCaptureKey = captureKey
+        val blurred = withContext(Dispatchers.Default) { downscaleAndBlurBackdrop(captured) }
+        captured.recycle()
+        val previous = backdropBitmap
+        backdropBitmap = blurred
+        backdropImage = blurred?.asImageBitmap()
+        if (previous != null && previous !== blurred) {
+            scope.launch {
+                kotlinx.coroutines.delay(96)
+                runCatching { previous.recycle() }
+            }
         }
     }
 
