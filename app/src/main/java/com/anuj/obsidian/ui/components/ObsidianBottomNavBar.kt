@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.ui.geometry.Size
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
@@ -366,15 +367,15 @@ fun ObsidianSlidingBottomNavBar(
     val glassIntensity = LocalGlassIntensity.current
     val glassOn = glassIntensity > 0f
     val dockColor = remember(colorScheme.surfaceContainerHigh, colorScheme.onSurface, glassIntensity) {
-        if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.10f, glassIntensity))
+        if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.06f, glassIntensity))
         else colorScheme.surfaceContainerHigh
     }
     // Selection lens gradient: bright catch at the top, refracting glow at the base.
     val pillLensBrush = remember(colorScheme.onSurface, glassIntensity) {
         Brush.verticalGradient(
-            0f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.24f, glassIntensity)),
-            0.5f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.13f, glassIntensity)),
-            1f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.18f, glassIntensity))
+            0f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.18f, glassIntensity)),
+            0.5f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.09f, glassIntensity)),
+            1f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.13f, glassIntensity))
         )
     }
     val activePillBg = remember(colorScheme.surfaceContainerHigh, colorScheme.onSurface, glassIntensity) {
@@ -510,7 +511,7 @@ fun ObsidianSlidingBottomNavBar(
             captureCount++
             // Fresh backdrop at 900ms right after settle/scroll; back off to
             // 2.5s when idle (frost content barely changes when static).
-            val nextDelay = if (captureCount < 4 || pagerState.isScrollInProgress) 900L else 2_500L
+            val nextDelay = if (pagerState.isScrollInProgress) 450L else if (captureCount < 4) 900L else 2_500L
             kotlinx.coroutines.delay(nextDelay)
         }
         }
@@ -569,9 +570,9 @@ fun ObsidianSlidingBottomNavBar(
                         // gradients per draw would churn allocations.
                         val rimBrush = Brush.linearGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.72f),
-                                Color.White.copy(alpha = 0.34f),
-                                Color.White.copy(alpha = 0.16f)
+                                Color.White.copy(alpha = 0.85f),
+                                Color.White.copy(alpha = 0.40f),
+                                Color.White.copy(alpha = 0.18f)
                             ),
                             start = Offset(0f, 0f),
                             end = Offset(size.width, size.height)
@@ -620,6 +621,14 @@ fun ObsidianSlidingBottomNavBar(
                                 brush = rimBrush,
                                 cornerRadius = corner,
                                 style = Stroke(width = 1.dp.toPx())
+                            )
+                            // Inner rim line: glass thickness at the edge.
+                            drawRoundRect(
+                                color = Color.White.copy(alpha = 0.12f),
+                                topLeft = Offset(1.5.dp.toPx(), 1.5.dp.toPx()),
+                                size = Size(size.width - 3.dp.toPx(), size.height - 3.dp.toPx()),
+                                cornerRadius = CornerRadius((size.height - 3.dp.toPx()) / 2f, (size.height - 3.dp.toPx()) / 2f),
+                                style = Stroke(width = 0.75.dp.toPx())
                             )
                             // Edge glow intensifies as the lens presses each end.
                             val edgeZoom = computeNavDockEdgeZoom(
@@ -831,8 +840,8 @@ fun ObsidianSlidingBottomNavBar(
                                             val dockSliceW = (backdrop.width * backdropDockFraction).roundToInt().coerceIn(1, backdrop.width)
                                             val srcW = (dockSliceW / slotsF).roundToInt().coerceAtLeast(1)
                                             val srcX = ((slotNow.coerceIn(0f, slotsF) / slotsF) * dockSliceW).roundToInt().coerceIn(0, (dockSliceW - srcW).coerceAtLeast(0))
-                                            val dstW = size.width * 1.12f
-                                            val dstH = size.height * 1.20f
+                                            val dstW = size.width * 1.18f
+                                            val dstH = size.height * 1.26f
                                             drawImage(
                                                 image = backdrop,
                                                 srcOffset = Offset(srcX.toFloat(), 0f),
@@ -848,6 +857,22 @@ fun ObsidianSlidingBottomNavBar(
                                             brush = rimBrush,
                                             cornerRadius = corner,
                                             style = Stroke(width = 1.25.dp.toPx())
+                                        )
+                                        // Chromatic fringe: offset cyan/magenta edge
+                                        // strokes fake lens dispersion at the rim.
+                                        drawRoundRect(
+                                            color = Color.Cyan.copy(alpha = 0.10f),
+                                            topLeft = Offset(1.dp.toPx(), 0f),
+                                            size = Size(size.width - 2.dp.toPx(), size.height),
+                                            cornerRadius = corner,
+                                            style = Stroke(width = 0.75.dp.toPx())
+                                        )
+                                        drawRoundRect(
+                                            color = Color.Magenta.copy(alpha = 0.08f),
+                                            topLeft = Offset(-1.dp.toPx(), 0f),
+                                            size = Size(size.width - 2.dp.toPx(), size.height),
+                                            cornerRadius = corner,
+                                            style = Stroke(width = 0.75.dp.toPx())
                                         )
                                     }
                                 }
@@ -895,8 +920,8 @@ fun ObsidianSlidingBottomNavBar(
                 inactiveBgColor = searchGlassFill,
                 activeTintColor = colorScheme.onSurface,
                 inactiveTintColor = colorScheme.onSurface,
-                activeBorder = dockBorder,
-                inactiveBorder = dockBorder,
+                activeBorder = BorderStroke(0.dp, Color.Transparent),
+                inactiveBorder = BorderStroke(0.dp, Color.Transparent),
                 isReducedMotion = isReducedMotion,
                 onOpenSearch = onOpenSearch,
                 backdropImageState = backdropImageState,
@@ -1080,6 +1105,19 @@ private fun ObsidianNavSearchOrb(
                             alpha = anim.value
                         )
                     }
+                    // Rim light (matches dock): gradient circle stroke.
+                    drawCircle(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.75f),
+                                Color.White.copy(alpha = 0.35f),
+                                Color.White.copy(alpha = 0.16f)
+                            ),
+                            start = Offset(0f, 0f),
+                            end = Offset(size.width, size.height)
+                        ),
+                        style = Stroke(width = 1.dp.toPx())
+                    )
                 }
         ) {
             Icon(
