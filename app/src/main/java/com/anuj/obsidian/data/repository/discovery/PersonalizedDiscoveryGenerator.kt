@@ -79,7 +79,6 @@ object PersonalizedDiscoveryGenerator {
         offlineMode: Boolean = false,
         nowMs: Long = System.currentTimeMillis()
     ): PersonalizedDiscoveryBundle {
-        val effectiveOnline = if (offlineMode) emptyList() else onlineCandidates
         val profile = RecommendationEngine.buildTasteProfile(
             history = history,
             nowMs = nowMs,
@@ -88,6 +87,30 @@ object PersonalizedDiscoveryGenerator {
             searchQueries = searchQueries,
             feedback = feedback
         )
+        return generateBundleWithProfile(
+            profile = profile,
+            libraryTracks = libraryTracks,
+            onlineCandidates = onlineCandidates,
+            currentlyPlaying = currentlyPlaying,
+            offlineMode = offlineMode,
+            nowMs = nowMs
+        )
+    }
+
+    /**
+     * Bundle generation from a prebuilt [TasteProfile]. The ViewModel builds the
+     * profile in its own distinct-until-changed stage, so pool/current-track
+     * churn re-runs only this scoring core — never the profile rebuild.
+     */
+    fun generateBundleWithProfile(
+        profile: TasteProfile,
+        libraryTracks: List<DownloadedTrack>,
+        onlineCandidates: List<DownloadedTrack> = emptyList(),
+        currentlyPlaying: DownloadedTrack? = null,
+        offlineMode: Boolean = false,
+        nowMs: Long = System.currentTimeMillis()
+    ): PersonalizedDiscoveryBundle {
+        val effectiveOnline = if (offlineMode) emptyList() else onlineCandidates
 
         // Single per-pass IdentityHashMap so each track's artists, genre, album, variant, BPM, key,
         // language hint, and canonical identity are parsed ONCE and shared across all 4 shelves.

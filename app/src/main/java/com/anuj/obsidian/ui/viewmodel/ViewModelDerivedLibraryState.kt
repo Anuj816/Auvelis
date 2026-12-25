@@ -1,5 +1,7 @@
 package com.anuj.obsidian.ui.viewmodel
 
+import com.anuj.obsidian.data.repository.TasteProfile
+import com.anuj.obsidian.data.repository.RecommendationEngine
 import com.anuj.obsidian.ObsidianApplication
 import com.anuj.obsidian.data.model.AlbumInfo
 import com.anuj.obsidian.data.model.AppSettings
@@ -197,62 +199,66 @@ internal class ViewModelDerivedLibraryState(
         else pool + fallback
     }.distinctUntilChanged()
 
-    private data class DiscoveryInputSnapshot(
-        val history: List<PlayedSongHistory>,
-        val libraryTracks: List<DownloadedTrack>,
-        val onlinePool: List<DownloadedTrack>,
-        val signals: DiscoverySignalPack
-    )
-
-    @OptIn(FlowPreview::class)
-    val personalizedDiscoveryBundle: StateFlow<PersonalizedDiscoveryBundle> = combine(
+    // Stage 1: taste profile. Rebuilt only when its own inputs change
+    // (history / library / signals) and distinct-filtered, so online-pool
+    // refreshes and track changes downstream never rebuild it.
+    val tasteProfileFlow: StateFlow<TasteProfile> = combine(
         repository.playedSongHistoryFlow,
         coalescedTracksFlow,
-        onlineCandidatePoolMerged,
         discoverySignalPack
-    ) { history, libraryTracks, onlinePool, signals ->
-        DiscoveryInputSnapshot(
+    ) { history, libraryTracks, signals ->
+        val playlistIds = signals.playlistTrackIds
+        val hasPlaylistIds = playlistIds.isNotEmpty()
+        val favorites = ArrayList<DownloadedTrack>()
+        val playlistTracks = if (hasPlaylistIds) ArrayList<DownloadedTrack>(playlistIds.size) else emptyList()
+        for (i in libraryTracks.indices) {
+            val track = libraryTracks[i]
+            if (track.isFavorite) favorites.add(track)
+            if (hasPlaylistIds && track.id in playlistIds) {
+                (playlistTracks as ArrayList<DownloadedTrack>).add(track)
+            }
+        }
+        RecommendationEngine.buildTasteProfile(
             history = history,
-            libraryTracks = libraryTracks,
-            onlinePool = onlinePool,
-            signals = signals
+            favoriteTracks = favorites,
+            playlistTracks = playlistTracks,
+            searchQueries = signals.searchQueries,
+            feedback = signals.feedback
         )
+    }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+        .stateIn(scope, SharingStarted.Lazily, TasteProfile())
+
+    // Stage 2: bundle scoring over the cached profile. Re-runs when the
+    // pool, library, current track, or offline mode changes — cheap
+    // relative to a full profile rebuild on every track change.
+    @OptIn(FlowPreview::class)
+    val personalizedDiscoveryBundle: StateFlow<PersonalizedDiscoveryBundle> = combine(
+        tasteProfileFlow,
+        coalescedTracksFlow,
+        onlineCandidatePoolMerged,
+        currentTrackFlow.distinctUntilChanged { a, b -> a?.id == b?.id && a?.localFilePath == b?.localFilePath },
+        settings.map { it.offlineMode }.distinctUntilChanged()
+    ) { profile, libraryTracks, onlinePool, currentlyPlaying, offlineMode ->
+        val bundle = PersonalizedDiscoveryGenerator.generateBundleWithProfile(
+            profile = profile,
+            libraryTracks = libraryTracks,
+            onlineCandidates = onlinePool,
+            currentlyPlaying = currentlyPlaying,
+            offlineMode = offlineMode
+        )
+        if (bundle.discoverForYou.isNotEmpty()) {
+            repository.personalizationFeedbackStore.rememberRecommendationBuckets(
+                bundle.discoverForYou.map { item ->
+                    PlayedSongHistory.buildSongKey(item.track.title, item.track.artist) to item.bucket
+                }
+            )
+        }
+        bundle
     }
         .conflate()
         .debounce(120L)
-        .map { input ->
-            val libraryTracks = input.libraryTracks
-            val playlistIds = input.signals.playlistTrackIds
-            val hasPlaylistIds = playlistIds.isNotEmpty()
-            val favorites = ArrayList<DownloadedTrack>()
-            val playlistTracks = if (hasPlaylistIds) ArrayList<DownloadedTrack>(playlistIds.size) else emptyList()
-            for (i in libraryTracks.indices) {
-                val track = libraryTracks[i]
-                if (track.isFavorite) favorites.add(track)
-                if (hasPlaylistIds && track.id in playlistIds) {
-                    (playlistTracks as ArrayList<DownloadedTrack>).add(track)
-                }
-            }
-            val bundle = PersonalizedDiscoveryGenerator.generateBundle(
-                history = input.history,
-                libraryTracks = libraryTracks,
-                onlineCandidates = input.onlinePool,
-                currentlyPlaying = input.signals.currentTrack,
-                favoriteTracks = favorites,
-                playlistTracks = playlistTracks,
-                searchQueries = input.signals.searchQueries,
-                feedback = input.signals.feedback,
-                offlineMode = input.signals.offlineMode
-            )
-            if (bundle.discoverForYou.isNotEmpty()) {
-                repository.personalizationFeedbackStore.rememberRecommendationBuckets(
-                    bundle.discoverForYou.map { item ->
-                        PlayedSongHistory.buildSongKey(item.track.title, item.track.artist) to item.bucket
-                    }
-                )
-            }
-            bundle
-        }
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Lazily, PersonalizedDiscoveryBundle())
 
