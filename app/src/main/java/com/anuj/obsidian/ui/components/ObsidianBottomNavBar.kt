@@ -49,10 +49,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -339,15 +342,20 @@ fun ObsidianSlidingBottomNavBar(
     val glassIntensity = LocalGlassIntensity.current
     val glassOn = glassIntensity > 0f
     val dockColor = remember(colorScheme.surfaceContainerHigh, colorScheme.onSurface, glassIntensity) {
-        if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.30f, glassIntensity))
+        if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.14f, glassIntensity))
         else colorScheme.surfaceContainerHigh
+    }
+    // Selection lens gradient: bright catch at the top, refracting glow at the base.
+    val pillLensBrush = remember(colorScheme.onSurface, glassIntensity) {
+        Brush.verticalGradient(
+            0f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.34f, glassIntensity)),
+            0.5f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.20f, glassIntensity)),
+            1f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.27f, glassIntensity))
+        )
     }
     val activePillBg = remember(colorScheme.surfaceContainerHigh, colorScheme.onSurface, glassIntensity) {
         if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.40f, glassIntensity))
         else lerp(colorScheme.surfaceContainerHigh, colorScheme.onSurface, 0.12f)
-    }
-    val activePillBorderColor = remember(colorScheme.onSurface) {
-        colorScheme.onSurface.copy(alpha = 0.22f)
     }
     val dockBorder = remember(colorScheme.onSurface) {
         BorderStroke(0.75.dp, colorScheme.onSurface.copy(alpha = 0.14f))
@@ -366,11 +374,11 @@ fun ObsidianSlidingBottomNavBar(
         )
     }
     val searchGlassFill = remember(colorScheme.surfaceContainerHigh, colorScheme.onSurface, glassIntensity) {
-        if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.30f, glassIntensity))
+        if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.14f, glassIntensity))
         else colorScheme.surfaceContainerHigh
     }
     val searchActiveFill = remember(colorScheme.surfaceContainerHigh, colorScheme.onSurface, glassIntensity) {
-        if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.40f, glassIntensity))
+        if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.24f, glassIntensity))
         else lerp(colorScheme.surfaceContainerHigh, colorScheme.onSurface, 0.12f)
     }
 
@@ -383,11 +391,10 @@ fun ObsidianSlidingBottomNavBar(
     ) {
         // Primary Material 3 Navigation Pill Container with one-finger horizontal drag support
         Surface(
-            shape = ObsidianShapes.Dp28,
+            shape = CircleShape,
             color = dockColor,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
-            border = dockBorder,
             modifier = Modifier
                 .weight(1f)
                 .height(62.dp)
@@ -397,6 +404,12 @@ fun ObsidianSlidingBottomNavBar(
                     translationY = progress * (size.height + 12.dp.toPx())
                     alpha = 1f - progress
                 }
+                .shadow(
+                    elevation = 10.dp,
+                    shape = CircleShape,
+                    ambientColor = Color.Black.copy(alpha = 0.25f),
+                    spotColor = Color.Black.copy(alpha = 0.35f)
+                )
                 .testTag("nav_dock_container")
         ) {
             BoxWithConstraints(
@@ -411,6 +424,20 @@ fun ObsidianSlidingBottomNavBar(
                             start = Offset(0f, 0.75.dp.toPx()),
                             end = Offset(size.width, 0.75.dp.toPx()),
                             strokeWidth = 1.dp.toPx()
+                        )
+                        // Rim light around the whole capsule (brightest top-left).
+                        drawRoundRect(
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.55f),
+                                    Color.White.copy(alpha = 0.28f),
+                                    Color.White.copy(alpha = 0.12f)
+                                ),
+                                start = Offset(0f, 0f),
+                                end = Offset(size.width, size.height)
+                            ),
+                            cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                            style = Stroke(width = 1.dp.toPx())
                         )
                     }
                     .padding(horizontal = 5.dp, vertical = 5.dp)
@@ -556,15 +583,32 @@ fun ObsidianSlidingBottomNavBar(
                                         else -> indicatorSlotAnim.value.coerceIn(0f, maxSlot)
                                     }
                                     translationX = slot.coerceIn(0f, maxSlot) * slotWidthPx
-                                    shape = ObsidianShapes.Dp22
+                                    // Lens pop-out: the selection capsule slightly
+                                    // overflows its slot and stretches mid-drag.
+                                    val lens = computeNavLensScale(slot.coerceIn(0f, maxSlot), 0f, maxSlot, 1f)
+                                    scaleX = lens.first * 1.05f
+                                    scaleY = lens.second * 1.10f
+                                    shape = CircleShape
                                     clip = true
                                 }
-                                .background(activePillBg)
+                                .then(if (glassOn) Modifier.background(pillLensBrush) else Modifier.background(activePillBg))
                                 .drawBehind {
-                                    // Glass edge on the indicator: light catches its top half.
+                                    // Glass edge on the lens: sheen + its own rim light ring.
                                     drawRect(brush = pillSheen)
+                                    drawRoundRect(
+                                        brush = Brush.linearGradient(
+                                            colors = listOf(
+                                                Color.White.copy(alpha = 0.65f),
+                                                Color.White.copy(alpha = 0.30f),
+                                                Color.White.copy(alpha = 0.18f)
+                                            ),
+                                            start = Offset(0f, 0f),
+                                            end = Offset(size.width, size.height)
+                                        ),
+                                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                                        style = Stroke(width = 1.25.dp.toPx())
+                                    )
                                 }
-                                .border(0.75.dp, activePillBorderColor, ObsidianShapes.Dp22)
                                 .testTag("nav_active_indicator")
                         )
                     }
@@ -587,7 +631,7 @@ fun ObsidianSlidingBottomNavBar(
                                 item = item,
                                 isSelected = isSelected,
                                 selectedColor = colorScheme.onSurface,
-                                unselectedColor = colorScheme.onSurface.copy(alpha = 0.55f),
+                                unselectedColor = colorScheme.onSurface.copy(alpha = 0.75f),
                                 isReducedMotion = isReducedMotion,
                                 indication = tabRipple,
                                 onSelectTab = onSelectTab,
