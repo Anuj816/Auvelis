@@ -182,9 +182,6 @@ fun HomeScreen(
     val query by viewModel.urlOrSearchQuery.collectAsStateWithLifecycle()
     val isSearching by viewModel.isSearching.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
-    val selectedChartId by viewModel.selectedChartId.collectAsStateWithLifecycle()
-    val trendingCharts by viewModel.trendingCharts.collectAsStateWithLifecycle()
-    val isChartsLoading by viewModel.isChartsLoading.collectAsStateWithLifecycle()
     val isRefreshingHome by viewModel.isRefreshingHome.collectAsStateWithLifecycle()
     var selectedSearchScope by remember { mutableStateOf(HomeSearchScope.ALL) }
     var showPlayPlaylistUrlDialog by remember { mutableStateOf(false) }
@@ -279,26 +276,8 @@ fun HomeScreen(
     }
     val onClearSearch = remember(viewModel) { { viewModel.clearSearch() } }
     val onRefreshHomeData = remember(viewModel) { { viewModel.refreshHomeData(); Unit } }
-    val currentChart = remember(trendingCharts, selectedChartId) {
-        trendingCharts.find { it.id == selectedChartId } ?: trendingCharts.firstOrNull()
-    }
-    val chartLastUpdatedAt by viewModel.chartLastUpdatedAt.collectAsStateWithLifecycle()
-    val currentChartUpdatedAtMs = currentChart?.let { chartLastUpdatedAt[it.id] } ?: 0L
-    var freshnessNowMs by remember { mutableStateOf(System.currentTimeMillis()) }
-    androidx.compose.runtime.LaunchedEffect(currentChartUpdatedAtMs) {
-        if (currentChartUpdatedAtMs > 0L) {
-            while (true) {
-                freshnessNowMs = System.currentTimeMillis()
-                delay(60_000L)
-            }
-        }
-    }
     val scopedSearchKeys = remember(scopedSearchResults) {
         buildUniqueHomeLazyKeys(scopedSearchResults) { "sr_${it.provider}_${it.id}" }
-    }
-    val chartTrackKeys = remember(currentChart) {
-        val tracks = currentChart?.tracks.orEmpty()
-        buildUniqueHomeLazyKeys(tracks) { "ct_${it.provider}_${it.id}" }
     }
 
     val pullToRefreshState = rememberPullToRefreshState()

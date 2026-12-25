@@ -1084,7 +1084,7 @@ fun ObsidianInlineQueueView(
                     key = { _, indexed -> "m_queue_${indexed.entry.entryId}" },
                     contentType = { _, _ -> "obsidian_queue_row" }
                 ) { itemIndex, indexed ->
-                    filteredQueueRowContent(itemIndex, indexed)
+                    Box(modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = MotionSpec.SpringSmoothIntOffset)) { filteredQueueRowContent(itemIndex, indexed) }
                 }
                 if (visiblePlayNextCount > 0 && visibleRegularCount > 0) {
                     item(key = "queue_up_next_header", contentType = "queue_section_header") {
@@ -1101,7 +1101,7 @@ fun ObsidianInlineQueueView(
                     key = { _, indexed -> "m_queue_${indexed.entry.entryId}" },
                     contentType = { _, _ -> "obsidian_queue_row" }
                 ) { itemIndex, indexed ->
-                    filteredQueueRowContent(itemIndex, indexed)
+                    Box(modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = MotionSpec.SpringSmoothIntOffset)) { filteredQueueRowContent(itemIndex, indexed) }
                 }
             } else {
                 itemsIndexed(
@@ -1199,7 +1199,7 @@ fun ObsidianInlineQueueView(
                             trimOffscreenMemory = shouldTrimQueueMemory,
                             playbackArtRevisionFlow = ArtworkAvailabilityCache.playbackArtworkRevision,
                             allowRgb565 = allowRgb565,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = MotionSpec.SpringSmoothIntOffset)
                         )
                     }
                 } else {
