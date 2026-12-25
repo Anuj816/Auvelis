@@ -11,6 +11,7 @@ enum class AppTab {
     HOME,
     LIBRARY,
     QUEUE,
+    DISCOVER,
     SETTINGS,
     FOLDER_SELECTION,
     FOLDER_EXPLORER,

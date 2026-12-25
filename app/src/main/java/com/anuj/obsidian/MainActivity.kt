@@ -460,7 +460,7 @@ fun ObsidianApp(
         )
     }
 
-    val primaryTabs = remember { listOf(AppTab.HOME, AppTab.LIBRARY, AppTab.QUEUE) }
+    val primaryTabs = remember { listOf(AppTab.HOME, AppTab.LIBRARY, AppTab.QUEUE, AppTab.DISCOVER) }
     val mainPagerState = androidx.compose.foundation.pager.rememberPagerState(
         initialPage = primaryTabs.indexOf(currentTab).coerceAtLeast(0),
         pageCount = { primaryTabs.size }

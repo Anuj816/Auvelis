@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.anuj.obsidian.data.model.GlobalSearchFilter
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.ui.ObsidianViewModel
 import com.anuj.obsidian.ui.animation.MotionSpec
@@ -402,6 +403,25 @@ internal fun LibraryStatusAndSortBarSlot(
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Search Online",
+                            tint = appColors.textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = {
+                            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                            overlayState.collapse()
+                            viewModel.setGlobalSearchFilter(GlobalSearchFilter.ARTISTS)
+                            onOpenGlobalSearch()
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("library_artist_search")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = "Search Artists",
                             tint = appColors.textSecondary,
                             modifier = Modifier.size(18.dp)
                         )

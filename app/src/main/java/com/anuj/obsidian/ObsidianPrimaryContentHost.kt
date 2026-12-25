@@ -22,9 +22,11 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Search
@@ -76,6 +78,7 @@ import com.anuj.obsidian.ui.components.ObsidianSlidingBottomNavBar
 import com.anuj.obsidian.ui.components.player.BackgroundVisualizerLayer
 import com.anuj.obsidian.ui.screens.FolderHierarchyScreen
 import com.anuj.obsidian.ui.screens.FolderSelectionScreen
+import com.anuj.obsidian.ui.screens.DiscoverScreen
 import com.anuj.obsidian.ui.screens.HomeScreen
 import com.anuj.obsidian.ui.screens.LibraryHealthScreen
 import com.anuj.obsidian.ui.screens.LibraryScreen
@@ -142,6 +145,13 @@ internal fun ObsidianBottomNavigationSection(
                         selectedIcon = Icons.AutoMirrored.Filled.QueueMusic,
                         unselectedIcon = Icons.AutoMirrored.Outlined.QueueMusic,
                         testTag = "nav_tab_queue"
+                    ),
+                    ObsidianNavItem(
+                        tab = AppTab.DISCOVER,
+                        label = "Discover",
+                        selectedIcon = Icons.Filled.Explore,
+                        unselectedIcon = Icons.Outlined.Explore,
+                        testTag = "nav_tab_discover"
                     )
                 )
             }
@@ -252,6 +262,22 @@ internal fun ObsidianTabletNavigationRail(
             label = { Text("Queue", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
             colors = railColors,
             modifier = Modifier.testTag("nav_tab_queue")
+        )
+        NavigationRailItem(
+            selected = activePrimaryIndex == 3,
+            onClick = {
+                haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                if (currentTab != AppTab.DISCOVER) onSelectTab(AppTab.DISCOVER)
+            },
+            icon = {
+                Icon(
+                    imageVector = if (activePrimaryIndex == 3) Icons.Filled.Explore else Icons.Outlined.Explore,
+                    contentDescription = "Discover"
+                )
+            },
+            label = { Text("Discover", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+            colors = railColors,
+            modifier = Modifier.testTag("nav_tab_discover")
         )
         NavigationRailItem(
             selected = isGlobalSearchVisible,
@@ -390,7 +416,17 @@ internal fun ObsidianPrimaryContentRow(
                         mainPagerState.currentPage == 2 ||
                             mainPagerState.targetPage == 2 ||
                             mainPagerState.settledPage == 2 ||
-                            (mainPagerState.isScrollInProgress && mainPagerState.currentPage == 1)
+                            (mainPagerState.isScrollInProgress && (mainPagerState.currentPage == 1 || mainPagerState.currentPage == 3))
+                        )
+                }
+            }
+            val isDiscoverPageActive by remember(mainPagerState, isSecondaryTab) {
+                derivedStateOf {
+                    !isSecondaryTab && (
+                        mainPagerState.currentPage == 3 ||
+                            mainPagerState.targetPage == 3 ||
+                            mainPagerState.settledPage == 3 ||
+                            (mainPagerState.isScrollInProgress && mainPagerState.currentPage == 2)
                         )
                 }
             }
@@ -543,6 +579,12 @@ internal fun ObsidianPrimaryContentRow(
                                     }
                                 )
                             }
+                        }
+                        3 -> ErrorBoundary(screenName = "Discover") {
+                            DiscoverScreen(
+                                viewModel = viewModel,
+                                isActivePage = isDiscoverPageActive
+                            )
                         }
                     }
                 }
