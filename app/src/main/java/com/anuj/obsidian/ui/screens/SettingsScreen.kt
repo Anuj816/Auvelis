@@ -219,7 +219,6 @@ fun SettingsScreen(
     val queueCount by remember(viewModel) {
         viewModel.playerState.map { it.queueEntries.size }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = viewModel.playerState.value.queueEntries.size)
-    val activePalette = remember(settings) { getActiveThemePalette(settings) }
 
     var openedSection by remember { mutableStateOf<SettingsCategoryTab?>(null) }
     var searchQuery by remember { mutableStateOf("") }
@@ -729,7 +728,7 @@ fun SettingsScreen(
                         !settings.visualizerMasterEnabled && settings.playerControlsFadeEnabled -> "Vis Off · Fade"
                         !settings.visualizerMasterEnabled -> "Visualizer Off"
                         settings.dynamicMaterialYouEnabled -> "Material You"
-                        else -> activePalette.name
+                        else -> getActiveThemePalette(settings).name
                     }
                     SettingsCategoryTab.STORAGE -> "${settings.downloadFormat} · ${settings.linkedMusicFolders.size} folders"
                     SettingsCategoryTab.NETWORK -> "Subsonic · WebDAV"
