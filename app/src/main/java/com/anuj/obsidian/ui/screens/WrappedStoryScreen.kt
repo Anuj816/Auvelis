@@ -55,6 +55,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -665,29 +666,42 @@ private fun WrappedStoryBackdrop(
                 )
             }
         }
+        var glowBrush by remember { mutableStateOf<Brush?>(null) }
+        var glowAccent by remember { mutableStateOf(Color.Transparent) }
+        var glowRadius by remember { mutableFloatStateOf(0f) }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    drawRect(
-                        brush = Brush.radialGradient(
+                    // Cache keyed by accent+radius: story progress animates draw
+                    // every frame, so rebuilding this gradient per draw churns.
+                    val brush = if (glowBrush != null && glowAccent == accent && glowRadius == size.maxDimension) {
+                        glowBrush!!
+                    } else {
+                        Brush.radialGradient(
                             colors = listOf(accent.copy(alpha = 0.26f), Color.Transparent),
                             center = Offset(size.width * 0.5f, size.height * 0.06f),
                             radius = size.maxDimension * 0.72f
-                        )
-                    )
+                        ).also {
+                            glowBrush = it
+                            glowAccent = accent
+                            glowRadius = size.maxDimension
+                        }
+                    }
+                    drawRect(brush = brush)
                 }
         )
+        val storyScrimBrush = remember {
+            Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = 0.32f),
+                0.5f to Color.Black.copy(alpha = 0.70f),
+                1f to Color.Black.copy(alpha = 0.94f)
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.32f),
-                        0.5f to Color.Black.copy(alpha = 0.70f),
-                        1f to Color.Black.copy(alpha = 0.94f)
-                    )
-                )
+                .background(storyScrimBrush)
         )
     }
 }
@@ -1292,15 +1306,16 @@ internal fun WrappedShareCard(
     }
     val counters = remember(stats) { listOfNotNull(stats.plays, stats.songs, stats.artists) }
     CompositionLocalProvider(LocalDensity provides fixedTextDensity) {
+        val cardBrush = remember(cardAccent) {
+            Brush.verticalGradient(
+                0f to lerp(Color.Black, cardAccent, 0.30f),
+                0.55f to lerp(Color.Black, cardAccent, 0.08f),
+                1f to Color.Black
+            )
+        }
         Column(
             modifier = modifier
-                .background(
-                    Brush.verticalGradient(
-                        0f to lerp(Color.Black, cardAccent, 0.30f),
-                        0.55f to lerp(Color.Black, cardAccent, 0.08f),
-                        1f to Color.Black
-                    )
-                )
+                .background(cardBrush)
                 .padding(DesignTokens.Spacing.xxl)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

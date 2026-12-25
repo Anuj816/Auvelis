@@ -157,6 +157,13 @@ fun MiniPlayerBar(
         // Tint an opaque palette surface: lerping the near-transparent glass token with
         // the accent produced a washed-out near-white bar whose light text was unreadable.
         val miniBarBaseColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = glassFillAlpha)
+        val miniBarSheenBrush = remember(isReducedMotion) {
+            Brush.verticalGradient(
+                0f to Color.White.copy(alpha = if (isReducedMotion) 0f else 0.07f),
+                0.42f to Color.Transparent,
+                1f to Color.Black.copy(alpha = if (isReducedMotion) 0f else 0.10f)
+            )
+        }
         val miniBarContainerColor = remember(miniBarBaseColor, colors.primary) {
             androidx.compose.ui.graphics.lerp(miniBarBaseColor, colors.primary, 0.07f).copy(alpha = 0.98f)
         }
@@ -504,13 +511,7 @@ fun MiniPlayerBar(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.White.copy(alpha = if (isReducedMotion) 0f else 0.07f),
-                            0.42f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = if (isReducedMotion) 0f else 0.10f)
-                        )
-                    )
+                    .background(miniBarSheenBrush)
             ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
