@@ -191,7 +191,22 @@ internal class ViewModelSearchCoordinator(
                     repository.addSearchHistory(query)
                 }
                 val availableResults = withContext(Dispatchers.IO) {
-                    val results = MusicApiService.searchUnifiedTracks(query)
+                    val results = MusicApiService.searchUnifiedTracks(
+                        query,
+                        onPartialResults = { partial ->
+                            // Progressive emit: catalog hits render immediately;
+                            // the merged final list replaces them on arrival.
+                            if (searchRequestSeq.get() == requestSeq &&
+                                urlOrSearchQueryFlow.value.trim() == query
+                            ) {
+                                val normalizedPartial = MusicApiService.normalizeItemsPlayability(
+                                    partial, MusicApiService.getEnabledExtensionIds()
+                                )
+                                registerPlayableStreams(normalizedPartial)
+                                searchResultsFlow.value = normalizedPartial
+                            }
+                        }
+                    )
                     val enabledIds = MusicApiService.getEnabledExtensionIds()
                     val normalized = MusicApiService.normalizeItemsPlayability(results, enabledIds)
                     registerPlayableStreams(normalized)

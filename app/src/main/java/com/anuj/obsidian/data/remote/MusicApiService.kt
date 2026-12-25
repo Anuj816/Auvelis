@@ -553,7 +553,8 @@ object MusicApiService {
         rawQuery: String,
         ytDlpEngineOverride: com.anuj.obsidian.data.remote.ytdlp.YtDlpEngine? = null,
         catalogSearchOverride: (suspend (String) -> List<SearchResultItem>)? = null,
-        enabledIdsOverride: Set<String>? = null
+        enabledIdsOverride: Set<String>? = null,
+        onPartialResults: (suspend (List<SearchResultItem>) -> Unit)? = null
     ): List<SearchResultItem> = withContext(Dispatchers.IO) {
         val query = rawQuery.trim()
         if (query.isBlank()) return@withContext getFeaturedTracks()
@@ -685,7 +686,32 @@ object MusicApiService {
                     }
                 }
 
-                catalogDef.await() to ytDef.await()
+                val catalogItems = catalogDef.await()
+                // Progressive emit: publish catalog-only results the moment
+                // they land instead of holding them hostage to the (usually
+                // slower) YouTube branch; the final merge below replaces
+                // them. Skipped when YouTube already finished (no flicker).
+                if (onPartialResults != null && catalogItems.isNotEmpty() && !ytDef.isCompleted) {
+                    val partialAllowMeta = !canResolveStreamsOnDemand(enabledIds)
+                    val partial = com.anuj.obsidian.data.remote.unified.UnifiedSearchMerger.mergeResults(
+                        query = query,
+                        catalogItems = MusicApiProviderSearch.sanitizeSearchResults(
+                            catalogItems, allowMetadataOnly = partialAllowMeta
+                        ),
+                        ytTracks = emptyList(),
+                        enabledIds = enabledIds
+                    )
+                    if (partial.isNotEmpty()) {
+                        try {
+                            onPartialResults.invoke(partial)
+                        } catch (ce: kotlinx.coroutines.CancellationException) {
+                            throw ce
+                        } catch (err: Throwable) {
+                            Log.d(TAG, "searchUnifiedTracks partial emit note: ${err.message}")
+                        }
+                    }
+                }
+                catalogItems to ytDef.await()
             }
 
             val allowMeta = !canResolveStreamsOnDemand(enabledIds)
