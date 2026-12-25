@@ -41,6 +41,8 @@ object ObsidianDspEngine {
     private const val GLOBAL_STATE_KEY = "dsp_global_state_json_v1"
 
     @Volatile private var persistContext: Context? = null
+    @Volatile private var restorePending: Boolean = false
+    @Volatile private var userModifiedBeforeRestore: Boolean = false
     private var persistJob: Job? = null
 
     val pcmDspProcessor = ObsidianPcmDspAudioProcessor()
@@ -106,6 +108,7 @@ object ObsidianDspEngine {
     }
 
     fun updateDspState(newState: ObsidianDspState) {
+        if (restorePending) userModifiedBeforeRestore = true
         synchronized(dspLock) {
             _dspState.value = newState
             applyCurrentDspState()
@@ -122,12 +125,26 @@ object ObsidianDspEngine {
     fun initGlobalPersistence(context: Context) {
         val appCtx = context.applicationContext ?: context
         persistContext = appCtx
-        val raw = runCatching {
-            appCtx.getSharedPreferences("obsidian_audio_prefs", Context.MODE_PRIVATE)
-                .getString(GLOBAL_STATE_KEY, null)
-        }.getOrNull() ?: return
-        val decoded = runCatching { DspDeviceProfileManager.decodeState(raw) }.getOrNull() ?: return
-        updateDspState(decoded)
+        restorePending = true
+        // Off-main: the first SharedPreferences access can block until the
+        // file loads, and decode parses ~120 fields — neither belongs on
+        // Application.onCreate. If the user touched DSP before the restore
+        // lands, their change wins and the restore is skipped.
+        dspScope.launch {
+            try {
+                val raw = runCatching {
+                    appCtx.getSharedPreferences("obsidian_audio_prefs", Context.MODE_PRIVATE)
+                        .getString(GLOBAL_STATE_KEY, null)
+                }.getOrNull() ?: return@launch
+                val decoded = runCatching { DspDeviceProfileManager.decodeState(raw) }.getOrNull()
+                    ?: return@launch
+                if (!userModifiedBeforeRestore) {
+                    updateDspState(decoded)
+                }
+            } finally {
+                restorePending = false
+            }
+        }
     }
 
     private fun scheduleGlobalPersist() {
@@ -144,6 +161,7 @@ object ObsidianDspEngine {
     }
 
     fun updateState(transform: (ObsidianDspState) -> ObsidianDspState) {
+        if (restorePending) userModifiedBeforeRestore = true
         synchronized(dspLock) {
             val updated = transform(_dspState.value)
             _dspState.value = updated
