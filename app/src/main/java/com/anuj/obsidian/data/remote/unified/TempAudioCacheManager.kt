@@ -38,6 +38,9 @@ object TempAudioCacheManager {
     private const val MIN_VALID_AUDIO_BYTES = 24_576L
     private val KNOWN_EXTENSIONS = listOf("m4a", "flac", "mp3", "opus", "ogg", "webm", "wav")
 
+    // commitToCache may also write container-detected extensions (aac/aiff/caf).
+    private val PROBE_EXTENSIONS = KNOWN_EXTENSIONS + listOf("aac", "aiff", "caf")
+
     data class MediaProbeResult(
         val probed: Boolean,
         val hasAudioTrack: Boolean,
@@ -313,14 +316,24 @@ object TempAudioCacheManager {
         if (cacheKey.isBlank()) return null
         val dir = getTempMusicDir(context)
         val now = System.currentTimeMillis()
-        val matchingFiles = dir.listFiles()
-            ?.filter { f ->
-                f.isFile &&
-                    !isTempOrPartialArtifact(f.name) &&
-                    (f.name == cacheKey || f.name.startsWith("$cacheKey."))
-            }
-            ?.sortedByDescending { it.lastModified() }
-            .orEmpty()
+        // Fast path: committed files are named "$cacheKey.$ext" (see
+        // commitToCache) — probe those names directly instead of listing +
+        // stat-ing the whole TempMusic directory on every lookup (which
+        // runs on every playback resolution). Full scan only on a probe miss.
+        val probed = (listOf(File(dir, cacheKey)) + PROBE_EXTENSIONS.map { ext ->
+            File(dir, "$cacheKey.$ext")
+        }).filter { f ->
+            f.isFile && !isTempOrPartialArtifact(f.name)
+        }
+        val matchingFiles = (probed.ifEmpty {
+            dir.listFiles()
+                ?.filter { f ->
+                    f.isFile &&
+                        !isTempOrPartialArtifact(f.name) &&
+                        (f.name == cacheKey || f.name.startsWith("$cacheKey."))
+                }
+                .orEmpty()
+        }).sortedByDescending { it.lastModified() }
 
         for (candidate in matchingFiles) {
             if ((now - candidate.lastModified()) > MAX_ENTRY_AGE_MS) {

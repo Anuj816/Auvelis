@@ -343,7 +343,10 @@ object MusicApiService {
     private var cachedEnabledExtensionIds: Set<String>? = null
     @Volatile
     private var cachedEnabledExtensionsTimestampMs: Long = 0L
-    private const val ENABLED_EXTENSIONS_CACHE_TTL_MS = 4_000L
+    // 30s TTL: every provider toggle path calls
+    // invalidateEnabledExtensionsCache() (ExtensionRegistryCoordinator), so
+    // the cache only bounds how often a resolution burst re-queries Room.
+    private const val ENABLED_EXTENSIONS_CACHE_TTL_MS = 30_000L
 
     fun invalidateEnabledExtensionsCache() {
         cachedEnabledExtensionIds = null
