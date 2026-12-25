@@ -323,12 +323,14 @@ internal class ViewModelPlaybackActionsCoordinator(
 
     fun setSpeed(speed: Float) {
         val clamped = speed.coerceIn(0.5f, 2.5f)
+        if (clamped == playerStateFlow.value.speed) return
         playerManager.setPlaybackSpeed(clamped)
         playerStateFlow.update { it.copy(speed = clamped) }
     }
 
     fun setPitch(pitch: Float) {
         val clamped = pitch.coerceIn(0.5f, 2.0f)
+        if (clamped == playerStateFlow.value.pitch) return
         playerManager.setPlaybackParameters(speed = playerStateFlow.value.speed, pitch = clamped)
         playerStateFlow.update { it.copy(pitch = clamped) }
     }
@@ -336,6 +338,7 @@ internal class ViewModelPlaybackActionsCoordinator(
     fun setSpeedAndPitch(speed: Float, pitch: Float) {
         val clampedSpeed = speed.coerceIn(0.5f, 2.5f)
         val clampedPitch = pitch.coerceIn(0.5f, 2.0f)
+        if (clampedSpeed == playerStateFlow.value.speed && clampedPitch == playerStateFlow.value.pitch) return
         playerManager.setPlaybackParameters(speed = clampedSpeed, pitch = clampedPitch)
         playerStateFlow.update { it.copy(speed = clampedSpeed, pitch = clampedPitch) }
     }
