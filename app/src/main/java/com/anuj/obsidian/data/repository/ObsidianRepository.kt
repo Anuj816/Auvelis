@@ -173,6 +173,10 @@ class ObsidianRepository(
         enabled: Boolean = settings.value.liquidGlassEnabled,
         intensity: Float = settings.value.liquidGlassIntensity
     ) = settingsRepository.persistLiquidGlassSettings(enabled, intensity)
+    fun persistYtRelaySettings(
+        baseUrl: String = settings.value.ytRelayBaseUrl,
+        token: String = settings.value.ytRelayToken
+    ) = settingsRepository.persistYtRelaySettings(baseUrl, token)
     fun persistVisualizerSettings(presetId: Int, bgEnabled: Boolean, alpha: Float, presetName: String = "", presetPath: String = "") =
         settingsRepository.persistVisualizerSettings(presetId, bgEnabled, alpha, presetName, presetPath)
     fun persistVisualizerCycleMode(mode: String) = settingsRepository.persistVisualizerCycleMode(mode)
