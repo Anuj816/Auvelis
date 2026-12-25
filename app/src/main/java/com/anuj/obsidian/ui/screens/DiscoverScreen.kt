@@ -1,5 +1,7 @@
 package com.anuj.obsidian.ui.screens
 
+import com.anuj.obsidian.ui.visualizer.DevicePerformanceTier
+import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.material3.MaterialTheme
@@ -851,12 +853,19 @@ private fun LazyListScope.discoverItem(
     contentType: String,
     content: @Composable LazyItemScope.() -> Unit
 ) {
+    // POTATO tier: skip placement animation entirely (17 animated items
+    // during a data refresh is real jank on weak hardware); items just appear.
+    val placementSpec = if (DevicePerformanceManager.currentBudget.tier == DevicePerformanceTier.POTATO) {
+        null
+    } else {
+        com.anuj.obsidian.ui.animation.MotionSpec.SpringSmoothIntOffset
+    }
     item(key = key, contentType = contentType) {
         Box(
             modifier = Modifier.animateItem(
                 fadeInSpec = null,
                 fadeOutSpec = null,
-                placementSpec = com.anuj.obsidian.ui.animation.MotionSpec.SpringSmoothIntOffset
+                placementSpec = placementSpec
             )
         ) {
             content()
