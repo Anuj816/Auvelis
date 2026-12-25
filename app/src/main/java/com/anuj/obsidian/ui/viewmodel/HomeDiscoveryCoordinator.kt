@@ -104,6 +104,7 @@ internal class HomeDiscoveryCoordinator(
 
         /** How often Auvelis checks upstream charts. This is a check interval, not a YouTube publish cadence. */
         internal const val DEFAULT_CHART_REFRESH_INTERVAL_MS = 60L * 60L * 1000L
+        internal const val PERSONALIZED_REFRESH_INTERVAL_MS = 15L * 60L * 1000L
         internal const val PREF_CHART_REFRESH_INTERVAL_MS = "chart_refresh_interval_ms"
         private const val PREF_LAST_REFRESH_PREFIX = "last_refresh_at_"
     }
@@ -127,6 +128,15 @@ internal class HomeDiscoveryCoordinator(
      */
     private fun needsRefresh(key: String, forceRefresh: Boolean): Boolean =
         forceRefresh || !isChartFresh(key) || !hasInMemoryData(key)
+
+    // Recommendations refresh on their own faster cycle than charts so the
+    // pool picks up latest/trending internet tracks regularly.
+    private fun needsPersonalizedRefresh(forceRefresh: Boolean): Boolean {
+        if (forceRefresh) return true
+        val last = lastSuccessAtMs[SECTION_PERSONALIZED] ?: return true
+        val age = clockProvider() - last
+        return age !in 0L until PERSONALIZED_REFRESH_INTERVAL_MS
+    }
 
     private fun hasInMemoryData(key: String): Boolean = when (key) {
         INDIA_CHART_ID -> trendingInIndia.value.isNotEmpty() ||
@@ -194,7 +204,7 @@ internal class HomeDiscoveryCoordinator(
                 val refreshGlobalPrewarm = supportsGlobalPrewarm &&
                     selectedChartId != GLOBAL_CHART_ID &&
                     needsRefresh(GLOBAL_CHART_ID, forceRefresh)
-                val refreshPersonalized = needsRefresh(SECTION_PERSONALIZED, forceRefresh)
+                val refreshPersonalized = needsPersonalizedRefresh(forceRefresh)
 
                 if (!refreshIndia && !refreshFeatured && !refreshSelected &&
                     !refreshGlobalPrewarm && !refreshPersonalized
@@ -283,8 +293,10 @@ internal class HomeDiscoveryCoordinator(
             if (normalizedIndia.isNotEmpty()) {
                 markChartRefreshed(INDIA_CHART_ID)
                 trendingInIndia.value = normalizedIndia.take(16)
-                if (onlineDailyMixFallback.value.isEmpty() && convertedIndia.isNotEmpty()) {
-                    onlineDailyMixFallback.value = convertedIndia.take(10)
+                if (convertedIndia.isNotEmpty()) {
+                    onlineDailyMixFallback.update { current ->
+                        (convertedIndia.take(12) + current).distinctBy { t -> t.id }.take(24)
+                    }
                 }
                 trendingCharts.update { charts ->
                     charts.map { chart ->
@@ -297,7 +309,7 @@ internal class HomeDiscoveryCoordinator(
                 featuredThisWeek.value = normalizedFeatured.take(12)
                 if (convertedFeatured.isNotEmpty()) {
                     onlineDailyMixFallback.update { current ->
-                        (convertedFeatured.take(6) + current).distinctBy { t -> t.id }.take(12)
+                        (convertedFeatured.take(8) + current).distinctBy { t -> t.id }.take(24)
                     }
                 }
                 if (normalizedIndia.isEmpty()) {

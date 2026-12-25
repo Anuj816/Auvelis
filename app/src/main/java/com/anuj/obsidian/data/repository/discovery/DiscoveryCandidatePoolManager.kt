@@ -155,8 +155,10 @@ class DiscoveryCandidatePoolManager(
         }
 
         val convertedOnline = playableItems.map { item -> item.toDiscoveryDownloadedTrack() }
+        // Chart (latest/trending) tracks lead the pool: appended at the tail
+        // they were routinely cut by take(MAX_POOL_SIZE) behind seed results.
         val combined = filterNotInterested(
-            deduplicateTracks(convertedOnline + chartFallbackTracks),
+            deduplicateTracks(chartFallbackTracks.take(24) + convertedOnline + chartFallbackTracks.drop(24)),
             profile
         ).take(MAX_POOL_SIZE)
 
@@ -226,6 +228,11 @@ class DiscoveryCandidatePoolManager(
             val topSearch = profile.searchArtistHints.entries.maxByOrNull { it.value }?.key
             if (!topSearch.isNullOrBlank()) queries.add(topSearch)
         }
+
+        // 5. Fresh chart queries — recommendations must regularly surface
+        // latest/trending internet material, not only evergreen taste seeds.
+        if (queries.size < MAX_SEED_QUERIES) queries.add("latest trending songs")
+        if (queries.size < MAX_SEED_QUERIES) queries.add("new release songs")
 
         return queries.take(MAX_SEED_QUERIES)
     }
@@ -348,10 +355,10 @@ class DiscoveryCandidatePoolManager(
     companion object {
         private const val TAG = "DiscoveryPoolMgr"
         private const val MAX_CONCURRENT_REQUESTS = 2
-        private const val MAX_SEED_QUERIES = 4
+        private const val MAX_SEED_QUERIES = 6
         private const val MAX_POOL_SIZE = 72
         private const val PER_QUERY_TIMEOUT_MS = 6_000L
-        private const val CACHE_TTL_MS = 20L * 60L * 1000L
+        private const val CACHE_TTL_MS = 12L * 60L * 1000L
         private const val KEY_CACHED_CANDIDATES = "discovery_pool_tracks_json_v1"
         private const val KEY_CACHED_AT_MS = "discovery_pool_fetched_ms_v1"
         private const val KEY_CACHED_SEED_SIG = "discovery_pool_seed_sig_v1"
