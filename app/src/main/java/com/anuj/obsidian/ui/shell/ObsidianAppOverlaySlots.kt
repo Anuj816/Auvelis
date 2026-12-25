@@ -419,6 +419,7 @@ internal fun ObsidianFullPlayerOverlaySlot(
             upcomingEntries = playerState.upcomingEntries,
             isAudioMixEnabled = settings.dualDeckAutoMixEnabled,
             playerControlPrefs = settings.playerControlPrefs,
+            onPlayerControlPrefsChange = { transform -> viewModel.updatePlayerControlPrefs(transform) },
             audioMixDurationSec = settings.dualDeckAutoMixDurationSec,
             onToggleAudioMix = onToggleAudioMix,
             onPlayQueueIndex = onPlayQueueIndex,

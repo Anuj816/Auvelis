@@ -135,6 +135,7 @@ fun FullPlayerSheet(
     isAudioMixEnabled: Boolean = false,
     audioMixDurationSec: Float = 6.0f,
     playerControlPrefs: PlayerControlPrefs = PlayerControlPrefs(),
+    onPlayerControlPrefsChange: ((PlayerControlPrefs) -> PlayerControlPrefs) -> Unit = {},
     onToggleAudioMix: (Boolean, Float) -> Unit = { _, _ -> },
     onPlayQueueIndex: (Int) -> Unit = {},
     onPlayUpcomingTrack: (DownloadedTrack) -> Unit = {},
@@ -944,6 +945,7 @@ fun FullPlayerSheet(
                     FullPlayerPortraitDeck(
                         track = track,
                         playerControlPrefs = playerControlPrefs,
+                        onPlayerControlPrefsChange = onPlayerControlPrefsChange,
                         previousTrack = previousTrack,
                         nextTrack = nextTrack,
                         liveLyricsFlow = liveLyricsFlow,

@@ -207,6 +207,42 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     onCheckedChange = { viewModel.updatePlayerControlPrefs { p -> p.copy(glassMenuBlur = it) } },
                     switchTestTag = "switch_player_glass_menu_blur"
                 )
+                SettingsStudioToggleRow(
+                    title = "Drag Controls Anywhere (Free Placement)",
+                    description = "In the portrait player, drag any control \u2014 seekbar, transport, capsule, volume, footer, title row, lyric preview \u2014 to any position. Positions persist; turn off to lock the layout.",
+                    checked = playerPrefs.editLayoutMode,
+                    onCheckedChange = { viewModel.updatePlayerControlPrefs { p -> p.copy(editLayoutMode = it) } },
+                    switchTestTag = "switch_player_edit_layout"
+                )
+                Surface(
+                    shape = QueueCardShape13,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 76.dp, minHeight = 36.dp)
+                        .clickable {
+                            viewModel.updatePlayerControlPrefs { p ->
+                                p.copy(
+                                    seekbarOffsetX = 0f, seekbarOffsetY = 0f,
+                                    transportOffsetX = 0f, transportOffsetY = 0f,
+                                    capsuleOffsetX = 0f, capsuleOffsetY = 0f,
+                                    volumeOffsetX = 0f, volumeOffsetY = 0f,
+                                    footerOffsetX = 0f, footerOffsetY = 0f,
+                                    metadataOffsetX = 0f, metadataOffsetY = 0f,
+                                    tickerOffsetX = 0f, tickerOffsetY = 0f
+                                )
+                            }
+                        }
+                        .testTag("player_placement_reset")
+                ) {
+                    Text(
+                        text = "Reset Placement",
+                        color = colors.textSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(

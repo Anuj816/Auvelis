@@ -66,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -718,22 +719,28 @@ fun ObsidianSlidingBottomNavBar(
                                     clip = true
                                 }
                                 .then(if (glassOn) Modifier.background(pillLensBrush) else Modifier.background(activePillBg))
-                                .drawBehind {
-                                    // Glass edge on the lens: sheen + its own rim light ring.
-                                    drawRect(brush = pillSheen)
-                                    drawRoundRect(
-                                        brush = Brush.linearGradient(
-                                            colors = listOf(
-                                                Color.White.copy(alpha = 0.65f),
-                                                Color.White.copy(alpha = 0.30f),
-                                                Color.White.copy(alpha = 0.18f)
-                                            ),
-                                            start = Offset(0f, 0f),
-                                            end = Offset(size.width, size.height)
+                                .drawWithCache {
+                                    // Rim gradient cached per size — the lens redraws
+                                    // every drag/animation frame; rebuilding the
+                                    // brush each draw would churn allocations.
+                                    val rimBrush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0.65f),
+                                            Color.White.copy(alpha = 0.30f),
+                                            Color.White.copy(alpha = 0.18f)
                                         ),
-                                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
-                                        style = Stroke(width = 1.25.dp.toPx())
+                                        start = Offset(0f, 0f),
+                                        end = Offset(size.width, size.height)
                                     )
+                                    val corner = CornerRadius(size.height / 2f, size.height / 2f)
+                                    onDrawBehind {
+                                        drawRect(brush = pillSheen)
+                                        drawRoundRect(
+                                            brush = rimBrush,
+                                            cornerRadius = corner,
+                                            style = Stroke(width = 1.25.dp.toPx())
+                                        )
+                                    }
                                 }
                                 .testTag("nav_active_indicator")
                         )

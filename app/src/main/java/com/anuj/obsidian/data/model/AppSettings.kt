@@ -38,7 +38,22 @@ data class PlayerControlPrefs(
     val controlScale: Float = 1f,
     val bottomChromeOrder: List<String> = listOf("seekbar", "transport", "volume", "capsule", "footer"),
     val metadataZone: String = "below",
-    val tickerZone: String = "below"
+    val tickerZone: String = "below",
+    val editLayoutMode: Boolean = false,
+    val seekbarOffsetX: Float = 0f,
+    val seekbarOffsetY: Float = 0f,
+    val transportOffsetX: Float = 0f,
+    val transportOffsetY: Float = 0f,
+    val capsuleOffsetX: Float = 0f,
+    val capsuleOffsetY: Float = 0f,
+    val volumeOffsetX: Float = 0f,
+    val volumeOffsetY: Float = 0f,
+    val footerOffsetX: Float = 0f,
+    val footerOffsetY: Float = 0f,
+    val metadataOffsetX: Float = 0f,
+    val metadataOffsetY: Float = 0f,
+    val tickerOffsetX: Float = 0f,
+    val tickerOffsetY: Float = 0f
 )
 
 @androidx.compose.runtime.Immutable

@@ -1,5 +1,9 @@
 package com.anuj.obsidian.ui.components.player
 
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.IntOffset
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -658,6 +662,80 @@ internal fun FullPlayerLandscapeDeck(
 }
 
 @Composable
+
+/**
+ * Free-placement wrapper: in edit mode the module can be dragged anywhere
+ * (Initial-pass gesture wins over children) and the offset persists in
+ * PlayerControlPrefs on drag end. Outside edit mode it is a plain offset box.
+ */
+@Composable
+private fun PlayerModulePlacementBox(
+    editing: Boolean,
+    baseOffsetX: Float,
+    baseOffsetY: Float,
+    onPersistOffset: (Float, Float) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    var offX by remember(baseOffsetX, baseOffsetY) { mutableFloatStateOf(baseOffsetX) }
+    var offY by remember(baseOffsetX, baseOffsetY) { mutableFloatStateOf(baseOffsetY) }
+    Box(
+        modifier = modifier
+            .offset {
+                IntOffset(
+                    (offX * density).roundToInt(),
+                    (offY * density).roundToInt()
+                )
+            }
+            .then(
+                if (editing) {
+                    Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                } else {
+                    Modifier
+                }
+            )
+            .then(
+                if (editing) {
+                    Modifier.pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val downEvent = awaitPointerEvent(PointerEventPass.Initial)
+                                val down = downEvent.changes.firstOrNull { it.pressed } ?: continue
+                                val downId = down.id
+                                val downPosition = down.position
+                                val startX = offX
+                                val startY = offY
+                                var dragging = false
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == downId } ?: break
+                                    if (!change.pressed) {
+                                        if (dragging) onPersistOffset(offX, offY)
+                                        break
+                                    }
+                                    val dxPx = change.position.x - downPosition.x
+                                    val dyPx = change.position.y - downPosition.y
+                                    if (!dragging && (dxPx * dxPx + dyPx * dyPx) > viewConfiguration.touchSlop * viewConfiguration.touchSlop) {
+                                        dragging = true
+                                    }
+                                    if (dragging) {
+                                        change.consume()
+                                        offX = (startX + dxPx / density).coerceIn(-140f, 140f)
+                                        offY = (startY + dyPx / density).coerceIn(-100f, 100f)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Modifier
+                }
+            )
+    ) {
+        content()
+    }
+}
+
 internal fun FullPlayerPortraitDeck(
     track: DownloadedTrack,
     previousTrack: DownloadedTrack?,
@@ -747,7 +825,8 @@ internal fun FullPlayerPortraitDeck(
     onOpenPartyLink: () -> Unit,
     onOpenMasteringStudio: () -> Unit,
     modifier: Modifier = Modifier,
-    playerControlPrefs: PlayerControlPrefs = PlayerControlPrefs()
+    playerControlPrefs: PlayerControlPrefs = PlayerControlPrefs(),
+    onPlayerControlPrefsChange: ((PlayerControlPrefs) -> PlayerControlPrefs) -> Unit = {}
 ) {
     val portraitScrollModifier = if (layoutMetrics.needsVerticalScrollFallback && !showInlineQueue && !showInlineLyrics) {
         Modifier.verticalScroll(rememberScrollState())
@@ -956,6 +1035,12 @@ internal fun FullPlayerPortraitDeck(
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     if (playerControlPrefs.metadataZone == "above") {
+                    PlayerModulePlacementBox(
+                        editing = playerControlPrefs.editLayoutMode,
+                        baseOffsetX = playerControlPrefs.metadataOffsetX,
+                        baseOffsetY = playerControlPrefs.metadataOffsetY,
+                        onPersistOffset = { x, y -> onPlayerControlPrefsChange { it.copy(metadataOffsetX = x, metadataOffsetY = y) } }
+                    ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1058,8 +1143,15 @@ internal fun FullPlayerPortraitDeck(
                         }
 
                     }                    }
+                    }
 
                     if (playerControlPrefs.tickerZone == "above") {
+                    PlayerModulePlacementBox(
+                        editing = playerControlPrefs.editLayoutMode,
+                        baseOffsetX = playerControlPrefs.tickerOffsetX,
+                        baseOffsetY = playerControlPrefs.tickerOffsetY,
+                        onPersistOffset = { x, y -> onPlayerControlPrefsChange { it.copy(tickerOffsetX = x, tickerOffsetY = y) } }
+                    ) {
                     if (layoutMetrics.showInlineLyricTicker && playerControlPrefs.showLyricTicker) {
                         FullPlayerInlineLyricTickerSlot(
                             trackId = track.id,
@@ -1079,7 +1171,8 @@ internal fun FullPlayerPortraitDeck(
                                 .nonArtContentTransition()
                                 .testTag("port_inline_lyric_ticker")
                         )
-                    }
+                    }                    }
+
                     }
 
                     ArtworkCarousel(
@@ -1109,6 +1202,12 @@ internal fun FullPlayerPortraitDeck(
                     )
 
                     if (playerControlPrefs.metadataZone != "above") {
+                    PlayerModulePlacementBox(
+                        editing = playerControlPrefs.editLayoutMode,
+                        baseOffsetX = playerControlPrefs.metadataOffsetX,
+                        baseOffsetY = playerControlPrefs.metadataOffsetY,
+                        onPersistOffset = { x, y -> onPlayerControlPrefsChange { it.copy(metadataOffsetX = x, metadataOffsetY = y) } }
+                    ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1211,8 +1310,15 @@ internal fun FullPlayerPortraitDeck(
                         }
 
                     }                    }
+                    }
 
                     if (playerControlPrefs.tickerZone != "above") {
+                    PlayerModulePlacementBox(
+                        editing = playerControlPrefs.editLayoutMode,
+                        baseOffsetX = playerControlPrefs.tickerOffsetX,
+                        baseOffsetY = playerControlPrefs.tickerOffsetY,
+                        onPersistOffset = { x, y -> onPlayerControlPrefsChange { it.copy(tickerOffsetX = x, tickerOffsetY = y) } }
+                    ) {
                     if (layoutMetrics.showInlineLyricTicker && playerControlPrefs.showLyricTicker) {
                         FullPlayerInlineLyricTickerSlot(
                             trackId = track.id,
@@ -1232,7 +1338,8 @@ internal fun FullPlayerPortraitDeck(
                                 .nonArtContentTransition()
                                 .testTag("port_inline_lyric_ticker")
                         )
-                    }
+                    }                    }
+
                     }
                 }
             }
@@ -1253,6 +1360,12 @@ internal fun FullPlayerPortraitDeck(
                 playerControlPrefs.bottomChromeOrder.forEach { moduleId ->
                     when (moduleId) {
                         "seekbar" -> {
+                PlayerModulePlacementBox(
+                    editing = playerControlPrefs.editLayoutMode,
+                    baseOffsetX = playerControlPrefs.seekbarOffsetX,
+                    baseOffsetY = playerControlPrefs.seekbarOffsetY,
+                    onPersistOffset = { x, y -> onPlayerControlPrefsChange { it.copy(seekbarOffsetX = x, seekbarOffsetY = y) } }
+                ) {
                 WaveformSeekbar(
                     currentPositionFlow = currentPositionFlow,
                     durationSeconds = durationSeconds,
@@ -1284,13 +1397,20 @@ internal fun FullPlayerPortraitDeck(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 10.dp)
-                )
+                )                }
+
 
                             Spacer(modifier = Modifier.height(4.dp))
                         }
                         "transport" -> {
                             Spacer(modifier = Modifier.height(6.dp))
 
+                PlayerModulePlacementBox(
+                    editing = playerControlPrefs.editLayoutMode,
+                    baseOffsetX = playerControlPrefs.transportOffsetX,
+                    baseOffsetY = playerControlPrefs.transportOffsetY,
+                    onPersistOffset = { x, y -> onPlayerControlPrefsChange { it.copy(transportOffsetX = x, transportOffsetY = y) } }
+                ) {
                 FullPlayerTransportBar(
                     isPlaying = isPlaying,
                     loadingType = loadingType,
@@ -1316,16 +1436,30 @@ internal fun FullPlayerPortraitDeck(
                     showRepeat = false,
                     skipController = artworkSkipController,
                     currentPositionSecondsProvider = currentPositionSecondsProvider
-                )
+                )                }
+
                         }
                         "volume" -> {
+                PlayerModulePlacementBox(
+                    editing = playerControlPrefs.editLayoutMode,
+                    baseOffsetX = playerControlPrefs.volumeOffsetX,
+                    baseOffsetY = playerControlPrefs.volumeOffsetY,
+                    onPersistOffset = { x, y -> onPlayerControlPrefsChange { it.copy(volumeOffsetX = x, volumeOffsetY = y) } }
+                ) {
                 if (showBottomExtras && playerControlPrefs.showVolumeRow) {
                     FullPlayerVolumeRow(modifier = Modifier.padding(top = 10.dp))
-                }
+                }                }
+
                         }
                         "capsule" -> {
                             Spacer(modifier = Modifier.height(if (layoutMetrics.isCompactHeight) 10.dp else 14.dp))
 
+                PlayerModulePlacementBox(
+                    editing = playerControlPrefs.editLayoutMode,
+                    baseOffsetX = playerControlPrefs.capsuleOffsetX,
+                    baseOffsetY = playerControlPrefs.capsuleOffsetY,
+                    onPersistOffset = { x, y -> onPlayerControlPrefsChange { it.copy(capsuleOffsetX = x, capsuleOffsetY = y) } }
+                ) {
                 FullPlayerActionCapsule(
                     isSheet = isSheet,
                     showInlineQueue = showInlineQueue,
@@ -1341,13 +1475,21 @@ internal fun FullPlayerPortraitDeck(
                     onOpenLyrics = onToggleInlineLyrics,
                     onOpenDsp = onOpenDsp,
                     onToggleInlineQueue = onToggleInlineQueue
-                )
+                )                }
+
                         }
                         "footer" -> {
+                PlayerModulePlacementBox(
+                    editing = playerControlPrefs.editLayoutMode,
+                    baseOffsetX = playerControlPrefs.footerOffsetX,
+                    baseOffsetY = playerControlPrefs.footerOffsetY,
+                    onPersistOffset = { x, y -> onPlayerControlPrefsChange { it.copy(footerOffsetX = x, footerOffsetY = y) } }
+                ) {
                 if (showBottomExtras && playerControlPrefs.showOutputFooter) {
                     Spacer(modifier = Modifier.height(8.dp))
                     FullPlayerOutputFooter()
-                }
+                }                }
+
                         }
                     }
                 }

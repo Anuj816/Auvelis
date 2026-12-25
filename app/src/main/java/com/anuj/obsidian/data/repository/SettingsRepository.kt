@@ -626,6 +626,21 @@ class SettingsRepository(
             put("bottomChromeOrder", arr(prefs.bottomChromeOrder))
             put("metadataZone", prefs.metadataZone)
             put("tickerZone", prefs.tickerZone)
+            put("seekbarOffsetX", prefs.seekbarOffsetX.toDouble())
+            put("seekbarOffsetY", prefs.seekbarOffsetY.toDouble())
+            put("transportOffsetX", prefs.transportOffsetX.toDouble())
+            put("transportOffsetY", prefs.transportOffsetY.toDouble())
+            put("capsuleOffsetX", prefs.capsuleOffsetX.toDouble())
+            put("capsuleOffsetY", prefs.capsuleOffsetY.toDouble())
+            put("volumeOffsetX", prefs.volumeOffsetX.toDouble())
+            put("volumeOffsetY", prefs.volumeOffsetY.toDouble())
+            put("footerOffsetX", prefs.footerOffsetX.toDouble())
+            put("footerOffsetY", prefs.footerOffsetY.toDouble())
+            put("metadataOffsetX", prefs.metadataOffsetX.toDouble())
+            put("metadataOffsetY", prefs.metadataOffsetY.toDouble())
+            put("tickerOffsetX", prefs.tickerOffsetX.toDouble())
+            put("tickerOffsetY", prefs.tickerOffsetY.toDouble())
+            put("editLayoutMode", prefs.editLayoutMode)
         }.toString()
     }
 
@@ -662,7 +677,22 @@ class SettingsRepository(
                 metadataZone = obj.optString("metadataZone", defaults.metadataZone)
                     .takeIf { it in setOf("below", "above") } ?: defaults.metadataZone,
                 tickerZone = obj.optString("tickerZone", defaults.tickerZone)
-                    .takeIf { it in setOf("below", "above") } ?: defaults.tickerZone
+                    .takeIf { it in setOf("below", "above") } ?: defaults.tickerZone,
+                editLayoutMode = obj.optBoolean("editLayoutMode", defaults.editLayoutMode),
+                seekbarOffsetX = obj.optDouble("seekbarOffsetX", defaults.seekbarOffsetX.toDouble()).toFloat().coerceIn(-140f, 140f),
+                seekbarOffsetY = obj.optDouble("seekbarOffsetY", defaults.seekbarOffsetY.toDouble()).toFloat().coerceIn(-100f, 100f),
+                transportOffsetX = obj.optDouble("transportOffsetX", defaults.transportOffsetX.toDouble()).toFloat().coerceIn(-140f, 140f),
+                transportOffsetY = obj.optDouble("transportOffsetY", defaults.transportOffsetY.toDouble()).toFloat().coerceIn(-100f, 100f),
+                capsuleOffsetX = obj.optDouble("capsuleOffsetX", defaults.capsuleOffsetX.toDouble()).toFloat().coerceIn(-140f, 140f),
+                capsuleOffsetY = obj.optDouble("capsuleOffsetY", defaults.capsuleOffsetY.toDouble()).toFloat().coerceIn(-100f, 100f),
+                volumeOffsetX = obj.optDouble("volumeOffsetX", defaults.volumeOffsetX.toDouble()).toFloat().coerceIn(-140f, 140f),
+                volumeOffsetY = obj.optDouble("volumeOffsetY", defaults.volumeOffsetY.toDouble()).toFloat().coerceIn(-100f, 100f),
+                footerOffsetX = obj.optDouble("footerOffsetX", defaults.footerOffsetX.toDouble()).toFloat().coerceIn(-140f, 140f),
+                footerOffsetY = obj.optDouble("footerOffsetY", defaults.footerOffsetY.toDouble()).toFloat().coerceIn(-100f, 100f),
+                metadataOffsetX = obj.optDouble("metadataOffsetX", defaults.metadataOffsetX.toDouble()).toFloat().coerceIn(-140f, 140f),
+                metadataOffsetY = obj.optDouble("metadataOffsetY", defaults.metadataOffsetY.toDouble()).toFloat().coerceIn(-100f, 100f),
+                tickerOffsetX = obj.optDouble("tickerOffsetX", defaults.tickerOffsetX.toDouble()).toFloat().coerceIn(-140f, 140f),
+                tickerOffsetY = obj.optDouble("tickerOffsetY", defaults.tickerOffsetY.toDouble()).toFloat().coerceIn(-100f, 100f)
             )
         }.getOrDefault(defaults)
     }
