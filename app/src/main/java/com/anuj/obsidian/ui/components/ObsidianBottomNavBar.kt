@@ -11,6 +11,7 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.boundsInWindow
@@ -611,7 +612,7 @@ fun ObsidianSlidingBottomNavBar(
                                 val dockSliceW = (backdrop.width * backdropDockFraction).roundToInt().coerceIn(1, backdrop.width)
                                 drawImage(
                                     image = backdrop,
-                                    srcOffset = Offset.Zero,
+                                    srcOffset = IntOffset.Zero,
                                     srcSize = IntSize(dockSliceW, backdrop.height),
                                     dstSize = IntSize(size.width.toInt(), size.height.toInt()),
                                     alpha = backdropAlpha.value
@@ -862,9 +863,9 @@ fun ObsidianSlidingBottomNavBar(
                                             val dstH = size.height * 1.26f
                                             drawImage(
                                                 image = backdrop,
-                                                srcOffset = Offset(srcX.toFloat(), 0f),
+                                                srcOffset = IntOffset(srcX, 0),
                                                 srcSize = IntSize(srcW, backdrop.height),
-                                                dstOffset = Offset(-(dstW - size.width) / 2f, -(dstH - size.height) / 2f),
+                                                dstOffset = IntOffset((-(dstW - size.width) / 2f).roundToInt(), (-(dstH - size.height) / 2f).roundToInt()),
                                                 dstSize = IntSize(dstW.roundToInt(), dstH.roundToInt()),
                                                 alpha = backdropAlpha.value
                                             )
@@ -1078,7 +1079,7 @@ private fun ObsidianNavSearchOrb(
     isReducedMotion: Boolean,
     onOpenSearch: () -> Unit,
     backdropImageState: androidx.compose.runtime.State<ImageBitmap?>? = null,
-    backdropAlphaAnim: Animatable<Float>? = null,
+    backdropAlphaAnim: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>? = null,
     backdropSrcOffsetFraction: Float = 0f,
     backdropSrcWidthFraction: Float = 0f
 ) {
@@ -1135,7 +1136,7 @@ private fun ObsidianNavSearchOrb(
                         val srcW = (bmp.width * backdropSrcWidthFraction).roundToInt().coerceIn(1, bmp.width - srcX)
                         drawImage(
                             image = bmp,
-                            srcOffset = Offset(srcX.toFloat(), 0f),
+                            srcOffset = IntOffset(srcX, 0),
                             srcSize = IntSize(srcW, bmp.height),
                             dstSize = IntSize(size.width.toInt(), size.height.toInt()),
                             alpha = anim.value

@@ -790,7 +790,7 @@ fun ArtworkCarousel(
                         // Page transform: outgoing pages shrink/dim/settle as
                         // the swipe progresses (draw-phase pager read, smooth
                         // at any refresh rate, zero recomposition).
-                        val pageOffset = pagerState.calculateCurrentOffsetForPage(page)
+                        val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
                         val absOffset = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
                         if (absOffset > 0.001f) {
                             val eased = absOffset * (2f - absOffset)
