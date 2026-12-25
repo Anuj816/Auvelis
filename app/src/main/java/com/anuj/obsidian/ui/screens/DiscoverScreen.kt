@@ -1,5 +1,9 @@
 package com.anuj.obsidian.ui.screens
 
+import kotlinx.coroutines.flow.StateFlow
+import com.anuj.obsidian.ui.theme.AppThemePalette
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -34,7 +38,9 @@ fun DiscoverScreen(
     isActivePage: Boolean = true
 ) {
     val appColors = ObsidianTheme.colors
-    val isRefreshingHome by viewModel.isRefreshingHome.collectAsStateWithLifecycle()
+    // Saveable list state: pager pages dispose when offscreen, so without
+    // this the Discover scroll position reset on every tab round-trip.
+    val discoverListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val onPlayDiscoveryItem = remember(viewModel) {
         { item: SearchResultItem ->
             viewModel.playSearchResult(item, openFullPlayer = true)
@@ -44,6 +50,7 @@ fun DiscoverScreen(
         { item: SearchResultItem -> viewModel.downloadSingle(item) }
     }
     LazyColumn(
+        state = discoverListState,
         modifier = Modifier
             .fillMaxSize()
             .testTag("discover_screen"),
@@ -72,12 +79,13 @@ fun DiscoverScreen(
         }
 
         item(key = "discover_featured_week", contentType = "carousel") {
-            HomeDiscoveryCarouselSlot(
+            DiscoverCarouselLeaf(
+                viewModel = viewModel,
                 itemsFlow = viewModel.featuredThisWeek,
                 title = "Featured This Week",
                 subtitle = "Live new releases & global highlights",
-                badgeText = if (isRefreshingHome) "SYNCING..." else "LIVE",
-                isRefreshingHome = isRefreshingHome,
+                liveBadge = "LIVE",
+                syncingBadge = "SYNCING...",
                 appColors = appColors,
                 onPlayItem = onPlayDiscoveryItem,
                 onDownloadItem = onDownloadDiscoveryItem
@@ -85,12 +93,13 @@ fun DiscoverScreen(
         }
 
         item(key = "discover_trending_india", contentType = "carousel") {
-            HomeDiscoveryCarouselSlot(
+            DiscoverCarouselLeaf(
+                viewModel = viewModel,
                 itemsFlow = viewModel.trendingInIndia,
                 title = "Trending in India",
                 subtitle = "Live Bollywood, Punjabi & Indian Top Hits",
-                badgeText = if (isRefreshingHome) "SYNCING..." else "INDIA LIVE",
-                isRefreshingHome = isRefreshingHome,
+                liveBadge = "INDIA LIVE",
+                syncingBadge = "SYNCING...",
                 appColors = appColors,
                 onPlayItem = onPlayDiscoveryItem,
                 onDownloadItem = onDownloadDiscoveryItem
@@ -129,4 +138,33 @@ fun DiscoverScreen(
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
+}
+
+/**
+ * Per-carousel leaf: collects the refresh flag locally so a refresh toggle
+ * recomposes only this carousel's badge, not the whole Discover list.
+ */
+@Composable
+private fun DiscoverCarouselLeaf(
+    viewModel: ObsidianViewModel,
+    itemsFlow: StateFlow<List<SearchResultItem>>,
+    title: String,
+    subtitle: String,
+    liveBadge: String,
+    syncingBadge: String,
+    appColors: AppThemePalette,
+    onPlayItem: (SearchResultItem) -> Unit,
+    onDownloadItem: (SearchResultItem) -> Unit
+) {
+    val isRefreshingHome by viewModel.isRefreshingHome.collectAsStateWithLifecycle()
+    HomeDiscoveryCarouselSlot(
+        itemsFlow = itemsFlow,
+        title = title,
+        subtitle = subtitle,
+        badgeText = if (isRefreshingHome) syncingBadge else liveBadge,
+        isRefreshingHome = isRefreshingHome,
+        appColors = appColors,
+        onPlayItem = onPlayItem,
+        onDownloadItem = onDownloadItem
+    )
 }

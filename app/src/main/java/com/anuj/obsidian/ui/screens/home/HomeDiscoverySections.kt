@@ -100,6 +100,12 @@ private val TopPickLosslessGradient = Brush.verticalGradient(
 )
 private val TopPickPosterBorder = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.10f))
 
+private val EmptyTopPicksSummary = TopPicksSummary(
+    favArtistsPreview = "Your Top Tracks, Favorites and more",
+    localDiscoveryArtists = emptyList(),
+    losslessArtistsPreview = "24-bit Studio Master & Hi-Res Selection"
+)
+
 @Immutable
 private data class TopPicksSummary(
     val favArtistsPreview: String,
@@ -285,7 +291,7 @@ internal fun HomeTopPicksSection(
             .map { computeTopPicksSummary(it) }
             .distinctUntilChanged()
             .flowOn(Dispatchers.Default)
-    }.collectAsStateWithLifecycle(initialValue = remember(viewModel) { computeTopPicksSummary(viewModel.coalescedTracksFlow.value) })
+    }.collectAsStateWithLifecycle(initialValue = EmptyTopPicksSummary)
 
     val trendingArtists by remember(viewModel) {
         viewModel.trendingInIndia
