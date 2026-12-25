@@ -152,8 +152,8 @@ enum class HomeSearchScope(val label: String) {
     DOWNLOADED("Downloaded")
 }
 
-private val HomeRefreshChipShape = ObsidianShapes.Dp12
-private val HomeChartActionBtnShape = ObsidianShapes.Dp6
+internal val HomeRefreshChipShape = ObsidianShapes.Dp12
+internal val HomeChartActionBtnShape = ObsidianShapes.Dp6
 private val HomeSearchInputShape = ObsidianShapes.Dp26
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)

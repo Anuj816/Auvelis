@@ -153,6 +153,7 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
  * self-contained slot Home uses, so behavior stays identical.
  */
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 fun DiscoverScreen(
     viewModel: ObsidianViewModel,
     isActivePage: Boolean = true
@@ -598,36 +599,6 @@ fun DiscoverScreen(
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
-}
-
-/**
- * Per-carousel leaf: collects the refresh flag locally so a refresh toggle
- * recomposes only this carousel's badge, not the whole Discover list.
- */
-@Composable
-private fun DiscoverCarouselLeaf(
-    viewModel: ObsidianViewModel,
-    itemsFlow: StateFlow<List<SearchResultItem>>,
-    title: String,
-    subtitle: String,
-    liveBadge: String,
-    syncingBadge: String,
-    appColors: AppThemePalette,
-    onPlayItem: (SearchResultItem) -> Unit,
-    onDownloadItem: (SearchResultItem) -> Unit
-) {
-    val isRefreshingHome by viewModel.isRefreshingHome.collectAsStateWithLifecycle()
-    HomeDiscoveryCarouselSlot(
-        itemsFlow = itemsFlow,
-        title = title,
-        subtitle = subtitle,
-        badgeText = if (isRefreshingHome) syncingBadge else liveBadge,
-        isRefreshingHome = isRefreshingHome,
-        appColors = appColors,
-        onPlayItem = onPlayItem,
-        onDownloadItem = onDownloadItem
-    )
-
     if (showOnlineTrackPlaylistPicker && onlineTrackToAddToPlaylist != null) {
         val track = onlineTrackToAddToPlaylist!!
         val playlists by viewModel.playlists.collectAsStateWithLifecycle()
@@ -773,4 +744,33 @@ private fun DiscoverCarouselLeaf(
             }
         }
     }
+}
+
+/**
+ * Per-carousel leaf: collects the refresh flag locally so a refresh toggle
+ * recomposes only this carousel's badge, not the whole Discover list.
+ */
+@Composable
+private fun DiscoverCarouselLeaf(
+    viewModel: ObsidianViewModel,
+    itemsFlow: StateFlow<List<SearchResultItem>>,
+    title: String,
+    subtitle: String,
+    liveBadge: String,
+    syncingBadge: String,
+    appColors: AppThemePalette,
+    onPlayItem: (SearchResultItem) -> Unit,
+    onDownloadItem: (SearchResultItem) -> Unit
+) {
+    val isRefreshingHome by viewModel.isRefreshingHome.collectAsStateWithLifecycle()
+    HomeDiscoveryCarouselSlot(
+        itemsFlow = itemsFlow,
+        title = title,
+        subtitle = subtitle,
+        badgeText = if (isRefreshingHome) syncingBadge else liveBadge,
+        isRefreshingHome = isRefreshingHome,
+        appColors = appColors,
+        onPlayItem = onPlayItem,
+        onDownloadItem = onDownloadItem
+    )
 }
