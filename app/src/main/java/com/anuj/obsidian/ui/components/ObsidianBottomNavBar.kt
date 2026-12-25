@@ -412,6 +412,7 @@ fun ObsidianSlidingBottomNavBar(
     val backdropImageState = remember { mutableStateOf<ImageBitmap?>(null) }
     var backdropDockFraction by remember { mutableFloatStateOf(1f) }
     var backdropBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var pooledCaptureBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var dockWindowRect by remember { mutableStateOf<android.graphics.Rect?>(null) }
     val backdropAlpha = remember { Animatable(0f) }
 
@@ -419,7 +420,9 @@ fun ObsidianSlidingBottomNavBar(
         onDispose {
             backdropBitmap?.recycle()
             backdropBitmap = null
-            backdropImage = null
+            backdropImageState.value = null
+            pooledCaptureBitmap?.recycle()
+            pooledCaptureBitmap = null
         }
     }
 
@@ -439,6 +442,7 @@ fun ObsidianSlidingBottomNavBar(
     LaunchedEffect(glassOn, backdropWindow, pagerState.settledPage, isPlayerOpen) {
         if (!glassOn || backdropWindow == null || Build.VERSION.SDK_INT < 26 || isPlayerOpen) return@LaunchedEffect
         kotlinx.coroutines.delay(150)
+        var captureCount = 0
         while (true) {
             val dockRect = dockWindowRect
             if (!isPlayerOpen && dockRect != null && dockRect.width() > 0 && dockRect.height() > 0) {
@@ -453,14 +457,26 @@ fun ObsidianSlidingBottomNavBar(
                         val captureRect = android.graphics.Rect(dockRect.left, captureTop, unionRight, dockRect.top - gapPx)
                         val captured = withContext(Dispatchers.Main) {
                             suspendCancellableCoroutine<Bitmap?> { cont ->
-                                val dest = Bitmap.createBitmap(captureRect.width(), captureRect.height(), Bitmap.Config.ARGB_8888)
+                                // Pooled destination: PixelCopy needs a full-res bitmap
+                                // (~900KB); re-allocating per capture churned GC.
+                                val existing = pooledCaptureBitmap
+                                val dest = if (existing != null &&
+                                    existing.width == captureRect.width() &&
+                                    existing.height == captureRect.height() &&
+                                    !existing.isRecycled
+                                ) {
+                                    existing
+                                } else {
+                                    existing?.recycle()
+                                    Bitmap.createBitmap(captureRect.width(), captureRect.height(), Bitmap.Config.ARGB_8888)
+                                        .also { pooledCaptureBitmap = it }
+                                }
                                 PixelCopy.request(
                                     backdropWindow, captureRect, dest,
                                     { result ->
                                         if (result == PixelCopy.SUCCESS) {
                                             if (cont.isActive) cont.resume(dest)
                                         } else {
-                                            dest.recycle()
                                             if (cont.isActive) cont.resume(null)
                                         }
                                     },
@@ -471,7 +487,7 @@ fun ObsidianSlidingBottomNavBar(
                         if (captured != null) {
                             backdropDockFraction = dockRect.width().toFloat() / captureRect.width().coerceAtLeast(1)
                             val blurred = withContext(Dispatchers.Default) { downscaleAndBlurBackdrop(captured) }
-                            captured.recycle()
+                            // captured is the pooled bitmap — retained for reuse.
                             val previous = backdropBitmap
                             backdropBitmap = blurred
                             backdropImageState.value = blurred?.asImageBitmap()
@@ -485,7 +501,11 @@ fun ObsidianSlidingBottomNavBar(
                     }
                 }
             }
-            kotlinx.coroutines.delay(900)
+            captureCount++
+            // Fresh backdrop at 900ms right after settle/scroll; back off to
+            // 2.5s when idle (frost content barely changes when static).
+            val nextDelay = if (captureCount < 4 || pagerState.isScrollInProgress) 900L else 2_500L
+            kotlinx.coroutines.delay(nextDelay)
         }
     }
 
