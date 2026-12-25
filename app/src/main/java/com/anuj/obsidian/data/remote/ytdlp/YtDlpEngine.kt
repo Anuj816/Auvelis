@@ -1,5 +1,10 @@
 package com.anuj.obsidian.data.remote.ytdlp
 
+import com.anuj.obsidian.data.remote.executeCancellable
+import com.anuj.obsidian.data.remote.ObsidianHttpClient
+import java.net.URLEncoder
+import okhttp3.Request
+import kotlinx.coroutines.withTimeoutOrNull
 import android.content.Context
 import android.util.Log
 import androidx.annotation.Keep
@@ -574,7 +579,61 @@ class ChaquopyYtDlpEngine(
         }
     }
 
+    // --- Optional self-hosted yt-relay (tools/yt-relay/server.py): YouTube search +
+    // stream extraction on the user's server; audio still streams direct from
+    // YouTube. Any relay failure returns null and embedded yt-dlp runs unchanged.
+    // Fresh/recovery extraction (bypassCache) deliberately skips the relay so
+    // 403 recovery always re-resolves locally.
+    private fun relayConfig(): Pair<String, String>? {
+        val prefs = context.getSharedPreferences("obsidian_audio_prefs", Context.MODE_PRIVATE)
+        val base = prefs.getString("ytRelayBaseUrl", "")?.trim()?.trimEnd('/') ?: return null
+        if (!base.startsWith("https://") && !base.startsWith("http://")) return null
+        return base to (prefs.getString("ytRelayToken", "") ?: "")
+    }
+
+    private suspend fun relayGetJson(path: String): String? {
+        val (base, token) = relayConfig() ?: return null
+        return try {
+            val request = Request.Builder()
+                .url(base + path)
+                .header("Accept", "application/json")
+                .apply { if (token.isNotBlank()) header("Authorization", "Bearer $token") }
+                .get()
+                .build()
+            val client = ObsidianHttpClient.baseClient.newBuilder()
+                .connectTimeout(3, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+            client.executeCancellable(request) { resp ->
+                if (resp.isSuccessful) resp.body?.string() else null
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    private suspend fun relaySearch(query: String, limit: Int): YtDlpSearchResponse? =
+        withTimeoutOrNull(13_000L) {
+            val body = relayGetJson(
+                "/search?q=${URLEncoder.encode(query, "UTF-8")}&limit=$limit"
+            ) ?: return@withTimeoutOrNull null
+            runCatching { parseSearchResponse(body) }.getOrNull()?.takeIf { it.ok }
+        }
+
+    private suspend fun relayExtract(url: String, audioQualityId: String): YtDlpExtractResponse? =
+        withTimeoutOrNull(15_000L) {
+            val body = relayGetJson(
+                "/extract?url=${URLEncoder.encode(url, "UTF-8")}" +
+                    "&quality=${URLEncoder.encode(audioQualityId, "UTF-8")}"
+            ) ?: return@withTimeoutOrNull null
+            runCatching { parseExtractResponse(body) }.getOrNull()
+                ?.takeIf { it.ok && it.tracks.any { t -> t.bestAudioFormat != null } }
+        }
+
     private suspend fun performYouTubeSearch(cleanQuery: String, boundedLimit: Int): YtDlpSearchResponse {
+        relaySearch(cleanQuery, boundedLimit)?.let { return it }
         val engineStatus = ensureInitialized()
         if (!engineStatus.isAvailable) {
             return YtDlpSearchResponse(
@@ -852,6 +911,11 @@ class ChaquopyYtDlpEngine(
                 errorKind = YtDlpErrorKind.UNKNOWN,
                 errorMessage = "Empty YouTube URL"
             )
+        }
+        // Relay extraction first (single videos only; playlists stay local).
+        // Fresh calls bypass the relay so 403-recovery re-resolves on-device.
+        if (!bypassCache && playlistStart <= 1 && !cleanUrl.contains("list=")) {
+            relayExtract(cleanUrl, audioQualityId)?.let { return@withContext it }
         }
         val engineStatus = ensureInitialized()
         if (!engineStatus.isAvailable) {

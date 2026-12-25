@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.screens.settings
 
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.MaterialTheme
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -61,12 +62,12 @@ fun LazyListScope.settingsNetworkNasSection(
     viewModel: com.anuj.obsidian.ui.ObsidianViewModel? = null
 ) {
     item {
-        NetworkNasContent()
+        NetworkNasContent(viewModel)
     }
 }
 
 @Composable
-fun NetworkNasContent() {
+fun NetworkNasContent(viewModel: com.anuj.obsidian.ui.ObsidianViewModel? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val colors = ObsidianTheme.colors
@@ -487,6 +488,70 @@ fun NetworkNasContent() {
                             .testTag("settings_open_dlna_cast_btn")
                     ) {
                         Text("Open Cast", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            if (viewModel != null) {
+                val relaySettings by viewModel.settings.collectAsStateWithLifecycle()
+                var relayUrl by remember(relaySettings.ytRelayBaseUrl) {
+                    mutableStateOf(relaySettings.ytRelayBaseUrl)
+                }
+                var relayToken by remember(relaySettings.ytRelayToken) {
+                    mutableStateOf(relaySettings.ytRelayToken)
+                }
+                SettingsStudioCard(
+                    title = "YouTube Extraction Relay",
+                    subtitle = "Self-hosted yt-relay runs YouTube search + extraction on your server; audio still streams direct from YouTube. Leave empty to stay fully on-device.",
+                    icon = Icons.Default.CloudQueue
+                ) {
+                    OutlinedTextField(
+                        value = relayUrl,
+                        onValueChange = { relayUrl = it },
+                        label = { Text("Relay URL (https://myserver:8765)", fontSize = 11.sp) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("yt_relay_url"),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = colors.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            focusedTextColor = colors.textPrimary,
+                            unfocusedTextColor = colors.textPrimary
+                        )
+                    )
+                    OutlinedTextField(
+                        value = relayToken,
+                        onValueChange = { relayToken = it },
+                        label = { Text("Relay Token", fontSize = 11.sp) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth().testTag("yt_relay_token"),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = colors.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            focusedTextColor = colors.textPrimary,
+                            unfocusedTextColor = colors.textPrimary
+                        )
+                    )
+                    Button(
+                        onClick = {
+                            viewModel.setYtRelaySettings(relayUrl, relayToken)
+                            Toast.makeText(context, "YouTube relay saved", Toast.LENGTH_SHORT).show()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.primary,
+                            contentColor = colors.onPrimary
+                        ),
+                        shape = ObsidianShapes.Dp10,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("yt_relay_save")
+                    ) {
+                        Text("Save Relay", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (relaySettings.ytRelayBaseUrl.isNotBlank()) {
+                        Text(
+                            text = "Active — relay is tried before on-device extraction",
+                            color = colors.textSecondary,
+                            fontSize = 11.5.sp
+                        )
                     }
                 }
             }

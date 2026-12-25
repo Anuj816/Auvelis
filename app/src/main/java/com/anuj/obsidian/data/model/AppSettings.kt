@@ -120,6 +120,10 @@ data class AppSettings(
     val showLayoutBounds: Boolean = false,
     val customRepoUrl: String = "https://raw.githubusercontent.com/zarzet/SpotiFLAC-Extension/main/registry.json",
     val backendServerUrl: String = "https://saavn.dev",
+    // Optional self-hosted yt-relay (tools/yt-relay): server-side YouTube
+    // search + stream extraction. Empty = fully on-device (default).
+    val ytRelayBaseUrl: String = "",
+    val ytRelayToken: String = "",
     val backendProvider: String = "Obsidian Universal Full-Length Cluster",
     val hasCompletedOnboarding: Boolean = false,
     val defaultLibraryTab: String = "SONGS",

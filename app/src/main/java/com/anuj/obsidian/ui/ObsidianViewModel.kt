@@ -1177,6 +1177,9 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     fun setLiquidGlass(enabled: Boolean, intensity: Float) =
         repository.persistLiquidGlassSettings(enabled, intensity)
 
+    fun setYtRelaySettings(baseUrl: String, token: String) =
+        repository.persistYtRelaySettings(baseUrl, token)
+
     fun updatePlayerControlPrefs(transform: (PlayerControlPrefs) -> PlayerControlPrefs) =
         repository.updateSettings { it.copy(playerControlPrefs = transform(it.playerControlPrefs)) }
     fun setPlaybackEngineMode(mode: String) = settingsPersistenceCoordinator.setPlaybackEngineMode(mode)

@@ -1,0 +1,16 @@
+services:
+  yt-relay:
+    build: .
+    container_name: auvelis-yt-relay
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      # LAN / Tailscale only by default patterns below — do NOT port-forward
+      # this publicly; put Tailscale Serve or a TLS reverse proxy in front.
+      - "${RELAY_BIND:-127.0.0.1}:${RELAY_PORT:-8765}:8765"
+    volumes:
+      # Optional: uncomment for age-gated / bot-checked videos.
+      # - ./cookies.txt:/config/cookies.txt:ro
+    environment:
+      YT_COOKIES: "" # set to /config/cookies.txt when the volume above is enabled

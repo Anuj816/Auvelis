@@ -150,6 +150,10 @@ class SettingsRepository(
                 "customRepoUrl",
                 "https://raw.githubusercontent.com/zarzet/SpotiFLAC-Extension/main/registry.json"
             ) ?: "https://raw.githubusercontent.com/zarzet/SpotiFLAC-Extension/main/registry.json"
+            // Plain-persisted (not readSecret): YtDlpEngine reads these keys
+            // directly from prefs; encrypted values would need Keystore there.
+            val savedYtRelayBaseUrl = prefs.getString("ytRelayBaseUrl", "") ?: ""
+            val savedYtRelayToken = prefs.getString("ytRelayToken", "") ?: ""
             val savedSingleProviderMode = prefs.getBoolean("singleProviderMode", false)
             val savedPreferredProviderId = prefs.getString("preferredProviderId", "jiosaavn") ?: "jiosaavn"
             val savedPlaybackEngineMode = "OBSIDIAN_ENGINE"
@@ -283,6 +287,8 @@ class SettingsRepository(
                 hasSeenCoachMarkSettingsSwipe = savedHasSeenCoachMarkSettingsSwipe,
                 showLayoutBounds = savedShowLayoutBounds,
                 customRepoUrl = savedCustomRepoUrl,
+                ytRelayBaseUrl = savedYtRelayBaseUrl,
+                ytRelayToken = savedYtRelayToken,
                 singleProviderMode = savedSingleProviderMode,
                 preferredProviderId = savedPreferredProviderId,
                 playbackEngineMode = savedPlaybackEngineMode,
@@ -346,6 +352,8 @@ class SettingsRepository(
             .putBoolean("hasSeenCoachMarkSettingsSwipe", updated.hasSeenCoachMarkSettingsSwipe)
             .putString("storagePath", updated.storagePath)
             .putString("customRepoUrl", updated.customRepoUrl)
+            .putString("ytRelayBaseUrl", updated.ytRelayBaseUrl)
+            .putString("ytRelayToken", updated.ytRelayToken)
             .putBoolean("singleProviderMode", updated.singleProviderMode)
             .putString("preferredProviderId", updated.preferredProviderId)
             .putString("playbackEngineMode", "OBSIDIAN_ENGINE")
@@ -726,6 +734,22 @@ class SettingsRepository(
         _settings.value = _settings.value.copy(
             liquidGlassEnabled = enabled,
             liquidGlassIntensity = clampedIntensity
+        )
+    }
+
+    fun persistYtRelaySettings(
+        baseUrl: String = _settings.value.ytRelayBaseUrl,
+        token: String = _settings.value.ytRelayToken
+    ) = synchronized(prefsWriteLock) {
+        val normalizedUrl = baseUrl.trim().trimEnd('/')
+        prefs.edit()
+            .putString("ytRelayBaseUrl", normalizedUrl)
+            .putString("ytRelayToken", token.trim())
+            .apply()
+
+        _settings.value = _settings.value.copy(
+            ytRelayBaseUrl = normalizedUrl,
+            ytRelayToken = token.trim()
         )
     }
 
