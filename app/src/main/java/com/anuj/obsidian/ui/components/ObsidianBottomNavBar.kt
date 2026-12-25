@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.animation.core.tween
 import kotlin.coroutines.resume
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -409,12 +410,24 @@ fun ObsidianSlidingBottomNavBar(
     var dockWindowRect by remember { mutableStateOf<android.graphics.Rect?>(null) }
     var hideBarForCapture by remember { mutableStateOf(false) }
     var lastBackdropCaptureKey by remember { mutableStateOf("") }
+    val backdropAlpha = remember { Animatable(0f) }
 
     DisposableEffect(Unit) {
         onDispose {
             backdropBitmap?.recycle()
             backdropBitmap = null
             backdropImage = null
+        }
+    }
+
+    LaunchedEffect(backdropImage) {
+        if (backdropImage != null) {
+            if (isReducedMotion) {
+                backdropAlpha.snapTo(1f)
+            } else {
+                backdropAlpha.snapTo(0f)
+                backdropAlpha.animateTo(1f, animationSpec = tween(durationMillis = 240))
+            }
         }
     }
 
@@ -511,6 +524,7 @@ fun ObsidianSlidingBottomNavBar(
                         if (glassOn && backdrop != null && !pagerState.isScrollInProgress) {
                             drawImage(
                                 backdrop,
+                                alpha = backdropAlpha.value,
                                 dstSize = IntSize(size.width.toInt(), size.height.toInt())
                             )
                         }
@@ -561,6 +575,8 @@ fun ObsidianSlidingBottomNavBar(
                                 val startX = down.position.x
                                 var totalDx = 0f
                                 var totalDy = 0f
+                                var dragOriginSlot = 0f
+                                var dragOriginPointerSlot = 0f
                                 var horizontalLocked = false
                                 var interrupted = false
                                 var activePointerId = down.id
@@ -610,24 +626,36 @@ fun ObsidianSlidingBottomNavBar(
                                             }
                                             if (absX > horizontalSlop && absX > absY * 1.25f) {
                                                 settleJob?.cancel()
+                                                indicatorSlotAnim.stop()
                                                 horizontalLocked = true
                                                 isDraggingBar = true
-                                                val initialDragSlot = computeNavDragSlotFromPointerX(
+                                                // Delta-based dragging: the lens continues from its
+                                                // current animated position and follows finger
+                                                // movement 1:1 — grabbing anywhere never teleports
+                                                // it (the old absolute mapping jumped on every grab).
+                                                dragOriginSlot = indicatorSlotAnim.value.coerceIn(
+                                                    0f, (slotCount - 1).toFloat().coerceAtLeast(0f)
+                                                )
+                                                dragOriginPointerSlot = computeNavDragSlotFromPointerX(
                                                     pointerXPx = change.position.x.coerceIn(0f, trackWidthPx),
                                                     trackWidthPx = trackWidthPx,
                                                     itemCount = slotCount,
                                                     isRtl = isRtl
                                                 )
-                                                dragSlotState.floatValue = initialDragSlot
+                                                dragSlotState.floatValue = dragOriginSlot
                                                 change.consume()
                                             }
                                         } else {
                                             change.consume()
-                                            dragSlotState.floatValue = computeNavDragSlotFromPointerX(
+                                            val pointerSlot = computeNavDragSlotFromPointerX(
                                                 pointerXPx = change.position.x.coerceIn(0f, trackWidthPx),
                                                 trackWidthPx = trackWidthPx,
                                                 itemCount = slotCount,
                                                 isRtl = isRtl
+                                            )
+                                            dragSlotState.floatValue = computeNavRubberBandSlot(
+                                                dragOriginSlot + (pointerSlot - dragOriginPointerSlot),
+                                                (slotCount - 1).toFloat().coerceAtLeast(0f)
                                             )
                                         }
                                     }
@@ -870,6 +898,11 @@ private fun ObsidianNavSearchOrb(
         animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
         label = "m3_search_btn_bg"
     )
+    val orbScale by animateFloatAsState(
+        targetValue = if (isSearchActive) 1.08f else 1f,
+        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringMicro,
+        label = "m3_search_btn_scale"
+    )
     val searchTintState = animateColorAsState(
         targetValue = if (isSearchActive) activeTintColor else inactiveTintColor,
         animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
@@ -891,6 +924,10 @@ private fun ObsidianNavSearchOrb(
         border = if (isSearchActive) activeBorder else inactiveBorder,
         modifier = Modifier
             .size(56.dp)
+            .graphicsLayer {
+                scaleX = orbScale
+                scaleY = orbScale
+            }
             .testTag("nav_search_orb")
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
