@@ -195,7 +195,7 @@ internal class LibraryCollapsibleHeaderState(
         val wasCollapsed = headerHeightPx > 0f && abs(offsetPx + headerHeightPx) <= 2f
         if (abs(headerHeightPx - newHeightPx) > 0.5f) {
             headerHeightPx = newHeightPx
-            offsetPx = if (isLockedExpanded || newHeightPx <= 0f) {
+            offsetPx = if (newHeightPx <= 0f) {
                 0f
             } else if (wasCollapsed) {
                 -newHeightPx
@@ -309,7 +309,9 @@ internal fun Modifier.collapsibleLibraryHeader(
             val fullHeight = placeable.height
             state.updateHeaderHeight(fullHeight.toFloat())
 
-            val offset = if (state.isLockedExpanded) 0f else state.offsetPx
+            // Always the animated offset: lock engages via expandAnimated()
+            // in the screen, never a hard snap to 0 (that teleported the bar).
+            val offset = state.offsetPx
             val visibleHeight = (fullHeight + offset.roundToInt()).coerceIn(0, fullHeight)
             val progress = computeCollapsibleHeaderProgress(offset, fullHeight.toFloat())
             val contentAlpha = if (reducedMotion) {

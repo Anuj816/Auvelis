@@ -234,9 +234,15 @@ fun LibraryScreen(
     // Keep the top bar pinned open while the user is interacting with it
     // (controls drawer, sort menu, selection mode); otherwise it collapses
     // away with list scroll and returns on scroll-up.
+    val prevHeaderLocked = remember { mutableStateOf(false) }
     androidx.compose.runtime.SideEffect {
-        headerState.isLockedExpanded =
-            overlayState.isExpanded || showSortMenu || isSelectionMode
+        val locked = overlayState.isExpanded || showSortMenu || isSelectionMode
+        if (locked != prevHeaderLocked.value) {
+            prevHeaderLocked.value = locked
+            headerState.isLockedExpanded = locked
+            // Animate open on lock engage — never snap (teleport) the bar.
+            if (locked) headerState.expandAnimated()
+        }
     }
     val isExtracting by remember(viewModel) {
         viewModel.libraryExtractionStatus.map { it.isExtracting }.distinctUntilChanged()

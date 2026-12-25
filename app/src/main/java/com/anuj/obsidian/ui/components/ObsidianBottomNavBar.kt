@@ -869,7 +869,18 @@ fun ObsidianSlidingBottomNavBar(
                                     // stretches wide toward its target mid-flight —
                                     // distance-driven, settling round on arrival —
                                     // plus a velocity contribution.
-                                    val morphDist = kotlin.math.abs(clampedActive.toFloat() - slot)
+                                    // Morph target mirrors the slot source: during a
+                                    // pager flight it is the pager's targetPage (stable
+                                    // for the whole flight), so distance decays smoothly
+                                    // to zero — keying off clampedActive popped the
+                                    // width in one frame when it flipped at settle.
+                                    val morphTarget = when {
+                                        isDraggingBar -> clampedActive.toFloat()
+                                        ((isPagerUserDragging || pagerState.targetPage == latestClampedActive) &&
+                                            pagerState.isScrollInProgress) -> pagerState.targetPage.toFloat()
+                                        else -> clampedActive.toFloat()
+                                    }
+                                    val morphDist = kotlin.math.abs(morphTarget - slot)
                                     val velStretch = (kotlin.math.abs(indicatorSlotAnim.velocity) * 0.012f).coerceIn(0f, 0.18f)
                                     val widthMorph = 1f + (morphDist * 0.70f).coerceIn(0f, 0.80f) + velStretch * 0.5f
                                     scaleX = lens.first * 1.05f * widthMorph
