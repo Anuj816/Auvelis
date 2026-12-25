@@ -408,10 +408,10 @@ fun ObsidianSlidingBottomNavBar(
     // invisible, and the bar never has to hide to be photographed.
     // Recaptured on pager settle only; tint-only while scrolling.
     val backdropWindow = (LocalContext.current as? Activity)?.window
-    var backdropImage by remember { mutableStateOf<ImageBitmap?>(null) }
+    val backdropImageState = remember { mutableStateOf<ImageBitmap?>(null) }
+    var backdropDockFraction by remember { mutableFloatStateOf(1f) }
     var backdropBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var dockWindowRect by remember { mutableStateOf<android.graphics.Rect?>(null) }
-    var lastBackdropCaptureKey by remember { mutableStateOf("") }
     val backdropAlpha = remember { Animatable(0f) }
 
     DisposableEffect(Unit) {
@@ -422,56 +422,69 @@ fun ObsidianSlidingBottomNavBar(
         }
     }
 
-    LaunchedEffect(backdropImage) {
-        if (backdropImage != null) {
-            if (isReducedMotion) {
+    var backdropFadePlayed by remember { mutableStateOf(false) }
+    LaunchedEffect(backdropImageState.value) {
+        if (backdropImageState.value != null) {
+            if (isReducedMotion || backdropFadePlayed) {
                 backdropAlpha.snapTo(1f)
             } else {
                 backdropAlpha.snapTo(0f)
                 backdropAlpha.animateTo(1f, animationSpec = tween(durationMillis = 240))
+                backdropFadePlayed = true
             }
         }
     }
 
     LaunchedEffect(glassOn, backdropWindow, pagerState.settledPage) {
         if (!glassOn || backdropWindow == null || Build.VERSION.SDK_INT < 26) return@LaunchedEffect
-        kotlinx.coroutines.delay(250)
-        val dockRect = dockWindowRect ?: return@LaunchedEffect
-        if (dockRect.width() <= 0 || dockRect.height() <= 0) return@LaunchedEffect
-        val gapPx = (dockRect.height() * 0.12f).toInt()
-        val captureTop = dockRect.top - dockRect.height() - gapPx
-        if (captureTop < 0) return@LaunchedEffect
-        val captureRect = android.graphics.Rect(dockRect.left, captureTop, dockRect.right, dockRect.top - gapPx)
-        val captureKey = "${pagerState.settledPage}:${captureRect.width()}x${captureRect.height()}"
-        if (captureKey == lastBackdropCaptureKey) return@LaunchedEffect
-        val captured = withContext(Dispatchers.Main) {
-            suspendCancellableCoroutine<Bitmap?> { cont ->
-                val dest = Bitmap.createBitmap(captureRect.width(), captureRect.height(), Bitmap.Config.ARGB_8888)
-                PixelCopy.request(
-                    backdropWindow, captureRect, dest,
-                    { result ->
-                        if (result == PixelCopy.SUCCESS) {
-                            if (cont.isActive) cont.resume(dest)
-                        } else {
-                            dest.recycle()
-                            if (cont.isActive) cont.resume(null)
+        kotlinx.coroutines.delay(150)
+        while (true) {
+            val dockRect = dockWindowRect
+            if (dockRect != null && dockRect.width() > 0 && dockRect.height() > 0) {
+                val collapseNow = dockCollapseProgressProvider?.invoke() ?: fallbackDockCollapseState.value
+                if (!collapseNow.isFinite() || collapseNow <= 0.5f) {
+                    val gapPx = (dockRect.height() * 0.12f).toInt()
+                    val orbGapPx = with(density) { 10.dp.toPx() }.toInt()
+                    val orbWPx = with(density) { 56.dp.toPx() }.toInt()
+                    val unionRight = dockRect.right + orbGapPx + orbWPx
+                    val captureTop = dockRect.top - dockRect.height() - gapPx
+                    if (captureTop >= 0) {
+                        val captureRect = android.graphics.Rect(dockRect.left, captureTop, unionRight, dockRect.top - gapPx)
+                        val captured = withContext(Dispatchers.Main) {
+                            suspendCancellableCoroutine<Bitmap?> { cont ->
+                                val dest = Bitmap.createBitmap(captureRect.width(), captureRect.height(), Bitmap.Config.ARGB_8888)
+                                PixelCopy.request(
+                                    backdropWindow, captureRect, dest,
+                                    { result ->
+                                        if (result == PixelCopy.SUCCESS) {
+                                            if (cont.isActive) cont.resume(dest)
+                                        } else {
+                                            dest.recycle()
+                                            if (cont.isActive) cont.resume(null)
+                                        }
+                                    },
+                                    Handler(Looper.getMainLooper())
+                                )
+                            }
                         }
-                    },
-                    Handler(Looper.getMainLooper())
-                )
+                        if (captured != null) {
+                            backdropDockFraction = dockRect.width().toFloat() / captureRect.width().coerceAtLeast(1)
+                            val blurred = withContext(Dispatchers.Default) { downscaleAndBlurBackdrop(captured) }
+                            captured.recycle()
+                            val previous = backdropBitmap
+                            backdropBitmap = blurred
+                            backdropImageState.value = blurred?.asImageBitmap()
+                            if (previous != null && previous !== blurred) {
+                                scope.launch {
+                                    kotlinx.coroutines.delay(96)
+                                    runCatching { previous.recycle() }
+                                }
+                            }
+                        }
+                    }
+                }
             }
-        } ?: return@LaunchedEffect
-        lastBackdropCaptureKey = captureKey
-        val blurred = withContext(Dispatchers.Default) { downscaleAndBlurBackdrop(captured) }
-        captured.recycle()
-        val previous = backdropBitmap
-        backdropBitmap = blurred
-        backdropImage = blurred?.asImageBitmap()
-        if (previous != null && previous !== blurred) {
-            scope.launch {
-                kotlinx.coroutines.delay(96)
-                runCatching { previous.recycle() }
-            }
+            kotlinx.coroutines.delay(900)
         }
     }
 
@@ -553,12 +566,15 @@ fun ObsidianSlidingBottomNavBar(
                             endX = size.width
                         )
                         onDrawBehind {
-                            val backdrop = backdropImage
-                            if (glassOn && backdrop != null && !pagerState.isScrollInProgress) {
+                            val backdrop = backdropImageState.value
+                            if (glassOn && backdrop != null) {
+                                val dockSliceW = (backdrop.width * backdropDockFraction).roundToInt().coerceIn(1, backdrop.width)
                                 drawImage(
-                                    backdrop,
-                                    alpha = backdropAlpha.value,
-                                    dstSize = IntSize(size.width.toInt(), size.height.toInt())
+                                    image = backdrop,
+                                    srcOffset = Offset.Zero,
+                                    srcSize = IntSize(dockSliceW, backdrop.height),
+                                    dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+                                    alpha = backdropAlpha.value
                                 )
                             }
                             // Glass sheen + specular top edge: the 1px light catch
@@ -772,8 +788,8 @@ fun ObsidianSlidingBottomNavBar(
                                         endY = size.height
                                     )
                                     onDrawBehind {
-                                        val backdrop = backdropImage
-                                        if (glassOn && backdrop != null && !pagerState.isScrollInProgress) {
+                                        val backdrop = backdropImageState.value
+                                        if (glassOn && backdrop != null) {
                                             // Lens refraction: draw this slot's slice of the
                                             // backdrop magnified ~1.15x, clipped by the lens.
                                             val slotNow = when {
@@ -784,8 +800,9 @@ fun ObsidianSlidingBottomNavBar(
                                                 else -> indicatorSlotAnim.value
                                             }
                                             val slotsF = items.size.coerceAtLeast(1).toFloat()
-                                            val srcW = (backdrop.width / slotsF).roundToInt().coerceAtLeast(1)
-                                            val srcX = ((slotNow.coerceIn(0f, slotsF) / slotsF) * backdrop.width).roundToInt().coerceIn(0, (backdrop.width - srcW).coerceAtLeast(0))
+                                            val dockSliceW = (backdrop.width * backdropDockFraction).roundToInt().coerceIn(1, backdrop.width)
+                                            val srcW = (dockSliceW / slotsF).roundToInt().coerceAtLeast(1)
+                                            val srcX = ((slotNow.coerceIn(0f, slotsF) / slotsF) * dockSliceW).roundToInt().coerceIn(0, (dockSliceW - srcW).coerceAtLeast(0))
                                             val dstW = size.width * 1.12f
                                             val dstH = size.height * 1.20f
                                             drawImage(
@@ -853,7 +870,19 @@ fun ObsidianSlidingBottomNavBar(
                 activeBorder = dockBorder,
                 inactiveBorder = dockBorder,
                 isReducedMotion = isReducedMotion,
-                onOpenSearch = onOpenSearch
+                onOpenSearch = onOpenSearch,
+                backdropImageState = backdropImageState,
+                backdropAlphaAnim = backdropAlpha,
+                backdropSrcOffsetFraction = dockWindowRect?.let { r ->
+                    val gapPx = with(density) { 10.dp.toPx() }
+                    val orbWPx = with(density) { 56.dp.toPx() }
+                    (r.width() + gapPx) / (r.width() + gapPx + orbWPx).coerceAtLeast(1f)
+                } ?: 0f,
+                backdropSrcWidthFraction = dockWindowRect?.let { r ->
+                    val gapPx = with(density) { 10.dp.toPx() }
+                    val orbWPx = with(density) { 56.dp.toPx() }
+                    orbWPx / (r.width() + gapPx + orbWPx).coerceAtLeast(1f)
+                } ?: 0f
             )
         }
     }
@@ -961,7 +990,11 @@ private fun ObsidianNavSearchOrb(
     activeBorder: BorderStroke,
     inactiveBorder: BorderStroke,
     isReducedMotion: Boolean,
-    onOpenSearch: () -> Unit
+    onOpenSearch: () -> Unit,
+    backdropImageState: androidx.compose.runtime.State<ImageBitmap?>? = null,
+    backdropAlphaAnim: Animatable<Float>? = null,
+    backdropSrcOffsetFraction: Float = 0f,
+    backdropSrcWidthFraction: Float = 0f
 ) {
     val haptic = LocalHapticFeedback.current
     val searchBg by animateColorAsState(
@@ -1001,7 +1034,26 @@ private fun ObsidianNavSearchOrb(
             }
             .testTag("nav_search_orb")
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    val bmp = backdropImageState?.value
+                    val anim = backdropAlphaAnim
+                    if (bmp != null && anim != null && backdropSrcWidthFraction > 0f) {
+                        val srcX = (bmp.width * backdropSrcOffsetFraction).roundToInt().coerceIn(0, bmp.width)
+                        val srcW = (bmp.width * backdropSrcWidthFraction).roundToInt().coerceIn(1, bmp.width - srcX)
+                        drawImage(
+                            image = bmp,
+                            srcOffset = Offset(srcX.toFloat(), 0f),
+                            srcSize = IntSize(srcW, bmp.height),
+                            dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+                            alpha = anim.value
+                        )
+                    }
+                }
+        ) {
             Icon(
                 imageVector = Icons.Filled.Search,
                 contentDescription = if (isSearchActive) "Close search" else "Search music",
