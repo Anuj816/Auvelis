@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.screens.settings
 
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.material3.MaterialTheme
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -159,6 +160,13 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 accentColor = colors.secondary
             ) {
                 val playerPrefs = settings.playerControlPrefs
+                // Slider drags drive local state only; persistence lands on
+                // release — per-tick prefs writes + flow emits made dragging laggy.
+                var pendingArtworkScale by remember(playerPrefs.artworkScale) { mutableFloatStateOf(playerPrefs.artworkScale) }
+                var pendingLyricsTextScale by remember(playerPrefs.lyricsTextScale) { mutableFloatStateOf(playerPrefs.lyricsTextScale) }
+                var pendingTransportScale by remember(playerPrefs.transportScale) { mutableFloatStateOf(playerPrefs.transportScale) }
+                var pendingSeekbarScale by remember(playerPrefs.seekbarScale) { mutableFloatStateOf(playerPrefs.seekbarScale) }
+                var pendingControlScale by remember(playerPrefs.controlScale) { mutableFloatStateOf(playerPrefs.controlScale) }
                 SettingsStudioToggleRow(
                     title = "Lyric Ticker",
                     description = "Live synced line under the artwork (reserved space stays clear when hidden)",
@@ -361,7 +369,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "${pct(playerPrefs.artworkScale)}%",
+                        text = "${pct(pendingArtworkScale)}%",
                         color = colors.primary,
                         fontSize = 13.sp,
                         fontFamily = ObsidianTheme.monoFont,
@@ -369,8 +377,9 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     )
                 }
                 Slider(
-                    value = playerPrefs.artworkScale,
-                    onValueChange = { v -> viewModel.updatePlayerControlPrefs { p -> p.copy(artworkScale = v) } },
+                    value = pendingArtworkScale,
+                    onValueChange = { v -> pendingArtworkScale = v },
+                    onValueChangeFinished = { viewModel.updatePlayerControlPrefs { p -> p.copy(artworkScale = pendingArtworkScale) } },
                     valueRange = 0.6f..1.4f,
                     colors = SliderDefaults.colors(
                         thumbColor = colors.primary,
@@ -391,7 +400,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "${pct(playerPrefs.lyricsTextScale)}%",
+                        text = "${pct(pendingLyricsTextScale)}%",
                         color = colors.primary,
                         fontSize = 13.sp,
                         fontFamily = ObsidianTheme.monoFont,
@@ -399,8 +408,9 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     )
                 }
                 Slider(
-                    value = playerPrefs.lyricsTextScale,
-                    onValueChange = { v -> viewModel.updatePlayerControlPrefs { p -> p.copy(lyricsTextScale = v) } },
+                    value = pendingLyricsTextScale,
+                    onValueChange = { v -> pendingLyricsTextScale = v },
+                    onValueChangeFinished = { viewModel.updatePlayerControlPrefs { p -> p.copy(lyricsTextScale = pendingLyricsTextScale) } },
                     valueRange = 0.7f..1.6f,
                     colors = SliderDefaults.colors(
                         thumbColor = colors.primary,
@@ -421,7 +431,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "${pct(playerPrefs.transportScale)}%",
+                        text = "${pct(pendingTransportScale)}%",
                         color = colors.primary,
                         fontSize = 13.sp,
                         fontFamily = ObsidianTheme.monoFont,
@@ -429,8 +439,9 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     )
                 }
                 Slider(
-                    value = playerPrefs.transportScale,
-                    onValueChange = { v -> viewModel.updatePlayerControlPrefs { p -> p.copy(transportScale = v) } },
+                    value = pendingTransportScale,
+                    onValueChange = { v -> pendingTransportScale = v },
+                    onValueChangeFinished = { viewModel.updatePlayerControlPrefs { p -> p.copy(transportScale = pendingTransportScale) } },
                     valueRange = 0.7f..1.5f,
                     colors = SliderDefaults.colors(
                         thumbColor = colors.primary,
@@ -451,7 +462,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "${pct(playerPrefs.seekbarScale)}%",
+                        text = "${pct(pendingSeekbarScale)}%",
                         color = colors.primary,
                         fontSize = 13.sp,
                         fontFamily = ObsidianTheme.monoFont,
@@ -459,8 +470,9 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     )
                 }
                 Slider(
-                    value = playerPrefs.seekbarScale,
-                    onValueChange = { v -> viewModel.updatePlayerControlPrefs { p -> p.copy(seekbarScale = v) } },
+                    value = pendingSeekbarScale,
+                    onValueChange = { v -> pendingSeekbarScale = v },
+                    onValueChangeFinished = { viewModel.updatePlayerControlPrefs { p -> p.copy(seekbarScale = pendingSeekbarScale) } },
                     valueRange = 0.6f..1.8f,
                     colors = SliderDefaults.colors(
                         thumbColor = colors.primary,
@@ -481,7 +493,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "${pct(playerPrefs.controlScale)}%",
+                        text = "${pct(pendingControlScale)}%",
                         color = colors.primary,
                         fontSize = 13.sp,
                         fontFamily = ObsidianTheme.monoFont,
@@ -489,8 +501,9 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     )
                 }
                 Slider(
-                    value = playerPrefs.controlScale,
-                    onValueChange = { v -> viewModel.updatePlayerControlPrefs { p -> p.copy(controlScale = v) } },
+                    value = pendingControlScale,
+                    onValueChange = { v -> pendingControlScale = v },
+                    onValueChangeFinished = { viewModel.updatePlayerControlPrefs { p -> p.copy(controlScale = pendingControlScale) } },
                     valueRange = 0.75f..1.4f,
                     colors = SliderDefaults.colors(
                         thumbColor = colors.primary,

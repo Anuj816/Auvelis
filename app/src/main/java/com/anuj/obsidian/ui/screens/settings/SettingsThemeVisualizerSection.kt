@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.screens.settings
 
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
@@ -181,6 +182,9 @@ fun LazyListScope.settingsThemeVisualizerSection(
                     switchTestTag = "switch_liquid_glass"
                 )
                 if (settings.liquidGlassEnabled) {
+                    var pendingGlassIntensity by remember(settings.liquidGlassIntensity) {
+                        mutableFloatStateOf(settings.liquidGlassIntensity)
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -193,7 +197,7 @@ fun LazyListScope.settingsThemeVisualizerSection(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "${(settings.liquidGlassIntensity * 100).toInt()}%",
+                            text = "${(pendingGlassIntensity * 100).toInt()}%",
                             color = colors.primary,
                             fontSize = 13.sp,
                             fontFamily = ObsidianTheme.monoFont,
@@ -201,8 +205,9 @@ fun LazyListScope.settingsThemeVisualizerSection(
                         )
                     }
                     Slider(
-                        value = settings.liquidGlassIntensity.coerceIn(0.25f, 1f),
-                        onValueChange = { viewModel.setLiquidGlass(true, it) },
+                        value = pendingGlassIntensity.coerceIn(0.25f, 1f),
+                        onValueChange = { pendingGlassIntensity = it },
+                        onValueChangeFinished = { viewModel.setLiquidGlass(true, pendingGlassIntensity) },
                         valueRange = 0.25f..1f,
                         colors = SliderDefaults.colors(
                             thumbColor = colors.primary,

@@ -721,8 +721,14 @@ private fun PlayerModulePlacementBox(
                                     }
                                     if (dragging) {
                                         change.consume()
-                                        offX = (startX + dxPx / density).coerceIn(-140f, 140f)
-                                        offY = (startY + dyPx / density).coerceIn(-100f, 100f)
+                                        val newX = (startX + dxPx / density).coerceIn(-140f, 140f)
+                                        val newY = (startY + dyPx / density).coerceIn(-100f, 100f)
+                                        // Quantize to 0.5dp steps: layout passes only
+                                        // when the applied offset actually changes.
+                                        if (kotlin.math.abs(newX - offX) >= 0.5f || kotlin.math.abs(newY - offY) >= 0.5f) {
+                                            offX = newX
+                                            offY = newY
+                                        }
                                     }
                                 }
                             }
