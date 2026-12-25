@@ -835,21 +835,6 @@ internal fun MiniPlayerSeekbar(
         }
     }
 
-    // Re-sync immediately when FullPlayer dismisses so the MiniPlayer snaps cleanly to live position
-    androidx.compose.runtime.LaunchedEffect(lifecycleOwner, trackId, currentPositionFlow) {
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.fullPlayerOpaqueFlow.collect { opaque ->
-                if (!opaque && !isScrubbingMiniState.value) {
-                    val liveSec = currentPositionFlow.value.let { if (it.isFinite() && it >= 0f) it else 0f }
-                    clockAnchor.anchorSec = liveSec
-                    clockAnchor.timeSinceAnchorSec = 0f
-                    smoothPosState.floatValue = liveSec
-                    wakeVSyncChannel.trySend(Unit)
-                }
-            }
-        }
-    }
-
     // Display-VSync phase-locked interpolator: glides continuously at 60/90/120Hz in drawWithCache
     // (0 recompositions, single GPU drawRoundRect), suspending cleanly on stalls, scrubbing, or
     // when FullPlayer covers the MiniPlayer.
@@ -861,7 +846,11 @@ internal fun MiniPlayerSeekbar(
                 val resumeSec = currentPositionFlow.value.let { if (it.isFinite() && it >= 0f) it else 0f }
                 clockAnchor.anchorSec = resumeSec
                 clockAnchor.timeSinceAnchorSec = 0f
-                smoothPosState.floatValue = resumeSec
+                // Glide on resume; snap only for real discontinuities (seeks,
+                // long player sessions) so reopening never teleports the bar.
+                if (kotlin.math.abs(resumeSec - smoothPosState.floatValue) > 0.65f) {
+                    smoothPosState.floatValue = resumeSec
+                }
             }
 
             var lastFrameNanos = 0L
