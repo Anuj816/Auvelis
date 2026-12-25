@@ -699,6 +699,9 @@ private fun PlayerModulePlacementBox(
                             while (true) {
                                 val downEvent = awaitPointerEvent(PointerEventPass.Initial)
                                 val down = downEvent.changes.firstOrNull { it.pressed } ?: continue
+                                // Edit mode owns the gesture: children (seekbar scrub,
+                                // transport clicks) must not fire while arranging.
+                                down.consume()
                                 val downId = down.id
                                 val downPosition = down.position
                                 val startX = offX

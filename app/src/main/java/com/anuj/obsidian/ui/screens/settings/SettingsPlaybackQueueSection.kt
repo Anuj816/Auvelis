@@ -47,6 +47,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -254,6 +255,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 )
                 val capsuleLabels = mapOf("lyrics" to "Lyrics button", "dsp" to "DSP button", "queue" to "Queue button")
                 playerPrefs.capsuleOrder.forEachIndexed { idx, id ->
+                    key(id) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
@@ -294,6 +296,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         ) {
                             Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move down", tint = colors.textSecondary)
                         }
+                    }
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
@@ -527,6 +530,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 )
                 val bottomLabels = mapOf("seekbar" to "Seekbar", "transport" to "Transport buttons", "capsule" to "Capsule \u2014 Lyrics / DSP / Queue", "volume" to "Volume row", "footer" to "Output footer")
                 playerPrefs.bottomChromeOrder.forEachIndexed { idx, id ->
+                    key(id) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
@@ -567,6 +571,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         ) {
                             Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move down", tint = colors.textSecondary)
                         }
+                    }
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
@@ -645,6 +650,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 )
                 val metadataLabels = mapOf("favorite" to "Favorite button", "more" to "More tools (⋮) button")
                 playerPrefs.metadataOrder.forEachIndexed { idx, id ->
+                    key(id) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
@@ -685,6 +691,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                         ) {
                             Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move down", tint = colors.textSecondary)
                         }
+                    }
                     }
                 }
             }
