@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.geometry.Size
 import androidx.lifecycle.repeatOnLifecycle
@@ -518,7 +519,7 @@ fun ObsidianSlidingBottomNavBar(
             captureCount++
             // Fresh backdrop at 900ms right after settle/scroll; back off to
             // 2.5s when idle (frost content barely changes when static).
-            val nextDelay = if (pagerState.isScrollInProgress) 450L else if (captureCount < 4) 900L else 2_500L
+            val nextDelay = if (pagerState.isScrollInProgress) 300L else if (captureCount < 4) 900L else 2_500L
             kotlinx.coroutines.delay(nextDelay)
         }
         }
@@ -884,6 +885,15 @@ fun ObsidianSlidingBottomNavBar(
                                             center = Offset(lightX, 0f)
                                         )
                                         drawRoundRect(brush = shadeBrush, cornerRadius = corner)
+                                        // Inner top highlight: the lens's upper edge
+                                        // catches light from inside the glass.
+                                        drawLine(
+                                            color = Color.White.copy(alpha = 0.32f),
+                                            start = Offset(size.width * 0.22f, 1.25.dp.toPx()),
+                                            end = Offset(size.width * 0.78f, 1.25.dp.toPx()),
+                                            strokeWidth = 1.dp.toPx(),
+                                            cap = StrokeCap.Round
+                                        )
                                         drawRoundRect(
                                             brush = rimBrush,
                                             cornerRadius = corner,
@@ -1133,11 +1143,17 @@ private fun ObsidianNavSearchOrb(
                     if (bmp != null && anim != null && backdropSrcWidthFraction > 0f) {
                         val srcX = (bmp.width * backdropSrcOffsetFraction).roundToInt().coerceIn(0, bmp.width)
                         val srcW = (bmp.width * backdropSrcWidthFraction).roundToInt().coerceIn(1, bmp.width - srcX)
+                        val magnifiedW = size.width * 1.15f
+                        val magnifiedH = size.height * 1.15f
                         drawImage(
                             image = bmp,
                             srcOffset = IntOffset(srcX, 0),
                             srcSize = IntSize(srcW, bmp.height),
-                            dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+                            dstOffset = IntOffset(
+                                (-(magnifiedW - size.width) / 2f).roundToInt(),
+                                (-(magnifiedH - size.height) / 2f).roundToInt()
+                            ),
+                            dstSize = IntSize(magnifiedW.roundToInt(), magnifiedH.roundToInt()),
                             alpha = anim.value
                         )
                     }
@@ -1168,12 +1184,12 @@ private fun ObsidianNavSearchOrb(
 
 /** Downscales a capture to frost width and box-blurs it (cheap at ~140px wide). */
 private fun downscaleAndBlurBackdrop(source: Bitmap): Bitmap? {
-    val targetW = 140
+    val targetW = 120
     val safeW = source.width.coerceAtLeast(1)
     val scale = targetW.toFloat() / safeW
     val targetH = (source.height * scale).toInt().coerceAtLeast(1)
     val scaled = Bitmap.createScaledBitmap(source, targetW, targetH, true)
-    val blurred = boxBlurBackdrop(scaled, radius = 3)
+    val blurred = boxBlurBackdrop(scaled, radius = 4)
     if (blurred !== scaled) scaled.recycle()
     return blurred
 }
