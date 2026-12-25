@@ -1,5 +1,7 @@
 package com.anuj.obsidian.ui.screens
 
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.material3.MaterialTheme
 import android.content.ClipboardManager
 import android.content.Context
@@ -253,7 +255,7 @@ fun DiscoverScreen(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 20.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        item(key = "discover_header", contentType = "discover_header") {
+        discoverItem(key = "discover_header", contentType = "discover_header") {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -275,7 +277,7 @@ fun DiscoverScreen(
             }
         }
 
-        item(key = "discover_featured_week", contentType = "carousel") {
+        discoverItem(key = "discover_featured_week", contentType = "carousel") {
           Box(modifier = Modifier.homeSectionEntrance(1)) {
             DiscoverCarouselLeaf(
                 viewModel = viewModel,
@@ -291,7 +293,7 @@ fun DiscoverScreen(
           }
         }
 
-        item(key = "discover_trending_india", contentType = "carousel") {
+        discoverItem(key = "discover_trending_india", contentType = "carousel") {
           Box(modifier = Modifier.homeSectionEntrance(2)) {
             DiscoverCarouselLeaf(
                 viewModel = viewModel,
@@ -307,14 +309,14 @@ fun DiscoverScreen(
           }
         }
 
-        item(key = "discover_top_picks", contentType = "top_picks") {
+        discoverItem(key = "discover_top_picks", contentType = "top_picks") {
             HomeTopPicksSection(
                 viewModel = viewModel,
                 appColors = appColors
             )
         }
 
-        item(key = "discover_made_for_you_header", contentType = "for_you_header") {
+        discoverItem(key = "discover_made_for_you_header", contentType = "for_you_header") {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -334,7 +336,7 @@ fun DiscoverScreen(
             }
         }
 
-        item(key = "discover_recommended_for_you", contentType = "for_you_slot") {
+        discoverItem(key = "discover_recommended_for_you", contentType = "for_you_slot") {
             HomeRecommendedForYouSlot(
                 viewModel = viewModel,
                 appColors = appColors,
@@ -345,7 +347,7 @@ fun DiscoverScreen(
             )
         }
 
-        item(key = "discover_daily_mix", contentType = "for_you_slot") {
+        discoverItem(key = "discover_daily_mix", contentType = "for_you_slot") {
             HomeDailyMixSlot(
                 viewModel = viewModel,
                 appColors = appColors,
@@ -353,7 +355,7 @@ fun DiscoverScreen(
             )
         }
 
-        item(key = "discover_because_you_listen", contentType = "for_you_slot") {
+        discoverItem(key = "discover_because_you_listen", contentType = "for_you_slot") {
             HomeBecauseYouListenSlots(
                 viewModel = viewModel,
                 appColors = appColors,
@@ -362,7 +364,7 @@ fun DiscoverScreen(
             )
         }
 
-        item(key = "discover_hidden_gems", contentType = "for_you_slot") {
+        discoverItem(key = "discover_hidden_gems", contentType = "for_you_slot") {
             HomeHiddenGemsSlot(
                 viewModel = viewModel,
                 appColors = appColors,
@@ -372,7 +374,7 @@ fun DiscoverScreen(
             )
         }
 
-        item(key = "discover_recently_played", contentType = "for_you_slot") {
+        discoverItem(key = "discover_recently_played", contentType = "for_you_slot") {
             HomeRecentlyPlayedSlot(
                 viewModel = viewModel,
                 appColors = appColors,
@@ -381,7 +383,7 @@ fun DiscoverScreen(
             )
         }
 
-        item(key = "discover_on_repeat", contentType = "for_you_slot") {
+        discoverItem(key = "discover_on_repeat", contentType = "for_you_slot") {
             HomeOnRepeatSlot(
                 viewModel = viewModel,
                 appColors = appColors,
@@ -390,7 +392,7 @@ fun DiscoverScreen(
             )
         }
 
-        item(key = "discover_forgotten_favorites", contentType = "for_you_slot") {
+        discoverItem(key = "discover_forgotten_favorites", contentType = "for_you_slot") {
             HomeForgottenFavoritesSlot(
                 viewModel = viewModel,
                 appColors = appColors,
@@ -399,14 +401,14 @@ fun DiscoverScreen(
             )
         }
 
-        item(key = "discover_playlist_hub", contentType = "playlist_hub") {
+        discoverItem(key = "discover_playlist_hub", contentType = "playlist_hub") {
             HomePlaylistAlbumHub(
                 viewModel = viewModel,
                 appColors = appColors
             )
         }
 
-        item(key = "discover_youtube_playlists", contentType = "youtube_playlists") {
+        discoverItem(key = "discover_youtube_playlists", contentType = "youtube_playlists") {
             HomeYouTubePlaylistsSection(
                 viewModel = viewModel,
                 appColors = appColors
@@ -415,12 +417,12 @@ fun DiscoverScreen(
 
         // Trending Charts (moved from Home)
             if (isChartsLoading && trendingCharts.isEmpty()) {
-                item(key = "discover_charts_skeleton", contentType = "skeleton") {
+                discoverItem(key = "discover_charts_skeleton", contentType = "skeleton") {
                     HomeChartSkeleton()
                 }
             } else {
                 // Trending Charts — Premium Spotify-style hero header
-                item(key = "discover_charts_header", contentType = "charts_header") {
+                discoverItem(key = "discover_charts_header", contentType = "charts_header") {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Box(
                         modifier = Modifier.fillMaxWidth(),
@@ -691,7 +693,7 @@ fun DiscoverScreen(
             }
             }
 
-        item(key = "discover_footer_spacer", contentType = "spacer") {
+        discoverItem(key = "discover_footer_spacer", contentType = "spacer") {
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
@@ -838,6 +840,26 @@ fun DiscoverScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+
+/** Discover list item with smooth placement animation for data-driven moves. */
+private fun LazyListScope.discoverItem(
+    key: String,
+    contentType: String,
+    content: @Composable LazyItemScope.() -> Unit
+) {
+    item(key = key, contentType = contentType) {
+        Box(
+            modifier = Modifier.animateItem(
+                fadeInSpec = null,
+                fadeOutSpec = null,
+                placementSpec = com.anuj.obsidian.ui.animation.MotionSpec.SpringSmoothIntOffset
+            )
+        ) {
+            content()
         }
     }
 }
