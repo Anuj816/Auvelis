@@ -42,8 +42,8 @@ android {
     applicationId = "com.anuj.auvelis"
     minSdk = 24
     targetSdk = 35
-    versionCode = 58
-    versionName = "2.17.1"
+    versionCode = 59
+    versionName = "2.17.2"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     buildConfigField("String", "BUNDLED_YTDLP_VERSION", "\"$bundledYtDlpVersion\"")
     buildConfigField("String", "BUNDLED_YTDLP_EJS_VERSION", "\"$bundledYtDlpEjsVersion\"")
