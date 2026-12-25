@@ -869,7 +869,7 @@ internal fun MiniPlayerSeekbar(
                 if (com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.fullPlayerOpaqueFlow.value ||
                     isScrubbingMiniState.value ||
                     postSeekHoldMiniState.value != null ||
-                    clockAnchor.timeSinceAnchorSec >= 0.65f
+                    clockAnchor.timeSinceAnchorSec >= 1.25f
                 ) {
                     lastFrameNanos = 0L
                     wakeVSyncChannel.receive()

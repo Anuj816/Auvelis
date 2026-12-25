@@ -102,7 +102,7 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
         private const val TAG = "ObsidianWidgetProvider"
         private const val WIDGET_COALESCE_DEBOUNCE_MS = 60L
         private const val WIDGET_PRESENCE_RECHECK_MS = 60_000L
-        internal const val WIDGET_PROGRESS_THROTTLE_MS = 4_000L
+        internal const val WIDGET_PROGRESS_THROTTLE_MS = 500L
         private const val WIDGET_PROGRESS_MIN_DELTA_MS = 500L
         private const val WIDGET_PROGRESS_REANCHOR_TOLERANCE_MS = 1_500L
         private const val COMPACT_NARROW_WIDTH_THRESHOLD_DP = 220
@@ -926,9 +926,9 @@ class ObsidianWidgetProvider : AppWidgetProvider() {
             val subtitleChanged = subtitle != lastWidgetSubtitle ||
                 (lastAppliedSubtitle != null && subtitle != lastAppliedSubtitle)
 
-            // Progress-only movement must wait for the 4s throttle; track/play/duration/
-            // discontinuity/subtitle changes push immediately. (progressMoved alone no longer
-            // bypasses the throttle every second.)
+            // Progress-only movement waits for the 500ms throttle so the bar
+            // glides in half-second steps; track/play/duration/discontinuity/
+            // subtitle changes push immediately.
             val shouldPush = force ||
                 trackChanged ||
                 playingChanged ||

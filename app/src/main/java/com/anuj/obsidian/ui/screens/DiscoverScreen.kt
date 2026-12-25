@@ -244,6 +244,7 @@ fun DiscoverScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .homeSectionEntrance(0)
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
@@ -262,6 +263,7 @@ fun DiscoverScreen(
         }
 
         item(key = "discover_featured_week", contentType = "carousel") {
+          Box(modifier = Modifier.homeSectionEntrance(1)) {
             DiscoverCarouselLeaf(
                 viewModel = viewModel,
                 itemsFlow = viewModel.featuredThisWeek,
@@ -273,9 +275,11 @@ fun DiscoverScreen(
                 onPlayItem = onPlayDiscoveryItem,
                 onDownloadItem = onDownloadDiscoveryItem
             )
+          }
         }
 
         item(key = "discover_trending_india", contentType = "carousel") {
+          Box(modifier = Modifier.homeSectionEntrance(2)) {
             DiscoverCarouselLeaf(
                 viewModel = viewModel,
                 itemsFlow = viewModel.trendingInIndia,
@@ -287,6 +291,7 @@ fun DiscoverScreen(
                 onPlayItem = onPlayDiscoveryItem,
                 onDownloadItem = onDownloadDiscoveryItem
             )
+          }
         }
 
         item(key = "discover_top_picks", contentType = "top_picks") {

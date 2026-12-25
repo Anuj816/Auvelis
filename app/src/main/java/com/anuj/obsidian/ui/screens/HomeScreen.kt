@@ -1065,7 +1065,7 @@ private const val HomeEntranceStaggerMs = 40L
  * lifecycle is at least STARTED. No layout animation, no per-frame allocation.
  */
 @Composable
-private fun Modifier.homeSectionEntrance(index: Int): Modifier {
+internal fun Modifier.homeSectionEntrance(index: Int): Modifier {
     if (index >= HomeEntranceSectionCap) return this
     if (LocalReducedMotion.current ||
         !androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentState
