@@ -274,7 +274,8 @@ fun ObsidianSlidingBottomNavBar(
     isSearchActive: Boolean = false,
     onOpenSearch: (() -> Unit)? = null,
     dockCollapseProgressProvider: (() -> Float)? = null,
-    isDockCollapsed: Boolean = false
+    isDockCollapsed: Boolean = false,
+    isPlayerOpen: Boolean = false
 ) {
     if (items.isEmpty()) return
     val haptic = LocalHapticFeedback.current
@@ -435,12 +436,12 @@ fun ObsidianSlidingBottomNavBar(
         }
     }
 
-    LaunchedEffect(glassOn, backdropWindow, pagerState.settledPage) {
-        if (!glassOn || backdropWindow == null || Build.VERSION.SDK_INT < 26) return@LaunchedEffect
+    LaunchedEffect(glassOn, backdropWindow, pagerState.settledPage, isPlayerOpen) {
+        if (!glassOn || backdropWindow == null || Build.VERSION.SDK_INT < 26 || isPlayerOpen) return@LaunchedEffect
         kotlinx.coroutines.delay(150)
         while (true) {
             val dockRect = dockWindowRect
-            if (dockRect != null && dockRect.width() > 0 && dockRect.height() > 0) {
+            if (!isPlayerOpen && dockRect != null && dockRect.width() > 0 && dockRect.height() > 0) {
                 val collapseNow = dockCollapseProgressProvider?.invoke() ?: fallbackDockCollapseState.value
                 if (!collapseNow.isFinite() || collapseNow <= 0.5f) {
                     val gapPx = (dockRect.height() * 0.12f).toInt()
