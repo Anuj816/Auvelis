@@ -943,7 +943,7 @@ internal fun HomeMadeForYouSection(
 }
 
 @Composable
-private fun HomeSongRadioHeaderPill(
+internal fun HomeSongRadioHeaderPill(
     viewModel: ObsidianViewModel,
     appColors: AppThemePalette
 ) {
@@ -989,7 +989,7 @@ private fun HomeSongRadioHeaderPill(
 }
 
 @Composable
-private fun HomeRecommendedForYouSlot(
+internal fun HomeRecommendedForYouSlot(
     viewModel: ObsidianViewModel,
     appColors: AppThemePalette,
     onPlayRecommendedMix: () -> Unit,
@@ -1015,7 +1015,7 @@ private fun HomeRecommendedForYouSlot(
 }
 
 @Composable
-private fun HomeRecentlyPlayedSlot(
+internal fun HomeRecentlyPlayedSlot(
     viewModel: ObsidianViewModel,
     appColors: AppThemePalette,
     onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit,
@@ -1034,7 +1034,7 @@ private fun HomeRecentlyPlayedSlot(
 }
 
 @Composable
-private fun HomeDailyMixSlot(
+internal fun HomeDailyMixSlot(
     viewModel: ObsidianViewModel,
     appColors: AppThemePalette,
     onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit
@@ -1342,7 +1342,7 @@ private fun DailyMixInspectSheet(
 }
 
 @Composable
-private fun HomeBecauseYouListenSlots(
+internal fun HomeBecauseYouListenSlots(
     viewModel: ObsidianViewModel,
     appColors: AppThemePalette,
     onStartRadio: (DownloadedTrack) -> Unit,
@@ -1377,7 +1377,7 @@ private fun HomeBecauseYouListenSlots(
 }
 
 @Composable
-private fun HomeHiddenGemsSlot(
+internal fun HomeHiddenGemsSlot(
     viewModel: ObsidianViewModel,
     appColors: AppThemePalette,
     onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit,
@@ -1411,7 +1411,7 @@ private fun HomeHiddenGemsSlot(
 }
 
 @Composable
-private fun HomeOnRepeatSlot(
+internal fun HomeOnRepeatSlot(
     viewModel: ObsidianViewModel,
     appColors: AppThemePalette,
     onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit,
@@ -1430,7 +1430,7 @@ private fun HomeOnRepeatSlot(
 }
 
 @Composable
-private fun HomeForgottenFavoritesSlot(
+internal fun HomeForgottenFavoritesSlot(
     viewModel: ObsidianViewModel,
     appColors: AppThemePalette,
     onPlayListTrack: (DownloadedTrack, List<DownloadedTrack>) -> Unit,

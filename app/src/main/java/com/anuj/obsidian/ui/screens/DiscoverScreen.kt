@@ -221,6 +221,19 @@ fun DiscoverScreen(
             showOnlineTrackPlaylistPicker = true
         }
     }
+    val onPlayRecommendedMix = remember(viewModel) { { viewModel.playRecommendedMix() } }
+    val onPlayRecommendedTrack = remember(viewModel) {
+        { track: DownloadedTrack, _: List<DownloadedTrack> -> viewModel.playRecommendedMix(track) }
+    }
+    val onPlayListTrack = remember(viewModel) {
+        { track: DownloadedTrack, list: List<DownloadedTrack> -> viewModel.playTrackFromList(track, list) }
+    }
+    val onStartRadio = remember(viewModel) {
+        { track: DownloadedTrack -> viewModel.playTrackRadio(track) }
+    }
+    val onNotInterested = remember(viewModel) {
+        { track: DownloadedTrack -> viewModel.markTrackNotInterested(track) }
+    }
     // Saveable list state: pager pages dispose when offscreen, so without
     // this the Discover scroll position reset on every tab round-trip.
     val discoverListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
@@ -301,10 +314,88 @@ fun DiscoverScreen(
             )
         }
 
-        item(key = "discover_made_for_you", contentType = "for_you_section") {
-            HomeMadeForYouSection(
+        item(key = "discover_made_for_you_header", contentType = "for_you_header") {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.FlashOn,
+                        contentDescription = null,
+                        tint = appColors.primary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    HomeSectionTitle(text = "Made For You")
+                }
+                HomeSongRadioHeaderPill(viewModel = viewModel, appColors = appColors)
+            }
+        }
+
+        item(key = "discover_recommended_for_you", contentType = "for_you_slot") {
+            HomeRecommendedForYouSlot(
                 viewModel = viewModel,
-                appColors = appColors
+                appColors = appColors,
+                onPlayRecommendedMix = onPlayRecommendedMix,
+                onPlayRecommendedTrack = onPlayRecommendedTrack,
+                onStartRadio = onStartRadio,
+                onNotInterested = onNotInterested
+            )
+        }
+
+        item(key = "discover_daily_mix", contentType = "for_you_slot") {
+            HomeDailyMixSlot(
+                viewModel = viewModel,
+                appColors = appColors,
+                onPlayListTrack = onPlayListTrack
+            )
+        }
+
+        item(key = "discover_because_you_listen", contentType = "for_you_slot") {
+            HomeBecauseYouListenSlots(
+                viewModel = viewModel,
+                appColors = appColors,
+                onStartRadio = onStartRadio,
+                onNotInterested = onNotInterested
+            )
+        }
+
+        item(key = "discover_hidden_gems", contentType = "for_you_slot") {
+            HomeHiddenGemsSlot(
+                viewModel = viewModel,
+                appColors = appColors,
+                onPlayListTrack = onPlayListTrack,
+                onStartRadio = onStartRadio,
+                onNotInterested = onNotInterested
+            )
+        }
+
+        item(key = "discover_recently_played", contentType = "for_you_slot") {
+            HomeRecentlyPlayedSlot(
+                viewModel = viewModel,
+                appColors = appColors,
+                onPlayListTrack = onPlayListTrack,
+                onStartRadio = onStartRadio
+            )
+        }
+
+        item(key = "discover_on_repeat", contentType = "for_you_slot") {
+            HomeOnRepeatSlot(
+                viewModel = viewModel,
+                appColors = appColors,
+                onPlayListTrack = onPlayListTrack,
+                onStartRadio = onStartRadio
+            )
+        }
+
+        item(key = "discover_forgotten_favorites", contentType = "for_you_slot") {
+            HomeForgottenFavoritesSlot(
+                viewModel = viewModel,
+                appColors = appColors,
+                onPlayListTrack = onPlayListTrack,
+                onStartRadio = onStartRadio
             )
         }
 
