@@ -126,6 +126,27 @@ fun LibraryScreen(
         prefetchStrategy = songListPrefetchStrategy
     )
     val overlayState = rememberLibraryControlsOverlayState()
+    val headerState = rememberLibraryCollapsibleHeaderState()
+    // Combined connection: overlay auto-collapse observes every scroll delta
+    // first (side-effect only, consumes nothing), then the header consumes
+    // the remainder to collapse/expand with the list.
+    val combinedNestedScrollConnection = remember(overlayState, headerState) {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(
+                available: androidx.compose.ui.geometry.Offset,
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
+            ): androidx.compose.ui.geometry.Offset {
+                overlayState.nestedScrollConnection.onPreScroll(available, source)
+                return headerState.nestedScrollConnection.onPreScroll(available, source)
+            }
+
+            override suspend fun onPostFling(
+                consumed: androidx.compose.ui.unit.Velocity,
+                available: androidx.compose.ui.unit.Velocity
+            ): androidx.compose.ui.unit.Velocity =
+                headerState.nestedScrollConnection.onPostFling(consumed, available)
+        }
+    }
 
     var isSearchActive by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
@@ -200,15 +221,23 @@ fun LibraryScreen(
     )
     val staticRenderFlags by remember {
         com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.budgetFlow
-            .map { it.allowRgb565 to it.isReducedMotion }
+            .map { Triple(it.allowRgb565, it.isReducedMotion, it.tier) }
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(
         initialValue = com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.currentBudget.let {
-            it.allowRgb565 to it.isReducedMotion
+            Triple(it.allowRgb565, it.isReducedMotion, it.tier)
         }
     )
     val allowRgb565 = staticRenderFlags.first
     val isReducedMotion = com.anuj.obsidian.ui.animation.LocalReducedMotion.current || staticRenderFlags.second
+    val perfTier = staticRenderFlags.third
+    // Keep the top bar pinned open while the user is interacting with it
+    // (controls drawer, sort menu, selection mode); otherwise it collapses
+    // away with list scroll and returns on scroll-up.
+    androidx.compose.runtime.SideEffect {
+        headerState.isLockedExpanded =
+            overlayState.isExpanded || showSortMenu || isSelectionMode
+    }
     val isExtracting by remember(viewModel) {
         viewModel.libraryExtractionStatus.map { it.isExtracting }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = viewModel.libraryExtractionStatus.value.isExtracting)
@@ -397,9 +426,19 @@ fun LibraryScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .nestedScroll(overlayState.nestedScrollConnection)
+            .nestedScroll(combinedNestedScrollConnection)
     ) {
-        // 1. Pinned Compact Primary Category Strip (Isolated slot keeps category counts out of LibraryScreen root)
+      // Top bar (category strip + status/sort bar) scrolls away with the
+      // list and returns on scroll-up. POTATO tier skips the alpha fade
+      // (reduced-motion path) to save overdraw on weak hardware.
+      Column(
+          modifier = Modifier.collapsibleLibraryHeader(
+              state = headerState,
+              reducedMotion = isReducedMotion ||
+                  perfTier == com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.POTATO
+          )
+      ) {
+        // 1. Compact Primary Category Strip (Isolated slot keeps category counts out of LibraryScreen root)
         LibraryCategoryStripSlot(
             viewModel = viewModel,
             selectedCategory = selectedCategory,
@@ -410,6 +449,7 @@ fun LibraryScreen(
             onSelectCategory = { cat ->
                 haptic.safePerform(HapticFeedbackType.TextHandleMove)
                 overlayState.collapse()
+                headerState.expandAnimated()
                 selectedCategory = cat
                 selectedAlbum = null
                 selectedArtist = null
@@ -457,6 +497,8 @@ fun LibraryScreen(
             showSortMenu = showSortMenu,
             onShowSortMenuChanged = { showSortMenu = it }
         )
+
+      }
 
         // 3. Content + Anchored Zero-Shift Collapsible Controls Overlay Container
         Box(

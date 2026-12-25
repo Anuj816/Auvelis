@@ -1,5 +1,7 @@
 package com.anuj.obsidian.ui.components
 
+import com.anuj.obsidian.ui.visualizer.DevicePerformanceTier
+import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -487,8 +489,12 @@ fun ObsidianSlidingBottomNavBar(
             val dockRect = dockWindowRect
             // Settle-triggered captures only (see state comment above):
             // first capture, scroll end, or page change.
-            val shouldCapture = captureCount < 1 || scrollJustEnded ||
-                pagerState.settledPage != lastCapturedPage
+            // Tier gate: POTATO hardware skips PixelCopy entirely (milky
+            // tint fallback still renders); LOW captures a smaller slice.
+            val perfTier = DevicePerformanceManager.currentBudget.tier
+            val shouldCapture = perfTier != DevicePerformanceTier.POTATO &&
+                (captureCount < 1 || scrollJustEnded ||
+                    pagerState.settledPage != lastCapturedPage)
             if (shouldCapture && !isPlayerOpen && dockRect != null && dockRect.width() > 0 && dockRect.height() > 0) {
                 val collapseNow = dockCollapseProgressProvider?.invoke() ?: fallbackDockCollapseState.value
                 if (!collapseNow.isFinite() || collapseNow <= 0.5f) {
@@ -536,7 +542,12 @@ fun ObsidianSlidingBottomNavBar(
                             lastCapturedPage = pagerState.settledPage
                             backdropDockFraction = dockRect.width().toFloat() / captureRect.width().coerceAtLeast(1)
                             val blurred = withContext(Dispatchers.Default) { downscaleAndBlurBackdrop(captured) }
-                            val sharp = withContext(Dispatchers.Default) { downscaleSharpBackdrop(captured) }
+                            val sharp = withContext(Dispatchers.Default) {
+                                downscaleSharpBackdrop(
+                                    captured,
+                                    targetW = if (perfTier == DevicePerformanceTier.LOW) 288 else 512
+                                )
+                            }
                             // captured is the pooled bitmap — retained for reuse.
                             val previous = backdropBitmap
                             backdropBitmap = blurred
@@ -1264,8 +1275,7 @@ private fun downscaleAndBlurBackdrop(source: Bitmap): Bitmap? {
 }
 
 /** Unblurred downscale of a capture, for lens/orb magnification slices. */
-private fun downscaleSharpBackdrop(source: Bitmap): Bitmap? {
-    val targetW = 512
+private fun downscaleSharpBackdrop(source: Bitmap, targetW: Int = 512): Bitmap? {
     val safeW = source.width.coerceAtLeast(1)
     val scale = (targetW.toFloat() / safeW).coerceAtMost(1f)
     val scaledW = (safeW * scale).toInt().coerceAtLeast(1)

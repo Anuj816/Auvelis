@@ -1352,26 +1352,31 @@ internal fun HomeBecauseYouListenSlots(
         viewModel.personalizedDiscoveryBundle.map { it.becauseYouListenTo }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = viewModel.personalizedDiscoveryBundle.value.becauseYouListenTo)
 
-    for (shelf in shelves) {
-        key(shelf.id) {
-            val onPlayShelf = remember(viewModel, shelf) { { viewModel.playBecauseShelf(shelf) } }
-            val onPlayShelfTrack = remember(viewModel, shelf) {
-                { track: DownloadedTrack, _: List<DownloadedTrack> -> viewModel.playBecauseShelf(shelf, track) }
+    // Column wrapper is load-bearing: Discover hosts this slot inside a Box
+    // (placement-animation wrapper), where bare sibling rows would stack and
+    // overlap instead of flowing vertically shelf after shelf.
+    Column {
+        for (shelf in shelves) {
+            key(shelf.id) {
+                val onPlayShelf = remember(viewModel, shelf) { { viewModel.playBecauseShelf(shelf) } }
+                val onPlayShelfTrack = remember(viewModel, shelf) {
+                    { track: DownloadedTrack, _: List<DownloadedTrack> -> viewModel.playBecauseShelf(shelf, track) }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                ForYouSubsectionRow(
+                    title = shelf.title,
+                    subtitle = shelf.subtitle,
+                    tracks = shelf.tracks,
+                    emptyText = "Listen more to expand this shelf.",
+                    appColors = appColors,
+                    actionLabel = "Play",
+                    onActionClick = onPlayShelf,
+                    actionTestTag = "home_because_play_${shelf.id}",
+                    onStartRadio = onStartRadio,
+                    onNotInterested = onNotInterested,
+                    onTrackClick = onPlayShelfTrack
+                )
             }
-            Spacer(modifier = Modifier.height(14.dp))
-            ForYouSubsectionRow(
-                title = shelf.title,
-                subtitle = shelf.subtitle,
-                tracks = shelf.tracks,
-                emptyText = "Listen more to expand this shelf.",
-                appColors = appColors,
-                actionLabel = "Play",
-                onActionClick = onPlayShelf,
-                actionTestTag = "home_because_play_${shelf.id}",
-                onStartRadio = onStartRadio,
-                onNotInterested = onNotInterested,
-                onTrackClick = onPlayShelfTrack
-            )
         }
     }
 }
