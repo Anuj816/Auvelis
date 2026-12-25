@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.geometry.Size
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -306,6 +307,14 @@ fun ObsidianSlidingBottomNavBar(
     val dragSlotState = remember { mutableFloatStateOf(clampedActive.toFloat()) }
     var isPagerUserDragging by remember { mutableStateOf(false) }
     val indicatorSlotAnim = remember { Animatable(clampedActive.toFloat()) }
+    // Liquid settle: dock pops 3% on tab change, springs back to rest.
+    val dockPopAnim = remember { Animatable(1f) }
+    LaunchedEffect(clampedActive) {
+        if (!isReducedMotion) {
+            dockPopAnim.snapTo(1.03f)
+            dockPopAnim.animateTo(1f, animationSpec = ObsidianMotion.Navigation.DockRevealSpring)
+        }
+    }
 
     val latestItems by rememberUpdatedState(items)
     val latestClampedActive by rememberUpdatedState(clampedActive)
@@ -552,6 +561,8 @@ fun ObsidianSlidingBottomNavBar(
                         scaleY = zoom.scaleY
                         translationX = zoom.shiftFraction * size.width * 0.03f
                     }
+                    scaleX *= dockPopAnim.value
+                    scaleY *= dockPopAnim.value
                 }
                 .testTag("nav_dock_container")
                 .onGloballyPositioned { coords ->
@@ -799,8 +810,11 @@ fun ObsidianSlidingBottomNavBar(
                                     // Lens pop-out: the selection capsule slightly
                                     // overflows its slot and stretches mid-drag.
                                     val lens = computeNavLensScale(slot.coerceIn(0f, maxSlot), 0f, maxSlot, 1f)
-                                    scaleX = lens.first * 1.05f
-                                    scaleY = lens.second * 1.10f
+                                    // Liquid velocity stretch: the lens elongates
+                                    // along travel direction mid-flight, settles round.
+                                    val velStretch = (kotlin.math.abs(indicatorSlotAnim.velocity) * 0.012f).coerceIn(0f, 0.10f)
+                                    scaleX = lens.first * 1.05f * (1f + velStretch)
+                                    scaleY = lens.second * 1.10f * (1f - velStretch * 0.4f)
                                     shape = CircleShape
                                     clip = true
                                 }
@@ -823,6 +837,10 @@ fun ObsidianSlidingBottomNavBar(
                                         colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.10f)),
                                         startY = size.height * 0.55f,
                                         endY = size.height
+                                    )
+                                    val highlightBrush = Brush.radialGradient(
+                                        colors = listOf(Color.White.copy(alpha = 0.38f), Color.Transparent),
+                                        radius = 46.dp.toPx()
                                     )
                                     onDrawBehind {
                                         val backdrop = backdropImageState.value
@@ -852,6 +870,21 @@ fun ObsidianSlidingBottomNavBar(
                                             )
                                         }
                                         drawRect(brush = pillSheen)
+                                        // Fixed light source in dock space: the highlight
+                                        // stays put while the lens slides through it.
+                                        val heroSlotNow = when {
+                                            isDraggingBar -> dragSlotState.floatValue
+                                            ((isPagerUserDragging || pagerState.targetPage == latestClampedActive) &&
+                                                pagerState.isScrollInProgress) ->
+                                                pagerState.currentPage + pagerState.currentPageOffsetFraction
+                                            else -> indicatorSlotAnim.value
+                                        }
+                                        val lightX = size.width * (items.size.coerceAtLeast(1) * 0.32f - heroSlotNow)
+                                        drawCircle(
+                                            brush = highlightBrush,
+                                            radius = 46.dp.toPx(),
+                                            center = Offset(lightX, 0f)
+                                        )
                                         drawRoundRect(brush = shadeBrush, cornerRadius = corner)
                                         drawRoundRect(
                                             brush = rimBrush,
@@ -1055,8 +1088,10 @@ private fun ObsidianNavSearchOrb(
         animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
         label = "m3_search_btn_bg"
     )
+    val orbInteraction = remember { MutableInteractionSource() }
+    val orbPressed by orbInteraction.collectIsPressedAsState()
     val orbScale by animateFloatAsState(
-        targetValue = if (isSearchActive) 1.08f else 1f,
+        targetValue = if (orbPressed) 0.92f else if (isSearchActive) 1.08f else 1f,
         animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringMicro,
         label = "m3_search_btn_scale"
     )
@@ -1074,6 +1109,7 @@ private fun ObsidianNavSearchOrb(
 
     Surface(
         onClick = handleClick,
+        interactionSource = orbInteraction,
         shape = CircleShape,
         color = searchBg,
         tonalElevation = 0.dp,
