@@ -1,5 +1,8 @@
 package com.anuj.obsidian.data.remote
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.awaitAll
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import com.anuj.obsidian.data.model.SearchResultItem
@@ -555,17 +558,29 @@ internal object MusicApiStreamResolver {
                 }
         }
 
-        for (url in candidates) {
-            // A skip/supersede mid-probe must abort remaining candidates instead of
-            // probing the whole list for a track nobody wants anymore.
-            if (!shouldContinue()) return@withContext ""
-            val probe = probeStreamUrlReachable(url)
-            if (probe.reachable) {
+        // A skip/supersede must abort before spending probes on a track
+        // nobody wants anymore.
+        if (!shouldContinue()) return@withContext ""
+        // Probe candidates concurrently: serial probing let one dead preferred
+        // URL burn ~12s (apiClient read timeout) — often the caller's whole
+        // budget — before the working candidate was tried. Each probe is now
+        // bounded to 4s, total wait is the slowest single probe, and
+        // preference order is preserved (earliest-listed reachable wins).
+        val probeResults = coroutineScope {
+            candidates.map { url ->
+                async(Dispatchers.IO) {
+                    url to withTimeoutOrNull(4_000L) { probeStreamUrlReachable(url) }
+                }
+            }.awaitAll()
+        }
+        if (!shouldContinue()) return@withContext ""
+        for ((url, probe) in probeResults) {
+            if (probe?.reachable == true) {
                 Log.i(TAG, "selectFirstWorkingStreamUrl for '${item.title}': streamUrl=SET (verified ${probe.httpCode})")
                 return@withContext url
-            } else if (probe.httpCode in setOf(401, 403, 404, 410, 415) ||
+            } else if (probe != null && (probe.httpCode in setOf(401, 403, 404, 410, 415) ||
                 probe.errorCategory == DownloadErrorCategory.INVALID_MEDIA_URL ||
-                probe.errorCategory == DownloadErrorCategory.UNSUPPORTED_FORMAT
+                probe.errorCategory == DownloadErrorCategory.UNSUPPORTED_FORMAT)
             ) {
                 UnifiedTrackCandidateStore.invalidateStreamUrl(url)
                 invalidateCachedStreamUrl(url)

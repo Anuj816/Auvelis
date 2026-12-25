@@ -34,6 +34,8 @@ SEARCH_TTL_S = 600
 
 _cache = {}
 _cache_lock = threading.Lock()
+_CACHE_MAX = 512
+_ytdlp_semaphore = threading.Semaphore(4)
 _version_cache = {"value": "", "at": 0.0}
 
 
@@ -49,6 +51,8 @@ def _cached(key, ttl_s):
 def _store(key, value):
     with _cache_lock:
         _cache[key] = (time.time(), value)
+        while len(_cache) > _CACHE_MAX:  # evict oldest (insertion order)
+            _cache.pop(next(iter(_cache)))
     return value
 
 
@@ -58,7 +62,8 @@ def _run_ytdlp(args, timeout=90):
     if COOKIES and os.path.exists(COOKIES):
         cmd += ["--cookies", COOKIES]
     cmd += args
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    with _ytdlp_semaphore:  # bound concurrent yt-dlp processes on small hosts
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
     if proc.returncode != 0:
         raise RuntimeError((proc.stderr or "yt-dlp failed").strip().splitlines()[-1][:300])
     out = []
