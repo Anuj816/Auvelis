@@ -661,8 +661,6 @@ internal fun FullPlayerLandscapeDeck(
     }
 }
 
-@Composable
-
 /**
  * Free-placement wrapper: in edit mode the module can be dragged anywhere
  * (Initial-pass gesture wins over children) and the offset persists in
@@ -736,6 +734,7 @@ private fun PlayerModulePlacementBox(
     }
 }
 
+@Composable
 internal fun FullPlayerPortraitDeck(
     track: DownloadedTrack,
     previousTrack: DownloadedTrack?,

@@ -7,6 +7,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
@@ -627,7 +628,6 @@ fun ObsidianSlidingBottomNavBar(
                                             }
                                             if (absX > horizontalSlop && absX > absY * 1.25f) {
                                                 settleJob?.cancel()
-                                                indicatorSlotAnim.stop()
                                                 horizontalLocked = true
                                                 isDraggingBar = true
                                                 // Delta-based dragging: the lens continues from its

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
@@ -420,7 +421,7 @@ internal fun LibraryStatusAndSortBarSlot(
                             .testTag("library_artist_search")
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Person,
+                            imageVector = Icons.Filled.Person,
                             contentDescription = "Search Artists",
                             tint = appColors.textSecondary,
                             modifier = Modifier.size(18.dp)
