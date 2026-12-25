@@ -152,7 +152,7 @@ class ObsidianDualDeckEngineTest {
         try {
             val repo1 = SettingsRepository(context, db.trackDao(), scope)
             assertEquals("OBSIDIAN_ENGINE", repo1.settings.value.playbackEngineMode)
-            assertFalse(repo1.settings.value.liquidGlassEnabled)
+            assertTrue(repo1.settings.value.liquidGlassEnabled)
 
             repo1.persistDualDeckEngineSettings(
                 engineMode = PlaybackEngineCore.OBSIDIAN_ENGINE.id,

@@ -1326,10 +1326,10 @@ class StabilityAndOptimizationTest {
     }
 
     @Test
-    fun `material3 defaults keep legacy liquid glass and progressive blur disabled`() {
+    fun `material3 defaults enable liquid glass and keep progressive blur disabled`() {
         val defaults = com.anuj.obsidian.data.model.AppSettings()
-        assertFalse(defaults.liquidGlassEnabled)
-        assertEquals(0f, defaults.liquidGlassIntensity, 0.0001f)
+        assertTrue(defaults.liquidGlassEnabled)
+        assertEquals(0.8f, defaults.liquidGlassIntensity, 0.0001f)
         assertFalse(defaults.progressiveBlurEnabled)
 
         val tintedPalette = com.anuj.obsidian.ui.theme.getActiveThemePalette(
