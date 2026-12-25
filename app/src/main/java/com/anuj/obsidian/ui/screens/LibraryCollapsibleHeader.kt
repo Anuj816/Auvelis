@@ -232,7 +232,7 @@ internal class LibraryCollapsibleHeaderState(
                 targetValue = clampedTarget,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow
+                    stiffness = 420f
                 )
             ) { value, _ ->
                 offsetPx = value.coerceIn(-headerHeightPx.coerceAtLeast(0f), 0f)
@@ -320,8 +320,12 @@ internal fun Modifier.collapsibleLibraryHeader(
 
             layout(placeable.width, visibleHeight) {
                 if (visibleHeight > 0) {
-                    placeable.placeWithLayer(x = 0, y = offset.roundToInt()) {
-                        alpha = contentAlpha
+                    if (contentAlpha >= 0.999f) {
+                        placeable.place(x = 0, y = offset.roundToInt())
+                    } else {
+                        placeable.placeWithLayer(x = 0, y = offset.roundToInt()) {
+                            alpha = contentAlpha
+                        }
                     }
                 }
             }
