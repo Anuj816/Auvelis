@@ -395,9 +395,17 @@ fun ObsidianSlidingBottomNavBar(
     }
     val dockSheen = remember {
         Brush.verticalGradient(
-            0f to Color.White.copy(alpha = 0.18f),
-            0.45f to Color.Transparent,
-            1f to Color.Black.copy(alpha = 0.12f)
+            0f to Color.White.copy(alpha = 0.34f),
+            0.45f to Color.White.copy(alpha = 0.10f),
+            1f to Color.Black.copy(alpha = 0.07f)
+        )
+    }
+    // Milky bright frost like the reference bar: lightens whatever sits
+    // behind the capsule (also the pre-capture fallback fill).
+    val milkyBrush = remember {
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = 0.30f),
+            1f to Color.White.copy(alpha = 0.16f)
         )
     }
     val pillSheen = remember {
@@ -422,9 +430,16 @@ fun ObsidianSlidingBottomNavBar(
     // Recaptured on pager settle only; tint-only while scrolling.
     val backdropWindow = (LocalContext.current as? Activity)?.window
     val backdropImageState = remember { mutableStateOf<ImageBitmap?>(null) }
+    // Sharp (unblurred) capture for lens/orb magnification: the reference
+    // lens shows crisp magnified content, not frost-blurred pixels.
+    val sharpBackdropImageState = remember { mutableStateOf<ImageBitmap?>(null) }
+    val combinedBackdropState = remember {
+        derivedStateOf { sharpBackdropImageState.value ?: backdropImageState.value }
+    }
     var backdropDockFraction by remember { mutableFloatStateOf(1f) }
     var backdropBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var pooledCaptureBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var sharpBackdropBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var dockWindowRect by remember { mutableStateOf<android.graphics.Rect?>(null) }
     val backdropAlpha = remember { Animatable(0f) }
 
@@ -435,6 +450,9 @@ fun ObsidianSlidingBottomNavBar(
             backdropImageState.value = null
             pooledCaptureBitmap?.recycle()
             pooledCaptureBitmap = null
+            sharpBackdropBitmap?.recycle()
+            sharpBackdropBitmap = null
+            sharpBackdropImageState.value = null
         }
     }
 
@@ -465,7 +483,7 @@ fun ObsidianSlidingBottomNavBar(
                 if (!collapseNow.isFinite() || collapseNow <= 0.5f) {
                     val gapPx = (dockRect.height() * 0.12f).toInt()
                     val orbGapPx = with(density) { 10.dp.toPx() }.toInt()
-                    val orbWPx = with(density) { 56.dp.toPx() }.toInt()
+                    val orbWPx = with(density) { 64.dp.toPx() }.toInt()
                     val unionRight = dockRect.right + orbGapPx + orbWPx
                     val captureTop = dockRect.top - dockRect.height() - gapPx
                     if (captureTop >= 0) {
@@ -502,10 +520,20 @@ fun ObsidianSlidingBottomNavBar(
                         if (captured != null) {
                             backdropDockFraction = dockRect.width().toFloat() / captureRect.width().coerceAtLeast(1)
                             val blurred = withContext(Dispatchers.Default) { downscaleAndBlurBackdrop(captured) }
+                            val sharp = withContext(Dispatchers.Default) { downscaleSharpBackdrop(captured) }
                             // captured is the pooled bitmap — retained for reuse.
                             val previous = backdropBitmap
                             backdropBitmap = blurred
                             backdropImageState.value = blurred?.asImageBitmap()
+                            val prevSharp = sharpBackdropBitmap
+                            sharpBackdropBitmap = sharp
+                            sharpBackdropImageState.value = sharp?.asImageBitmap()
+                            if (prevSharp != null && prevSharp !== sharp) {
+                                scope.launch {
+                                    kotlinx.coroutines.delay(96)
+                                    runCatching { prevSharp.recycle() }
+                                }
+                            }
                             if (previous != null && previous !== blurred) {
                                 scope.launch {
                                     kotlinx.coroutines.delay(96)
@@ -618,6 +646,9 @@ fun ObsidianSlidingBottomNavBar(
                             }
                             // Glass sheen + specular top edge: the 1px light catch
                             // along the rim is what makes frosted material read as glass.
+                            if (glassOn && backdrop == null) {
+                                drawRect(brush = milkyBrush)
+                            }
                             drawRect(brush = dockSheen)
                             drawRoundRect(brush = shadeBrush, cornerRadius = corner)
                             drawLine(
@@ -809,11 +840,19 @@ fun ObsidianSlidingBottomNavBar(
                                     // Lens pop-out: the selection capsule slightly
                                     // overflows its slot and stretches mid-drag.
                                     val lens = computeNavLensScale(slot.coerceIn(0f, maxSlot), 0f, maxSlot, 1f)
-                                    // Liquid velocity stretch: the lens elongates
-                                    // along travel direction mid-flight, settles round.
-                                    val velStretch = (kotlin.math.abs(indicatorSlotAnim.velocity) * 0.012f).coerceIn(0f, 0.10f)
-                                    scaleX = lens.first * 1.05f * (1f + velStretch)
-                                    scaleY = lens.second * 1.16f * (1f - velStretch * 0.4f)
+                                    // Liquid width morph (reference behavior): the lens
+                                    // stretches wide toward its target mid-flight —
+                                    // distance-driven, settling round on arrival —
+                                    // plus a velocity contribution.
+                                    val morphDist = kotlin.math.abs(clampedActive.toFloat() - slot)
+                                    val velStretch = (kotlin.math.abs(indicatorSlotAnim.velocity) * 0.012f).coerceIn(0f, 0.25f)
+                                    val widthMorph = 1f + (morphDist * 0.80f).coerceIn(0f, 0.95f) + velStretch * 0.5f
+                                    scaleX = lens.first * 1.05f * widthMorph
+                                    // Lens floats inset (slot height ~84% of capsule):
+                                    // it no longer overflows into the rim; a wide
+                                    // morph squashes height slightly, like the
+                                    // reference bubble mid-travel.
+                                    scaleY = lens.second * (1f - (widthMorph - 1f) * 0.10f) * (1f - velStretch * 0.3f)
                                     shape = CircleShape
                                     clip = true
                                 }
@@ -837,12 +876,17 @@ fun ObsidianSlidingBottomNavBar(
                                         startY = size.height * 0.55f,
                                         endY = size.height
                                     )
+                                    val lensBottomShadeBrush = Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.22f)),
+                                        startY = size.height * 0.6f,
+                                        endY = size.height
+                                    )
                                     val highlightBrush = Brush.radialGradient(
                                         colors = listOf(Color.White.copy(alpha = 0.38f), Color.Transparent),
                                         radius = 46.dp.toPx()
                                     )
                                     onDrawBehind {
-                                        val backdrop = backdropImageState.value
+                                        val backdrop = sharpBackdropImageState.value ?: backdropImageState.value
                                         if (glassOn && backdrop != null) {
                                             // Lens refraction: draw this slot's slice of the
                                             // backdrop magnified ~1.15x, clipped by the lens.
@@ -857,7 +901,7 @@ fun ObsidianSlidingBottomNavBar(
                                             val dockSliceW = (backdrop.width * backdropDockFraction).roundToInt().coerceIn(1, backdrop.width)
                                             val srcW = (dockSliceW / slotsF).roundToInt().coerceAtLeast(1)
                                             val srcX = ((slotNow.coerceIn(0f, slotsF) / slotsF) * dockSliceW).roundToInt().coerceIn(0, (dockSliceW - srcW).coerceAtLeast(0))
-                                            val dstW = size.width * 1.22f
+                                            val dstW = size.width * 1.34f
                                             val dstH = size.height * 1.30f
                                             drawImage(
                                                 image = backdrop,
@@ -898,6 +942,13 @@ fun ObsidianSlidingBottomNavBar(
                                             brush = rimBrush,
                                             cornerRadius = corner,
                                             style = Stroke(width = 1.25.dp.toPx())
+                                        )
+                                        // Dark bottom rim: the lens's lower edge drops
+                                        // a shadow line onto the capsule (reference).
+                                        drawRoundRect(
+                                            brush = lensBottomShadeBrush,
+                                            cornerRadius = corner,
+                                            style = Stroke(width = 1.dp.toPx())
                                         )
                                         // Chromatic fringe: offset cyan/magenta edge
                                         // strokes fake lens dispersion at the rim.
@@ -941,7 +992,7 @@ fun ObsidianSlidingBottomNavBar(
                                 item = item,
                                 isSelected = isSelected,
                                 selectedColor = colorScheme.onSurface,
-                                unselectedColor = colorScheme.onSurface.copy(alpha = 0.75f),
+                                unselectedColor = colorScheme.onSurface.copy(alpha = 0.88f),
                                 isReducedMotion = isReducedMotion,
                                 indication = tabRipple,
                                 onSelectTab = onSelectTab,
@@ -967,16 +1018,16 @@ fun ObsidianSlidingBottomNavBar(
                 inactiveBorder = BorderStroke(0.dp, Color.Transparent),
                 isReducedMotion = isReducedMotion,
                 onOpenSearch = onOpenSearch,
-                backdropImageState = backdropImageState,
+                backdropImageState = combinedBackdropState,
                 backdropAlphaAnim = backdropAlpha,
                 backdropSrcOffsetFraction = dockWindowRect?.let { r ->
                     val gapPx = with(density) { 10.dp.toPx() }
-                    val orbWPx = with(density) { 56.dp.toPx() }
+                    val orbWPx = with(density) { 64.dp.toPx() }
                     (r.width() + gapPx) / (r.width() + gapPx + orbWPx).coerceAtLeast(1f)
                 } ?: 0f,
                 backdropSrcWidthFraction = dockWindowRect?.let { r ->
                     val gapPx = with(density) { 10.dp.toPx() }
-                    val orbWPx = with(density) { 56.dp.toPx() }
+                    val orbWPx = with(density) { 64.dp.toPx() }
                     orbWPx / (r.width() + gapPx + orbWPx).coerceAtLeast(1f)
                 } ?: 0f
             )
@@ -1126,7 +1177,7 @@ private fun ObsidianNavSearchOrb(
         shadowElevation = 0.dp,
         border = if (isSearchActive) activeBorder else inactiveBorder,
         modifier = Modifier
-            .size(56.dp)
+            .size(64.dp)
             .graphicsLayer {
                 scaleX = orbScale
                 scaleY = orbScale
@@ -1143,8 +1194,8 @@ private fun ObsidianNavSearchOrb(
                     if (bmp != null && anim != null && backdropSrcWidthFraction > 0f) {
                         val srcX = (bmp.width * backdropSrcOffsetFraction).roundToInt().coerceIn(0, bmp.width)
                         val srcW = (bmp.width * backdropSrcWidthFraction).roundToInt().coerceIn(1, bmp.width - srcX)
-                        val magnifiedW = size.width * 1.15f
-                        val magnifiedH = size.height * 1.15f
+                        val magnifiedW = size.width * 1.25f
+                        val magnifiedH = size.height * 1.25f
                         drawImage(
                             image = bmp,
                             srcOffset = IntOffset(srcX, 0),
@@ -1157,6 +1208,7 @@ private fun ObsidianNavSearchOrb(
                             alpha = anim.value
                         )
                     }
+                    drawCircle(color = Color.White.copy(alpha = 0.16f))
                     // Rim light (matches dock): gradient circle stroke.
                     drawCircle(
                         brush = Brush.linearGradient(
@@ -1184,14 +1236,27 @@ private fun ObsidianNavSearchOrb(
 
 /** Downscales a capture to frost width and box-blurs it (cheap at ~140px wide). */
 private fun downscaleAndBlurBackdrop(source: Bitmap): Bitmap? {
-    val targetW = 120
+    val targetW = 192
     val safeW = source.width.coerceAtLeast(1)
     val scale = targetW.toFloat() / safeW
     val targetH = (source.height * scale).toInt().coerceAtLeast(1)
     val scaled = Bitmap.createScaledBitmap(source, targetW, targetH, true)
-    val blurred = boxBlurBackdrop(scaled, radius = 4)
+    val blurred = boxBlurBackdrop(scaled, radius = 2)
     if (blurred !== scaled) scaled.recycle()
     return blurred
+}
+
+/** Unblurred downscale of a capture, for lens/orb magnification slices. */
+private fun downscaleSharpBackdrop(source: Bitmap): Bitmap? {
+    val targetW = 512
+    val safeW = source.width.coerceAtLeast(1)
+    val scale = (targetW.toFloat() / safeW).coerceAtMost(1f)
+    val scaledW = (safeW * scale).toInt().coerceAtLeast(1)
+    val scaledH = (source.height * scale).toInt().coerceAtLeast(1)
+    val scaled = Bitmap.createScaledBitmap(source, scaledW, scaledH, true)
+    // createScaledBitmap returns the source itself when dims already match:
+    // never hand back the pooled capture (it is overwritten next round).
+    return if (scaled === source) source.copy(Bitmap.Config.ARGB_8888, false) else scaled
 }
 
 private fun boxBlurBackdrop(src: Bitmap, radius: Int): Bitmap {
