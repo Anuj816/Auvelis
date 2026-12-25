@@ -539,7 +539,7 @@ fun ObsidianSlidingBottomNavBar(
             shadowElevation = 0.dp,
             modifier = Modifier
                 .weight(1f)
-                .height(62.dp)
+                .height(64.dp)
                 .graphicsLayer {
                     val raw = dockCollapseProgressProvider?.invoke() ?: fallbackDockCollapseState.value
                     val progress = if (raw.isFinite()) raw.coerceIn(0f, 1f) else 0f
@@ -812,7 +812,7 @@ fun ObsidianSlidingBottomNavBar(
                                     // along travel direction mid-flight, settles round.
                                     val velStretch = (kotlin.math.abs(indicatorSlotAnim.velocity) * 0.012f).coerceIn(0f, 0.10f)
                                     scaleX = lens.first * 1.05f * (1f + velStretch)
-                                    scaleY = lens.second * 1.10f * (1f - velStretch * 0.4f)
+                                    scaleY = lens.second * 1.16f * (1f - velStretch * 0.4f)
                                     shape = CircleShape
                                     clip = true
                                 }
@@ -856,8 +856,8 @@ fun ObsidianSlidingBottomNavBar(
                                             val dockSliceW = (backdrop.width * backdropDockFraction).roundToInt().coerceIn(1, backdrop.width)
                                             val srcW = (dockSliceW / slotsF).roundToInt().coerceAtLeast(1)
                                             val srcX = ((slotNow.coerceIn(0f, slotsF) / slotsF) * dockSliceW).roundToInt().coerceIn(0, (dockSliceW - srcW).coerceAtLeast(0))
-                                            val dstW = size.width * 1.18f
-                                            val dstH = size.height * 1.26f
+                                            val dstW = size.width * 1.22f
+                                            val dstH = size.height * 1.30f
                                             drawImage(
                                                 image = backdrop,
                                                 srcOffset = IntOffset(srcX, 0),
@@ -1045,7 +1045,7 @@ private fun ObsidianNavTabContentLeaf(
         contentDescription = item.label,
         tint = contentTint,
         modifier = Modifier
-            .size(22.dp)
+            .size(24.dp)
             .graphicsLayer {
                 val s = iconScaleState.value
                 scaleX = s
