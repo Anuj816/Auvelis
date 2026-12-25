@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.geometry.Size
@@ -423,11 +424,11 @@ fun ObsidianSlidingBottomNavBar(
         else lerp(colorScheme.surfaceContainerHigh, colorScheme.onSurface, 0.12f)
     }
 
-    // Real backdrop blur without the hide-blink: PixelCopy samples the
-    // strip directly ABOVE the dock (same size, shifted up by one dock
-    // height). Heavily downscaled + box-blurred, the one-bar offset is
-    // invisible, and the bar never has to hide to be photographed.
-    // Recaptured on pager settle only; tint-only while scrolling.
+    // Backdrop capture: PixelCopy of the EXACT rect beneath the bar so
+    // the lens refracts what's actually behind it (the old shifted strip
+    // above the dock put miniplayer/list text inside the lens). The bar
+    // hides for ~2 frames per capture; captures fire only on settle
+    // (first capture, scroll end, page change) so it never strobes.
     val backdropWindow = (LocalContext.current as? Activity)?.window
     val backdropImageState = remember { mutableStateOf<ImageBitmap?>(null) }
     // Sharp (unblurred) capture for lens/orb magnification: the reference
@@ -440,6 +441,7 @@ fun ObsidianSlidingBottomNavBar(
     var backdropBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var pooledCaptureBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var sharpBackdropBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var captureHidden by remember { mutableStateOf(false) }
     var dockWindowRect by remember { mutableStateOf<android.graphics.Rect?>(null) }
     val backdropAlpha = remember { Animatable(0f) }
 
@@ -476,18 +478,30 @@ fun ObsidianSlidingBottomNavBar(
         backdropLifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
         kotlinx.coroutines.delay(150)
         var captureCount = 0
+        var lastCapturedPage = -1
+        var wasScrolling = false
         while (true) {
+            val scrolling = pagerState.isScrollInProgress
+            val scrollJustEnded = wasScrolling && !scrolling
+            wasScrolling = scrolling
             val dockRect = dockWindowRect
-            if (!isPlayerOpen && dockRect != null && dockRect.width() > 0 && dockRect.height() > 0) {
+            // Settle-triggered captures only (see state comment above):
+            // first capture, scroll end, or page change.
+            val shouldCapture = captureCount < 1 || scrollJustEnded ||
+                pagerState.settledPage != lastCapturedPage
+            if (shouldCapture && !isPlayerOpen && dockRect != null && dockRect.width() > 0 && dockRect.height() > 0) {
                 val collapseNow = dockCollapseProgressProvider?.invoke() ?: fallbackDockCollapseState.value
                 if (!collapseNow.isFinite() || collapseNow <= 0.5f) {
-                    val gapPx = (dockRect.height() * 0.12f).toInt()
                     val orbGapPx = with(density) { 10.dp.toPx() }.toInt()
                     val orbWPx = with(density) { 64.dp.toPx() }.toInt()
                     val unionRight = dockRect.right + orbGapPx + orbWPx
-                    val captureTop = dockRect.top - dockRect.height() - gapPx
-                    if (captureTop >= 0) {
-                        val captureRect = android.graphics.Rect(dockRect.left, captureTop, unionRight, dockRect.top - gapPx)
+                    val captureRect = android.graphics.Rect(dockRect.left, dockRect.top, unionRight, dockRect.bottom)
+                    captureHidden = true
+                    try {
+                        // Let ~2 dock-less frames present so PixelCopy reads
+                        // the page beneath the bar, then restore at once.
+                        withFrameNanos { }
+                        withFrameNanos { }
                         val captured = withContext(Dispatchers.Main) {
                             suspendCancellableCoroutine<Bitmap?> { cont ->
                                 // Pooled destination: PixelCopy needs a full-res bitmap
@@ -518,6 +532,8 @@ fun ObsidianSlidingBottomNavBar(
                             }
                         }
                         if (captured != null) {
+                            captureCount++
+                            lastCapturedPage = pagerState.settledPage
                             backdropDockFraction = dockRect.width().toFloat() / captureRect.width().coerceAtLeast(1)
                             val blurred = withContext(Dispatchers.Default) { downscaleAndBlurBackdrop(captured) }
                             val sharp = withContext(Dispatchers.Default) { downscaleSharpBackdrop(captured) }
@@ -541,14 +557,12 @@ fun ObsidianSlidingBottomNavBar(
                                 }
                             }
                         }
+                    } finally {
+                        captureHidden = false
                     }
                 }
             }
-            captureCount++
-            // Fresh backdrop at 900ms right after settle/scroll; back off to
-            // 2.5s when idle (frost content barely changes when static).
-            val nextDelay = if (pagerState.isScrollInProgress) 300L else if (captureCount < 4) 900L else 2_500L
-            kotlinx.coroutines.delay(nextDelay)
+            kotlinx.coroutines.delay(if (scrolling) 250L else 500L)
         }
         }
     }
@@ -573,7 +587,7 @@ fun ObsidianSlidingBottomNavBar(
                     val raw = dockCollapseProgressProvider?.invoke() ?: fallbackDockCollapseState.value
                     val progress = if (raw.isFinite()) raw.coerceIn(0f, 1f) else 0f
                     translationY = progress * (size.height + 12.dp.toPx())
-                    alpha = 1f - progress
+                    alpha = (1f - progress) * if (captureHidden) 0f else 1f
                     // Dock edge zoom: the capsule leans/scales as the lens
                     // rubber-bands past either end (pager edge overscroll feeds in too).
                     val lensPos = if (isDraggingBar) dragSlotState.floatValue else indicatorSlotAnim.value
@@ -845,14 +859,14 @@ fun ObsidianSlidingBottomNavBar(
                                     // distance-driven, settling round on arrival —
                                     // plus a velocity contribution.
                                     val morphDist = kotlin.math.abs(clampedActive.toFloat() - slot)
-                                    val velStretch = (kotlin.math.abs(indicatorSlotAnim.velocity) * 0.012f).coerceIn(0f, 0.25f)
-                                    val widthMorph = 1f + (morphDist * 0.80f).coerceIn(0f, 0.95f) + velStretch * 0.5f
+                                    val velStretch = (kotlin.math.abs(indicatorSlotAnim.velocity) * 0.012f).coerceIn(0f, 0.18f)
+                                    val widthMorph = 1f + (morphDist * 0.70f).coerceIn(0f, 0.80f) + velStretch * 0.5f
                                     scaleX = lens.first * 1.05f * widthMorph
                                     // Lens floats inset (slot height ~84% of capsule):
                                     // it no longer overflows into the rim; a wide
                                     // morph squashes height slightly, like the
                                     // reference bubble mid-travel.
-                                    scaleY = lens.second * (1f - (widthMorph - 1f) * 0.10f) * (1f - velStretch * 0.3f)
+                                    scaleY = lens.second * (1f - (widthMorph - 1f) * 0.07f) * (1f - velStretch * 0.3f)
                                     shape = CircleShape
                                     clip = true
                                 }
@@ -882,7 +896,7 @@ fun ObsidianSlidingBottomNavBar(
                                         endY = size.height
                                     )
                                     val highlightBrush = Brush.radialGradient(
-                                        colors = listOf(Color.White.copy(alpha = 0.38f), Color.Transparent),
+                                        colors = listOf(Color.White.copy(alpha = 0.20f), Color.Transparent),
                                         radius = 46.dp.toPx()
                                     )
                                     onDrawBehind {
@@ -1029,7 +1043,8 @@ fun ObsidianSlidingBottomNavBar(
                     val gapPx = with(density) { 10.dp.toPx() }
                     val orbWPx = with(density) { 64.dp.toPx() }
                     orbWPx / (r.width() + gapPx + orbWPx).coerceAtLeast(1f)
-                } ?: 0f
+                } ?: 0f,
+                hiddenForCapture = captureHidden
             )
         }
     }
@@ -1141,7 +1156,8 @@ private fun ObsidianNavSearchOrb(
     backdropImageState: androidx.compose.runtime.State<ImageBitmap?>? = null,
     backdropAlphaAnim: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>? = null,
     backdropSrcOffsetFraction: Float = 0f,
-    backdropSrcWidthFraction: Float = 0f
+    backdropSrcWidthFraction: Float = 0f,
+    hiddenForCapture: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
     val searchBg by animateColorAsState(
@@ -1181,6 +1197,7 @@ private fun ObsidianNavSearchOrb(
             .graphicsLayer {
                 scaleX = orbScale
                 scaleY = orbScale
+                alpha = if (hiddenForCapture) 0f else 1f
             }
             .testTag("nav_search_orb")
     ) {
