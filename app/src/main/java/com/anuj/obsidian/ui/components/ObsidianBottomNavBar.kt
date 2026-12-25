@@ -1,5 +1,8 @@
 package com.anuj.obsidian.ui.components
 
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
 import android.view.PixelCopy
 import androidx.compose.animation.core.tween
 import kotlin.coroutines.resume
@@ -439,8 +442,11 @@ fun ObsidianSlidingBottomNavBar(
         }
     }
 
+    val backdropLifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(glassOn, backdropWindow, pagerState.settledPage, isPlayerOpen) {
         if (!glassOn || backdropWindow == null || Build.VERSION.SDK_INT < 26 || isPlayerOpen) return@LaunchedEffect
+        // STARTED-gated: no PixelCopy churn while the app is backgrounded.
+        backdropLifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
         kotlinx.coroutines.delay(150)
         var captureCount = 0
         while (true) {
@@ -506,6 +512,7 @@ fun ObsidianSlidingBottomNavBar(
             // 2.5s when idle (frost content barely changes when static).
             val nextDelay = if (captureCount < 4 || pagerState.isScrollInProgress) 900L else 2_500L
             kotlinx.coroutines.delay(nextDelay)
+        }
         }
     }
 
