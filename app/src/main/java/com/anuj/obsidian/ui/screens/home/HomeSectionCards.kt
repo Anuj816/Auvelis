@@ -120,7 +120,7 @@ private val BadgeCornerShape = ObsidianShapes.Dp6
 private val SmallBadgeCornerShape = ObsidianShapes.Dp4
 private val ProgressCornerShape = ObsidianShapes.Dp2
 private val ForYouArtShape = ObsidianShapes.Dp16
-private val CategoryArtShape = ObsidianShapes.Dp18
+private val CategoryArtShape = ObsidianShapes.Dp16
 private val CategoryArtScrimBrush = Brush.verticalGradient(
     colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.42f))
 )
@@ -132,8 +132,9 @@ private val StatusWarningAmberBg = StatusWarningAmber.copy(alpha = 0.18f)
 private val StatusFailedCoral = Color(0xFFFF5252)
 
 /**
- * Shared premium section-header label: 13sp semibold, 0.4sp tracking, secondary tone.
- * Owners of the header set the surrounding 16dp-top / 10dp-bottom rhythm.
+ * Shared premium section-header label: 19sp bold display type in the primary
+ * tone with tight tracking — the single title voice for Home/Discover.
+ * Owners of the header set the surrounding 22dp-top / 12dp-bottom rhythm.
  */
 @Composable
 internal fun HomeSectionTitle(
@@ -142,11 +143,11 @@ internal fun HomeSectionTitle(
 ) {
     Text(
         text = text,
-        color = ObsidianTheme.colors.textSecondary,
-        fontFamily = ObsidianTheme.bodyFont,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.4.sp,
+        color = ObsidianTheme.colors.textPrimary,
+        fontFamily = ObsidianTheme.displayFont,
+        fontSize = 19.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.2).sp,
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,
@@ -892,7 +893,7 @@ fun ForYouSubsectionRow(
                         // No card-level clip: it sliced the song title under the artwork's
                         // rounded edge. The artwork box clips itself instead.
                         modifier = Modifier
-                            .width(128.dp)
+                            .width(144.dp)
                             .pressSpring(scaleDown = 0.96f)
                             .clickable(onClick = onCardClick),
                         horizontalAlignment = Alignment.Start
@@ -934,7 +935,7 @@ fun ForYouSubsectionRow(
                                         ImageRequest.Builder(context)
                                             .data(track)
                                             .memoryCacheKey(memKey)
-                                            .size(200)
+                                            .size(288)
                                             .allowRgb565(perfBudget.allowRgb565)
                                             .precision(Precision.INEXACT)
                                             .crossfade(false)
@@ -1070,7 +1071,7 @@ fun CategoryArtworkCarousel(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 16.dp, bottom = 10.dp),
+                .padding(top = 22.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -1165,7 +1166,7 @@ fun CategoryArtworkCard(
         // No card-level clip: the artwork box clips itself, and clipping the whole column
         // cut the title text at the card's rounded edge.
         modifier = modifier
-            .width(148.dp)
+            .width(144.dp)
             .pressSpring(scaleDown = 0.96f)
             .clickable(onClick = onPlay),
         horizontalAlignment = Alignment.Start
@@ -1202,7 +1203,7 @@ fun CategoryArtworkCard(
                         ImageRequest.Builder(context)
                             .data(item)
                             .memoryCacheKey(memKey)
-                            .size(256)
+                            .size(320)
                             .allowRgb565(true)
                             .precision(Precision.INEXACT)
                             .crossfade(false)
@@ -1235,14 +1236,14 @@ fun CategoryArtworkCard(
                         .size(40.dp)
                         .pressSpring(scaleDown = 0.90f, shape = CircleShape)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = DesignTokens.Alpha.glassStrong), CircleShape)
+                        .background(Color.White, CircleShape)
                         .padding(4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.PlayArrow,
                         contentDescription = "Play",
-                        tint = appColors.textPrimary,
+                        tint = Color.Black,
                         modifier = Modifier.size(18.dp)
                     )
                 }

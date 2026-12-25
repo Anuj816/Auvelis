@@ -323,7 +323,7 @@ internal fun HomeTopPicksSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         HomeSectionTitle(
             text = "Top Picks for You",
-            modifier = Modifier.padding(top = 16.dp, bottom = 10.dp)
+            modifier = Modifier.padding(top = 22.dp, bottom = 12.dp)
         )
 
         val onFavoritesMixClick = remember(viewModel) {
@@ -390,8 +390,8 @@ internal fun HomeTopPicksSection(
                 title = "Favorites\nMix",
                 subtitle = summary.favArtistsPreview,
                 gradient = TopPickFavGradient,
-                titleSize = 31f,
-                titleLineHeight = 35f,
+                titleSize = 28f,
+                titleLineHeight = 32f,
                 onClick = onFavoritesMixClick
             )
 
@@ -399,8 +399,8 @@ internal fun HomeTopPicksSection(
                 title = "Pop & Chill\nMix",
                 subtitle = discoveryArtistsPreview,
                 gradient = TopPickPopGradient,
-                titleSize = 31f,
-                titleLineHeight = 35f,
+                titleSize = 28f,
+                titleLineHeight = 32f,
                 onClick = onPopChillMixClick
             )
 
@@ -408,8 +408,8 @@ internal fun HomeTopPicksSection(
                 title = "Studio Hi-Res\nMix",
                 subtitle = summary.losslessArtistsPreview,
                 gradient = TopPickLosslessGradient,
-                titleSize = 30f,
-                titleLineHeight = 34f,
+                titleSize = 27f,
+                titleLineHeight = 31f,
                 onClick = onStudioHiResMixClick
             )
         }
@@ -432,8 +432,8 @@ private fun TopPickPosterCard(
         border = TopPickPosterBorder,
         shadowElevation = 0.dp,
         modifier = Modifier
-            .width(246.dp)
-            .height(312.dp)
+            .width(232.dp)
+            .height(292.dp)
             .pressSpring(scaleDown = 0.96f, shape = ObsidianShapes.Dp24)
     ) {
         Box(

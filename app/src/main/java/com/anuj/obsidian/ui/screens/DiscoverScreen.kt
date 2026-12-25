@@ -262,14 +262,15 @@ fun DiscoverScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .homeSectionEntrance(0)
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
                     text = "Discover",
                     color = appColors.textPrimary,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.6).sp
                 )
                 Text(
                     text = "Fresh releases, charts and picks from across providers",
@@ -320,7 +321,7 @@ fun DiscoverScreen(
 
         discoverItem(key = "discover_made_for_you_header", contentType = "for_you_header") {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
