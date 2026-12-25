@@ -576,6 +576,9 @@ object TempAudioCacheManager {
         }
     }
 
+    @Volatile
+    private var lastAdaptivePruneElapsedMs: Long = -1L
+
     fun pruneIfNeeded(
         context: Context,
         maxBytes: Long = -1L,
@@ -585,6 +588,16 @@ object TempAudioCacheManager {
     ) {
         val dir = getTempMusicDir(context)
         if (!dir.exists()) return
+        // Throttle adaptive prunes (the per-commit path in commitToCache):
+        // a full scan+sort of TempMusic on every commit is wasted IO when
+        // one ran seconds ago. Limits are soft, so a <=60s overshoot is
+        // harmless. Explicit-limit calls (tests/manual) always run.
+        if (maxBytes <= 0L || maxFiles <= 0) {
+            val nowElapsed = android.os.SystemClock.elapsedRealtime()
+            val lastPrune = lastAdaptivePruneElapsedMs
+            if (lastPrune >= 0L && nowElapsed - lastPrune < 60_000L) return
+            lastAdaptivePruneElapsedMs = nowElapsed
+        }
         val (adaptiveBytes, adaptiveFiles) = if (maxBytes <= 0L || maxFiles <= 0) {
             resolveAdaptiveCacheLimits(context)
         } else {
