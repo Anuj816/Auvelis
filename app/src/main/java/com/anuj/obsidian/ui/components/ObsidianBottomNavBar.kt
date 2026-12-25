@@ -383,17 +383,14 @@ fun ObsidianSlidingBottomNavBar(
     // Selection lens gradient: bright catch at the top, refracting glow at the base.
     val pillLensBrush = remember(colorScheme.onSurface, glassIntensity) {
         Brush.verticalGradient(
-            0f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.18f, glassIntensity)),
-            0.5f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.09f, glassIntensity)),
-            1f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.13f, glassIntensity))
+            0f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.12f, glassIntensity)),
+            0.5f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.06f, glassIntensity)),
+            1f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.09f, glassIntensity))
         )
     }
     val activePillBg = remember(colorScheme.surfaceContainerHigh, colorScheme.onSurface, glassIntensity) {
         if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.40f, glassIntensity))
         else lerp(colorScheme.surfaceContainerHigh, colorScheme.onSurface, 0.12f)
-    }
-    val dockBorder = remember(colorScheme.onSurface) {
-        BorderStroke(0.75.dp, colorScheme.onSurface.copy(alpha = 0.14f))
     }
     val dockSheen = remember {
         Brush.verticalGradient(
@@ -920,7 +917,9 @@ fun ObsidianSlidingBottomNavBar(
                         clampedActive
                     }
 
-                    val tabRipple = remember { ripple(bounded = true) }
+                    // Liquid glass has no ink ripple — taps read through
+                    // the lens pop/pill motion instead.
+                    val tabRipple = remember { ripple(bounded = true, color = Color.Transparent) }
 
                     Row(
                         modifier = Modifier.fillMaxSize(),

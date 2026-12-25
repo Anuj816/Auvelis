@@ -162,6 +162,22 @@ class SettingsRepository(
             val savedPlayerControlsFadeOpacity = prefs.getFloat("playerControlsFadeOpacity", 0.25f)
             val savedLiquidGlassEnabled = prefs.getBoolean("liquidGlassEnabled", true)
             val savedLiquidGlassIntensity = prefs.getFloat("liquidGlassIntensity", 0.8f)
+            // One-time migration: builds before the glass-on default persisted
+            // enabled=false + intensity=0.25 on every settings save, so existing
+            // installs would never see liquid glass. Flip those legacy defaults
+            // once (explicit later toggles persist normally via the marker).
+            val migrateLiquidGlass = !savedLiquidGlassEnabled &&
+                savedLiquidGlassIntensity <= 0.25f &&
+                !prefs.contains("liquidGlassMigratedV2")
+            if (migrateLiquidGlass) {
+                prefs.edit()
+                    .putBoolean("liquidGlassEnabled", true)
+                    .putFloat("liquidGlassIntensity", 0.8f)
+                    .putBoolean("liquidGlassMigratedV2", true)
+                    .apply()
+            }
+            val effectiveLiquidGlassEnabled = if (migrateLiquidGlass) true else savedLiquidGlassEnabled
+            val effectiveLiquidGlassIntensity = if (migrateLiquidGlass) 0.8f else savedLiquidGlassIntensity
             val savedLastFmEnabled = prefs.getBoolean("lastFmEnabled", false)
             val savedLastFmUsername = prefs.getString("lastFmUsername", "") ?: ""
             fun readSecret(name: String): String = secretCrypto.readMigrating(
@@ -277,8 +293,8 @@ class SettingsRepository(
                 smartShuffleMode = savedSmartShuffleMode,
                 playerControlsFadeEnabled = savedPlayerControlsFadeEnabled,
                 playerControlsFadeOpacity = savedPlayerControlsFadeOpacity.coerceIn(0.10f, 0.70f),
-                liquidGlassEnabled = savedLiquidGlassEnabled,
-                liquidGlassIntensity = savedLiquidGlassIntensity.coerceIn(0.25f, 1.0f),
+                liquidGlassEnabled = effectiveLiquidGlassEnabled,
+                liquidGlassIntensity = effectiveLiquidGlassIntensity.coerceIn(0.25f, 1.0f),
                 lastFmEnabled = savedLastFmEnabled,
                 lastFmUsername = savedLastFmUsername,
                 discordRichPresenceEnabled = savedDiscordRichPresenceEnabled,
