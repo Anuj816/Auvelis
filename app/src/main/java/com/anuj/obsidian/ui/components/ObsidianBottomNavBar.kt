@@ -652,7 +652,11 @@ fun ObsidianSlidingBottomNavBar(
                                     val maxSlot = (slotCount - 1).toFloat().coerceAtLeast(0f)
                                     val slot = when {
                                         isDraggingBar -> dragSlotState.floatValue
-                                        isPagerUserDragging && pagerState.isScrollInProgress ->
+                                        // Follow the pager during BOTH user swipes and
+                                        // programmatic tab-tap scrolls so the lens and
+                                        // page arrive together (no spring desync).
+                                        ((isPagerUserDragging || pagerState.targetPage == latestClampedActive) &&
+                                            pagerState.isScrollInProgress) ->
                                             (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, maxSlot)
                                         else -> indicatorSlotAnim.value.coerceIn(0f, maxSlot)
                                     }

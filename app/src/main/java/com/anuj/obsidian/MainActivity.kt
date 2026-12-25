@@ -489,10 +489,8 @@ fun ObsidianApp(
         val targetIndex = primaryTabs.indexOf(currentTab)
         val currentIdx = mainPagerState.currentPage
         if (targetIndex >= 0 && targetIndex != currentIdx) {
-            if (kotlin.math.abs(targetIndex - currentIdx) > 1) {
-                val stagingPage = if (targetIndex > currentIdx) targetIndex - 1 else targetIndex + 1
-                mainPagerState.scrollToPage(stagingPage)
-            }
+            // Direct spring across any distance — the old staging-page jump
+            // teleported to an intermediate page before animating.
             mainPagerState.animateScrollToPage(
                 page = targetIndex,
                 animationSpec = com.anuj.obsidian.ui.animation.MotionSpec.TabTransitionSpec

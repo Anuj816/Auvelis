@@ -61,6 +61,35 @@ class SearchPlaybackCoordinator {
         putStreamCache(cacheKey, url, cachedAtMs)
     }
 
+    /**
+     * Best already-known stream URL (valid cache entry or the item's own
+     * immediate candidate) with zero network work — lets queue/play-next
+     * enqueue instantly; full resolution upgrades the registered URL in
+     * the background and playback re-resolves at play time regardless.
+     */
+    fun immediateStreamUrl(item: SearchResultItem): String? {
+        val cacheKey = "${item.id}_${item.title}_${item.artist}"
+        val nowMs = System.currentTimeMillis()
+        streamCache[cacheKey]?.let { entry ->
+            val cached = entry.url.trim()
+            if (cached.isNotBlank()) {
+                val valid = if (cached.startsWith("file:", ignoreCase = true)) {
+                    val file = runCatching { File(URI(cached)) }.getOrNull()
+                    file != null && TempAudioCacheManager.validateCachedAudioFile(file, item.durationSeconds)
+                } else {
+                    (nowMs - entry.cachedAtMs) < REMOTE_STREAM_CACHE_TTL_MS &&
+                        UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(cached, nowMs / 1000L)
+                }
+                if (valid) return cached
+            }
+        }
+        return item.streamUrl.split(",")
+            .map { it.trim() }
+            .firstOrNull {
+                it.isNotBlank() && UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(it, nowMs / 1000L)
+            }
+    }
+
     fun prewarmStreamUrl(item: SearchResultItem, primaryUrl: String) {
         val trimmed = primaryUrl.trim()
         if (trimmed.isNotBlank() && UnifiedExtractionCoordinator.isUsablePlaybackStreamUrl(trimmed)) {

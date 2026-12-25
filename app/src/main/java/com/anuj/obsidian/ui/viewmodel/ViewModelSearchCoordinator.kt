@@ -419,6 +419,25 @@ internal class ViewModelSearchCoordinator(
             showToast("No playable stream from this source", Toast.LENGTH_SHORT)
             return
         }
+        // Fast path: enqueue instantly with the best already-known URL and
+        // upgrade the registered stream in the background. The old flow
+        // awaited full provider resolution (seconds of probing) before the
+        // track even entered the queue, so taps felt dead.
+        val immediateUrl = searchPlaybackCoordinator.immediateStreamUrl(item)
+        if (!immediateUrl.isNullOrBlank()) {
+            val track = searchPlaybackCoordinator.convertSearchResultToTrack(item, immediateUrl)
+            playerManager.registerDirectStreamUrl(track, immediateUrl)
+            queueController.addToQueueEnd(track)
+            syncPlayerState()
+            showToast("Added to queue", Toast.LENGTH_SHORT)
+            ObsidianApplication.applicationScope.launch(Dispatchers.IO) {
+                val upgraded = searchPlaybackCoordinator.resolveStreamUrl(item)
+                if (!upgraded.isNullOrBlank() && upgraded != immediateUrl) {
+                    playerManager.registerDirectStreamUrl(track, upgraded)
+                }
+            }
+            return
+        }
         ObsidianApplication.applicationScope.launch(Dispatchers.Main) {
             val streamUrl = withContext(Dispatchers.IO) {
                 searchPlaybackCoordinator.resolveStreamUrl(item)
@@ -434,6 +453,7 @@ internal class ViewModelSearchCoordinator(
             playerManager.registerDirectStreamUrl(track, streamUrl)
             queueController.addToQueueEnd(track)
             syncPlayerState()
+            showToast("Added to queue", Toast.LENGTH_SHORT)
         }
     }
 

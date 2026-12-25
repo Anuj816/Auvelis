@@ -208,8 +208,8 @@ object ObsidianMotion {
             visibilityThreshold = 0.0004f
         )
         val TabTransition: AnimationSpec<Float> = spring(
-            dampingRatio = 0.88f,
-            stiffness = 380f,
+            dampingRatio = 0.92f,
+            stiffness = 560f,
             visibilityThreshold = 0.0005f
         )
         val ExpandVerticalSpring: SpringSpec<IntSize> = spring(
