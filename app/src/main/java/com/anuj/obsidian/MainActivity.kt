@@ -538,16 +538,22 @@ fun ObsidianApp(
 
     BackHandler(enabled = true) {
         val st = viewModel.playerState.value
-        if (isGlobalSearchVisible) {
-            isGlobalSearchVisible = false
+        if (st.isFullPlayerVisible) {
+            // Player backs FIRST — before any background place behind it
+            // (search overlay, pager, settings). Clear player-owned
+            // layers too so nothing stale reopens with the player.
+            viewModel.showLyrics(false)
+            viewModel.showVisualizerSelector(false)
+            viewModel.showImmersiveVisualizer(false)
+            viewModel.showFullPlayer(false)
+        } else if (st.isLyricsVisible) {
+            viewModel.showLyrics(false)
         } else if (st.isVisualizerSelectorVisible) {
             viewModel.showVisualizerSelector(false)
         } else if (st.isImmersiveVisualizerVisible) {
             viewModel.showImmersiveVisualizer(false)
-        } else if (st.isLyricsVisible) {
-            viewModel.showLyrics(false)
-        } else if (st.isFullPlayerVisible) {
-            viewModel.showFullPlayer(false)
+        } else if (isGlobalSearchVisible) {
+            isGlobalSearchVisible = false
         } else if (currentTab == com.anuj.obsidian.ui.AppTab.FOLDER_SELECTION || currentTab == com.anuj.obsidian.ui.AppTab.FOLDER_EXPLORER) {
             viewModel.setTab(com.anuj.obsidian.ui.AppTab.SETTINGS)
         } else if (currentTab == com.anuj.obsidian.ui.AppTab.LIBRARY_HEALTH) {
@@ -652,6 +658,9 @@ fun ObsidianApp(
                     progressFlow.collect { backEvent ->
                         predictiveBackProgress.snapTo(backEvent.progress.coerceIn(0f, 1f))
                     }
+                    viewModel.showLyrics(false)
+                    viewModel.showVisualizerSelector(false)
+                    viewModel.showImmersiveVisualizer(false)
                     viewModel.showFullPlayer(false)
                     predictiveBackProgress.snapTo(0f)
                 } catch (_: kotlinx.coroutines.CancellationException) {

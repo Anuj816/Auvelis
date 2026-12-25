@@ -1,5 +1,6 @@
 package com.anuj.obsidian.ui.components
 
+import kotlinx.coroutines.flow.map
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -141,7 +142,13 @@ fun GlobalSearchBarOverlay(
         onDispose { DevicePerformanceManager.setListScrolling(resultsListState, false) }
     }
 
-    BackHandler {
+    // Player backs first: while the full player is open above this
+    // overlay, back must close the player — not this hidden overlay.
+    val isPlayerVisible by remember(viewModel) {
+        viewModel.playerState.map { it.isFullPlayerVisible }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = viewModel.playerState.value.isFullPlayerVisible)
+
+    BackHandler(enabled = !isPlayerVisible) {
         onDismiss()
     }
 
