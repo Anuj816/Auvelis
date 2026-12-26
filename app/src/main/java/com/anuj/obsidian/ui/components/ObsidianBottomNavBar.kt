@@ -874,10 +874,15 @@ fun ObsidianSlidingBottomNavBar(
                                     // for the whole flight), so distance decays smoothly
                                     // to zero — keying off clampedActive popped the
                                     // width in one frame when it flipped at settle.
+                                    // During pager scrolls the pill stays normal slot
+                                    // size (target == current slot): the wide morph
+                                    // read as "too long" while swiping pages. Stretch
+                                    // now applies only to bar drags and tap flights
+                                    // driven by the indicator anim.
                                     val morphTarget = when {
                                         isDraggingBar -> clampedActive.toFloat()
                                         ((isPagerUserDragging || pagerState.targetPage == latestClampedActive) &&
-                                            pagerState.isScrollInProgress) -> pagerState.targetPage.toFloat()
+                                            pagerState.isScrollInProgress) -> slot
                                         else -> clampedActive.toFloat()
                                     }
                                     val morphDist = kotlin.math.abs(morphTarget - slot)
