@@ -646,7 +646,7 @@ object RecommendationEngine {
             val rawArtists = features.rawArtists
             for (aIdx in rawArtists.indices) {
                 val artist = rawArtists[aIdx]
-                val normArtist = normalizeText(artist)
+                val normArtist = features.normalizedArtists.getOrNull(aIdx) ?: normalizeText(artist)
                 if (!isMeaningfulArtist(normArtist)) continue
                 val w = profile.artistWeights[normArtist] ?: 0f
                 if (w > 0f) {

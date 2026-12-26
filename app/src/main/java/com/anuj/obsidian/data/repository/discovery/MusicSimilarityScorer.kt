@@ -34,6 +34,9 @@ data class PreparedTrackFeatures(
     val songKey: String,
     val canonicalIdentity: String,
     val rawArtists: List<String>,
+    // Normalized form per rawArtists entry (same order/duplicates),
+    // computed once in prepareFeatures so scoring loops never re-normalize.
+    val normalizedArtists: List<String> = emptyList(),
     val artistNorms: Set<String>,
     val primaryArtistNorm: String,
     val genreNorm: String,
@@ -95,13 +98,14 @@ object MusicSimilarityScorer {
 
     fun prepareFeatures(track: DownloadedTrack): PreparedTrackFeatures {
         val rawArtists = RecommendationEngine.splitArtists(track.artist)
+        val normalizedArtists = rawArtists.map { normalizeToken(it) }
         val artistNorms: Set<String>
         val primaryArtistNorm: String
         if (rawArtists.isEmpty()) {
             artistNorms = emptySet()
             primaryArtistNorm = ""
         } else if (rawArtists.size == 1) {
-            val norm = normalizeToken(rawArtists[0])
+            val norm = normalizedArtists[0]
             if (isMeaningfulArtist(norm)) {
                 primaryArtistNorm = norm
                 artistNorms = setOf(norm)
@@ -113,7 +117,7 @@ object MusicSimilarityScorer {
             val set = LinkedHashSet<String>(rawArtists.size)
             var primary = ""
             for (i in rawArtists.indices) {
-                val norm = normalizeToken(rawArtists[i])
+                val norm = normalizedArtists[i]
                 if (isMeaningfulArtist(norm)) {
                     if (i == 0) primary = norm
                     set.add(norm)
@@ -150,6 +154,7 @@ object MusicSimilarityScorer {
             songKey = com.anuj.obsidian.data.model.PlayedSongHistory.buildSongKey(track.title, track.artist),
             canonicalIdentity = canonical,
             rawArtists = rawArtists,
+            normalizedArtists = normalizedArtists,
             artistNorms = artistNorms,
             primaryArtistNorm = primaryArtistNorm,
             genreNorm = genreNorm,
