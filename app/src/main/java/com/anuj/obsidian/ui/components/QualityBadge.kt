@@ -67,6 +67,10 @@ fun TrackArtworkPlaceholder(
         )
     }
     val iconTint = remember(tint) { tint.copy(alpha = 0.85f) }
+    // Same neutral rim loaded artwork thumbnails get from their containers,
+    // so no-artwork fallbacks read as finished rows instead of flat fills.
+    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
+    val rimBorderColor = remember(outlineVariant) { outlineVariant.copy(alpha = 0.35f) }
 
     Box(
         modifier = modifier
@@ -75,6 +79,7 @@ fun TrackArtworkPlaceholder(
                 clip = true
             }
             .background(bgBrush)
+            .border(width = 0.75.dp, color = rimBorderColor, shape = clipShape)
             .drawWithCache {
                 val ringStroke = Stroke(width = 1.dp.toPx())
                 val fillTint = tint.copy(alpha = 0.10f)

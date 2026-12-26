@@ -678,7 +678,8 @@ private fun TrackSearchRow(
                         shape = SearchTrackArtShape
                         clip = true
                     }
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(DesignTokens.Alpha.glassStrong, LocalGlassIntensity.current))),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = glassAlphaFor(DesignTokens.Alpha.glassStrong, LocalGlassIntensity.current)))
+                    .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), SearchTrackArtShape),
                 contentAlignment = Alignment.Center
             ) {
                 if (track.albumArtUrl.isNotBlank()) {
