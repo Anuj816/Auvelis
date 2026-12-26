@@ -6,6 +6,9 @@ import com.anuj.obsidian.data.remote.MusicApiService.apiClient
 import com.anuj.obsidian.data.remote.MusicApiService.generateSingerFingerprint
 import com.anuj.obsidian.data.remote.MusicApiService.isSafeFullLengthUrl
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.supervisorScope
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
@@ -448,9 +451,9 @@ internal object MusicApiProviderSearch {
         // race concurrently instead of burning sequential read timeouts.
         list.addAll(fetchSaavnEndpoint(officialEndpoints[0]))
         if (!list.any { it.streamUrl.isNotBlank() && isSafeFullLengthUrl(it.streamUrl) }) {
-            val raced = kotlinx.coroutines.supervisorScope {
+            val raced = supervisorScope {
                 officialEndpoints.drop(1).map { ep ->
-                    kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) { fetchSaavnEndpoint(ep) }
+                    async(Dispatchers.IO) { fetchSaavnEndpoint(ep) }
                 }.map { it.await() }
             }
             raced.forEach { list.addAll(it) }
