@@ -499,9 +499,6 @@ fun NetworkNasContent(viewModel: com.anuj.obsidian.ui.ObsidianViewModel? = null)
                 var relayToken by remember(relaySettings.ytRelayToken) {
                     mutableStateOf(relaySettings.ytRelayToken)
                 }
-                var odesliKey by remember(relaySettings.odesliApiKey) {
-                    mutableStateOf(relaySettings.odesliApiKey)
-                }
                 SettingsStudioCard(
                     title = "YouTube Extraction Relay",
                     subtitle = "Self-hosted yt-relay runs YouTube search + extraction on your server; audio still streams direct from YouTube. Leave empty to stay fully on-device.",
@@ -548,35 +545,6 @@ fun NetworkNasContent(viewModel: com.anuj.obsidian.ui.ObsidianViewModel? = null)
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("yt_relay_save")
                     ) {
                         Text("Save Relay", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                    }
-                    OutlinedTextField(
-                        value = odesliKey,
-                        onValueChange = { odesliKey = it },
-                        label = { Text("Odesli API Key (optional — universal links)", fontSize = 11.sp) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth().testTag("odesli_api_key_field"),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = colors.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                            focusedTextColor = colors.textPrimary,
-                            unfocusedTextColor = colors.textPrimary
-                        )
-                    )
-                    Button(
-                        onClick = {
-                            viewModel.setOdesliApiKey(odesliKey)
-                            Toast.makeText(context, "Odesli key saved", Toast.LENGTH_SHORT).show()
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.primary,
-                            contentColor = colors.onPrimary
-                        ),
-                        shape = ObsidianShapes.Dp10,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("odesli_api_key_save")
-                    ) {
-                        Text("Save Odesli Key", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                     if (relaySettings.ytRelayBaseUrl.isNotBlank()) {
                         Text(

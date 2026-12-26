@@ -43,12 +43,6 @@ internal object MusicApiLinkResolvers {
     private val BANDCAMP_TRACK_REGEX = Regex("""track/([a-zA-Z0-9_-]+)""")
     private val BANDCAMP_ALBUM_REGEX = Regex("""album/([a-zA-Z0-9_-]+)""")
 
-    private data class OdesliCacheEntry(val items: List<SearchResultItem>, val atMs: Long)
-    private val odesliCacheLock = Any()
-    private val odesliCache = object : LinkedHashMap<String, OdesliCacheEntry>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, OdesliCacheEntry>): Boolean = size > 64
-    }
-    private const val ODESLI_CACHE_TTL_MS = 10L * 60L * 1000L
 
     suspend fun resolveSpotifyMetadata(url: String): Pair<String, String>? = withContext(Dispatchers.IO) {
         try {
@@ -810,139 +804,91 @@ internal object MusicApiLinkResolvers {
     }
 
 
+
     /**
-     * Universal link layer via Odesli (api.song.link): canonicalizes ANY
-     * supported music link (Spotify, Apple, Tidal, Qobuz, Amazon, Deezer,
-     * SoundCloud, JioSaavn, Gaana, YouTube...) into one song entity.
-     * Playable resolution stays with existing providers: a YouTube entity
-     * link goes through [resolveYouTubeMusicLink]; otherwise the canonical
-     * artist+title is matched against catalog search. Results are URL-cached
-     * for 10 min. No API key required (optional upstream key raises limits).
+     * Native page-meta entity extraction for ID-only links (Tidal/Qobuz/Amazon):
+     * fetches the page HTML and parses og:title / <title> into (title, artist)
+     * without any third-party conversion API. Tidal serves
+     * og:title="Artist - Title"; others use "Title by Artist" forms.
      */
-    suspend fun resolveOdesliLink(url: String, platformLabel: String): List<SearchResultItem> =
-        withContext(Dispatchers.IO) {
-            val trimmed = url.trim()
-            if (trimmed.isBlank()) return@withContext emptyList()
-            synchronized(odesliCacheLock) {
-                val cached = odesliCache[trimmed]
-                if (cached != null) {
-                    if (System.currentTimeMillis() - cached.atMs < ODESLI_CACHE_TTL_MS) {
-                        return@withContext cached.items
-                    }
-                    odesliCache.remove(trimmed)
-                }
-            }
-            val encUrl = URLEncoder.encode(trimmed, StandardCharsets.UTF_8.toString())
-            // Odesli deprecated keyless public access (401); an optional user
-            // key (Settings > Network & NAS) re-enables it. Without a key the
-            // call 401s and callers fall through to native resolvers.
-            val odesliKey = runCatching {
-                if (com.anuj.obsidian.ObsidianApplication.isInitialized) {
-                    com.anuj.obsidian.ObsidianApplication.instance
-                        .getSharedPreferences("obsidian_audio_prefs", android.content.Context.MODE_PRIVATE)
-                        .getString("odesliApiKey", "").orEmpty()
-                } else {
-                    ""
-                }
-            }.getOrDefault("")
-            val odesliUrl = "https://api.song.link/v1-alpha.1/links?url=$encUrl" +
-                if (odesliKey.isNotBlank()) "&key=${URLEncoder.encode(odesliKey, StandardCharsets.UTF_8.toString())}" else ""
-            val body = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
-                runCatching {
-                    apiClient.executeCancellable(
-                        Request.Builder()
-                            .url(odesliUrl)
-                            .header("User-Agent", BROWSER_USER_AGENT)
-                            .build()
-                    ) { resp -> if (resp.isSuccessful) resp.body?.string() else null }
-                }.getOrNull()
-            } ?: return@withContext emptyList()
-            val root = runCatching { JSONObject(body) }.getOrNull() ?: return@withContext emptyList()
-            val entities = root.optJSONObject("entitiesByUniqueId") ?: return@withContext emptyList()
-            val entityKey = root.optString("entityUniqueId").ifBlank {
-                entities.keys().asSequence().firstOrNull().orEmpty()
-            }
-            val entity = entities.optJSONObject(entityKey) ?: return@withContext emptyList()
-            val title = entity.optString("title", "").trim()
-            if (title.isBlank()) return@withContext emptyList()
-            val artist = entity.optString("artistName", "").trim()
-            val thumb = entity.optString("thumbnailUrl", "")
-            val links = root.optJSONObject("linksByPlatform") ?: JSONObject()
-            fun platformUrl(vararg keys: String): String {
-                for (k in keys) {
-                    val u = links.optJSONObject(k)?.optString("url", "").orEmpty()
-                    if (u.isNotBlank()) return u
-                }
-                return ""
-            }
-            var result: List<SearchResultItem> = emptyList()
-            val ytUrl = platformUrl("youtubeMusic", "youtube")
-            if (ytUrl.isNotBlank()) {
-                val ytItems = runCatching { resolveYouTubeMusicLink(ytUrl) }.getOrDefault(emptyList())
-                if (ytItems.isNotEmpty()) result = ytItems
-            }
-            if (result.isEmpty()) {
-                val enc = URLEncoder.encode("$artist $title".trim(), StandardCharsets.UTF_8.toString())
-                val searched = fetchDeezerTracks(enc).ifEmpty { fetchSaavnTracks(enc) }
-                if (searched.isNotEmpty()) {
-                    result = searched.map {
-                        it.copy(provider = platformLabel, bitDepth = "16-bit", sampleRate = "44.1 kHz")
-                    }
-                }
-            }
-            if (result.isEmpty()) {
-                val anyPlatformUrl = platformUrl(
-                    "spotify", "youtubeMusic", "youtube", "deezer", "appleMusic",
-                    "tidal", "qobuz", "amazonMusic", "gaana", "soundcloud", "jiosaavn"
-                )
-                result = listOf(
-                    SearchResultItem(
-                        id = "odesli_${entityKey.hashCode()}",
-                        title = title,
-                        artist = artist.ifBlank { "Unknown Artist" },
-                        album = "",
-                        durationSeconds = 0,
-                        coverUrl = thumb,
-                        bitDepth = "16-bit",
-                        sampleRate = "44.1 kHz",
-                        provider = platformLabel,
-                        isrc = "",
-                        releaseYear = "",
-                        isExplicit = false,
-                        streamUrl = anyPlatformUrl
-                    )
-                )
-            }
-            if (result.isNotEmpty()) {
-                synchronized(odesliCacheLock) {
-                    odesliCache[trimmed] = OdesliCacheEntry(result, System.currentTimeMillis())
-                }
-            }
-            result
+    suspend fun extractMusicPageTitleArtist(url: String): Pair<String, String>? = withContext(Dispatchers.IO) {
+        val html = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+            runCatching {
+                apiClient.executeCancellable(
+                    Request.Builder().url(url).header("User-Agent", BROWSER_USER_AGENT).build()
+                ) { resp -> if (resp.isSuccessful) resp.body?.string() else null }
+            }.getOrNull()
+        } ?: return@withContext null
+        parseMusicPageTitleArtist(html)
+    }
+
+    internal fun parseMusicPageTitleArtist(html: String): Pair<String, String>? {
+        fun decode(v: String): String = v.replace("&amp;", "&").replace("&quot;", "\"")
+            .replace("&#39;", "'").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">")
+            .trim()
+        fun metaContent(prop: String): String {
+            val p1 = Regex("""property=["']$prop["']\s+content=["']([^"']*)["']""", RegexOption.IGNORE_CASE).find(html)
+            val p2 = Regex("""content=["']([^"']*)["']\s+property=["']$prop["']""", RegexOption.IGNORE_CASE).find(html)
+            return decode((p1 ?: p2)?.groupValues?.get(1).orEmpty())
         }
+        val ogTitle = metaContent("og:title")
+        val pageTitle = Regex("""<title[^>]*>([^<]*)</title>""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.get(1)?.let(::decode).orEmpty()
+        val raw = ogTitle.ifBlank { pageTitle }
+        if (raw.isBlank() || raw.contains("Not Found", ignoreCase = true)) return null
+        val byMatch = Regex("""^(.+?)\s+by\s+(.+?)(?:\s+on\s+.*|\s*\|\s*.*)?$""", RegexOption.IGNORE_CASE).find(raw)
+        if (byMatch != null) {
+            val t = byMatch.groupValues[1].trim()
+            val a = byMatch.groupValues[2].trim()
+            if (t.isNotBlank() && a.isNotBlank()) return t to a
+        }
+        if (ogTitle.isNotBlank()) {
+            val dashParts = raw.split(" - ", limit = 2)
+            if (dashParts.size == 2) {
+                val a = dashParts[0].trim()
+                val t = dashParts[1].trim()
+                if (a.isNotBlank() && t.isNotBlank() && !a.equals("TIDAL", ignoreCase = true)) return t to a
+            }
+        }
+        val cleaned = raw.substringBefore(" | TIDAL").substringBefore(" | Qobuz")
+            .substringBefore(" - TIDAL").substringBefore(" on TIDAL").trim()
+        if (cleaned.isBlank() || cleaned.equals("Qobuz", ignoreCase = true) ||
+            cleaned.equals("Amazon Music", ignoreCase = true)
+        ) {
+            return null
+        }
+        return cleaned to ""
+    }
+
+    /**
+     * Best search query for a music-service link: rich slug (2+ words) wins;
+     * otherwise fall back to native page-meta extraction (ID-only URLs),
+     * then the raw slug.
+     */
+    suspend fun resolveMusicQueryFromLink(url: String): String {
+        val slug = extractMusicServiceSlugQuery(url)
+        if (slug.split(" ").count { it.isNotBlank() } >= 2) return slug
+        val meta = extractMusicPageTitleArtist(url) ?: return slug
+        return listOf(meta.second, meta.first).filter { it.isNotBlank() }
+            .joinToString(" ").ifBlank { slug }
+    }
 
     suspend fun resolveTidalLink(url: String): List<SearchResultItem> = withContext(Dispatchers.IO) {
-        resolveOdesliLink(url, "Tidal HiFi Lossless").takeIf { it.isNotEmpty() }?.let { return@withContext it }
-        val slug = extractMusicServiceSlugQuery(url)
-        val query = slug.ifBlank { "Tidal Master" }
+        val query = resolveMusicQueryFromLink(url).ifBlank { "Tidal Master" }
         val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
         val searchResults = fetchDeezerTracks(enc).ifEmpty { fetchSaavnTracks(enc) }
         searchResults.map { it.copy(provider = "Tidal HiFi Lossless", bitDepth = "16-bit", sampleRate = "44.1 kHz") }
     }
 
     suspend fun resolveQobuzLink(url: String): List<SearchResultItem> = withContext(Dispatchers.IO) {
-        resolveOdesliLink(url, "Qobuz Lossless").takeIf { it.isNotEmpty() }?.let { return@withContext it }
-        val slug = extractMusicServiceSlugQuery(url)
-        val query = slug.ifBlank { "Qobuz Hi-Res" }
+        val query = resolveMusicQueryFromLink(url).ifBlank { "Qobuz Hi-Res" }
         val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
         val searchResults = fetchDeezerTracks(enc).ifEmpty { fetchSaavnTracks(enc) }
         searchResults.map { it.copy(provider = "Qobuz Lossless", bitDepth = "16-bit", sampleRate = "44.1 kHz") }
     }
 
     suspend fun resolveAmazonMusicLink(url: String): List<SearchResultItem> = withContext(Dispatchers.IO) {
-        resolveOdesliLink(url, "Amazon Music HD").takeIf { it.isNotEmpty() }?.let { return@withContext it }
-        val slug = extractMusicServiceSlugQuery(url)
-        val query = slug.ifBlank { "Amazon Music" }
+        val query = resolveMusicQueryFromLink(url).ifBlank { "Amazon Music" }
         val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
         val searchResults = fetchDeezerTracks(enc).ifEmpty { fetchSaavnTracks(enc) }
         searchResults.map { it.copy(id = "amzn_${it.id.removePrefix("deezer_")}", provider = "Amazon Music HD", bitDepth = "16-bit", sampleRate = "44.1 kHz") }

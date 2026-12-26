@@ -247,11 +247,12 @@ object MusicApiService {
     suspend fun resolveAmazonMusicLink(url: String): List<SearchResultItem> =
         MusicApiLinkResolvers.resolveAmazonMusicLink(url)
 
-    suspend fun resolveOdesliLink(url: String, platformLabel: String = "Online Music"): List<SearchResultItem> =
-        MusicApiLinkResolvers.resolveOdesliLink(url, platformLabel)
 
     suspend fun resolveGaanaLink(url: String): List<SearchResultItem> =
         MusicApiLinkResolvers.resolveGaanaLink(url)
+
+    suspend fun resolveMusicQueryFromLink(url: String): String =
+        MusicApiLinkResolvers.resolveMusicQueryFromLink(url)
 
     suspend fun resolveJamendoLink(url: String): List<SearchResultItem> =
         MusicApiLinkResolvers.resolveJamendoLink(url)

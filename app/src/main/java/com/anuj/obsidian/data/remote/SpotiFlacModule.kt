@@ -224,44 +224,25 @@ object SpotiFlacModule {
      * YouTube Music links resolve oEmbed metadata only (never pretending a stream is ready).
      * Other links resolve stream URLs only from enabled stream providers and mark unresolved items as Metadata Only.
      */
-    private fun odesliPlatformLabel(url: String): String {
-        val lower = url.lowercase()
-        return when {
-            lower.contains("gaana.") -> "Gaana"
-            lower.contains("wynk") -> "Wynk Music"
-            lower.contains("hungama") -> "Hungama Music"
-            lower.contains("tidal.") -> "Tidal HiFi Lossless"
-            lower.contains("qobuz.") -> "Qobuz Lossless"
-            lower.contains("amazon.") -> "Amazon Music HD"
-            lower.contains("boomplay") -> "Boomplay"
-            lower.contains("audius") -> "Audius"
-            lower.contains("napster") -> "Napster"
-            else -> "Online Music"
-        }
-    }
-
     suspend fun extractLink(url: String): List<SearchResultItem> = withContext(Dispatchers.IO) {
         val parsed = parseLink(url)
         if (parsed == null) {
-            // Universal fallback for any other music-link domain (Gaana, Wynk,
-            // Hungama, Boomplay, ID-only short links...): Odesli canonicalizes
-            // the song, existing providers resolve the playable stream.
+            // Fallback for other music-link domains: Gaana resolves via its
+            // native slug resolver; Tidal/Qobuz/Amazon ID-only links go
+            // through the old resolver system (page-meta query) above.
             if (!url.startsWith("http://", ignoreCase = true) &&
                 !url.startsWith("https://", ignoreCase = true)
             ) {
                 return@withContext emptyList()
             }
-            // Gaana first via keyless slug resolver; Odesli as universal fallback.
+            // Gaana via keyless native slug resolver (no conversion API).
             val gaanaItems = if (url.contains("gaana.", ignoreCase = true)) {
                 MusicApiService.resolveGaanaLink(url)
             } else {
                 emptyList()
             }
-            val odesli = gaanaItems.ifEmpty {
-                MusicApiService.resolveOdesliLink(url, odesliPlatformLabel(url))
-            }
-            return@withContext if (odesli.isNotEmpty()) {
-                resolveAndFilterAvailableTracks(odesli, keepMetadataOnly = true)
+            return@withContext if (gaanaItems.isNotEmpty()) {
+                resolveAndFilterAvailableTracks(gaanaItems, keepMetadataOnly = true)
             } else {
                 emptyList()
             }
@@ -271,14 +252,6 @@ object SpotiFlacModule {
 
         if (provider == Provider.YOUTUBE_MUSIC) {
             return@withContext MusicApiService.resolveYouTubeMusicLink(url)
-        }
-        // Tidal/Qobuz/Amazon: Odesli entity first (canonical title/artist beats
-        // slug guessing, incl. ID-only URLs); slug pipelines remain fallback.
-        if (provider == Provider.TIDAL || provider == Provider.QOBUZ || provider == Provider.AMAZON) {
-            val odesli = MusicApiService.resolveOdesliLink(url, odesliPlatformLabel(url))
-            if (odesli.isNotEmpty()) {
-                return@withContext resolveAndFilterAvailableTracks(odesli, keepMetadataOnly = true)
-            }
         }
 
         try {
@@ -968,8 +941,7 @@ object SpotiFlacModule {
     // TIDAL EXTENSION EXTRACTION PIPELINE
     // ---------------------------------------------------------------------------------------------
     private suspend fun extractTidal(url: String, linkType: LinkType): List<ExtractedTrack> = withContext(Dispatchers.IO) {
-        val slug = MusicApiService.extractMusicServiceSlugQuery(url)
-        val query = slug.ifBlank { "Tidal Master" }
+        val query = MusicApiService.resolveMusicQueryFromLink(url).ifBlank { "Tidal Master" }
         val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
         val searchResults: List<SearchResultItem> = MusicApiService.fetchDeezerTracks(enc).ifEmpty { MusicApiService.fetchSaavnTracks(enc) }
 
@@ -1000,8 +972,7 @@ object SpotiFlacModule {
     // QOBUZ EXTENSION EXTRACTION PIPELINE
     // ---------------------------------------------------------------------------------------------
     private suspend fun extractQobuz(url: String, linkType: LinkType): List<ExtractedTrack> = withContext(Dispatchers.IO) {
-        val slug = MusicApiService.extractMusicServiceSlugQuery(url)
-        val query = slug.ifBlank { "Qobuz Lossless" }
+        val query = MusicApiService.resolveMusicQueryFromLink(url).ifBlank { "Qobuz Lossless" }
         val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
         val searchResults: List<SearchResultItem> = MusicApiService.fetchDeezerTracks(enc).ifEmpty { MusicApiService.fetchSaavnTracks(enc) }
 
@@ -1032,8 +1003,7 @@ object SpotiFlacModule {
     // AMAZON MUSIC EXTENSION EXTRACTION PIPELINE
     // ---------------------------------------------------------------------------------------------
     private suspend fun extractAmazon(url: String, linkType: LinkType): List<ExtractedTrack> = withContext(Dispatchers.IO) {
-        val slug = MusicApiService.extractMusicServiceSlugQuery(url)
-        val query = slug.ifBlank { "Amazon Music HD" }
+        val query = MusicApiService.resolveMusicQueryFromLink(url).ifBlank { "Amazon Music HD" }
         val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
         val searchResults: List<SearchResultItem> = MusicApiService.fetchDeezerTracks(enc).ifEmpty { MusicApiService.fetchSaavnTracks(enc) }
 
