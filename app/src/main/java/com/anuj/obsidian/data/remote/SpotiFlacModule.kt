@@ -224,13 +224,53 @@ object SpotiFlacModule {
      * YouTube Music links resolve oEmbed metadata only (never pretending a stream is ready).
      * Other links resolve stream URLs only from enabled stream providers and mark unresolved items as Metadata Only.
      */
+    private fun odesliPlatformLabel(url: String): String {
+        val lower = url.lowercase()
+        return when {
+            lower.contains("gaana.") -> "Gaana"
+            lower.contains("wynk") -> "Wynk Music"
+            lower.contains("hungama") -> "Hungama Music"
+            lower.contains("tidal.") -> "Tidal HiFi Lossless"
+            lower.contains("qobuz.") -> "Qobuz Lossless"
+            lower.contains("amazon.") -> "Amazon Music HD"
+            lower.contains("boomplay") -> "Boomplay"
+            lower.contains("audius") -> "Audius"
+            lower.contains("napster") -> "Napster"
+            else -> "Online Music"
+        }
+    }
+
     suspend fun extractLink(url: String): List<SearchResultItem> = withContext(Dispatchers.IO) {
-        val parsed = parseLink(url) ?: return@withContext emptyList()
+        val parsed = parseLink(url)
+        if (parsed == null) {
+            // Universal fallback for any other music-link domain (Gaana, Wynk,
+            // Hungama, Boomplay, ID-only short links...): Odesli canonicalizes
+            // the song, existing providers resolve the playable stream.
+            if (!url.startsWith("http://", ignoreCase = true) &&
+                !url.startsWith("https://", ignoreCase = true)
+            ) {
+                return@withContext emptyList()
+            }
+            val odesli = MusicApiService.resolveOdesliLink(url, odesliPlatformLabel(url))
+            return@withContext if (odesli.isNotEmpty()) {
+                resolveAndFilterAvailableTracks(odesli, keepMetadataOnly = true)
+            } else {
+                emptyList()
+            }
+        }
         val provider = parsed.first
         val linkType = parsed.second
 
         if (provider == Provider.YOUTUBE_MUSIC) {
             return@withContext MusicApiService.resolveYouTubeMusicLink(url)
+        }
+        // Tidal/Qobuz/Amazon: Odesli entity first (canonical title/artist beats
+        // slug guessing, incl. ID-only URLs); slug pipelines remain fallback.
+        if (provider == Provider.TIDAL || provider == Provider.QOBUZ || provider == Provider.AMAZON) {
+            val odesli = MusicApiService.resolveOdesliLink(url, odesliPlatformLabel(url))
+            if (odesli.isNotEmpty()) {
+                return@withContext resolveAndFilterAvailableTracks(odesli, keepMetadataOnly = true)
+            }
         }
 
         try {

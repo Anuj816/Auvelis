@@ -247,6 +247,9 @@ object MusicApiService {
     suspend fun resolveAmazonMusicLink(url: String): List<SearchResultItem> =
         MusicApiLinkResolvers.resolveAmazonMusicLink(url)
 
+    suspend fun resolveOdesliLink(url: String, platformLabel: String = "Online Music"): List<SearchResultItem> =
+        MusicApiLinkResolvers.resolveOdesliLink(url, platformLabel)
+
     suspend fun resolveJamendoLink(url: String): List<SearchResultItem> =
         MusicApiLinkResolvers.resolveJamendoLink(url)
 

@@ -43,6 +43,13 @@ internal object MusicApiLinkResolvers {
     private val BANDCAMP_TRACK_REGEX = Regex("""track/([a-zA-Z0-9_-]+)""")
     private val BANDCAMP_ALBUM_REGEX = Regex("""album/([a-zA-Z0-9_-]+)""")
 
+    private data class OdesliCacheEntry(val items: List<SearchResultItem>, val atMs: Long)
+    private val odesliCacheLock = Any()
+    private val odesliCache = object : LinkedHashMap<String, OdesliCacheEntry>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, OdesliCacheEntry>): Boolean = size > 64
+    }
+    private const val ODESLI_CACHE_TTL_MS = 10L * 60L * 1000L
+
     suspend fun resolveSpotifyMetadata(url: String): Pair<String, String>? = withContext(Dispatchers.IO) {
         try {
             val cleanUrl = url.trim().split("?").firstOrNull() ?: url.trim()
@@ -802,7 +809,106 @@ internal object MusicApiLinkResolvers {
         listOf(result)
     }
 
+
+    /**
+     * Universal link layer via Odesli (api.song.link): canonicalizes ANY
+     * supported music link (Spotify, Apple, Tidal, Qobuz, Amazon, Deezer,
+     * SoundCloud, JioSaavn, Gaana, YouTube...) into one song entity.
+     * Playable resolution stays with existing providers: a YouTube entity
+     * link goes through [resolveYouTubeMusicLink]; otherwise the canonical
+     * artist+title is matched against catalog search. Results are URL-cached
+     * for 10 min. No API key required (optional upstream key raises limits).
+     */
+    suspend fun resolveOdesliLink(url: String, platformLabel: String): List<SearchResultItem> =
+        withContext(Dispatchers.IO) {
+            val trimmed = url.trim()
+            if (trimmed.isBlank()) return@withContext emptyList()
+            synchronized(odesliCacheLock) {
+                val cached = odesliCache[trimmed]
+                if (cached != null) {
+                    if (System.currentTimeMillis() - cached.atMs < ODESLI_CACHE_TTL_MS) {
+                        return@withContext cached.items
+                    }
+                    odesliCache.remove(trimmed)
+                }
+            }
+            val encUrl = URLEncoder.encode(trimmed, StandardCharsets.UTF_8.toString())
+            val body = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+                runCatching {
+                    apiClient.executeCancellable(
+                        Request.Builder()
+                            .url("https://api.song.link/v1-alpha.1/links?url=$encUrl")
+                            .header("User-Agent", BROWSER_USER_AGENT)
+                            .build()
+                    ) { resp -> if (resp.isSuccessful) resp.body?.string() else null }
+                }.getOrNull()
+            } ?: return@withContext emptyList()
+            val root = runCatching { JSONObject(body) }.getOrNull() ?: return@withContext emptyList()
+            val entities = root.optJSONObject("entitiesByUniqueId") ?: return@withContext emptyList()
+            val entityKey = root.optString("entityUniqueId").ifBlank {
+                entities.keys().asSequence().firstOrNull().orEmpty()
+            }
+            val entity = entities.optJSONObject(entityKey) ?: return@withContext emptyList()
+            val title = entity.optString("title", "").trim()
+            if (title.isBlank()) return@withContext emptyList()
+            val artist = entity.optString("artistName", "").trim()
+            val thumb = entity.optString("thumbnailUrl", "")
+            val links = root.optJSONObject("linksByPlatform") ?: JSONObject()
+            fun platformUrl(vararg keys: String): String {
+                for (k in keys) {
+                    val u = links.optJSONObject(k)?.optString("url", "").orEmpty()
+                    if (u.isNotBlank()) return u
+                }
+                return ""
+            }
+            var result: List<SearchResultItem> = emptyList()
+            val ytUrl = platformUrl("youtubeMusic", "youtube")
+            if (ytUrl.isNotBlank()) {
+                val ytItems = runCatching { resolveYouTubeMusicLink(ytUrl) }.getOrDefault(emptyList())
+                if (ytItems.isNotEmpty()) result = ytItems
+            }
+            if (result.isEmpty()) {
+                val enc = URLEncoder.encode("$artist $title".trim(), StandardCharsets.UTF_8.toString())
+                val searched = fetchDeezerTracks(enc).ifEmpty { fetchSaavnTracks(enc) }
+                if (searched.isNotEmpty()) {
+                    result = searched.map {
+                        it.copy(provider = platformLabel, bitDepth = "16-bit", sampleRate = "44.1 kHz")
+                    }
+                }
+            }
+            if (result.isEmpty()) {
+                val anyPlatformUrl = platformUrl(
+                    "spotify", "youtubeMusic", "youtube", "deezer", "appleMusic",
+                    "tidal", "qobuz", "amazonMusic", "gaana", "soundcloud", "jiosaavn"
+                )
+                result = listOf(
+                    SearchResultItem(
+                        id = "odesli_${entityKey.hashCode()}",
+                        title = title,
+                        artist = artist.ifBlank { "Unknown Artist" },
+                        album = "",
+                        durationSeconds = 0,
+                        coverUrl = thumb,
+                        bitDepth = "16-bit",
+                        sampleRate = "44.1 kHz",
+                        provider = platformLabel,
+                        isrc = "",
+                        releaseYear = "",
+                        isExplicit = false,
+                        streamUrl = anyPlatformUrl
+                    )
+                )
+            }
+            if (result.isNotEmpty()) {
+                synchronized(odesliCacheLock) {
+                    odesliCache[trimmed] = OdesliCacheEntry(result, System.currentTimeMillis())
+                }
+            }
+            result
+        }
+
     suspend fun resolveTidalLink(url: String): List<SearchResultItem> = withContext(Dispatchers.IO) {
+        resolveOdesliLink(url, "Tidal HiFi Lossless").takeIf { it.isNotEmpty() }?.let { return@withContext it }
         val slug = extractMusicServiceSlugQuery(url)
         val query = slug.ifBlank { "Tidal Master" }
         val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
@@ -811,6 +917,7 @@ internal object MusicApiLinkResolvers {
     }
 
     suspend fun resolveQobuzLink(url: String): List<SearchResultItem> = withContext(Dispatchers.IO) {
+        resolveOdesliLink(url, "Qobuz Lossless").takeIf { it.isNotEmpty() }?.let { return@withContext it }
         val slug = extractMusicServiceSlugQuery(url)
         val query = slug.ifBlank { "Qobuz Hi-Res" }
         val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
@@ -819,6 +926,7 @@ internal object MusicApiLinkResolvers {
     }
 
     suspend fun resolveAmazonMusicLink(url: String): List<SearchResultItem> = withContext(Dispatchers.IO) {
+        resolveOdesliLink(url, "Amazon Music HD").takeIf { it.isNotEmpty() }?.let { return@withContext it }
         val slug = extractMusicServiceSlugQuery(url)
         val query = slug.ifBlank { "Amazon Music" }
         val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
