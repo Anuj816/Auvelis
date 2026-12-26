@@ -538,6 +538,42 @@ object PersonalizedDiscoveryGenerator {
     /**
      * Builds "Because you listen to <Artist / Track>" shelves with explicit rationale.
      */
+    /**
+     * Selection with an internet quota: online candidates must not be crowded
+     * out by same-artist library tracks (which match the anchor near-perfectly
+     * and otherwise fill every slot). Caps local picks at ~60% when online
+     * options exist, then backfills by score.
+     */
+    private fun selectMixedOnlineBlend(
+        scored: List<Pair<DownloadedTrack, Float>>,
+        limit: Int
+    ): List<DownloadedTrack> {
+        if (scored.isEmpty()) return emptyList()
+        fun isOnline(track: DownloadedTrack) =
+            com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.isOnlineTrack(track)
+        if (scored.none { isOnline(it.first) }) {
+            return scored.take(limit).map { it.first }
+        }
+        val maxLocal = maxOf(1, (limit * 0.6f).toInt())
+        val result = ArrayList<DownloadedTrack>(minOf(limit, scored.size))
+        val chosenKeys = HashSet<String>(limit * 2)
+        var localCount = 0
+        for ((track, _) in scored) {
+            if (result.size >= limit) break
+            val online = isOnline(track)
+            if (!online && localCount >= maxLocal) continue
+            if (!online) localCount++
+            if (chosenKeys.add("${track.id}|${track.localFilePath}|${track.title}")) result.add(track)
+        }
+        if (result.size < limit) {
+            for ((track, _) in scored) {
+                if (result.size >= limit) break
+                if (chosenKeys.add("${track.id}|${track.localFilePath}|${track.title}")) result.add(track)
+            }
+        }
+        return result
+    }
+
     private fun buildBecauseYouListenShelves(
         profile: TasteProfile,
         pool: List<PreparedTrackFeatures>,
@@ -581,8 +617,7 @@ object PersonalizedDiscoveryGenerator {
                 }
             }
             scored.sortByDescending { it.second }
-            val related = ArrayList<DownloadedTrack>(minOf(12, scored.size))
-            for (i in 0 until minOf(12, scored.size)) related.add(scored[i].first)
+            val related = selectMixedOnlineBlend(scored, 12)
 
             if (related.size >= 2) {
                 shelves.add(
@@ -614,8 +649,7 @@ object PersonalizedDiscoveryGenerator {
                 }
             }
             scored.sortByDescending { it.second }
-            val similarTracks = ArrayList<DownloadedTrack>(minOf(12, scored.size))
-            for (i in 0 until minOf(12, scored.size)) similarTracks.add(scored[i].first)
+            val similarTracks = selectMixedOnlineBlend(scored, 12)
 
             if (similarTracks.size >= 2) {
                 shelves.add(

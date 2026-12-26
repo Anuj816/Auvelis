@@ -564,12 +564,12 @@ internal object MusicApiStreamResolver {
         // Probe candidates concurrently: serial probing let one dead preferred
         // URL burn ~12s (apiClient read timeout) — often the caller's whole
         // budget — before the working candidate was tried. Each probe is now
-        // bounded to 4s, total wait is the slowest single probe, and
+        // bounded to 7s, total wait is the slowest single probe, and
         // preference order is preserved (earliest-listed reachable wins).
         val probeResults = coroutineScope {
             candidates.map { url ->
                 async(Dispatchers.IO) {
-                    url to withTimeoutOrNull(4_000L) { probeStreamUrlReachable(url) }
+                    url to withTimeoutOrNull(7_000L) { probeStreamUrlReachable(url) }
                 }
             }.awaitAll()
         }
