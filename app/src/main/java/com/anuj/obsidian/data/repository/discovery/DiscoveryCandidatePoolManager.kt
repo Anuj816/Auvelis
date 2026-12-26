@@ -231,8 +231,11 @@ class DiscoveryCandidatePoolManager(
 
         // 5. Fresh chart queries — recommendations must regularly surface
         // latest/trending internet material, not only evergreen taste seeds.
-        if (queries.size < MAX_SEED_QUERIES) queries.add("latest trending songs")
-        if (queries.size < MAX_SEED_QUERIES) queries.add("new release songs")
+        // Guarded by existing taste queries: with zero signals the pool
+        // contract is "no queries -> drop stale candidates" (chart feeds
+        // still cover cold start via the fallback merge upstream).
+        if (queries.isNotEmpty() && queries.size < MAX_SEED_QUERIES) queries.add("latest trending songs")
+        if (queries.isNotEmpty() && queries.size < MAX_SEED_QUERIES) queries.add("new release songs")
 
         return queries.take(MAX_SEED_QUERIES)
     }
