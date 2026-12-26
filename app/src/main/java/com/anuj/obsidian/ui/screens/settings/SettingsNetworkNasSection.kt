@@ -36,6 +36,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -492,12 +494,20 @@ fun NetworkNasContent(viewModel: com.anuj.obsidian.ui.ObsidianViewModel? = null)
                 }
             }
             if (viewModel != null) {
-                val relaySettings by viewModel.settings.collectAsStateWithLifecycle()
-                var relayUrl by remember(relaySettings.ytRelayBaseUrl) {
-                    mutableStateOf(relaySettings.ytRelayBaseUrl)
+                // Slice only the two relay fields: collecting whole AppSettings
+                // recomposed this card on every unrelated settings change.
+                val relaySaved by remember(viewModel) {
+                    viewModel.settings
+                        .map { it.ytRelayBaseUrl to it.ytRelayToken }
+                        .distinctUntilChanged()
+                }.collectAsStateWithLifecycle(
+                    initialValue = viewModel.settings.value.ytRelayBaseUrl to viewModel.settings.value.ytRelayToken
+                )
+                var relayUrl by remember(relaySaved.first) {
+                    mutableStateOf(relaySaved.first)
                 }
-                var relayToken by remember(relaySettings.ytRelayToken) {
-                    mutableStateOf(relaySettings.ytRelayToken)
+                var relayToken by remember(relaySaved.second) {
+                    mutableStateOf(relaySaved.second)
                 }
                 SettingsStudioCard(
                     title = "YouTube Extraction Relay",
@@ -546,7 +556,7 @@ fun NetworkNasContent(viewModel: com.anuj.obsidian.ui.ObsidianViewModel? = null)
                     ) {
                         Text("Save Relay", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
-                    if (relaySettings.ytRelayBaseUrl.isNotBlank()) {
+                    if (relaySaved.first.isNotBlank()) {
                         Text(
                             text = "Active — relay is tried before on-device extraction",
                             color = colors.textSecondary,
