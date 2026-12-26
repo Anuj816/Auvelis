@@ -202,6 +202,7 @@ fun MiniPlayerBar(
                                 clip = true
                             }
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = glassFillAlpha))
+                            .border(0.75.dp, miniArtRimColor, MiniThumbSmallShape)
                     ) {
                         val hasPrevMiniArt = remember(previousTrack.id, previousTrack.albumArtUrl, previousTrack.localFilePath, playbackArtRevision) {
                             hasRealArtwork(previousTrack)
@@ -323,6 +324,7 @@ fun MiniPlayerBar(
                                 clip = true
                             }
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = glassFillAlpha))
+                            .border(0.75.dp, miniArtRimColor, MiniThumbNextShape)
                     ) {
                         val hasNextMiniArt = remember(nextTrack.id, nextTrack.albumArtUrl, nextTrack.localFilePath, playbackArtRevision) {
                             hasRealArtwork(nextTrack)
