@@ -639,7 +639,6 @@ class SettingsRepository(
             put("showFavoriteButton", prefs.showFavoriteButton)
             put("capsuleOrder", arr(prefs.capsuleOrder))
             put("capsuleButtonSize", prefs.capsuleButtonSize)
-            put("capsuleZone", prefs.capsuleZone)
             put("metadataOrder", arr(prefs.metadataOrder))
             put("glassMenuBlur", prefs.glassMenuBlur)
             put("artworkScale", prefs.artworkScale.toDouble())
@@ -688,8 +687,6 @@ class SettingsRepository(
                 capsuleOrder = readOrder("capsuleOrder", defaults.capsuleOrder),
                 capsuleButtonSize = obj.optString("capsuleButtonSize", defaults.capsuleButtonSize)
                     .takeIf { it in setOf("compact", "standard", "large", "xlarge") } ?: defaults.capsuleButtonSize,
-                capsuleZone = obj.optString("capsuleZone", defaults.capsuleZone)
-                    .takeIf { it in setOf("top", "middle", "bottom") } ?: defaults.capsuleZone,
                 metadataOrder = readOrder("metadataOrder", defaults.metadataOrder),
                 glassMenuBlur = obj.optBoolean("glassMenuBlur", defaults.glassMenuBlur),
                 artworkScale = obj.optDouble("artworkScale", defaults.artworkScale.toDouble()).toFloat().coerceIn(0.6f, 1.4f),

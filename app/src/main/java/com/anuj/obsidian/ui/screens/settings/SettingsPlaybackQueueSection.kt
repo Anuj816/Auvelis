@@ -167,6 +167,14 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 var pendingTransportScale by remember(playerPrefs.transportScale) { mutableFloatStateOf(playerPrefs.transportScale) }
                 var pendingSeekbarScale by remember(playerPrefs.seekbarScale) { mutableFloatStateOf(playerPrefs.seekbarScale) }
                 var pendingControlScale by remember(playerPrefs.controlScale) { mutableFloatStateOf(playerPrefs.controlScale) }
+                Text(
+                    text = "VISIBILITY",
+                    color = colors.textSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
                 SettingsStudioToggleRow(
                     title = "Lyric Ticker",
                     description = "Live synced line under the artwork (reserved space stays clear when hidden)",
@@ -218,7 +226,7 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 )
                 SettingsStudioToggleRow(
                     title = "Drag Controls Anywhere (Free Placement)",
-                    description = "In the portrait player, drag any control \u2014 seekbar, transport, capsule, volume, footer, title row, lyric preview \u2014 to any position. Positions persist; turn off to lock the layout.",
+                    description = "Drag any control \u2014 seekbar, transport, capsule, volume, footer, title row, lyric preview \u2014 to any position in portrait or landscape. Positions persist; turn off to lock the layout.",
                     checked = playerPrefs.editLayoutMode,
                     onCheckedChange = { viewModel.updatePlayerControlPrefs { p -> p.copy(editLayoutMode = it) } },
                     switchTestTag = "switch_player_edit_layout"
@@ -351,6 +359,14 @@ fun LazyListScope.settingsPlaybackQueueSection(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp
+                )
+                Text(
+                    text = "SIZES",
+                    color = colors.textSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(top = 10.dp)
                 )
                 Text(
                     text = "Every player element scales live and stays usable at any size \u2014 hidden rows keep their reserved space so nothing jumps.",

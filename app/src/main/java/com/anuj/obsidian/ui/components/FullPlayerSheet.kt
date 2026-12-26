@@ -874,6 +874,7 @@ fun FullPlayerSheet(
                     FullPlayerLandscapeDeck(
                         track = track,
                         playerControlPrefs = playerControlPrefs,
+                        onPlayerControlPrefsChange = onPlayerControlPrefsChange,
                         previousTrack = previousTrack,
                         nextTrack = nextTrack,
                         liveLyricsFlow = liveLyricsFlow,

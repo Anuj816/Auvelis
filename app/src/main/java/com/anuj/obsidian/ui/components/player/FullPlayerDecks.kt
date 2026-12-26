@@ -397,7 +397,8 @@ internal fun FullPlayerLandscapeDeck(
     onOpenPartyLink: () -> Unit,
     onOpenMasteringStudio: () -> Unit,
     modifier: Modifier = Modifier,
-    playerControlPrefs: PlayerControlPrefs = PlayerControlPrefs()
+    playerControlPrefs: PlayerControlPrefs = PlayerControlPrefs(),
+    onPlayerControlPrefsChange: ((PlayerControlPrefs) -> PlayerControlPrefs) -> Unit = {}
 ) {
     val toggleFavMemo = remember(track, onToggleFavorite) { { onToggleFavorite(track) } }
     val artworkSkipController = remember { ArtworkSkipController() }
@@ -469,6 +470,12 @@ internal fun FullPlayerLandscapeDeck(
 
                 if (layoutMetrics.showInlineLyricTicker && playerControlPrefs.showLyricTicker) {
                     Spacer(modifier = Modifier.height(4.dp))
+                    PlayerModulePlacementBox(
+                        editing = playerControlPrefs.editLayoutMode,
+                        baseOffsetX = playerControlPrefs.tickerOffsetX,
+                        baseOffsetY = playerControlPrefs.tickerOffsetY,
+                        onPersistOffset = { x, y -> onPlayerControlPrefsChange { it.copy(tickerOffsetX = x, tickerOffsetY = y) } }
+                    ) {
                     FullPlayerInlineLyricTickerSlot(
                         trackId = track.id,
                         fallbackLyrics = track.lyrics,
@@ -484,10 +491,17 @@ internal fun FullPlayerLandscapeDeck(
                             .nonArtContentTransition()
                             .testTag("land_inline_lyric_ticker")
                     )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))
 
+                PlayerModulePlacementBox(
+                    editing = playerControlPrefs.editLayoutMode,
+                    baseOffsetX = playerControlPrefs.metadataOffsetX,
+                    baseOffsetY = playerControlPrefs.metadataOffsetY,
+                    onPersistOffset = { x, y -> onPlayerControlPrefsChange { it.copy(metadataOffsetX = x, metadataOffsetY = y) } }
+                ) {
                 FullPlayerTrackMetadataText(
                     track = track,
                     isPlaying = isPlaying,
@@ -499,6 +513,7 @@ internal fun FullPlayerLandscapeDeck(
                         .fillMaxWidth()
                         .padding(horizontal = 6.dp)
                 )
+                }
 
                 Spacer(modifier = Modifier.height(4.dp))
 
@@ -509,6 +524,7 @@ internal fun FullPlayerLandscapeDeck(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (playerControlPrefs.showFavoriteButton) {
                     Surface(
                         shape = CircleShape,
                         color = if (track.isFavorite) dynamicPrimaryColor.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f),
@@ -525,6 +541,7 @@ internal fun FullPlayerLandscapeDeck(
                                 size = (19f * playerControlPrefs.controlScale).dp
                             )
                         }
+                    }
                     }
 
                     Surface(
@@ -566,6 +583,12 @@ internal fun FullPlayerLandscapeDeck(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceEvenly
             ) {
+                PlayerModulePlacementBox(
+                    editing = playerControlPrefs.editLayoutMode,
+                    baseOffsetX = playerControlPrefs.transportOffsetX,
+                    baseOffsetY = playerControlPrefs.transportOffsetY,
+                    onPersistOffset = { x, y -> onPlayerControlPrefsChange { it.copy(transportOffsetX = x, transportOffsetY = y) } }
+                ) {
                 FullPlayerTransportBar(
                     isPlaying = isPlaying,
                     loadingType = loadingType,
@@ -573,10 +596,10 @@ internal fun FullPlayerLandscapeDeck(
                     shuffleMode = shuffleMode,
                     smartShuffleMode = smartShuffleMode,
                     autoplayMode = autoplayMode,
-                    playBtnSize = layoutMetrics.playBtnSize,
-                    playIconSize = layoutMetrics.playIconSize,
-                    sideBtnSize = layoutMetrics.sideBtnSize,
-                    sideIconSize = layoutMetrics.sideIconSize,
+                    playBtnSize = layoutMetrics.playBtnSize * playerControlPrefs.transportScale,
+                    playIconSize = layoutMetrics.playIconSize * playerControlPrefs.transportScale,
+                    sideBtnSize = layoutMetrics.sideBtnSize * playerControlPrefs.transportScale,
+                    sideIconSize = layoutMetrics.sideIconSize * playerControlPrefs.transportScale,
                     dynamicPrimaryColor = dynamicPrimaryColor,
                     isLandscape = true,
                     onTogglePlayPause = onTogglePlayPause,
@@ -590,13 +613,20 @@ internal fun FullPlayerLandscapeDeck(
                     skipController = artworkSkipController,
                     currentPositionSecondsProvider = currentPositionSecondsProvider
                 )
+                }
 
+                PlayerModulePlacementBox(
+                    editing = playerControlPrefs.editLayoutMode,
+                    baseOffsetX = playerControlPrefs.seekbarOffsetX,
+                    baseOffsetY = playerControlPrefs.seekbarOffsetY,
+                    onPersistOffset = { x, y -> onPlayerControlPrefsChange { it.copy(seekbarOffsetX = x, seekbarOffsetY = y) } }
+                ) {
                 WaveformSeekbar(
                     currentPositionFlow = currentPositionFlow,
                     durationSeconds = durationSeconds,
                     onSeek = onSeek,
                     trackId = track,
-                    waveformHeight = layoutMetrics.waveformHeight,
+                    waveformHeight = layoutMetrics.waveformHeight * playerControlPrefs.seekbarScale,
                     activeColor = Color.White,
                     inactiveColor = Color.White.copy(alpha = 0.28f),
                     isPlaying = isPlaying,
@@ -607,6 +637,7 @@ internal fun FullPlayerLandscapeDeck(
                         .fillMaxWidth()
                         .padding(horizontal = 6.dp)
                 )
+                }
 
                 FullPlayerAudioSpecSlot(
                     track = track,

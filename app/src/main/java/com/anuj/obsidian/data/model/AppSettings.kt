@@ -28,7 +28,6 @@ data class PlayerControlPrefs(
     val showFavoriteButton: Boolean = true,
     val capsuleOrder: List<String> = listOf("lyrics", "dsp", "queue"),
     val capsuleButtonSize: String = "standard",
-    val capsuleZone: String = "bottom",
     val metadataOrder: List<String> = listOf("favorite", "more"),
     val glassMenuBlur: Boolean = true,
     val artworkScale: Float = 1f,
