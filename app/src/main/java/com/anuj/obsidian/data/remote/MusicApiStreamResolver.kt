@@ -558,6 +558,31 @@ internal object MusicApiStreamResolver {
                 }
         }
 
+        // Lossless-first preference (unless the user explicitly chose 320k):
+        // stable-partition true-lossless extensions ahead of lossy candidates
+        // so earliest-listed-reachable selection picks FLAC/WAV when it works.
+        val orderedCandidates: Collection<String> = run {
+            val savedQuality = runCatching {
+                if (com.anuj.obsidian.ObsidianApplication.isInitialized) {
+                    com.anuj.obsidian.ObsidianApplication.instance
+                        .getSharedPreferences("obsidian_audio_prefs", android.content.Context.MODE_PRIVATE)
+                        .getString("audioQualityId", null)
+                } else {
+                    null
+                }
+            }.getOrNull()
+            if (savedQuality == "high_320") {
+                candidates
+            } else {
+                val (lossless, rest) = candidates.partition { url ->
+                    val path = url.substringBefore('?').lowercase()
+                    path.endsWith(".flac") || path.endsWith(".wav") ||
+                        path.endsWith(".alac") || path.endsWith(".dsf") || path.endsWith(".dff")
+                }
+                if (lossless.isEmpty() || rest.isEmpty()) candidates else lossless + rest
+            }
+        }
+
         // A skip/supersede must abort before spending probes on a track
         // nobody wants anymore.
         if (!shouldContinue()) return@withContext ""
@@ -567,7 +592,7 @@ internal object MusicApiStreamResolver {
         // bounded to 7s, total wait is the slowest single probe, and
         // preference order is preserved (earliest-listed reachable wins).
         val probeResults = coroutineScope {
-            candidates.map { url ->
+            orderedCandidates.map { url ->
                 async(Dispatchers.IO) {
                     url to withTimeoutOrNull(7_000L) { probeStreamUrlReachable(url) }
                 }

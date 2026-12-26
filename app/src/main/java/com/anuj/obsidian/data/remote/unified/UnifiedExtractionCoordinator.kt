@@ -718,7 +718,7 @@ object UnifiedExtractionCoordinator {
                 }
             }
             val probePhases = ArrayList<Pair<List<String>, Long>>(2)
-            if (losslessUrls.isNotEmpty()) probePhases.add(losslessUrls to 4_000L)
+            if (losslessUrls.isNotEmpty()) probePhases.add(losslessUrls to 6_000L)
             if (lossyUrls.isNotEmpty()) probePhases.add(lossyUrls to 4_500L)
             for ((phaseUrls, phaseTimeoutMs) in probePhases) {
                 currentCoroutineContext().ensureActive()
