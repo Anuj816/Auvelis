@@ -157,7 +157,26 @@ fun LazyListScope.settingsPlaybackQueueSection(
                 title = "Player Controls",
                 subtitle = "Show, hide, reorder and resize player buttons — layout stays stable, hidden areas stay clear",
                 icon = Icons.Default.Tune,
-                accentColor = colors.secondary
+                accentColor = colors.secondary,
+                trailingHeaderContent = {
+                    Surface(
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = colors.primary.copy(alpha = 0.16f),
+                        border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.40f)),
+                        modifier = Modifier.testTag("player_controls_wip_tag")
+                    ) {
+                        Text(
+                            text = "WORK IN PROGRESS",
+                            color = colors.primary,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
+                }
             ) {
                 val playerPrefs = settings.playerControlPrefs
                 // Slider drags drive local state only; persistence lands on

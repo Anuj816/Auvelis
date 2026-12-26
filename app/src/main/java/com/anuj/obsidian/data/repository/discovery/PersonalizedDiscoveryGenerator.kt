@@ -551,16 +551,18 @@ object PersonalizedDiscoveryGenerator {
         if (scored.isEmpty()) return emptyList()
         fun isOnline(track: DownloadedTrack) =
             com.anuj.obsidian.ui.player.PlaybackQueueResolutionHelper.isOnlineTrack(track)
-        if (scored.none { isOnline(it.first) }) {
+        val onlineFlags = scored.map { isOnline(it.first) }
+        if (onlineFlags.none { it }) {
             return scored.take(limit).map { it.first }
         }
         val maxLocal = maxOf(1, (limit * 0.6f).toInt())
         val result = ArrayList<DownloadedTrack>(minOf(limit, scored.size))
         val chosenKeys = HashSet<String>(limit * 2)
         var localCount = 0
-        for ((track, _) in scored) {
+        for (i in scored.indices) {
             if (result.size >= limit) break
-            val online = isOnline(track)
+            val online = onlineFlags[i]
+            val track = scored[i].first
             if (!online && localCount >= maxLocal) continue
             if (!online) localCount++
             if (chosenKeys.add("${track.id}|${track.localFilePath}|${track.title}")) result.add(track)
