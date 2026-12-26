@@ -833,11 +833,25 @@ internal object MusicApiLinkResolvers {
                 }
             }
             val encUrl = URLEncoder.encode(trimmed, StandardCharsets.UTF_8.toString())
+            // Odesli deprecated keyless public access (401); an optional user
+            // key (Settings > Network & NAS) re-enables it. Without a key the
+            // call 401s and callers fall through to native resolvers.
+            val odesliKey = runCatching {
+                if (com.anuj.obsidian.ObsidianApplication.isInitialized) {
+                    com.anuj.obsidian.ObsidianApplication.instance
+                        .getSharedPreferences("obsidian_audio_prefs", android.content.Context.MODE_PRIVATE)
+                        .getString("odesliApiKey", "").orEmpty()
+                } else {
+                    ""
+                }
+            }.getOrDefault("")
+            val odesliUrl = "https://api.song.link/v1-alpha.1/links?url=$encUrl" +
+                if (odesliKey.isNotBlank()) "&key=${URLEncoder.encode(odesliKey, StandardCharsets.UTF_8.toString())}" else ""
             val body = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
                 runCatching {
                     apiClient.executeCancellable(
                         Request.Builder()
-                            .url("https://api.song.link/v1-alpha.1/links?url=$encUrl")
+                            .url(odesliUrl)
                             .header("User-Agent", BROWSER_USER_AGENT)
                             .build()
                     ) { resp -> if (resp.isSuccessful) resp.body?.string() else null }
@@ -932,6 +946,25 @@ internal object MusicApiLinkResolvers {
         val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
         val searchResults = fetchDeezerTracks(enc).ifEmpty { fetchSaavnTracks(enc) }
         searchResults.map { it.copy(id = "amzn_${it.id.removePrefix("deezer_")}", provider = "Amazon Music HD", bitDepth = "16-bit", sampleRate = "44.1 kHz") }
+    }
+
+
+    suspend fun resolveGaanaLink(url: String): List<SearchResultItem> = withContext(Dispatchers.IO) {
+        // Keyless native path: Gaana share URLs are slug URLs
+        // (gaana.com/song/<slug>-<id>); search catalogs by cleaned slug.
+        val rawSlug = extractMusicServiceSlugQuery(url)
+        val query = rawSlug.split(" ")
+            .filter { it.isNotBlank() }
+            .let { tokens ->
+                if (tokens.size > 1 && tokens.last().all { it.isDigit() }) tokens.dropLast(1) else tokens
+            }
+            .joinToString(" ")
+        if (query.isBlank()) return@withContext emptyList()
+        val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
+        val searchResults = fetchSaavnTracks(enc).ifEmpty { fetchDeezerTracks(enc) }
+        searchResults.map {
+            it.copy(id = "gaana_${it.id.removePrefix("saavn_").removePrefix("deezer_")}", provider = "Gaana")
+        }
     }
 
     suspend fun resolveJamendoLink(url: String): List<SearchResultItem> = withContext(Dispatchers.IO) {

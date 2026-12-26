@@ -251,7 +251,15 @@ object SpotiFlacModule {
             ) {
                 return@withContext emptyList()
             }
-            val odesli = MusicApiService.resolveOdesliLink(url, odesliPlatformLabel(url))
+            // Gaana first via keyless slug resolver; Odesli as universal fallback.
+            val gaanaItems = if (url.contains("gaana.", ignoreCase = true)) {
+                MusicApiService.resolveGaanaLink(url)
+            } else {
+                emptyList()
+            }
+            val odesli = gaanaItems.ifEmpty {
+                MusicApiService.resolveOdesliLink(url, odesliPlatformLabel(url))
+            }
             return@withContext if (odesli.isNotEmpty()) {
                 resolveAndFilterAvailableTracks(odesli, keepMetadataOnly = true)
             } else {

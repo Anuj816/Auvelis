@@ -177,6 +177,7 @@ class ObsidianRepository(
         baseUrl: String = settings.value.ytRelayBaseUrl,
         token: String = settings.value.ytRelayToken
     ) = settingsRepository.persistYtRelaySettings(baseUrl, token)
+    fun persistOdesliApiKey(key: String) = settingsRepository.persistOdesliApiKey(key)
     fun persistVisualizerSettings(presetId: Int, bgEnabled: Boolean, alpha: Float, presetName: String = "", presetPath: String = "") =
         settingsRepository.persistVisualizerSettings(presetId, bgEnabled, alpha, presetName, presetPath)
     fun persistVisualizerCycleMode(mode: String) = settingsRepository.persistVisualizerCycleMode(mode)

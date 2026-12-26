@@ -154,6 +154,7 @@ class SettingsRepository(
             // directly from prefs; encrypted values would need Keystore there.
             val savedYtRelayBaseUrl = prefs.getString("ytRelayBaseUrl", "") ?: ""
             val savedYtRelayToken = prefs.getString("ytRelayToken", "") ?: ""
+            val savedOdesliApiKey = prefs.getString("odesliApiKey", "") ?: ""
             val savedSingleProviderMode = prefs.getBoolean("singleProviderMode", false)
             val savedPreferredProviderId = prefs.getString("preferredProviderId", "jiosaavn") ?: "jiosaavn"
             val savedPlaybackEngineMode = "OBSIDIAN_ENGINE"
@@ -289,6 +290,7 @@ class SettingsRepository(
                 customRepoUrl = savedCustomRepoUrl,
                 ytRelayBaseUrl = savedYtRelayBaseUrl,
                 ytRelayToken = savedYtRelayToken,
+                odesliApiKey = savedOdesliApiKey,
                 singleProviderMode = savedSingleProviderMode,
                 preferredProviderId = savedPreferredProviderId,
                 playbackEngineMode = savedPlaybackEngineMode,
@@ -354,6 +356,7 @@ class SettingsRepository(
             .putString("customRepoUrl", updated.customRepoUrl)
             .putString("ytRelayBaseUrl", updated.ytRelayBaseUrl)
             .putString("ytRelayToken", updated.ytRelayToken)
+            .putString("odesliApiKey", updated.odesliApiKey)
             .putBoolean("singleProviderMode", updated.singleProviderMode)
             .putString("preferredProviderId", updated.preferredProviderId)
             .putString("playbackEngineMode", "OBSIDIAN_ENGINE")
@@ -748,6 +751,12 @@ class SettingsRepository(
             ytRelayBaseUrl = normalizedUrl,
             ytRelayToken = token.trim()
         )
+    }
+
+    fun persistOdesliApiKey(key: String) = synchronized(prefsWriteLock) {
+        val trimmedKey = key.trim()
+        prefs.edit().putString("odesliApiKey", trimmedKey).apply()
+        _settings.value = _settings.value.copy(odesliApiKey = trimmedKey)
     }
 
     fun persistVisualizerSettings(presetId: Int, bgEnabled: Boolean, alpha: Float, presetName: String = "", presetPath: String = "") = synchronized(prefsWriteLock) {

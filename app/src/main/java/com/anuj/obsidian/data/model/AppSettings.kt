@@ -123,6 +123,7 @@ data class AppSettings(
     // search + stream extraction. Empty = fully on-device (default).
     val ytRelayBaseUrl: String = "",
     val ytRelayToken: String = "",
+    val odesliApiKey: String = "",
     val backendProvider: String = "Obsidian Universal Full-Length Cluster",
     val hasCompletedOnboarding: Boolean = false,
     val defaultLibraryTab: String = "SONGS",
