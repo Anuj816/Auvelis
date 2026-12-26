@@ -328,7 +328,8 @@ internal object MusicApiProviderSearch {
             "https://www.jiosaavn.com/api.php?__call=search.getSongSearchResults&_format=json&_marker=0&cc=in&p=1&n=25&q=$enc",
             "https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&cc=in&p=1&n=25&q=$enc"
         )
-        for (jioUrl in officialEndpoints) {
+        suspend fun fetchSaavnEndpoint(jioUrl: String): List<SearchResultItem> {
+            val out = mutableListOf<SearchResultItem>()
             try {
                 val request = Request.Builder()
                     .url(jioUrl)
@@ -395,7 +396,7 @@ internal object MusicApiProviderSearch {
 
                                         val cleanDuration = duration.coerceAtLeast(0)
 
-                                        list.add(
+                                        out.add(
                                             SearchResultItem(
                                                 id = "saavn_$id",
                                                 title = cleanTitle,
@@ -440,9 +441,22 @@ internal object MusicApiProviderSearch {
                     throwable = e
                 )
             }
-            if (list.any { it.streamUrl.isNotBlank() && isSafeFullLengthUrl(it.streamUrl) }) {
-                return list
+            return out
+        }
+        // First endpoint runs alone (happy path stays a single request);
+        // only when it yields nothing playable do the remaining endpoints
+        // race concurrently instead of burning sequential read timeouts.
+        list.addAll(fetchSaavnEndpoint(officialEndpoints[0]))
+        if (!list.any { it.streamUrl.isNotBlank() && isSafeFullLengthUrl(it.streamUrl) }) {
+            val raced = kotlinx.coroutines.supervisorScope {
+                officialEndpoints.drop(1).map { ep ->
+                    kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) { fetchSaavnEndpoint(ep) }
+                }.map { it.await() }
             }
+            raced.forEach { list.addAll(it) }
+        }
+        if (list.any { it.streamUrl.isNotBlank() && isSafeFullLengthUrl(it.streamUrl) }) {
+            return list
         }
 
         // Fallback to JioSaavn Mirror APIs if official endpoints were blocked or omitted stream URLs
