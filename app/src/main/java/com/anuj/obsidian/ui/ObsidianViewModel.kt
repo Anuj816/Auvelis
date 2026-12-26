@@ -685,6 +685,16 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     /** Full random playstyle: plays one random latest/trending track from the
      * online feeds (Featured + Trending + fresh unified search incl. YouTube),
      * falling back to the discovery candidate pool. Never repeats the last pick. */
+    // Broad random-query pool: each tap searches a different corner of the
+    // internet (catalog + YouTube unified), like YT Music shuffle stations.
+    private val randomQueryPool = listOf(
+        "trending songs", "latest songs", "new release songs", "bollywood hits",
+        "old hindi songs", "punjabi hits", "romantic songs", "party songs",
+        "lofi beats", "pop hits 2026", "english songs", "rock classics",
+        "90s hits", "2000s hits", "indie pop songs", "edm hits", "jazz vibes",
+        "chill songs", "sufi songs", "best songs ever", "hollywood songs", "workout songs"
+    )
+
     fun playRandomOnlineSong(onComplete: () -> Unit = {}) {
         safeViewModelScope.launch {
             try {
@@ -692,46 +702,68 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
                     showToast("Offline mode is on — random online play unavailable")
                     return@launch
                 }
-                val pick = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val query = randomQueryPool.random()
+                val fetched = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val seen = LinkedHashSet<String>()
-                    val candidates = ArrayList<SearchResultItem>()
-                    fun addAll(items: List<SearchResultItem>) {
+                    val out = ArrayList<com.anuj.obsidian.data.model.SearchResultItem>()
+                    fun addAll(items: List<com.anuj.obsidian.data.model.SearchResultItem>) {
                         for (item in items) {
                             if (item.title.isBlank()) continue
-                            if (seen.add("${item.provider}|${item.id}")) candidates.add(item)
+                            if (seen.add("${item.provider}|${item.id}")) out.add(item)
                         }
                     }
-                    addAll(featuredThisWeek.value)
-                    addAll(trendingInIndia.value)
-                    if (candidates.size < 5) {
-                        val fresh = kotlinx.coroutines.withTimeoutOrNull(9_000L) {
-                            runCatchingCancellable {
-                                MusicApiService.searchUnifiedTracks("latest trending songs")
+                    val unified = kotlinx.coroutines.withTimeoutOrNull(9_000L) {
+                        com.anuj.obsidian.util.runCatchingCancellable {
+                            MusicApiService.searchUnifiedTracks(query)
+                        }.getOrDefault(emptyList())
+                    }.orEmpty()
+                    addAll(unified)
+                    if (out.size < 3) {
+                        val catalog = kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+                            com.anuj.obsidian.util.runCatchingCancellable {
+                                MusicApiService.searchTracks(query)
                             }.getOrDefault(emptyList())
                         }.orEmpty()
-                        addAll(fresh)
+                        addAll(catalog)
                     }
-                    if (candidates.isEmpty()) {
-                        null
-                    } else {
-                        val filtered = if (candidates.size > 1) {
-                            candidates.filterNot { "${it.provider}|${it.id}" == lastRandomOnlineKey }
-                                .ifEmpty { candidates }
-                        } else {
-                            candidates
-                        }
-                        filtered.random()
-                    }
+                    out
                 }
-                if (pick != null) {
-                    lastRandomOnlineKey = "${pick.provider}|${pick.id}"
-                    playSearchResult(pick, openFullPlayer = true)
-                } else {
-                    val poolPick = discoveryCandidatePoolManager.candidates.value.randomOrNull()
-                    if (poolPick != null) {
-                        playTrackFromList(poolPick, listOf(poolPick))
+                if (fetched.isNotEmpty()) {
+                    // YouTube-style shuffle: shuffled queue, next/prev keep rolling
+                    // random tracks from this fetch; last pick excluded up front.
+                    val withoutLast = if (fetched.size > 1) {
+                        fetched.filterNot { "${it.provider}|${it.id}" == lastRandomOnlineKey }
+                            .ifEmpty { fetched }
                     } else {
-                        showToast("Couldn't find a random song — check connection")
+                        fetched
+                    }
+                    val shuffled = withoutLast.shuffled()
+                    lastRandomOnlineKey = "${shuffled.first().provider}|${shuffled.first().id}"
+                    playWholePlaylist(shuffled, shuffle = false)
+                } else {
+                    // Fallbacks: cached chart feeds, then discovery pool, then toast.
+                    val seen = LinkedHashSet<String>()
+                    val fallbackCandidates = ArrayList<com.anuj.obsidian.data.model.SearchResultItem>()
+                    for (item in featuredThisWeek.value + trendingInIndia.value) {
+                        if (item.title.isBlank()) continue
+                        if (seen.add("${item.provider}|${item.id}")) fallbackCandidates.add(item)
+                    }
+                    val pick = if (fallbackCandidates.size > 1) {
+                        fallbackCandidates.filterNot { "${it.provider}|${it.id}" == lastRandomOnlineKey }
+                            .ifEmpty { fallbackCandidates }.random()
+                    } else {
+                        fallbackCandidates.firstOrNull()
+                    }
+                    if (pick != null) {
+                        lastRandomOnlineKey = "${pick.provider}|${pick.id}"
+                        playSearchResult(pick, openFullPlayer = true)
+                    } else {
+                        val poolPick = discoveryCandidatePoolManager.candidates.value.randomOrNull()
+                        if (poolPick != null) {
+                            playTrackFromList(poolPick, listOf(poolPick))
+                        } else {
+                            showToast("Couldn't find a random song — check connection")
+                        }
                     }
                 }
             } catch (ce: kotlinx.coroutines.CancellationException) {
@@ -744,6 +776,7 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
             }
         }
     }
+
     fun addSearchResultToQueue(item: SearchResultItem) = searchCoordinator.addSearchResultToQueue(item)
     fun queueAlbum(items: List<SearchResultItem>) = searchCoordinator.queueAlbum(items)
     fun playWholePlaylist(items: List<SearchResultItem>, shuffle: Boolean = false) =
