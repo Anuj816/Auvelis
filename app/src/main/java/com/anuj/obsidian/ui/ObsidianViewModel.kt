@@ -1,5 +1,7 @@
 package com.anuj.obsidian.ui
 
+import com.anuj.obsidian.util.runCatchingCancellable
+import com.anuj.obsidian.data.remote.MusicApiService
 import android.app.Application
 import android.content.Context
 import android.net.Uri
@@ -677,6 +679,71 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     // Playback & Streaming (strictly gated on playable streamUrl or local file)
     fun playSearchResult(item: SearchResultItem, openFullPlayer: Boolean = false) =
         searchCoordinator.playSearchResult(item, openFullPlayer)
+
+    private var lastRandomOnlineKey: String = ""
+
+    /** Full random playstyle: plays one random latest/trending track from the
+     * online feeds (Featured + Trending + fresh unified search incl. YouTube),
+     * falling back to the discovery candidate pool. Never repeats the last pick. */
+    fun playRandomOnlineSong(onComplete: () -> Unit = {}) {
+        safeViewModelScope.launch {
+            try {
+                if (settings.value.offlineMode) {
+                    showToast("Offline mode is on — random online play unavailable")
+                    return@launch
+                }
+                val pick = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val seen = LinkedHashSet<String>()
+                    val candidates = ArrayList<SearchResultItem>()
+                    fun addAll(items: List<SearchResultItem>) {
+                        for (item in items) {
+                            if (item.title.isBlank()) continue
+                            if (seen.add("${item.provider}|${item.id}")) candidates.add(item)
+                        }
+                    }
+                    addAll(featuredThisWeek.value)
+                    addAll(trendingInIndia.value)
+                    if (candidates.size < 5) {
+                        val fresh = kotlinx.coroutines.withTimeoutOrNull(9_000L) {
+                            runCatchingCancellable {
+                                MusicApiService.searchUnifiedTracks("latest trending songs")
+                            }.getOrDefault(emptyList())
+                        }.orEmpty()
+                        addAll(fresh)
+                    }
+                    if (candidates.isEmpty()) {
+                        null
+                    } else {
+                        val filtered = if (candidates.size > 1) {
+                            candidates.filterNot { "${it.provider}|${it.id}" == lastRandomOnlineKey }
+                                .ifEmpty { candidates }
+                        } else {
+                            candidates
+                        }
+                        filtered.random()
+                    }
+                }
+                if (pick != null) {
+                    lastRandomOnlineKey = "${pick.provider}|${pick.id}"
+                    playSearchResult(pick, openFullPlayer = true)
+                } else {
+                    val poolPick = discoveryCandidatePoolManager.candidates.value.randomOrNull()
+                    if (poolPick != null) {
+                        playTrackFromList(poolPick, listOf(poolPick))
+                    } else {
+                        showToast("Couldn't find a random song — check connection")
+                    }
+                }
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                if (t is VirtualMachineError || t is LinkageError) throw t
+                showToast("Couldn't find a random song — check connection")
+            } finally {
+                onComplete()
+            }
+        }
+    }
     fun addSearchResultToQueue(item: SearchResultItem) = searchCoordinator.addSearchResultToQueue(item)
     fun queueAlbum(items: List<SearchResultItem>) = searchCoordinator.queueAlbum(items)
     fun playWholePlaylist(items: List<SearchResultItem>, shuffle: Boolean = false) =

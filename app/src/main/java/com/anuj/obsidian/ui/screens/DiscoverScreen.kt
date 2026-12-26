@@ -191,6 +191,7 @@ fun DiscoverScreen(
     val downloadedIndexState: State<com.anuj.obsidian.util.DownloadedTrackIndex> =
         viewModel.downloadedTrackIndex.collectAsStateWithLifecycle()
     var showOnlineTrackPlaylistPicker by remember { mutableStateOf(false) }
+    var isRandomLoading by remember { mutableStateOf(false) }
     var onlineTrackToAddToPlaylist by remember { mutableStateOf<PlaylistOnlineTrack?>(null) }
     val onAddToQueueDiscoveryItem = remember(viewModel, context) {
         { item: SearchResultItem ->
@@ -258,25 +259,74 @@ fun DiscoverScreen(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         discoverItem(key = "discover_header", contentType = "discover_header") {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .homeSectionEntrance(0)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "Discover",
-                    color = appColors.textPrimary,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.6).sp
-                )
-                Text(
-                    text = "Fresh releases, charts and picks from across providers",
-                    color = appColors.textSecondary,
-                    fontSize = 13.sp
-                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = "Discover",
+                        color = appColors.textPrimary,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.6).sp
+                    )
+                    Text(
+                        text = "Fresh releases, charts and picks from across providers",
+                        color = appColors.textSecondary,
+                        fontSize = 13.sp
+                    )
+                }
+                Surface(
+                    onClick = {
+                        if (!isRandomLoading) {
+                            isRandomLoading = true
+                            viewModel.playRandomOnlineSong { isRandomLoading = false }
+                        }
+                    },
+                    shape = CircleShape,
+                    color = appColors.primary.copy(alpha = 0.16f),
+                    border = BorderStroke(0.75.dp, appColors.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 40.dp)
+                        .testTag("discover_random_song_btn")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (isRandomLoading) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                modifier = Modifier.size(15.dp),
+                                color = appColors.primary,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Shuffle,
+                                contentDescription = "Random song",
+                                tint = appColors.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        Text(
+                            text = if (isRandomLoading) "Rolling…" else "Random",
+                            color = appColors.primary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
             }
         }
 
