@@ -2,7 +2,6 @@ package com.anuj.obsidian.data.remote
 
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.awaitAll
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import com.anuj.obsidian.data.model.SearchResultItem
@@ -586,31 +585,39 @@ internal object MusicApiStreamResolver {
         // A skip/supersede must abort before spending probes on a track
         // nobody wants anymore.
         if (!shouldContinue()) return@withContext ""
-        // Probe candidates concurrently: serial probing let one dead preferred
-        // URL burn ~12s (apiClient read timeout) — often the caller's whole
-        // budget — before the working candidate was tried. Each probe is now
-        // bounded to 7s, total wait is the slowest single probe, and
-        // preference order is preserved (earliest-listed reachable wins).
-        val probeResults = coroutineScope {
-            orderedCandidates.map { url ->
+        // Probe candidates concurrently, collect in preference order: serial
+        // probing let one dead preferred URL burn ~12s before the working
+        // candidate was tried, while awaitAll let the slowest tail probe
+        // (up to the 7s bound) blow the caller's phase budget and discard
+        // reachable siblings. Awaiting in order returns as soon as the
+        // earliest-listed reachable candidate is known (same winner), and
+        // cancelling the deferreds drops the still-running tail probes.
+        val chosenUrl = coroutineScope {
+            val deferreds = orderedCandidates.map { url ->
                 async(Dispatchers.IO) {
                     url to withTimeoutOrNull(7_000L) { probeStreamUrlReachable(url) }
                 }
-            }.awaitAll()
+            }
+            var chosen: String? = null
+            for (deferred in deferreds) {
+                val (url, probe) = deferred.await()
+                if (probe?.reachable == true) {
+                    Log.i(TAG, "selectFirstWorkingStreamUrl for '${item.title}': streamUrl=SET (verified ${probe.httpCode})")
+                    chosen = url
+                    break
+                } else if (probe != null && (probe.httpCode in setOf(401, 403, 404, 410, 415) ||
+                    probe.errorCategory == DownloadErrorCategory.INVALID_MEDIA_URL ||
+                    probe.errorCategory == DownloadErrorCategory.UNSUPPORTED_FORMAT)
+                ) {
+                    UnifiedTrackCandidateStore.invalidateStreamUrl(url)
+                    invalidateCachedStreamUrl(url)
+                }
+            }
+            if (chosen != null) deferreds.forEach { it.cancel() }
+            chosen
         }
         if (!shouldContinue()) return@withContext ""
-        for ((url, probe) in probeResults) {
-            if (probe?.reachable == true) {
-                Log.i(TAG, "selectFirstWorkingStreamUrl for '${item.title}': streamUrl=SET (verified ${probe.httpCode})")
-                return@withContext url
-            } else if (probe != null && (probe.httpCode in setOf(401, 403, 404, 410, 415) ||
-                probe.errorCategory == DownloadErrorCategory.INVALID_MEDIA_URL ||
-                probe.errorCategory == DownloadErrorCategory.UNSUPPORTED_FORMAT)
-            ) {
-                UnifiedTrackCandidateStore.invalidateStreamUrl(url)
-                invalidateCachedStreamUrl(url)
-            }
-        }
+        if (chosenUrl != null) return@withContext chosenUrl
 
         Log.i(TAG, "selectFirstWorkingStreamUrl for '${item.title}': streamUrl=EMPTY (no verified candidate)")
         ""

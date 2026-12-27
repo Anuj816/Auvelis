@@ -718,16 +718,17 @@ object UnifiedExtractionCoordinator {
                 }
             }
             val probePhases = ArrayList<Pair<List<String>, Long>>(2)
-            if (losslessUrls.isNotEmpty()) probePhases.add(losslessUrls to 6_000L)
+            if (losslessUrls.isNotEmpty()) probePhases.add(losslessUrls to 7_500L)
             if (lossyUrls.isNotEmpty()) probePhases.add(lossyUrls to 4_500L)
             for ((phaseUrls, phaseTimeoutMs) in probePhases) {
                 currentCoroutineContext().ensureActive()
                 val catDirectStartNs = System.nanoTime()
-                val chosen = withTimeoutOrNull(phaseTimeoutMs) {
+                val chosenResult = withTimeoutOrNull(phaseTimeoutMs) {
                     MusicApiService.selectFirstWorkingStreamUrl(
                         item.copy(streamUrl = phaseUrls.joinToString(","), isMetadataOnly = false)
                     )
-                }.orEmpty()
+                }
+                val chosen = chosenResult.orEmpty()
                 val catDirectElapsedMs = (System.nanoTime() - catDirectStartNs) / 1_000_000L
                 if (chosen !in failedUrls && isUsablePlaybackStreamUrl(chosen)) {
                     ProviderPerformanceTracker.recordSuccess(ProviderPerformanceTracker.PROVIDER_CATALOG, catDirectElapsedMs)
@@ -739,9 +740,16 @@ object UnifiedExtractionCoordinator {
                         durationSeconds = item.durationSeconds
                     )
                 }
-                phaseUrls.forEach { bad ->
-                    failedUrls.add(bad)
-                    candidateStore.invalidateStreamUrl(bad)
+                // null result = phase timed out with probes unresolved: those URLs
+                // are unproven, not bad — leave them for the catalog fallback
+                // below instead of poisoning the candidate store. Only a
+                // completed empty result (every probe finished unreachable)
+                // earns invalidation.
+                if (chosenResult != null) {
+                    phaseUrls.forEach { bad ->
+                        failedUrls.add(bad)
+                        candidateStore.invalidateStreamUrl(bad)
+                    }
                 }
             }
 
