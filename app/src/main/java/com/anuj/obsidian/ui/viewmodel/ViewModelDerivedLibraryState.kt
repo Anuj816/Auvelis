@@ -311,12 +311,23 @@ internal class ViewModelDerivedLibraryState(
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Lazily, "Curated lossless & Hi-Res picks based on your library")
 
+    // Synchronous fallback index over the caller's current list, rebuilt only
+    // when the list instance changes. The StateFlow index above can lag a
+    // just-added track; the previous whole-library scan re-normalized the
+    // query title/artists for every candidate on every online result.
+    private var fallbackIndexSource: List<DownloadedTrack>? = null
+    private var fallbackIndex: com.anuj.obsidian.util.DownloadedTrackIndex? = null
+
     fun findDownloadedTrack(item: SearchResultItem, allTracks: List<DownloadedTrack>): DownloadedTrack? {
         downloadedTrackIndex.value.find(item.title, item.artist)?.let { return it }
-        // The index may lag a just-added track; scan the caller's list with the same fuzzy rule.
-        return allTracks.firstOrNull {
-            com.anuj.obsidian.util.DownloadedTrackMatcher.matches(item.title, item.artist, it)
+        val index = synchronized(this) {
+            if (fallbackIndexSource !== allTracks) {
+                fallbackIndex = com.anuj.obsidian.util.DownloadedTrackIndex(allTracks)
+                fallbackIndexSource = allTracks
+            }
+            fallbackIndex
         }
+        return index?.find(item.title, item.artist)
     }
 
     companion object {
