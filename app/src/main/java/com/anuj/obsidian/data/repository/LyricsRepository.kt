@@ -187,6 +187,29 @@ class LyricsRepository(
         val canonicalKey = normalizedMeta.canonicalCacheKey
 
         if (!forceRefresh) {
+            // 0. Saved DB-row lyrics by id: a stale/blank in-memory track copy
+            // (list flows, queue conversions) must not force companion-file
+            // or network discovery when the database already has the lyrics.
+            // This is also the read path that lets list flows drop the lyrics
+            // column later without losing saved lyrics.
+            if (track.id > 0L) {
+                val dbLyrics = try {
+                    trackDao.getTrackById(track.id)?.lyrics.orEmpty()
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    ""
+                }
+                if (dbLyrics.isNotBlank() && !isPlaceholderLyrics(dbLyrics)) {
+                    val isSynced = LyricsMatchVerifier.validateAndCleanSyncedLrc(dbLyrics) != null
+                    return@withContext LyricsDiscoveryResult(
+                        lyrics = dbLyrics,
+                        isSynced = isSynced,
+                        providerId = "track_db_cache",
+                        status = if (isSynced) LyricsDiscoveryStatus.FOUND_SYNCED else LyricsDiscoveryStatus.FOUND_PLAIN
+                    )
+                }
+            }
             // 1. Check local companion .lrc file first if localFilePath is a local audio file
             if (isActualLocalAudioPath(track.localFilePath)) {
                 val resolvedAudioPath = if (track.localFilePath.startsWith("content://")) {
