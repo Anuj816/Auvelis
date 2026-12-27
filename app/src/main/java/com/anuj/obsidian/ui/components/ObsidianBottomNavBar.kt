@@ -429,8 +429,10 @@ fun ObsidianSlidingBottomNavBar(
     // Backdrop capture: PixelCopy of the EXACT rect beneath the bar so
     // the lens refracts what's actually behind it (the old shifted strip
     // above the dock put miniplayer/list text inside the lens). The bar
-    // hides for ~2 frames per capture; captures fire only on settle
-    // (first capture, scroll end, page change) so it never strobes.
+    // hides for ~2 frames per capture; captures fire on settle (first
+    // capture, scroll end, page change) plus throttled mid-transition
+    // refreshes while the pager scrolls, so the frost tracks tab swipes
+    // without strobing on a fast loop.
     val backdropWindow = (LocalContext.current as? Activity)?.window
     val backdropImageState = remember { mutableStateOf<ImageBitmap?>(null) }
     // Sharp (unblurred) capture for lens/orb magnification: the reference
@@ -482,19 +484,23 @@ fun ObsidianSlidingBottomNavBar(
         var captureCount = 0
         var lastCapturedPage = -1
         var wasScrolling = false
+        var lastCaptureMs = 0L
         while (true) {
             val scrolling = pagerState.isScrollInProgress
             val scrollJustEnded = wasScrolling && !scrolling
             wasScrolling = scrolling
             val dockRect = dockWindowRect
-            // Settle-triggered captures only (see state comment above):
-            // first capture, scroll end, or page change.
+            // Settle-triggered captures (see state comment above) plus a
+            // throttled mid-scroll refresh so tab transitions do not leave
+            // stale frost behind the lens until the pager settles.
             // Tier gate: POTATO hardware skips PixelCopy entirely (milky
             // tint fallback still renders); LOW captures a smaller slice.
             val perfTier = DevicePerformanceManager.currentBudget.tier
+            val nowMs = System.currentTimeMillis()
             val shouldCapture = perfTier != DevicePerformanceTier.POTATO &&
                 (captureCount < 1 || scrollJustEnded ||
-                    pagerState.settledPage != lastCapturedPage)
+                    pagerState.settledPage != lastCapturedPage ||
+                    (scrolling && nowMs - lastCaptureMs >= 300L))
             if (shouldCapture && !isPlayerOpen && dockRect != null && dockRect.width() > 0 && dockRect.height() > 0) {
                 val collapseNow = dockCollapseProgressProvider?.invoke() ?: fallbackDockCollapseState.value
                 if (!collapseNow.isFinite() || collapseNow <= 0.5f) {
@@ -539,6 +545,7 @@ fun ObsidianSlidingBottomNavBar(
                         }
                         if (captured != null) {
                             captureCount++
+                            lastCaptureMs = System.currentTimeMillis()
                             lastCapturedPage = pagerState.settledPage
                             backdropDockFraction = dockRect.width().toFloat() / captureRect.width().coerceAtLeast(1)
                             val blurred = withContext(Dispatchers.Default) { downscaleAndBlurBackdrop(captured) }
@@ -573,7 +580,7 @@ fun ObsidianSlidingBottomNavBar(
                     }
                 }
             }
-            kotlinx.coroutines.delay(if (scrolling) 250L else 500L)
+            kotlinx.coroutines.delay(if (scrolling) 100L else 300L)
         }
         }
     }
