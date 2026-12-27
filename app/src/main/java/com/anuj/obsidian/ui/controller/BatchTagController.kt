@@ -89,6 +89,22 @@ class BatchTagController(
             val updatedYear = edits.releaseYear?.takeIf { it.isNotBlank() } ?: track.releaseDate
             val updatedArt = edits.coverArtUrl?.takeIf { it.isNotBlank() } ?: track.albumArtUrl
 
+            // Projected list tracks carry lyrics="" — resolve saved lyrics by
+            // id so embedding/DB writes never wipe them.
+            val effectiveLyrics = if (track.lyrics.isNotBlank()) {
+                track.lyrics
+            } else if (track.id > 0L) {
+                try {
+                    trackDao.getLyricsForTrack(track.id).orEmpty()
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    ""
+                }
+            } else {
+                ""
+            }
+
             var writeSuccess = false
             try {
                 if (track.localFilePath.isNotBlank()) {
@@ -100,7 +116,7 @@ class BatchTagController(
                         album = updatedAlbum,
                         genre = updatedGenre,
                         year = updatedYear,
-                        lyrics = track.lyrics,
+                        lyrics = effectiveLyrics,
                         artworkUrl = updatedArt,
                         trackNumber = track.trackNumber,
                         isrc = track.isrc
@@ -117,7 +133,8 @@ class BatchTagController(
                 album = updatedAlbum,
                 genre = updatedGenre,
                 releaseDate = updatedYear,
-                albumArtUrl = updatedArt
+                albumArtUrl = updatedArt,
+                lyrics = effectiveLyrics
             )
             pendingDbBatch.add(updatedTrack)
             if (writeSuccess || track.localFilePath.isBlank()) {

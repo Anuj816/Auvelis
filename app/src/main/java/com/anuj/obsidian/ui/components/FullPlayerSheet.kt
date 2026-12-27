@@ -359,9 +359,19 @@ fun FullPlayerSheet(
     // Pre-parse the next track's lyrics off the main thread so a skip shows its lines instantly.
     LaunchedEffect(nextTrack?.id) {
         val upcoming = nextTrack ?: return@LaunchedEffect
-        if (upcoming.lyrics.isBlank()) return@LaunchedEffect
         try {
-            withContext(Dispatchers.Default) { SyncedLyricsParser.parse(upcoming.lyrics) }
+            val lyricsText = upcoming.lyrics.ifBlank {
+                if (upcoming.id > 0L) {
+                    withContext(Dispatchers.IO) {
+                        com.anuj.obsidian.ObsidianApplication.getRepositoryOrNull()
+                            ?.fetchLyricsTextForTrackId(upcoming.id).orEmpty()
+                    }
+                } else {
+                    ""
+                }
+            }
+            if (lyricsText.isBlank()) return@LaunchedEffect
+            withContext(Dispatchers.Default) { SyncedLyricsParser.parse(lyricsText) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {

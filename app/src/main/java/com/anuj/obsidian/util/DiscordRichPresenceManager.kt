@@ -442,12 +442,23 @@ internal fun normalizeDiscordArtUrl(rawUrl: String?): String? {
         trimmed.startsWith("https://", ignoreCase = true)
     if (!isHttp || trimmed.any { it.isWhitespace() }) return null
     val upgraded = runCatching { FastAlbumArtHelper.upgradeArtworkUrlToMaxQuality(trimmed) }
-        .getOrElse {
-            if (trimmed.startsWith("http://", ignoreCase = true)) "https://" + trimmed.substring(7) else trimmed
-        }
-    if (!upgraded.startsWith("https://", ignoreCase = true)) return null
-    if (upgraded.length > MAX_DISCORD_ART_URL_LENGTH) return null
-    return upgraded
+        .getOrElse { trimmed }
+    // Discord's proxy needs HTTPS: upgrade plain http instead of dropping
+    // the art (rare-miss cause for http-only CDN URLs).
+    val httpsUpgraded = when {
+        upgraded.startsWith("https://", ignoreCase = true) -> upgraded
+        upgraded.startsWith("http://", ignoreCase = true) -> "https://" + upgraded.substring(7)
+        else -> return null
+    }
+    if (httpsUpgraded.length <= MAX_DISCORD_ART_URL_LENGTH) return httpsUpgraded
+    // Max-quality upgrade overshot the length cap: fall back to the original
+    // (shorter) URL form rather than losing the artwork entirely.
+    val originalHttps = when {
+        trimmed.startsWith("https://", ignoreCase = true) -> trimmed
+        trimmed.startsWith("http://", ignoreCase = true) -> "https://" + trimmed.substring(7)
+        else -> return null
+    }
+    return originalHttps.takeIf { it.length <= MAX_DISCORD_ART_URL_LENGTH }
 }
 
 internal fun discordArtCacheKey(track: DownloadedTrack): String =

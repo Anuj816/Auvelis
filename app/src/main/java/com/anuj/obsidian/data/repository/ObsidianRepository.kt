@@ -564,14 +564,25 @@ class ObsidianRepository(
         }
     }
 
+    // List-flow projections carry lyrics="" (see LibraryTrackRow): writing
+    // such a row back would wipe saved lyrics. Restore them from the DB
+    // row when the projection says lyrics exist. Matches updateTrackTags'
+    // existing blank-keeps-existing semantics.
+    private suspend fun DownloadedTrack.withSavedLyricsIfProjected(): DownloadedTrack =
+        if (lyrics.isBlank() && hasLyrics && id > 0L) {
+            copy(lyrics = trackDao.getLyricsForTrack(id).orEmpty())
+        } else {
+            this
+        }
+
     suspend fun updateTrack(track: DownloadedTrack) = withContext(Dispatchers.IO) {
-        trackDao.updateTrack(track)
+        trackDao.updateTrack(track.withSavedLyricsIfProjected())
     }
 
     suspend fun updateTracksBatch(tracks: List<DownloadedTrack>) = withContext(Dispatchers.IO) {
         if (tracks.isEmpty()) return@withContext
         for (chunk in tracks.chunked(500)) {
-            trackDao.updateTracks(chunk)
+            trackDao.updateTracks(chunk.map { it.withSavedLyricsIfProjected() })
         }
     }
 

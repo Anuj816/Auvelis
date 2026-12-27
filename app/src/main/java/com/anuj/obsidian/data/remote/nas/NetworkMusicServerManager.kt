@@ -287,6 +287,11 @@ object NetworkMusicServerManager {
             }
 
             val updated = track.copy(
+                lyrics = if (track.lyrics.isNotBlank() || track.id <= 0L) {
+                    track.lyrics
+                } else {
+                    trackDao.getLyricsForTrack(track.id).orEmpty()
+                },
                 localFilePath = destFile.absolutePath,
                 fileSizeMb = destFile.length() / (1024f * 1024f),
                 providerSource = if (track.providerSource.contains("Offline", ignoreCase = true)) {

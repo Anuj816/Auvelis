@@ -326,6 +326,10 @@ class DiscordPresenceUnitTest {
         assertNull(normalizeDiscordArtUrl("file:///data/user/0/art.jpg"))
         assertNull(normalizeDiscordArtUrl("content://media/external/images/1"))
         assertNull(normalizeDiscordArtUrl("ftp://img.example/art.jpg"))
+        assertEquals(
+            "https://img.example/art.jpg",
+            normalizeDiscordArtUrl("http://img.example/art.jpg")
+        )
         assertNull(normalizeDiscordArtUrl("https://img.example/a b.jpg"))
 
         val prefix = "https://img.example/"
