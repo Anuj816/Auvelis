@@ -153,7 +153,10 @@ internal class ViewModelSettingsDspCoordinator(
     }
 
     private fun resizeGains(gains: List<Float>, count: Int): List<Float> =
-        List(count) { idx -> gains.getOrElse(idx) { 0f }.let { if (it.isFinite()) it else 0f } }
+        // Fast path: same size + all finite -> reuse instance (callers treat
+        // gain lists as immutable; setters copy via toMutableList).
+        if (gains.size == count && gains.all { it.isFinite() }) gains
+        else List(count) { idx -> gains.getOrElse(idx) { 0f }.let { if (it.isFinite()) it else 0f } }
 
     fun setEqBandCount(count: Int) {
         if (count !in setOf(10, 15, 25, 31)) return
@@ -209,6 +212,24 @@ internal class ViewModelSettingsDspCoordinator(
         val current = dspStateFlow.value
         val bandCount = engine.eqBandMode.takeIf { it in setOf(10, 15, 25, 31) } ?: current.eqBandCount
         val newGains = resizeGains(engine.eqGains, bandCount)
+        // Fast path: when every mapped field already equals current (common
+        // for emissions from non-mapped engine params like reverb drags),
+        // the mapped copy below would be equal and skipped anyway. The only
+        // possible difference is activePresetId flipping to a premade preset
+        // with identical gains, so fall through unless it already matches.
+        // Float comparisons use toBits() to mirror data-class equality.
+        if (bandCount == current.eqBandCount && newGains == current.eqGains &&
+            engine.isMasterEnabled == current.isDspEnabled &&
+            (if (engine.isBassEnabled) engine.bassGainDb else 0f).toBits() == current.bassBoostDb.toBits() &&
+            (if (engine.isClarityEnabled) engine.clarityGainDb else 0f).toBits() == current.trebleBoostDb.toBits() &&
+            (engine.surroundWidthPercent / 100f).coerceIn(0.5f, 2f).toBits() == current.soundstageWidth.toBits() &&
+            engine.preampGainDb.coerceIn(-12f, 12f).toBits() == current.preampGainDb.toBits() &&
+            engine.isTubeEnabled == current.tubeWarmth &&
+            engine.isDynamicSystemEnabled == current.dynamicRangeCompression
+        ) {
+            val matchedPresetId = PREMADE_DSP_PRESETS.firstOrNull { it.eqGains == newGains }?.id
+            if (matchedPresetId == null || matchedPresetId == current.activePresetId) return
+        }
         val matchedPreset = PREMADE_DSP_PRESETS.firstOrNull { it.eqGains == newGains }?.id
         val mapped = current.copy(
             isDspEnabled = engine.isMasterEnabled,
