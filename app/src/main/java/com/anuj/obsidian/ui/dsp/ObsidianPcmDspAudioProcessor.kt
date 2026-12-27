@@ -197,7 +197,7 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
     val convolverEngine = ObsidianConvolutionEngine()
 
     // Tap buffer for native visualizer and audio analysis engine
-    private val pcmTapBuffer = FloatArray(1024)
+    private val pcmTapBuffer = FloatArray(2048) // 1024 frames x stereo
     private var pcmTapCount = 0
 
     // Single-writer volatile telemetry (zero CAS/AtomicLong lock-prefix stalls on audio thread)
@@ -1059,7 +1059,7 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
             invLimiterKnee = snap.invLimiterKnee
         )
 
-        // 9. Optional Visualizer Tap (only trailing 256 frames when a visualizer UI is mounted)
+        // 9. Optional Visualizer Tap (only trailing 1024 frames when a visualizer UI is mounted)
         if (tapVisualizer) {
             tapProcessedBlockForVisualizer(bufL, bufR, frameCount, isStereo, tapChannels, tapRawPcm)
         } else {
@@ -1087,7 +1087,7 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
     ) {
         if (tapVisualizer) {
             val tapChannels = if (channelCount >= 2) 2 else 1
-            val maxTapFrames = 256
+            val maxTapFrames = 1024
             val tapFrames = minOf(frameCount, maxTapFrames)
             val tapStartOffset = endOffset - tapFrames * bytesPerFrame
 
@@ -1456,7 +1456,7 @@ class ObsidianPcmDspAudioProcessor : BaseAudioProcessor() {
         tapRawPcm: Boolean
     ) {
         if (frameCount <= 0) return
-        val maxTapFrames = 256
+        val maxTapFrames = 1024
         val tapFrames = minOf(frameCount, maxTapFrames)
         val startIdx = frameCount - tapFrames
         val rightPlanar = if (isStereo && tapChannels >= 2) bufR else null

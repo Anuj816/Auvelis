@@ -768,10 +768,22 @@ object UnifiedExtractionCoordinator {
                     )
                 }.orEmpty()
                 val catElapsedMs = (System.nanoTime() - catStartNs) / 1_000_000L
-                val candidateUrls = resolved.split(",")
+                val resolvedUrls = resolved.split(",")
                     .map { it.trim() }
                     .filter { it !in failedUrls && isUsablePlaybackStreamUrl(it) }
                     .distinct()
+                // Lossless first priority (unless 320k tier selected): stable-
+                // partition true-lossless extensions ahead for probing.
+                val candidateUrls = if (effectiveAudioQualityId == "high_320") {
+                    resolvedUrls
+                } else {
+                    val (losslessCands, restCands) = resolvedUrls.partition { url ->
+                        val path = url.substringBefore('?').lowercase()
+                        path.endsWith(".flac") || path.endsWith(".wav") ||
+                            path.endsWith(".alac") || path.endsWith(".dsf") || path.endsWith(".dff")
+                    }
+                    if (losslessCands.isEmpty() || restCands.isEmpty()) resolvedUrls else losslessCands + restCands
+                }
                 var probeErrCategory = DownloadErrorCategory.HTTP_404
                 for (candUrl in candidateUrls) {
                     currentCoroutineContext().ensureActive()
