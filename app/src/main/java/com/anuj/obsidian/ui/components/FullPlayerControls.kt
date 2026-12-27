@@ -513,7 +513,7 @@ internal fun InlineSyncedLyricTicker(
         color = containerBg,
         border = containerBorder,
         modifier = modifier
-            .defaultMinSize(minHeight = 36.dp)
+            .defaultMinSize(minHeight = (36f * textScale).dp)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
             }

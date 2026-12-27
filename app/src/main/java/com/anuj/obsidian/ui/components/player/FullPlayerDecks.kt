@@ -484,9 +484,13 @@ internal fun FullPlayerLandscapeDeck(
                         isPlaying = isPlaying,
                         accentColor = dynamicPrimaryColor,
                         centered = true,
-                        textScale = playerControlPrefs.lyricsTextScale,
+                        // Landscape: give the lyric preview a taller area (and larger
+                        // text) so it does not feel squeezed under the artwork.
+                        textScale = playerControlPrefs.lyricsTextScale *
+                            if (layoutMetrics.isShortLandscape) 1.15f else 1.3f,
                         onClick = onOpenLyrics,
                         modifier = Modifier
+                            .height(if (layoutMetrics.isShortLandscape) 44.dp else 54.dp)
                             .padding(horizontal = 6.dp)
                             .nonArtContentTransition()
                             .testTag("land_inline_lyric_ticker")
@@ -565,13 +569,15 @@ internal fun FullPlayerLandscapeDeck(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                MadeByAnujPill(
-                    compact = true,
-                    accentColor = dynamicPrimaryColor,
-                    modifier = Modifier
-                        .graphicsLayer { alpha = controlsAlphaProvider() }
-                        .nonArtContentTransition()
-                )
+                if (!layoutMetrics.isShortLandscape) {
+                    MadeByAnujPill(
+                        compact = true,
+                        accentColor = dynamicPrimaryColor,
+                        modifier = Modifier
+                            .graphicsLayer { alpha = controlsAlphaProvider() }
+                            .nonArtContentTransition()
+                    )
+                }
             }
 
             Column(

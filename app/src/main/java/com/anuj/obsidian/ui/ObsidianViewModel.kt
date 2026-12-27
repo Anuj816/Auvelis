@@ -1214,7 +1214,10 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     fun setBitPerfectDac(enabled: Boolean) = settingsDspCoordinator.setBitPerfectDac(enabled)
     fun toggleTubeWarmth() = settingsDspCoordinator.toggleTubeWarmth()
     fun toggleDynamicRangeCompression() = settingsDspCoordinator.toggleDynamicRangeCompression()
-    fun setResamplingRate(rate: String) { _dspState.update { it.copy(resamplingRate = rate) } }
+    fun setResamplingRate(rate: String) {
+        _dspState.update { it.copy(resamplingRate = rate) }
+        repository.persistDspState(_dspState.value)
+    }
     fun resetToStandardPlayback() = settingsDspCoordinator.resetToStandardPlayback()
 
     // Settings & Theme
