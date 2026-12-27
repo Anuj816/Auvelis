@@ -205,27 +205,48 @@ internal object CrossProviderTrackFallback {
         val artistForQuery = meta.displayArtist
             .takeUnless { MusicApiMatchScoring.isPlaceholderArtist(it) }
             .orEmpty()
-        val query = "$artistForQuery $displayTitle".trim()
-        if (query.isBlank()) return null
+        // Bounded query ladder: decorated titles ("(Official Video)") and
+        // artist-format mismatches ("A & B" vs "A, B") can poison the single
+        // artist+title query, leaving the song "not found" even when another
+        // provider has it. ISRC is the most precise hit; core-title forms
+        // strip the decorations search engines choke on; title-only is safe
+        // because scoring still requires artist agreement. Stops at the
+        // first query yielding a ranked candidate.
+        val queries = buildList {
+            meta.realIsrc.takeIf { it.isNotBlank() }?.let { add(it) }
+            val artistTitle = "$artistForQuery $displayTitle".trim()
+            if (artistTitle.isNotBlank()) add(artistTitle)
+            val coreQuery = meta.coreTitle.trim()
+            if (coreQuery.isNotBlank()) {
+                val artistCore = "$artistForQuery $coreQuery".trim()
+                if (artistCore.isNotBlank() && artistCore != artistTitle) add(artistCore)
+                add(coreQuery)
+            }
+        }.distinct()
+        if (queries.isEmpty()) return null
 
-        val searched = try {
-            (searchOverride ?: { q, ids ->
-                MusicApiService.searchUnifiedTracks(q, enabledIdsOverride = ids)
-            }).invoke(query, enabledIds)
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            Log.w(TAG, "Provider search failed for '$query': ${t.message}")
-            return null
+        var ranked: List<CrossProviderMatchScoring.ScoredCandidate> = emptyList()
+        for (query in queries) {
+            currentCoroutineContext().ensureActive()
+            val searched = try {
+                (searchOverride ?: { q, ids ->
+                    MusicApiService.searchUnifiedTracks(q, enabledIdsOverride = ids)
+                }).invoke(query, enabledIds)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.w(TAG, "Provider search failed for '$query': ${t.message}")
+                continue
+            }
+            currentCoroutineContext().ensureActive()
+            val candidates = searched.filter { candidate ->
+                candidate.id != item.id &&
+                    providerFamily(candidate.provider, candidate.id) != nativeFamily &&
+                    ProviderPerformanceTracker.inferProviderId(candidate.provider) !in excludedProviderIds
+            }
+            ranked = CrossProviderMatchScoring.rankCandidates(item, candidates)
+            if (ranked.isNotEmpty()) break
         }
-        currentCoroutineContext().ensureActive()
-
-        val candidates = searched.filter { candidate ->
-            candidate.id != item.id &&
-                providerFamily(candidate.provider, candidate.id) != nativeFamily &&
-                ProviderPerformanceTracker.inferProviderId(candidate.provider) !in excludedProviderIds
-        }
-        val ranked = CrossProviderMatchScoring.rankCandidates(item, candidates)
         if (ranked.isEmpty()) return null
 
         for (scored in ranked.take(MAX_CANDIDATES_TO_RESOLVE)) {
