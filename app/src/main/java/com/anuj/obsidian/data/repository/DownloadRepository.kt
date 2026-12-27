@@ -882,6 +882,8 @@ class DownloadRepository(
                 ProgressiveDownloadSessionRegistry.registerSession(session)
 
                 var lastDbUpdate = 0L
+                var lastSessionUpdateMs = 0L
+                var lastPublishedSessionState = ProgressiveSessionState.DOWNLOADING
                 val maxStreamAttempts = if (!isTemp && settings.autoRetryFailed) 2 else 1
                 var finalDownloadedFile: File? = null
                 var downloadedTempFile = isolatedTempFile
@@ -987,12 +989,20 @@ class DownloadRepository(
                                         } else {
                                             ProgressiveSessionState.DOWNLOADING
                                         }
-                                        ProgressiveDownloadSessionRegistry.updateSession(taskId) { current ->
-                                            current.copy(
-                                                downloadedBytes = downloadedBytes,
-                                                expectedTotalBytes = effectiveTotal,
-                                                state = nextState
-                                            )
+                                        // Publish session progress at the same 250ms cadence as the
+                                        // DB update below (was: copy + notify per chunk callback),
+                                        // but publish immediately on the AVAILABLE_FOR_PLAYBACK
+                                        // transition so progressive playback stays prompt.
+                                        if (nextState != lastPublishedSessionState || now - lastSessionUpdateMs >= 250L) {
+                                            lastSessionUpdateMs = now
+                                            lastPublishedSessionState = nextState
+                                            ProgressiveDownloadSessionRegistry.updateSession(taskId) { current ->
+                                                current.copy(
+                                                    downloadedBytes = downloadedBytes,
+                                                    expectedTotalBytes = effectiveTotal,
+                                                    state = nextState
+                                                )
+                                            }
                                         }
 
                                         if (now - lastDbUpdate >= 250) {
