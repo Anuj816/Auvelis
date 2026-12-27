@@ -102,6 +102,11 @@ object DevicePerformanceManager {
     @Volatile
     private var lastDetectedTotalRamMb: Long = 4096L
 
+    // Total device RAM never changes at runtime; caching avoids a binder
+    // getMemoryInfo call on every tier/policy evaluation.
+    @Volatile
+    private var cachedTotalRamMb: Long = 0L
+
     fun initialize(context: Context?) {
         if (context == null) return
         val appCtx = context.applicationContext ?: context
@@ -146,6 +151,7 @@ object DevicePerformanceManager {
     }
 
     fun getTotalRamMb(context: Context? = null): Long {
+        if (cachedTotalRamMb > 0L) return cachedTotalRamMb
         val ctx = context?.applicationContext ?: context ?: appContextRef
         if (ctx != null) {
             val am = runCatching { ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager }.getOrNull()
@@ -156,6 +162,7 @@ object DevicePerformanceManager {
             }.getOrDefault(0L)
             if (totalMb > 0L) {
                 lastDetectedTotalRamMb = totalMb
+                cachedTotalRamMb = totalMb
                 return totalMb
             }
         }
