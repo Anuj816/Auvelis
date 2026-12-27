@@ -2,6 +2,7 @@ package com.anuj.obsidian.data.local
 
 import androidx.room.*
 import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.data.model.LibraryTrackRow
 import kotlinx.coroutines.flow.Flow
 
 data class TrackStatMetadata(
@@ -13,8 +14,8 @@ data class TrackStatMetadata(
 
 @Dao
 interface TrackDao {
-    @Query("SELECT * FROM downloaded_tracks ORDER BY dateAddedTimestamp DESC, id DESC")
-    fun getAllTracks(): Flow<List<DownloadedTrack>>
+    @Query("SELECT id, title, artist, album, durationSeconds, format, bitDepth, sampleRate, bitrateKbps, albumArtUrl, localFilePath, fileSizeMb, isrc, releaseDate, genre, trackNumber, discNumber, providerSource, isFavorite, dateAddedTimestamp, tagsLoaded, isVirtualCueTrack, cueStartOffsetMs, cueDurationMs, cueSheetPath, loudnessLufs, truePeakDb, bpm, musicalKey, lastModifiedTimestamp, (CASE WHEN lyrics IS NOT NULL AND TRIM(lyrics) <> '' THEN 1 ELSE 0 END) AS hasLyrics FROM downloaded_tracks ORDER BY dateAddedTimestamp DESC, id DESC")
+    fun getAllTracks(): Flow<List<LibraryTrackRow>>
 
     @Query("SELECT id, artist, genre, durationSeconds FROM downloaded_tracks")
     fun getTrackStatMetadataFlow(): Flow<List<TrackStatMetadata>>
@@ -22,19 +23,19 @@ interface TrackDao {
     @Query("SELECT * FROM downloaded_tracks ORDER BY dateAddedTimestamp DESC LIMIT :limit OFFSET :offset")
     suspend fun getTracksPaged(limit: Int, offset: Int): List<DownloadedTrack>
 
-    @Query("SELECT * FROM downloaded_tracks ORDER BY dateAddedTimestamp DESC, id DESC LIMIT :limit")
-    suspend fun getFirstTrackPage(limit: Int): List<DownloadedTrack>
+    @Query("SELECT id, title, artist, album, durationSeconds, format, bitDepth, sampleRate, bitrateKbps, albumArtUrl, localFilePath, fileSizeMb, isrc, releaseDate, genre, trackNumber, discNumber, providerSource, isFavorite, dateAddedTimestamp, tagsLoaded, isVirtualCueTrack, cueStartOffsetMs, cueDurationMs, cueSheetPath, loudnessLufs, truePeakDb, bpm, musicalKey, lastModifiedTimestamp, (CASE WHEN lyrics IS NOT NULL AND TRIM(lyrics) <> '' THEN 1 ELSE 0 END) AS hasLyrics FROM downloaded_tracks ORDER BY dateAddedTimestamp DESC, id DESC LIMIT :limit")
+    suspend fun getFirstTrackPage(limit: Int): List<LibraryTrackRow>
 
     @Query(
         """
-        SELECT * FROM downloaded_tracks
+        SELECT id, title, artist, album, durationSeconds, format, bitDepth, sampleRate, bitrateKbps, albumArtUrl, localFilePath, fileSizeMb, isrc, releaseDate, genre, trackNumber, discNumber, providerSource, isFavorite, dateAddedTimestamp, tagsLoaded, isVirtualCueTrack, cueStartOffsetMs, cueDurationMs, cueSheetPath, loudnessLufs, truePeakDb, bpm, musicalKey, lastModifiedTimestamp, (CASE WHEN lyrics IS NOT NULL AND TRIM(lyrics) <> '' THEN 1 ELSE 0 END) AS hasLyrics FROM downloaded_tracks
         WHERE dateAddedTimestamp < :lastDateAdded
            OR (dateAddedTimestamp = :lastDateAdded AND id < :lastId)
         ORDER BY dateAddedTimestamp DESC, id DESC
         LIMIT :limit
         """
     )
-    suspend fun getTracksAfterCursor(lastDateAdded: Long, lastId: Long, limit: Int): List<DownloadedTrack>
+    suspend fun getTracksAfterCursor(lastDateAdded: Long, lastId: Long, limit: Int): List<LibraryTrackRow>
 
     /**
      * Streams library tracks in bounded pages using O(N) keyset cursor pagination
@@ -91,11 +92,11 @@ interface TrackDao {
         return result
     }
 
-    @Query("SELECT * FROM downloaded_tracks WHERE isFavorite = 1 ORDER BY dateAddedTimestamp DESC")
-    fun getFavoriteTracks(): Flow<List<DownloadedTrack>>
+    @Query("SELECT id, title, artist, album, durationSeconds, format, bitDepth, sampleRate, bitrateKbps, albumArtUrl, localFilePath, fileSizeMb, isrc, releaseDate, genre, trackNumber, discNumber, providerSource, isFavorite, dateAddedTimestamp, tagsLoaded, isVirtualCueTrack, cueStartOffsetMs, cueDurationMs, cueSheetPath, loudnessLufs, truePeakDb, bpm, musicalKey, lastModifiedTimestamp, (CASE WHEN lyrics IS NOT NULL AND TRIM(lyrics) <> '' THEN 1 ELSE 0 END) AS hasLyrics FROM downloaded_tracks WHERE isFavorite = 1 ORDER BY dateAddedTimestamp DESC")
+    fun getFavoriteTracks(): Flow<List<LibraryTrackRow>>
 
-    @Query("SELECT * FROM downloaded_tracks WHERE bitDepth LIKE '%24%' OR bitDepth LIKE '%32%' OR sampleRate LIKE '%96%' OR sampleRate LIKE '%192%' ORDER BY dateAddedTimestamp DESC")
-    fun getHiResTracks(): Flow<List<DownloadedTrack>>
+    @Query("SELECT id, title, artist, album, durationSeconds, format, bitDepth, sampleRate, bitrateKbps, albumArtUrl, localFilePath, fileSizeMb, isrc, releaseDate, genre, trackNumber, discNumber, providerSource, isFavorite, dateAddedTimestamp, tagsLoaded, isVirtualCueTrack, cueStartOffsetMs, cueDurationMs, cueSheetPath, loudnessLufs, truePeakDb, bpm, musicalKey, lastModifiedTimestamp, (CASE WHEN lyrics IS NOT NULL AND TRIM(lyrics) <> '' THEN 1 ELSE 0 END) AS hasLyrics FROM downloaded_tracks WHERE bitDepth LIKE '%24%' OR bitDepth LIKE '%32%' OR sampleRate LIKE '%96%' OR sampleRate LIKE '%192%' ORDER BY dateAddedTimestamp DESC")
+    fun getHiResTracks(): Flow<List<LibraryTrackRow>>
 
     @Query("SELECT * FROM downloaded_tracks WHERE tagsLoaded = 0 LIMIT 50")
     suspend fun getTracksNeedingTagSync(): List<DownloadedTrack>
@@ -105,6 +106,9 @@ interface TrackDao {
 
     @Query("SELECT * FROM downloaded_tracks WHERE id = :id LIMIT 1")
     suspend fun getTrackById(id: Long): DownloadedTrack?
+
+    @Query("SELECT lyrics FROM downloaded_tracks WHERE id = :id LIMIT 1")
+    suspend fun getLyricsForTrack(id: Long): String?
 
     @Query("SELECT * FROM downloaded_tracks WHERE localFilePath = :path LIMIT 1")
     suspend fun getTrackByPath(path: String): DownloadedTrack?

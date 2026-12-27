@@ -21,6 +21,7 @@ import com.anuj.obsidian.data.model.Playlist
 import com.anuj.obsidian.data.model.PlaylistOnlineTrack
 import com.anuj.obsidian.data.model.SearchHistoryItem
 import com.anuj.obsidian.data.model.SearchResultItem
+import com.anuj.obsidian.data.model.toDownloadedTrack
 import com.anuj.obsidian.data.remote.MusicApiService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -63,7 +65,7 @@ class ObsidianRepository(
         val safeChunkSize = chunkSize.coerceAtLeast(1)
         val allAccumulated = ArrayList<DownloadedTrack>(safeChunkSize)
         var page = trackDao.getFirstTrackPage(safeChunkSize)
-        allAccumulated.addAll(page)
+        allAccumulated.addAll(page.map { it.toDownloadedTrack() })
         var lastEmitted: List<DownloadedTrack> = if (page.isEmpty()) emptyList() else ArrayList(allAccumulated)
         emit(lastEmitted)
 
@@ -71,14 +73,15 @@ class ObsidianRepository(
             val last = page[page.lastIndex]
             page = trackDao.getTracksAfterCursor(last.dateAddedTimestamp, last.id, safeChunkSize)
             if (page.isEmpty()) break
-            allAccumulated.addAll(page)
+            allAccumulated.addAll(page.map { it.toDownloadedTrack() })
             lastEmitted = ArrayList(allAccumulated)
             emit(lastEmitted)
             if (page.size < safeChunkSize) break
             kotlinx.coroutines.yield()
         }
 
-        trackDao.getAllTracks().collect { liveTracks ->
+        trackDao.getAllTracks().collect { liveRows ->
+            val liveTracks = liveRows.map { it.toDownloadedTrack() }
             if (liveTracks != lastEmitted) {
                 lastEmitted = liveTracks
                 emit(liveTracks)
@@ -104,6 +107,10 @@ class ObsidianRepository(
     val personalizationFeedbackStore =
         com.anuj.obsidian.data.repository.discovery.PersonalizationFeedbackStore.create(context)
     val lyricsRepository = LyricsRepository(context, trackDao, cachedLyricDao, settingsRepository.settings)
+
+    /** Single-column lyrics read by track id (list flows no longer carry the payload). */
+    suspend fun fetchLyricsTextForTrackId(id: Long): String =
+        if (id > 0L) trackDao.getLyricsForTrack(id).orEmpty() else ""
     val extensionRepository = ExtensionRepository(extensionDao)
     val libraryScannerRepository = LibraryScannerRepository(context, trackDao, settingsRepository, scope)
     val downloadRepository = DownloadRepository(
@@ -124,7 +131,9 @@ class ObsidianRepository(
     // ---------------- Flows & Live Data ----------------
     val trackDaoRef: TrackDao = trackDao
     val favoriteTracks: Flow<List<DownloadedTrack>> = trackDao.getFavoriteTracks()
+        .map { rows -> rows.map { it.toDownloadedTrack() } }
     val hiResTracks: Flow<List<DownloadedTrack>> = trackDao.getHiResTracks()
+        .map { rows -> rows.map { it.toDownloadedTrack() } }
     val allPlaylists: Flow<List<Playlist>> = playlistRepository.allPlaylists
     val allPlaylistTrackIds: Flow<List<Long>> = playlistRepository.allPlaylistTrackIds
     val extensions: Flow<List<ExtensionItem>> = extensionRepository.extensions

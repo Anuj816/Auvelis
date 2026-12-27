@@ -147,7 +147,7 @@ internal class ViewModelLibraryPlaylistCoordinator(
             }
             com.anuj.obsidian.data.repository.LibraryIntegrityDoctorEngine.invalidateCache()
             if (fetchMissingLyrics) {
-                val missingLyricsSubset = healedTracks.filter { it.lyrics.isBlank() }.take(15)
+                val missingLyricsSubset = healedTracks.filter { !it.hasLyrics && it.lyrics.isBlank() }.take(15)
                 for (track in missingLyricsSubset) {
                     runCatching {
                         val fetched = repository.fetchAndSaveLyricsForTrack(track, forceRefresh = false)

@@ -454,7 +454,7 @@ internal object ViewModelLibraryFlows {
                     val matchesQuick = when (quickFilter) {
                         "FAVORITES" -> track.isFavorite
                         "LOSSLESS" -> isLosslessTrack(track)
-                        "LYRICS" -> track.lyrics.isNotBlank()
+                        "LYRICS" -> track.hasLyrics || track.lyrics.isNotBlank()
                         else -> true
                     }
                     if (!matchesQuick) continue

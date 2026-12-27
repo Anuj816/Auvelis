@@ -3,6 +3,7 @@ package com.anuj.obsidian.data.model
 import androidx.compose.runtime.Immutable
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Ignore
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import kotlin.math.abs
@@ -54,7 +55,11 @@ data class DownloadedTrack(
     val musicalKey: String = "",
     // Last observed file mtime (epoch ms); 0 = unknown (legacy rows), scanners fall back once and persist it.
     @ColumnInfo(defaultValue = "0")
-    val lastModifiedTimestamp: Long = 0L
+    val lastModifiedTimestamp: Long = 0L,
+    // Projection-only flag (see LibraryTrackRow): true when the DB row has
+    // saved lyrics. List flows carry lyrics="" for cheap equality/payloads;
+    // full rows leave this false and carry real lyrics instead. Not persisted.
+    @Ignore val hasLyrics: Boolean = false
 ) {
     fun hasPlayableSource(): Boolean {
         val raw = localFilePath.trim()
@@ -97,4 +102,82 @@ data class DownloadedTrack(
         }
     }
 }
+
+
+/**
+ * List-flow projection of [DownloadedTrack] without the lyrics payload.
+ * Library list flows emit thousands of rows and compare them by equality on
+ * every Room emission; carrying full lyric text made those compares walk
+ * kilobytes per track. [hasLyrics] preserves lyrics-presence checks
+ * (filter/heal) without the payload; lyrics themselves load by id on demand
+ * (TrackDao.getLyricsForTrack).
+ */
+data class LibraryTrackRow(
+    val id: Long = 0,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val durationSeconds: Int,
+    val format: String = "FLAC",
+    val bitDepth: String = "16-bit",
+    val sampleRate: String = "44.1 kHz",
+    val bitrateKbps: Int = 1411,
+    val albumArtUrl: String = "",
+    val localFilePath: String = "",
+    val fileSizeMb: Float = 35f,
+    val isrc: String = "",
+    val releaseDate: String = "2024",
+    val genre: String = "Lossless",
+    val trackNumber: Int = 1,
+    val discNumber: Int = 1,
+    val providerSource: String = "Local",
+    val isFavorite: Boolean = false,
+    val dateAddedTimestamp: Long = 0L,
+    val tagsLoaded: Boolean = true,
+    val isVirtualCueTrack: Boolean = false,
+    val cueStartOffsetMs: Long = 0L,
+    val cueDurationMs: Long = 0L,
+    val cueSheetPath: String = "",
+    val loudnessLufs: Float? = null,
+    val truePeakDb: Float? = null,
+    val bpm: Float? = null,
+    val musicalKey: String = "",
+    val lastModifiedTimestamp: Long = 0L,
+    val hasLyrics: Boolean = false
+)
+
+fun LibraryTrackRow.toDownloadedTrack(): DownloadedTrack = DownloadedTrack(
+    id = id,
+    title = title,
+    artist = artist,
+    album = album,
+    durationSeconds = durationSeconds,
+    format = format,
+    bitDepth = bitDepth,
+    sampleRate = sampleRate,
+    bitrateKbps = bitrateKbps,
+    albumArtUrl = albumArtUrl,
+    localFilePath = localFilePath,
+    fileSizeMb = fileSizeMb,
+    lyrics = "",
+    isrc = isrc,
+    releaseDate = releaseDate,
+    genre = genre,
+    trackNumber = trackNumber,
+    discNumber = discNumber,
+    providerSource = providerSource,
+    isFavorite = isFavorite,
+    dateAddedTimestamp = dateAddedTimestamp,
+    tagsLoaded = tagsLoaded,
+    isVirtualCueTrack = isVirtualCueTrack,
+    cueStartOffsetMs = cueStartOffsetMs,
+    cueDurationMs = cueDurationMs,
+    cueSheetPath = cueSheetPath,
+    loudnessLufs = loudnessLufs,
+    truePeakDb = truePeakDb,
+    bpm = bpm,
+    musicalKey = musicalKey,
+    lastModifiedTimestamp = lastModifiedTimestamp,
+    hasLyrics = hasLyrics
+)
 

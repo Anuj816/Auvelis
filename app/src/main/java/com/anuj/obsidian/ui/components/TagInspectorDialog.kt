@@ -121,6 +121,15 @@ fun TagInspectorDialog(
     var releaseDate by remember(track.id) { mutableStateOf(track.releaseDate) }
     var trackNumberStr by remember(track.id) { mutableStateOf(track.trackNumber.toString()) }
     var lyricsText by remember(track.id) { mutableStateOf(track.lyrics) }
+    LaunchedEffect(track.id) {
+        if (lyricsText.isBlank() && track.id > 0L) {
+            val loaded = withContext(Dispatchers.IO) {
+                com.anuj.obsidian.ObsidianApplication.getRepositoryOrNull()
+                    ?.fetchLyricsTextForTrackId(track.id).orEmpty()
+            }
+            if (loaded.isNotBlank()) lyricsText = loaded
+        }
+    }
 
     var codecDetails by remember(track.id) { mutableStateOf<DetailedCodecInfo?>(null) }
     var isLoadingDetails by remember(track.id) { mutableStateOf(true) }

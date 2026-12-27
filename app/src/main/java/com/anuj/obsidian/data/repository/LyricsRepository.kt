@@ -194,7 +194,7 @@ class LyricsRepository(
             // column later without losing saved lyrics.
             if (track.id > 0L) {
                 val dbLyrics = try {
-                    trackDao.getTrackById(track.id)?.lyrics.orEmpty()
+                    trackDao.getLyricsForTrack(track.id).orEmpty()
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (e: Exception) {
