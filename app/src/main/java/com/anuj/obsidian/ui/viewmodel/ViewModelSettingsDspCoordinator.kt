@@ -42,6 +42,7 @@ internal class ViewModelSettingsDspCoordinator(
     private val showToast: (String) -> Unit
 ) {
     private var sleepTimerJob: Job? = null
+    private var dspSyncPersistJob: Job? = null
 
     fun applyObsidianDspPreset(preset: ObsidianDspPreset) {
         ObsidianDspEngine.updateState {
@@ -225,7 +226,15 @@ internal class ViewModelSettingsDspCoordinator(
         )
         if (mapped != current) {
             dspStateFlow.value = mapped
-            repository.persistDspState(mapped)
+            // Debounced like the engine's global persist (350ms): EQ/DSP-sheet
+            // drags emit per tick, and JSON persistence per tick on the
+            // collector thread was pure churn. Flow above stays live; the
+            // job persists the latest value once ticks settle.
+            dspSyncPersistJob?.cancel()
+            dspSyncPersistJob = ObsidianApplication.applicationScope.launch {
+                delay(350L)
+                repository.persistDspState(dspStateFlow.value)
+            }
         }
     }
 
