@@ -118,22 +118,18 @@ internal class ViewModelDerivedLibraryState(
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Lazily, emptyList())
 
-    val downloadedTrackLookup: StateFlow<Map<String, DownloadedTrack>> = coalescedTracksFlow
-        .map { list ->
-            HashMap<String, DownloadedTrack>((list.size * 4) / 3 + 1).apply {
-                for (dt in list) {
-                    put("${dt.title.trim().lowercase(java.util.Locale.ROOT)}::${dt.artist.trim().lowercase(java.util.Locale.ROOT)}", dt)
-                }
-            }
-        }
-        .flowOn(Dispatchers.Default)
-        .stateIn(scope, SharingStarted.Lazily, emptyMap())
-
     /** Exact + normalized-title lookup, so decorated online titles still match the library. */
     val downloadedTrackIndex: StateFlow<com.anuj.obsidian.util.DownloadedTrackIndex> = coalescedTracksFlow
         .map { list -> com.anuj.obsidian.util.DownloadedTrackIndex(list) }
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Lazily, com.anuj.obsidian.util.DownloadedTrackIndex(emptyList()))
+
+    // Derived from the index above: its exact map uses identical keys/values,
+    // so a second full-library hash-building pass per emission was pure waste.
+    val downloadedTrackLookup: StateFlow<Map<String, DownloadedTrack>> = downloadedTrackIndex
+        .map { it.exact }
+        .flowOn(Dispatchers.Default)
+        .stateIn(scope, SharingStarted.Lazily, emptyMap())
 
     val dailyMixSmartPlaylist: StateFlow<List<DownloadedTrack>> = combine(
         repository.recentlyPlayedTracksFlow,

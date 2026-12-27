@@ -71,7 +71,9 @@ internal object DownloadedTrackMatcher {
  */
 internal class DownloadedTrackIndex(tracks: List<DownloadedTrack>) {
 
-    private val exact: Map<String, DownloadedTrack>
+    // Exposed read-only: the exact-key lookup flow reuses this instead of
+    // rebuilding an identical map from the library on every emission.
+    val exact: Map<String, DownloadedTrack>
     private val byNormalizedTitle: Map<String, List<DownloadedTrack>>
 
     init {
