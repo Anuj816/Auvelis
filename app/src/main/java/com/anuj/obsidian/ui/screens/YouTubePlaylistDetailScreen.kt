@@ -37,6 +37,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.border
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -433,7 +434,8 @@ private fun PlaylistHeader(
                 modifier = Modifier
                     .size(104.dp)
                     .clip(ObsidianShapes.Dp16)
-                    .background(appColors.surfaceCard),
+                    .background(appColors.surfaceCard)
+                    .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp16),
                 contentAlignment = Alignment.Center
             ) {
                 if (state.thumbnailUrl.isNotBlank()) {
@@ -626,7 +628,8 @@ private fun PlaylistEntryRow(
             modifier = Modifier
                 .size(42.dp)
                 .clip(ObsidianShapes.Dp8)
-                .background(appColors.surfaceCard),
+                .background(appColors.surfaceCard)
+                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), ObsidianShapes.Dp8),
             contentAlignment = Alignment.Center
         ) {
             if (entry.track.thumbnailUrl.isNotBlank()) {
