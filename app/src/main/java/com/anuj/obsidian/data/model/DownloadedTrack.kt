@@ -55,12 +55,18 @@ data class DownloadedTrack(
     val musicalKey: String = "",
     // Last observed file mtime (epoch ms); 0 = unknown (legacy rows), scanners fall back once and persist it.
     @ColumnInfo(defaultValue = "0")
-    val lastModifiedTimestamp: Long = 0L,
-    // Projection-only flag (see LibraryTrackRow): true when the DB row has
-    // saved lyrics. List flows carry lyrics="" for cheap equality/payloads;
-    // full rows leave this false and carry real lyrics instead. Not persisted.
-    @Ignore val hasLyrics: Boolean = false
+    val lastModifiedTimestamp: Long = 0L
 ) {
+    // Projection-only flag (see LibraryTrackRow): true when the DB row has
+    // saved lyrics. Must be a body property, not a constructor property -
+    // Room rejects @Ignore'd constructor params on entities. List flows
+    // carry lyrics="" for cheap equality/payloads; full rows derive this
+    // from the payload itself. Not persisted, not part of equality.
+    val hasLyrics: Boolean
+        get() = lyrics.isNotBlank() || projectedHasLyrics
+
+    @Ignore
+    var projectedHasLyrics: Boolean = false
     fun hasPlayableSource(): Boolean {
         val raw = localFilePath.trim()
         if (raw.isBlank()) return false
@@ -177,7 +183,6 @@ fun LibraryTrackRow.toDownloadedTrack(): DownloadedTrack = DownloadedTrack(
     truePeakDb = truePeakDb,
     bpm = bpm,
     musicalKey = musicalKey,
-    lastModifiedTimestamp = lastModifiedTimestamp,
-    hasLyrics = hasLyrics
-)
+    lastModifiedTimestamp = lastModifiedTimestamp
+).also { it.projectedHasLyrics = hasLyrics }
 
