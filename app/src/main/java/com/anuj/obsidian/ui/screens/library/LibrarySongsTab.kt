@@ -596,7 +596,9 @@ internal fun LibrarySongsTab(
                     headerOffset = headerOffset,
                     sections = fastScrollSections,
                     proportionalLabelAt = proportionalLabelProvider,
-                    bottomClearance = if (isSelectionMode) 172.dp else 148.dp
+                    // Library page already carries bottomBarInset (nav + mini-player
+                    // spacer), so clearances only cover dock/bar heights from here.
+                    bottomClearance = if (isSelectionMode) 84.dp else 8.dp
                 )
 
                 androidx.compose.animation.AnimatedVisibility(
@@ -608,7 +610,9 @@ internal fun LibrarySongsTab(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = DesignTokens.Spacing.md, vertical = DesignTokens.Spacing.md)
-                        .padding(bottom = 102.dp)
+                        // Just above the mini-player: the page inset below already
+                        // clears nav + mini-player, so only a small gap is needed.
+                        .padding(bottom = 10.dp)
                 ) {
                     val hasSelected by remember(selectedKeysProvider) {
                         derivedStateOf { selectedKeysProvider().isNotEmpty() }

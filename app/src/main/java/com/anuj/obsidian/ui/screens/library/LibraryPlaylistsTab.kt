@@ -1001,7 +1001,7 @@ internal fun LibraryPlaylistsTab(
                         headerOffset = 1,
                         maxDataLazyIndex = playlistMaxLazyIndex,
                         proportionalLabelAt = { idx -> "#${idx + 1}" },
-                        bottomClearance = 148.dp,
+                        bottomClearance = 8.dp, // page inset already clears nav + mini-player
                         modifier = Modifier.align(Alignment.CenterEnd)
                     )
                 }
