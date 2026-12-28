@@ -333,19 +333,28 @@ object CustomMilkdropManager {
     }
 
     /**
-     * Synchronous initialization for fast startup. Loads cached JSON presets immediately into VisualizerLibrary.
+     * Startup preload on IO (called from Application.onCreate): loads cached
+     * JSON presets into VisualizerLibrary off the main thread.
      */
+    private val syncInitScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + Dispatchers.IO
+    )
+
     fun initializeSync(context: Context) {
-        try {
-            val loadedPresets = loadSavedJsonPresets(context)
-            if (loadedPresets.isNotEmpty()) {
-                _customPresets.value = loadedPresets
-                MilkdropPresetLibrary.updateCustomPresets(loadedPresets.map { it.toPreset() })
-                syncToVisualizerLibrary(context, getMilkdropFolder(context), loadedPresets)
-                Log.d(TAG, "initializeSync loaded ${loadedPresets.size} cached presets synchronously.")
+        val appCtx = context.applicationContext ?: context
+        syncInitScope.launch {
+            try {
+                val loadedPresets = loadSavedJsonPresets(appCtx)
+                if (loadedPresets.isNotEmpty()) {
+                    _customPresets.value = loadedPresets
+                    MilkdropPresetLibrary.updateCustomPresets(loadedPresets.map { it.toPreset() })
+                    syncToVisualizerLibrary(appCtx, getMilkdropFolder(appCtx), loadedPresets)
+                    Log.d(TAG, "initializeSync loaded ${loadedPresets.size} cached presets.")
+                }
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.w(TAG, "initializeSync warning: ${e.message}")
             }
-        } catch (e: Throwable) {
-            Log.w(TAG, "initializeSync warning: ${e.message}")
         }
     }
 
