@@ -37,18 +37,34 @@ interface TrackDao {
     )
     suspend fun getTracksAfterCursor(lastDateAdded: Long, lastId: Long, limit: Int): List<LibraryTrackRow>
 
+    // Full-row paging for batch jobs (scanner/enricher/backup/NAS/media tree):
+    // those read AND write tracks, so projected rows would wipe lyrics.
+    @Query("SELECT * FROM downloaded_tracks ORDER BY dateAddedTimestamp DESC, id DESC LIMIT :limit")
+    suspend fun getFirstTrackPageFull(limit: Int): List<DownloadedTrack>
+
+    @Query(
+        """
+        SELECT * FROM downloaded_tracks
+        WHERE dateAddedTimestamp < :lastDateAdded
+           OR (dateAddedTimestamp = :lastDateAdded AND id < :lastId)
+        ORDER BY dateAddedTimestamp DESC, id DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getTracksAfterCursorFull(lastDateAdded: Long, lastId: Long, limit: Int): List<DownloadedTrack>
+
     /**
      * Streams library tracks in bounded pages using O(N) keyset cursor pagination
      * to avoid O(N^2) SQLite OFFSET scans and prevent skipped/duplicated rows during concurrent mutations.
      */
     suspend fun forEachTrackPage(pageSize: Int = 500, action: suspend (List<DownloadedTrack>) -> Unit) {
         val safePageSize = pageSize.coerceIn(50, 2000)
-        var page = getFirstTrackPage(safePageSize)
+        var page = getFirstTrackPageFull(safePageSize)
         while (page.isNotEmpty()) {
             action(page)
             if (page.size < safePageSize) break
             val last = page[page.lastIndex]
-            page = getTracksAfterCursor(last.dateAddedTimestamp, last.id, safePageSize)
+            page = getTracksAfterCursorFull(last.dateAddedTimestamp, last.id, safePageSize)
         }
     }
 
@@ -61,12 +77,12 @@ interface TrackDao {
         action: suspend (List<DownloadedTrack>) -> Boolean
     ) {
         val safePageSize = pageSize.coerceIn(50, 2000)
-        var page = getFirstTrackPage(safePageSize)
+        var page = getFirstTrackPageFull(safePageSize)
         while (page.isNotEmpty()) {
             val shouldContinue = action(page)
             if (!shouldContinue || page.size < safePageSize) break
             val last = page[page.lastIndex]
-            page = getTracksAfterCursor(last.dateAddedTimestamp, last.id, safePageSize)
+            page = getTracksAfterCursorFull(last.dateAddedTimestamp, last.id, safePageSize)
         }
     }
 
