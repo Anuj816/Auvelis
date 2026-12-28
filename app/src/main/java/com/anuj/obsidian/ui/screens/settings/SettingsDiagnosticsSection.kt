@@ -3,6 +3,8 @@ package com.anuj.obsidian.ui.screens.settings
 import android.content.Context
 import android.os.Build
 import android.widget.Toast
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import com.anuj.obsidian.ui.theme.ObsidianShapes
@@ -226,12 +229,16 @@ fun LazyListScope.settingsDiagnosticsSection(
                 }
 
                 var showLicensesDialog by remember { mutableStateOf(false) }
-                val licenseText = remember(showLicensesDialog) {
-                    if (!showLicensesDialog) "" else runCatching {
-                        context.resources.openRawResource(com.anuj.obsidian.R.raw.open_source_licenses)
-                            .bufferedReader()
-                            .use { it.readText() }
-                    }.getOrDefault("projectM v4.1.7 (LGPL-2.1), JAudioTagger (LGPL-2.1), AndroidX / Media3 / Compose / Room / Coil / OkHttp (Apache-2.0).")
+                var licenseText by remember { mutableStateOf("") }
+                LaunchedEffect(showLicensesDialog) {
+                    if (!showLicensesDialog) return@LaunchedEffect
+                    licenseText = withContext(Dispatchers.IO) {
+                        runCatching {
+                            context.resources.openRawResource(com.anuj.obsidian.R.raw.open_source_licenses)
+                                .bufferedReader()
+                                .use { it.readText() }
+                        }.getOrDefault("projectM v4.1.7 (LGPL-2.1), JAudioTagger (LGPL-2.1), AndroidX / Media3 / Compose / Room / Coil / OkHttp (Apache-2.0).")
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
