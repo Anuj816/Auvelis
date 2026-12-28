@@ -573,7 +573,7 @@ fun QueueScreen(
                                     onClick = {
                                         showOptionsMenu = false
                                         coroutineScope.launch {
-                                            runCatching { explicitLazyListState.animateScrollToItem(0) }
+                                            runCatching { explicitLazyListState.animateScrollToItem(0, animationSpec = MotionSpec.SpringSmooth) }
                                         }
                                     }
                                 )
@@ -1167,7 +1167,7 @@ fun QueueScreen(
             onDismissUndo = { viewModel.dismissQueueUndo() },
             onJumpToTop = {
                 coroutineScope.launch {
-                    runCatching { explicitLazyListState.animateScrollToItem(0) }
+                    runCatching { explicitLazyListState.animateScrollToItem(0, animationSpec = MotionSpec.SpringSmooth) }
                 }
             }
         )
