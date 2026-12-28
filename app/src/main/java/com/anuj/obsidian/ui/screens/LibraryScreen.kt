@@ -492,7 +492,7 @@ fun LibraryScreen(
                     overlayState.collapse()
                     val targetLazyIndex = playingIndexInList + songsHeaderOffset
                     libraryScope.launch {
-                        runCatching { songListState.animateScrollToItem(targetLazyIndex, animationSpec = com.anuj.obsidian.ui.animation.ObsidianMotion.Component.Smooth) }
+                        runCatching { songListState.animateScrollToItem(targetLazyIndex) }
                     }
                 }
             },

@@ -126,7 +126,7 @@ internal suspend fun smoothScrollToLyricLine(
             }
         }
     } else {
-        runCatching { listState.animateScrollToItem(index = targetIndex, scrollOffset = -focalY.toInt(), animationSpec = LYRIC_SCROLL_SPRING) }
+        runCatching { listState.animateScrollToItem(index = targetIndex, scrollOffset = -focalY.toInt()) }
         val settled = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == targetIndex }
         if (settled != null && viewportHeight > 0) {
             val refineDelta = (settled.offset + settled.size * 0.5f) - focalY
