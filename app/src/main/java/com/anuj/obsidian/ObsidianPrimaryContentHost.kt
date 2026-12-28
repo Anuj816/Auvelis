@@ -558,6 +558,9 @@ internal fun ObsidianPrimaryContentRow(
                             )
                         }
                         1 -> ErrorBoundary(screenName = "Library") {
+                            // Same bottom clearance as Queue/other pages: without it the
+                            // last rows (and selection bar area) sit under the mini-player.
+                            Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomBarInset)) {
                             LibraryScreen(
                                 viewModel = viewModel,
                                 isActivePage = isLibraryPageActive,
@@ -569,6 +572,7 @@ internal fun ObsidianPrimaryContentRow(
                                     isLibraryModalBlockingSwipe = blocked
                                 }
                             )
+                            }
                         }
                         2 -> ErrorBoundary(screenName = "Queue") {
                             Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomBarInset)) {

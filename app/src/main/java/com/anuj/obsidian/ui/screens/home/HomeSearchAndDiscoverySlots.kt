@@ -280,7 +280,7 @@ internal fun HomeSearchScopeChipsSlot(
                     )
                     Surface(
                         onClick = { onSelectScope(scope) },
-                        modifier = Modifier
+                        modifier = Modifier.defaultMinSize(minHeight = 40.dp)
                             .staggeredListItemEnter(index = scope.ordinal)
                             .pressSpring(scaleDown = 0.94f, shape = ObsidianShapes.Dp20)
                             .semantics { selected = isSelected },

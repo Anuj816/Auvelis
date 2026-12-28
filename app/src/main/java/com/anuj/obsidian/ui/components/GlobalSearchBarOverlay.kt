@@ -20,6 +20,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -178,7 +179,7 @@ fun GlobalSearchBarOverlay(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
@@ -318,15 +319,20 @@ fun GlobalSearchBarOverlay(
                             .semantics { selected = isSelected }
                             .testTag("filter_chip_${filter.name.lowercase()}")
                     ) {
-                        Text(
-                            text = if (query.isNotBlank()) "${filter.label} ($badgeCount)" else filter.label,
-                            color = labelColor,
-                            fontSize = 11.5.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false,
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
-                        )
+                        ) {
+                            Text(
+                                text = if (query.isNotBlank()) "${filter.label} ($badgeCount)" else filter.label,
+                                color = labelColor,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
             }
