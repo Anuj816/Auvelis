@@ -893,7 +893,7 @@ fun HomeScreen(
         } else if (scopedSearchResults.isNotEmpty()) {
             item(key = "home_search_results_header", contentType = "section_header") {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {

@@ -774,7 +774,7 @@ fun ForYouSubsectionRow(
     val perfBudget = DevicePerformanceManager.currentBudget
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1072,7 +1072,7 @@ fun CategoryArtworkCarousel(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 22.dp, bottom = 12.dp),
+                .padding(top = 20.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
