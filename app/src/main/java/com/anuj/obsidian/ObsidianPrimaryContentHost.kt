@@ -58,6 +58,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -89,6 +90,7 @@ import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -336,7 +338,9 @@ internal fun ObsidianPrimaryContentRow(
     haptic: HapticFeedback,
     appColors: AppThemePalette,
     colorScheme: ColorScheme,
-    navBarCollapseState: NavBarCollapseState? = null
+    navBarCollapseState: NavBarCollapseState? = null,
+    bottomNavHeightPx: Int = 0,
+    dockCollapseProgressProvider: (() -> Float)? = null
 ) {
     val coroutineScope = rememberCoroutineScope()
 
@@ -560,7 +564,7 @@ internal fun ObsidianPrimaryContentRow(
                         1 -> ErrorBoundary(screenName = "Library") {
                             // Same bottom clearance as Queue/other pages: without it the
                             // last rows (and selection bar area) sit under the mini-player.
-                            Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomBarInset)) {
+                            Box(modifier = Modifier.fillMaxSize().dockAwareBottomBarInset(bottomBarInset, bottomNavHeightPx, dockCollapseProgressProvider)) {
                             LibraryScreen(
                                 viewModel = viewModel,
                                 isActivePage = isLibraryPageActive,
@@ -575,7 +579,7 @@ internal fun ObsidianPrimaryContentRow(
                             }
                         }
                         2 -> ErrorBoundary(screenName = "Queue") {
-                            Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomBarInset)) {
+                            Box(modifier = Modifier.fillMaxSize().dockAwareBottomBarInset(bottomBarInset, bottomNavHeightPx, dockCollapseProgressProvider)) {
                                 QueueScreen(
                                     viewModel = viewModel,
                                     isActivePage = isQueuePageActive,
@@ -613,7 +617,7 @@ internal fun ObsidianPrimaryContentRow(
                             )
                         }
                         AppTab.FOLDER_SELECTION -> ErrorBoundary(screenName = "Folder Selection") {
-                            Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomBarInset)) {
+                            Box(modifier = Modifier.fillMaxSize().dockAwareBottomBarInset(bottomBarInset, bottomNavHeightPx, dockCollapseProgressProvider)) {
                                 FolderSelectionScreen(
                                     viewModel = viewModel,
                                     onBack = { viewModel.setTab(AppTab.SETTINGS) }
@@ -621,7 +625,7 @@ internal fun ObsidianPrimaryContentRow(
                             }
                         }
                         AppTab.FOLDER_EXPLORER -> ErrorBoundary(screenName = "Folder Explorer") {
-                            Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomBarInset)) {
+                            Box(modifier = Modifier.fillMaxSize().dockAwareBottomBarInset(bottomBarInset, bottomNavHeightPx, dockCollapseProgressProvider)) {
                                 FolderHierarchyScreen(
                                     viewModel = viewModel,
                                     onBack = { viewModel.setTab(AppTab.SETTINGS) }
@@ -629,7 +633,7 @@ internal fun ObsidianPrimaryContentRow(
                             }
                         }
                         AppTab.LIBRARY_HEALTH -> ErrorBoundary(screenName = "Library Health") {
-                            Box(modifier = Modifier.fillMaxSize().padding(bottom = bottomBarInset)) {
+                            Box(modifier = Modifier.fillMaxSize().dockAwareBottomBarInset(bottomBarInset, bottomNavHeightPx, dockCollapseProgressProvider)) {
                                 LibraryHealthScreen(
                                     viewModel = viewModel,
                                     onBack = {
@@ -684,6 +688,35 @@ internal fun advanceNavBarCollapseScroll(
         return NavBarCollapseScrollResult(!isCollapsed, 0f)
     }
     return NavBarCollapseScrollResult(isCollapsed, nextAccumulator)
+}
+
+/**
+ * Bottom inset for pages that must clear the mini-player + nav dock, following dock
+ * collapse. The scaffold inset always reserves the expanded dock height, but when the
+ * dock collapses on scroll the mini-player drops by the dock height — reserving the
+ * full expanded inset then leaves a blank band above the mini-player and clips the
+ * last visible row at the stale boundary. Progress is read in the layout phase only,
+ * so the collapse animation re-measures pages without recomposing them.
+ */
+internal fun Modifier.dockAwareBottomBarInset(
+    bottomBarInset: Dp,
+    bottomNavHeightPx: Int,
+    dockCollapseProgressProvider: (() -> Float)?
+): Modifier = layout { measurable, constraints ->
+    val rawProgress = dockCollapseProgressProvider?.invoke() ?: 0f
+    val progress = if (rawProgress.isFinite()) rawProgress.coerceIn(0f, 1f) else 0f
+    val fullInsetPx = bottomBarInset.roundToPx().coerceAtLeast(0)
+    val reductionPx = (progress * bottomNavHeightPx.coerceAtLeast(0)).roundToInt()
+    val effectiveInsetPx = (fullInsetPx - reductionPx).coerceAtLeast(0)
+    val childMaxHeight = if (constraints.hasBoundedHeight) {
+        (constraints.maxHeight - effectiveInsetPx).coerceAtLeast(0)
+    } else {
+        constraints.maxHeight
+    }
+    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = childMaxHeight))
+    val width = if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width
+    val height = if (constraints.hasBoundedHeight) constraints.maxHeight else placeable.height + effectiveInsetPx
+    layout(width, height) { placeable.placeRelative(0, 0) }
 }
 
 @Stable

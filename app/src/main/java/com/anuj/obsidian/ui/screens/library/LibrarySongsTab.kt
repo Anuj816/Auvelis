@@ -585,8 +585,10 @@ internal fun LibrarySongsTab(
                         )
                     }
 
+                    // Page inset already clears mini-player/nav; keep only a small
+                    // end gap so list-end has no long blank scroll tail.
                     item(key = "library_songs_bottom_spacer", contentType = "bottom_spacer") {
-                        Spacer(modifier = Modifier.height(156.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
 

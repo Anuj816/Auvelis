@@ -1,0 +1,32 @@
+# AGENTS.md — Auvelis
+Updated: 2026-12-29
+
+## Goal
+- Auvelis Android music player: playback, downloads, DSP/EQ, premium UI. Ship via
+  pushed version tags only when user authorizes.
+
+## Current state
+- `v2.17.9`@`d5e4958` shipped verified (build success, release assets published).
+  Tests run had known flakes only (visualizer torn-read `test09`, Robolectric NPE).
+- Local-only commits ahead of origin (NOT pushed): selection dock placement,
+  Home/Discover header-rhythm comfort pass, dock-aware bottom inset fix
+  (collapsed nav dock blank band above mini-player in Library/Queue).
+- No local Android SDK/Kotlin toolchain: CI is the only compile/test gate.
+
+## Key paths
+- `app/src/main/java/com/anuj/obsidian/ObsidianPrimaryContentHost.kt` — pager pages,
+  `dockAwareBottomBarInset`, nav collapse state
+- `app/src/main/java/com/anuj/obsidian/ui/screens/library/LibrarySongsTab.kt` — song list
+- `app/src/main/java/com/anuj/obsidian/data/remote/MusicApiStreamResolver.kt` — stream probing
+- `app/src/main/java/com/anuj/obsidian/data/remote/unified/` — phased lossless resolution
+
+## Decisions / constraints
+- Do not push/release without explicit user go-ahead. Never modify release signing.
+- APK/DEX work: MT Manager MCP first (never jadx/apktool CLI). Native: r2mcp, level ≤2.
+- Scratch only under `tmp/`; durable scripts under `scripts/`; outputs under `artifacts/`.
+- Player customization is WIP-tagged in Settings; lyrics panel chrome not customizable.
+- `animateScrollToItem` has no `animationSpec` param in Compose BOM 2025.04 — do not re-add.
+
+## Next steps / blockers
+- On push go-ahead: bump version, tag, verify Build APK + Unit tests + release assets.
+- Device glance pending: collapsed-dock blank band, selection dock seam, lossless feel.

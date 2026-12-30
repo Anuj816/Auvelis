@@ -209,7 +209,7 @@ fun AlbumGrid(
                     span = { GridItemSpan(maxLineSpan) },
                     contentType = "bottom_spacer"
                 ) {
-                    Spacer(modifier = Modifier.height(110.dp))
+                    Spacer(modifier = Modifier.height(8.dp)) // page inset already clears nav + mini-player
                 }
             }
             ObsidianGridFastScroller(

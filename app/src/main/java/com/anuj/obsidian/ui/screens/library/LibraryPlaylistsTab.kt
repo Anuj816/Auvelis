@@ -825,7 +825,7 @@ internal fun LibraryPlaylistsTab(
                         contentPadding = PaddingValues(
                             start = 12.dp,
                             end = if (totalPlaylistCount >= 8) 24.dp else 12.dp,
-                            bottom = 120.dp
+                            bottom = 8.dp // page inset already clears nav + mini-player
                         ),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {

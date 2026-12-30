@@ -941,7 +941,9 @@ fun ObsidianApp(
                         haptic = haptic,
                         appColors = appColors,
                         colorScheme = colorScheme,
-                        navBarCollapseState = navBarCollapseState
+                        navBarCollapseState = navBarCollapseState,
+                        bottomNavHeightPx = bottomNavHeightPx,
+                        dockCollapseProgressProvider = dockCollapseProgressProvider
                     )
                 }
 
