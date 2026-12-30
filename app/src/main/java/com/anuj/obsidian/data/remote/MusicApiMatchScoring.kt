@@ -1,5 +1,7 @@
 package com.anuj.obsidian.data.remote
 
+import java.util.concurrent.ConcurrentHashMap
+
 /**
  * Modular track/artist normalization, canonical singer fingerprinting,
  * and fuzzy match scoring engine extracted from MusicApiService.
@@ -13,6 +15,12 @@ internal object MusicApiMatchScoring {
     private val DIACRITICS_REGEX = Regex("""\p{M}+""")
     private val ARTIST_SPLIT_REGEX = Regex("""[,;&/+•]|\b(?:feat\.?|featuring|ft\.?|with|and|vs\.?|x)\b""", RegexOption.IGNORE_CASE)
     private val ARTIST_NOISE_SUFFIX_REGEX = Regex("""\b(feat|featuring|ft|with|and|vs|prod|produced|by|official|vevo|records|channel|topic)\b.*""")
+    // Bounded memos: match scoring normalizes the same candidate titles/artists on
+    // every resolve; both functions are pure per input string.
+    private val normalizeMemo = ConcurrentHashMap<String, String>(256)
+    private val cleanTitleMemo = ConcurrentHashMap<String, String>(256)
+    private const val MATCH_MEMO_CAP = 8_192
+
     private val ARTIST_STOP_WORDS = setOf(
         "feat", "ft", "featuring", "with", "and", "vs", "prod", "by",
         "official", "vevo", "records", "music", "topic", "channel"
@@ -43,6 +51,16 @@ internal object MusicApiMatchScoring {
     }
 
     fun cleanSearchTitleForMatch(title: String): String {
+        if (title.length < 2) return computeCleanSearchTitleForMatch(title)
+        cleanTitleMemo[title]?.let { return it }
+        val cleaned = computeCleanSearchTitleForMatch(title)
+        if (cleanTitleMemo.size < MATCH_MEMO_CAP) {
+            cleanTitleMemo[title] = cleaned
+        }
+        return cleaned
+    }
+
+    private fun computeCleanSearchTitleForMatch(title: String): String {
         val cleaned = cleanHtmlEntities(title)
             .replace(PAREN_BRACKET_REGEX, " ")
             .replace(TITLE_SUFFIX_EDITION_REGEX, "")
@@ -52,6 +70,16 @@ internal object MusicApiMatchScoring {
     }
 
     fun normalizeText(text: String): String {
+        if (text.length < 2) return computeNormalizeText(text)
+        normalizeMemo[text]?.let { return it }
+        val normalized = computeNormalizeText(text)
+        if (normalizeMemo.size < MATCH_MEMO_CAP) {
+            normalizeMemo[text] = normalized
+        }
+        return normalized
+    }
+
+    private fun computeNormalizeText(text: String): String {
         if (text.isBlank()) return ""
         val len = text.length
         var isPureAscii = true

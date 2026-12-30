@@ -1,5 +1,5 @@
 # AGENTS.md — Auvelis
-Updated: 2026-12-29
+Updated: 2026-12-30
 
 ## Goal
 - Auvelis Android music player: playback, downloads, DSP/EQ, premium UI. Ship via
@@ -10,7 +10,9 @@ Updated: 2026-12-29
   Tests run had known flakes only (visualizer torn-read `test09`, Robolectric NPE).
 - Local-only commits ahead of origin (NOT pushed): selection dock placement,
   Home/Discover header-rhythm comfort pass, dock-aware bottom inset fix
-  (collapsed nav dock blank band above mini-player in Library/Queue).
+  (collapsed nav dock blank band above mini-player in Library/Queue),
+  bounded pure-function memo batch (normalizeText/splitArtists choke points,
+  PreparedTrackFeatures cross-call memo, match-scoring + lyrics normalizers).
 - No local Android SDK/Kotlin toolchain: CI is the only compile/test gate.
 
 ## Key paths

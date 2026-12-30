@@ -2,6 +2,7 @@ package com.anuj.obsidian.data.remote.lyrics
 
 import java.text.Normalizer
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Dedicated metadata normalization layer for noisy YouTube titles, uploader channel suffixes,
@@ -12,6 +13,12 @@ import java.util.Locale
  * Instrumental, Slowed, Sped Up, Remastered, Extended Mix, etc.).
  */
 object LyricsMetadataNormalizer {
+
+    // Bounded memos: lyrics verification normalizes every candidate's
+    // title/artist/album; the same strings repeat across tracks and retries.
+    private val normalizeForComparisonMemo = ConcurrentHashMap<String, String>(256)
+    private val splitArtistsMemo = ConcurrentHashMap<String, List<String>>(256)
+    private const val LYRICS_MEMO_CAP = 8_192
 
     private val NON_ALNUM_CACHE_REGEX = Regex("""[^a-z0-9]""")
     private val MULTI_SPACE_REGEX = Regex("""\s+""")
@@ -339,6 +346,16 @@ object LyricsMetadataNormalizer {
     }
 
     internal fun splitArtists(rawArtist: String): List<String> {
+        if (rawArtist.length < 2) return computeSplitArtists(rawArtist)
+        splitArtistsMemo[rawArtist]?.let { return it }
+        val result = computeSplitArtists(rawArtist)
+        if (splitArtistsMemo.size < LYRICS_MEMO_CAP) {
+            splitArtistsMemo[rawArtist] = result
+        }
+        return result
+    }
+
+    private fun computeSplitArtists(rawArtist: String): List<String> {
         if (rawArtist.isBlank()) return emptyList()
         return rawArtist
             .split(MULTI_ARTIST_SPLIT_REGEX)
@@ -403,6 +420,16 @@ object LyricsMetadataNormalizer {
     private val NON_ALPHANUMERIC_REGEX = Regex("""[^\p{L}\p{N}\s]""")
 
     fun normalizeForComparison(text: String): String {
+        if (text.length < 2) return computeNormalizeForComparison(text)
+        normalizeForComparisonMemo[text]?.let { return it }
+        val normalized = computeNormalizeForComparison(text)
+        if (normalizeForComparisonMemo.size < LYRICS_MEMO_CAP) {
+            normalizeForComparisonMemo[text] = normalized
+        }
+        return normalized
+    }
+
+    private fun computeNormalizeForComparison(text: String): String {
         if (text.isBlank()) return ""
         val nfd = Normalizer.normalize(normalizeTypography(text), Normalizer.Form.NFKC)
         return nfd.lowercase(Locale.ROOT)

@@ -3,6 +3,7 @@ package com.anuj.obsidian.data.repository.discovery
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.repository.RecommendationEngine
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
 enum class RecordingVariant {
@@ -96,7 +97,34 @@ object MusicSimilarityScorer {
 
     private const val MAX_POSSIBLE_SIMILARITY_WEIGHT = 10.0f
 
+    // Bounded cross-call memos. Stage-2 bundle regens re-prepare the whole library on
+    // every current-track change, and normalized artist/genre/album tokens repeat
+    // across thousands of tracks. Entries are validated (features) or pure (tokens),
+    // so hits are exact; caps keep memory bounded on very large libraries.
+    private val preparedFeaturesMemo = ConcurrentHashMap<String, PreparedTrackFeatures>(256)
+    private const val PREPARED_FEATURES_MEMO_CAP = 8_192
+
     fun prepareFeatures(track: DownloadedTrack): PreparedTrackFeatures {
+        val memoKey = if (track.id > 0L) "i:${track.id}" else "p:${track.localFilePath}"
+        preparedFeaturesMemo[memoKey]?.let { cached ->
+            if (hasSameFeatureInputs(cached.track, track)) {
+                return if (cached.track === track) cached else cached.copy(track = track)
+            }
+        }
+        val computed = computePreparedFeatures(track)
+        if (preparedFeaturesMemo.size < PREPARED_FEATURES_MEMO_CAP) {
+            preparedFeaturesMemo[memoKey] = computed
+        }
+        return computed
+    }
+
+    private fun hasSameFeatureInputs(a: DownloadedTrack, b: DownloadedTrack): Boolean =
+        a.title == b.title && a.artist == b.artist && a.album == b.album &&
+            a.genre == b.genre && a.durationSeconds == b.durationSeconds &&
+            a.releaseDate == b.releaseDate && a.bpm == b.bpm &&
+            a.musicalKey == b.musicalKey && a.loudnessLufs == b.loudnessLufs
+
+    private fun computePreparedFeatures(track: DownloadedTrack): PreparedTrackFeatures {
         val rawArtists = RecommendationEngine.splitArtists(track.artist)
         val normalizedArtists = rawArtists.map { normalizeToken(it) }
         val artistNorms: Set<String>
@@ -563,6 +591,7 @@ object MusicSimilarityScorer {
         }
     }
 
+    // Delegates to RecommendationEngine.normalizeText, which memoizes at the choke point.
     fun normalizeToken(input: String): String = RecommendationEngine.normalizeText(input)
 
     fun isMeaningfulArtist(normArtist: String): Boolean {

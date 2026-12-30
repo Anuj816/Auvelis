@@ -10,6 +10,7 @@ import com.anuj.obsidian.data.repository.discovery.PreparedTrackFeatures
 import com.anuj.obsidian.data.repository.discovery.RecordingVariant
 import com.anuj.obsidian.data.repository.discovery.SessionInteractionType
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.exp
@@ -95,10 +96,23 @@ object RecommendationEngine {
     @Volatile
     private var cachedTasteProfile: CachedTasteProfile? = null
 
+    // normalizeText memo: pure function called per artist/genre/album/candidate in
+    // taste-profile builds, similarity scoring, and stream-candidate matching.
+    // Bounded; cleared with the taste-profile cache on memory pressure.
+    private val normalizeTextMemo = ConcurrentHashMap<String, String>(256)
+    private const val NORMALIZE_TEXT_MEMO_CAP = 16_384
+
+    // splitArtists memo: artist strings repeat across the whole library/history;
+    // the regex split path is the expensive branch. Callers treat results read-only.
+    private val splitArtistsMemo = ConcurrentHashMap<String, List<String>>(256)
+    private const val SPLIT_ARTISTS_MEMO_CAP = 16_384
+
     fun trimMemoryCache() {
         synchronized(tasteProfileLock) {
             cachedTasteProfile = null
         }
+        normalizeTextMemo.clear()
+        splitArtistsMemo.clear()
     }
 
     private fun computeProfileFingerprint(
@@ -1030,6 +1044,16 @@ object RecommendationEngine {
     }
 
     fun splitArtists(rawArtist: String): List<String> {
+        if (rawArtist.length < 2) return computeSplitArtists(rawArtist)
+        splitArtistsMemo[rawArtist]?.let { return it }
+        val result = computeSplitArtists(rawArtist)
+        if (splitArtistsMemo.size < SPLIT_ARTISTS_MEMO_CAP) {
+            splitArtistsMemo[rawArtist] = result
+        }
+        return result
+    }
+
+    private fun computeSplitArtists(rawArtist: String): List<String> {
         if (rawArtist.isBlank()) return emptyList()
         if (!mayContainArtistDelimiter(rawArtist)) {
             val trimmed = rawArtist.trim()
@@ -1059,6 +1083,16 @@ object RecommendationEngine {
     }
 
     internal fun normalizeText(input: String): String {
+        if (input.length < 2) return computeNormalizedText(input)
+        normalizeTextMemo[input]?.let { return it }
+        val normalized = computeNormalizedText(input)
+        if (normalizeTextMemo.size < NORMALIZE_TEXT_MEMO_CAP) {
+            normalizeTextMemo[input] = normalized
+        }
+        return normalized
+    }
+
+    private fun computeNormalizedText(input: String): String {
         var start = 0
         var end = input.length
         while (start < end && input[start].isWhitespace()) start++
