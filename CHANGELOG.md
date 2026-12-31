@@ -1,5 +1,156 @@
 # Changelog
 
+## [2.17.12] - 2026-12-31
+
+### Fixed
+- Analytics now registers listening reliably: the playback tracker feeds Room history/completions and Rewind events from the canonical play-count gate (starts on every play instance, completions at >=90% heard), covering dual-deck, repeat-one and other callback-bypassing paths; the summary merge counts completions plus non-skipped starts instead of discarding started-but-skipped songs.
+
+### Changed
+- Lyrics smoothness/performance pass: removed the per-line progress bar, distant lines snap instead of spring-animating, continuous-scroll drift ticks are throttled, and scroll/settle springs are softer for a slower glide.
+
+## [2.17.11] - 2026-12-31
+
+### Added
+- Lyrics discovery now collects results from every provider tier (bounded deadlines) for the source picker, including usable-but-unverified results tagged "Unverified" with previews; every answering provider appears in the picker while the fastest verified result remains the default.
+- Unified lyrics button: one always-visible button opens a sheet with the provider source list (language, synced badge, opening-line previews) plus Type toggles for Romanized, Translation, and word-by-word highlight.
+
+### Changed
+- Lyrics area normalized to a plain readable presentation (20sp/28sp, uniform line heights, no glow/pill effects) with Apple Music-style continuous highlighting: sung lines fade dimmer than upcoming lines, the word sweep wipes continuously without bounce, and the list drifts slowly and continuously as playback advances through the current line.
+
+## [2.17.10] - 2026-12-31
+
+### Added
+- Mornye83 built-in lyrics providers ported: LyricsPlus (KPOE), lrc.red (Apple TTML by ISRC), LyricsHub (synced LRC catalog), and keyless Genius lyrics scraping; Paxsenix Apple gained the Zarz-LRC fallback endpoint. Spotify/Deezer-via-Paxsenix were not ported because those upstream routes now return 403.
+- Lyrics language/provider alternates: discovery keeps every verified result (winner first) with language detected from the lyrics text, selectable from a source sheet with per-provider previews.
+- KuGou lyrics switched to the verified pc flow (lyrics.kugou.com) after the legacy krcs host returned empty candidates.
+
+### Changed
+- Home/Discover section header rhythm unified (20dp top / 8dp bottom) for a consistent premium feel.
+- Bounded memoization on hot normalization paths (normalizeText/splitArtists choke points, prepared track features) cutting repeated bundle-regen and match-scoring work.
+
+### Fixed
+- Blank band above the mini-player when the nav dock collapses: page bottom insets now follow dock-collapse progress in the layout phase.
+- Selection actions dock sits just above the mini-player (removed double inset); fast-scroller clearances and list-end spacers trimmed accordingly.
+
+## [2.17.9] - 2026-12-28
+
+### Changed
+- Lyrics payload removed from library list flows (Room projection + single-column fetch by id) with write guards so batch jobs can never wipe saved lyrics; full-row paging retained for scanner/enricher/backup paths.
+- YouTube cross-provider fallback uses a bounded query ladder (ISRC, artist+title, core title, title-only) instead of a single fragile query.
+- Nav backdrop captures refresh faster during pager flights (100ms scrolling / 300ms idle polls, throttled mid-scroll captures).
+- Programmatic scrolls use tuned app springs; main-thread IO removed from diagnostics/MilkDrop init paths.
+
+### Fixed
+- Discord artwork: plain http art is upgraded to https instead of dropped, over-long upgraded URLs fall back to the original.
+- Selection actions and search chips alignment; Library page gained the bottom clearance other pages already had.
+
+## [2.17.8] - 2026-12-27
+
+### Fixed
+- Lossless playback: probes now await in preference order and return at the first reachable candidate; phase timeouts no longer invalidate unproven URLs, and lossless is preferred unless the 320 tier is selected.
+- Landscape lyrics area enlarged with scaled text and no layout shift when synced lines appear/disappear.
+- Visualizer tap feeds a full contiguous 1024-frame window (was sparse tail snippets), fixing smeared/laggy response.
+- DSP: resampling-rate choice now persists; reverse-sync persistence debounced and no-op syncs skipped.
+
+### Changed
+- Downloaded-track lookups derive from the shared index and cache the fallback index by list identity.
+- Premium artwork rims completed on YouTube playlist and Home/mini-player peek thumbnails.
+
+## [2.17.7] - 2026-12-26
+
+### Added
+- Native Tidal/Qobuz/Amazon/Gaana link resolution in the existing resolver (page-meta title/artist extraction); the Odesli layer was removed after its public API was retired (401).
+
+### Changed
+- Because-You-Listen shelves blend internet tracks (locals capped ~60% when online candidates exist); lossless stream candidates are probed first with a larger phase budget.
+- Nav lens pill stays normal-sized during pager scrolls; player customization reached landscape parity and is tagged WORK IN PROGRESS in Settings.
+- Networking: JioSaavn fallback endpoints race concurrently after the first yields nothing; per-artist normalized names cached in track features.
+
+### Fixed
+- Premium neutral rims unified on artwork placeholders, search rows, Home cards, and mini-player peeks.
+
+## [2.17.6] - 2026-12-26
+
+### Added
+- Random playstyle: one-tap full-internet shuffle (broad random queries merged across catalog + YouTube) from the Discover header.
+
+### Changed
+- Premium Discover unification (cards, titles, rhythm, white play buttons); most Home discovery content moved to the Discover tab.
+- Recommendations regularly blend latest/trending internet tracks (freshness-gated pool, chart front-loading, 12-minute pool TTL); taste-profile stage split from bundle scoring so pool/track churn no longer rebuilds it.
+
+### Fixed
+- Discover shelf overlap from multi-row slots stacking in the lazy list.
+- Library top bar now scrolls/collapses with the list and locks open while interacting; animation teleports in nav morph and header lock removed.
+- Nav backdrop capture uses the exact rect beneath the bar (no shifted-strip artifacts).
+
+## [2.17.5] - 2026-12-25
+
+### Added
+- Optional self-hosted yt-relay (extraction/search only, token auth, bounded cache) with local yt-dlp fallback always available.
+
+### Changed
+- Progressive search: catalog results stream in as soon as they land instead of waiting for the slowest branch.
+- Stream candidates probed concurrently in preference order; temp-cache lookups probe by filename first; YouTube stream entries live 3h (expiry validated per hit).
+
+### Fixed
+- Liquid-glass nav rebuilt to the reference optics (near-transparent capsule, magnifying lens, roaming specular).
+
+## [2.17.4] - 2026-12-25
+
+### Changed
+- Liquid glass engages for existing installs (one-time migration) with full glass optics across nav dock, lens, orb, mini-player, menus and overlays.
+- Customization sliders de-lagged (persist on release, quantized placement drags); no-op speed/pitch updates skipped.
+
+### Fixed
+- Discover item placement animates on data updates; glass slider state delegate import.
+
+## [2.17.3] - 2026-12-25
+
+### Added
+- Instant online queueing (zero-network enqueue with background stream upgrade) and synced tab sliding (lens follows pager flights).
+
+### Changed
+- Liquid-glass behaviors: velocity lens stretch, roaming specular highlight, dock settle pop, orb press physics; backdrop capture gated to started lifecycle and pooled/Adaptive.
+
+### Fixed
+- Control remapping gesture ownership and keyed reorder rows; DSP global-state restore deferred off the main thread; hero artwork pager easing.
+
+## [2.17.2] - 2026-12-25
+
+### Changed
+- Progress smoothness: widget updates throttled to 500ms with projection, mini-player extrapolation with glide-on-resume instead of snap-twice.
+- Discover split into per-slot items for smoother scrolling; filtered queue rows animate.
+
+### Fixed
+- Nav drag stall and edge-zoom wiring; dead chart state removed from Home.
+
+## [2.17.1] - 2026-12-25
+
+### Added
+- Discover tab (Library/Queue preserved) with Home discovery content moved over; artist-search shortcut in Library presets the Artists search filter.
+- Free player placement: drag any control anywhere in edit mode (persisted offsets).
+- True backdrop blur for the nav dock via PixelCopy capture (exact-rect, settle-triggered).
+
+### Changed
+- Nav bar rebuilt as a Liquid Glass capsule from the reference recording, with delta-based lens drag and glitch-proof animations.
+- Back press closes the full player before background places (search overlay, pager, settings).
+
+### Fixed
+- Discover move compile errors and nav drag/edge-zoom glitches.
+
+## [2.17.0] - 2026-12-25
+
+### Added
+- Liquid Glass system end-to-end (toggle + intensity, default on): nav dock/lens/orb, mini-player, player menu, settings cards, search overlay.
+- Player control customization: visibility, capsule/metadata order, five size scales, bottom-chrome order, free-placement offsets (persisted).
+- Studio Default clean-chain DSP preset; full DSP engine state persists globally across restarts.
+- Studio Chain truth layer: live active-section flags from the compiled snapshot through the processor to the UI chain strip.
+
+### Changed
+- Navigation bar becomes iOS ultra-thin material with zero theme tint.
+
+### Fixed
+- Lyric ticker reserves exact visible height when no timestamped lines exist (no artwork shift); customization sizes-batch compile errors.
 ## [2.16.0] - 2026-12-24
 
 ### Added

@@ -79,6 +79,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -716,14 +717,24 @@ private fun PlayerModulePlacementBox(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    var offX by remember(baseOffsetX, baseOffsetY) { mutableFloatStateOf(baseOffsetX) }
-    var offY by remember(baseOffsetX, baseOffsetY) { mutableFloatStateOf(baseOffsetY) }
+    // Stable state holders: pointerInput(Unit) keeps the first lambda forever, so
+    // keying remember() on the persisted offsets replaced the state instance after
+    // every persist while drags kept writing the stale one (freeze/jump glitch).
+    val offXState = remember { mutableFloatStateOf(baseOffsetX.coerceIn(-140f, 140f)) }
+    val offYState = remember { mutableFloatStateOf(baseOffsetY.coerceIn(-100f, 100f)) }
+    val draggingState = remember { mutableStateOf(false) }
+    LaunchedEffect(baseOffsetX, baseOffsetY) {
+        if (!draggingState.value) {
+            offXState.floatValue = baseOffsetX.coerceIn(-140f, 140f)
+            offYState.floatValue = baseOffsetY.coerceIn(-100f, 100f)
+        }
+    }
     Box(
         modifier = modifier
             .offset {
                 IntOffset(
-                    (offX * density).roundToInt(),
-                    (offY * density).roundToInt()
+                    (offXState.floatValue * density).roundToInt(),
+                    (offYState.floatValue * density).roundToInt()
                 )
             }
             .then(
@@ -745,20 +756,31 @@ private fun PlayerModulePlacementBox(
                                 down.consume()
                                 val downId = down.id
                                 val downPosition = down.position
-                                val startX = offX
-                                val startY = offY
+                                val startX = offXState.floatValue
+                                val startY = offYState.floatValue
                                 var dragging = false
                                 while (true) {
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change = event.changes.firstOrNull { it.id == downId } ?: break
+                                    val change = event.changes.firstOrNull { it.id == downId }
+                                    if (change == null) {
+                                        if (dragging) {
+                                            onPersistOffset(offXState.floatValue, offYState.floatValue)
+                                            draggingState.value = false
+                                        }
+                                        break
+                                    }
                                     if (!change.pressed) {
-                                        if (dragging) onPersistOffset(offX, offY)
+                                        if (dragging) {
+                                            onPersistOffset(offXState.floatValue, offYState.floatValue)
+                                            draggingState.value = false
+                                        }
                                         break
                                     }
                                     val dxPx = change.position.x - downPosition.x
                                     val dyPx = change.position.y - downPosition.y
                                     if (!dragging && (dxPx * dxPx + dyPx * dyPx) > viewConfiguration.touchSlop * viewConfiguration.touchSlop) {
                                         dragging = true
+                                        draggingState.value = true
                                     }
                                     if (dragging) {
                                         change.consume()
@@ -766,9 +788,9 @@ private fun PlayerModulePlacementBox(
                                         val newY = (startY + dyPx / density).coerceIn(-100f, 100f)
                                         // Quantize to 0.5dp steps: layout passes only
                                         // when the applied offset actually changes.
-                                        if (kotlin.math.abs(newX - offX) >= 0.5f || kotlin.math.abs(newY - offY) >= 0.5f) {
-                                            offX = newX
-                                            offY = newY
+                                        if (kotlin.math.abs(newX - offXState.floatValue) >= 0.5f || kotlin.math.abs(newY - offYState.floatValue) >= 0.5f) {
+                                            offXState.floatValue = newX
+                                            offYState.floatValue = newY
                                         }
                                     }
                                 }
