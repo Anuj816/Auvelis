@@ -121,7 +121,9 @@ internal fun ObsidianBottomNavigationSection(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (!isFullPlayerVisible && hasCurrentTrack) {
-            Spacer(modifier = Modifier.height(78.dp))
+            // Matches the mini-player footprint (58dp card + 3dp vertical padding):
+            // 78dp left a permanent blank strip above the mini-player.
+            Spacer(modifier = Modifier.height(64.dp))
         }
 
         if (!isExpandedLayout) {
@@ -706,7 +708,8 @@ internal fun Modifier.dockAwareBottomBarInset(
     val rawProgress = dockCollapseProgressProvider?.invoke() ?: 0f
     val progress = if (rawProgress.isFinite()) rawProgress.coerceIn(0f, 1f) else 0f
     val fullInsetPx = bottomBarInset.roundToPx().coerceAtLeast(0)
-    val reductionPx = (progress * bottomNavHeightPx.coerceAtLeast(0)).roundToInt()
+    val navHeightPx = if (bottomNavHeightPx > 0) bottomNavHeightPx else 74.dp.roundToPx()
+    val reductionPx = (progress * navHeightPx.coerceAtLeast(0)).roundToInt()
     val effectiveInsetPx = (fullInsetPx - reductionPx).coerceAtLeast(0)
     val childMaxHeight = if (constraints.hasBoundedHeight) {
         (constraints.maxHeight - effectiveInsetPx).coerceAtLeast(0)

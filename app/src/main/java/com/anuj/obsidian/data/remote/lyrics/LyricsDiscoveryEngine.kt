@@ -42,6 +42,7 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -272,39 +273,50 @@ internal class LyricsDiscoveryEngine(
                 !rateLimitTracker.isProviderCoolingDown(provider.providerId)
         }
 
-        // Tier 1: Primary synced & high-coverage catalogs
+        // Tier 1: Primary synced & high-coverage catalogs. Collect with a grace
+        // window after the first HIGH synced winner so alternate providers still
+        // land in the pool (powers the lyrics-source switcher) instead of being
+        // cancelled the moment the fastest provider answers.
         val tier1 = rateLimitTracker.sortByHealth(activeProviders.filter { it.tier <= 1 })
         val tier1Winner = runProviderBatch(
             batch = tier1,
             meta = meta,
             queries = queries,
             verifiedOut = verifiedPool,
-            stopOnHighSynced = true
+            stopOnHighSynced = true,
+            graceAfterWinnerMs = 3_000L,
+            batchDeadlineMs = 9_000L
         )
-        if (tier1Winner != null) {
-            return@withContext commitWinner(meta, tier1Winner, verifiedPool)
-        }
 
         val bestAfterTier1 = verifiedPool.minWithOrNull(LyricsMatchVerifier.CANDIDATE_RANK_COMPARATOR)
         // Tier 2: Extended synced regional/community catalogs.
         // If Tier 1 already secured HIGH plain lyrics, only check Tier 2 providers that can upgrade to synced LRC.
+        // When Tier 1 already won synced, Tier 2 still runs briefly as alternates
+        // enrichment (more provider/language choices); its winner does not replace Tier 1's.
         val tier2Raw = if (bestAfterTier1?.confidence == LyricsConfidence.HIGH) {
             activeProviders.filter { it.tier == 2 && it.supportsSynced }
         } else {
             activeProviders.filter { it.tier == 2 }
         }
         val tier2 = rateLimitTracker.sortByHealth(tier2Raw)
+        var tier2Winner: VerifiedLyricsCandidate? = null
         if (tier2.isNotEmpty()) {
-            val tier2Winner = runProviderBatch(
+            tier2Winner = runProviderBatch(
                 batch = tier2,
                 meta = meta,
                 queries = queries,
                 verifiedOut = verifiedPool,
-                stopOnHighSynced = true
+                stopOnHighSynced = true,
+                graceAfterWinnerMs = 1_500L,
+                batchDeadlineMs = 6_000L
             )
-            if (tier2Winner != null) {
-                return@withContext commitWinner(meta, tier2Winner, verifiedPool)
-            }
+        }
+        val tierWinner = tier1Winner ?: tier2Winner
+        if (tierWinner != null && tier1Winner != null) {
+            return@withContext commitWinner(meta, tierWinner, verifiedPool)
+        }
+        if (tierWinner != null && bestAfterTier1?.isSynced == true) {
+            return@withContext commitWinner(meta, tierWinner, verifiedPool)
         }
 
         // Tier 3: Plain-text fallbacks (ONLY if neither Tier 1 nor Tier 2 reached HIGH confidence!)
@@ -425,7 +437,9 @@ internal class LyricsDiscoveryEngine(
         meta: NormalizedLyricsMetadata,
         queries: List<LyricsSearchQuery>,
         verifiedOut: MutableList<VerifiedLyricsCandidate>,
-        stopOnHighSynced: Boolean
+        stopOnHighSynced: Boolean,
+        graceAfterWinnerMs: Long = 0L,
+        batchDeadlineMs: Long = Long.MAX_VALUE
     ): VerifiedLyricsCandidate? {
         if (batch.isEmpty()) return null
         val concurrencyLimit = maxConcurrencyProvider().coerceIn(1, 8)
@@ -453,9 +467,25 @@ internal class LyricsDiscoveryEngine(
 
             var earlyBest: VerifiedLyricsCandidate? = null
             var remaining = jobs.size
+            val batchStartMs = System.currentTimeMillis()
+            var graceDeadlineMs = Long.MAX_VALUE
             try {
                 while (remaining > 0) {
-                    val (provider, result, elapsedMs) = resultsChannel.receive()
+                    if (earlyBest != null && graceAfterWinnerMs <= 0L) break
+                    val nowMs = System.currentTimeMillis()
+                    val deadlineMs = when {
+                        earlyBest != null && graceAfterWinnerMs > 0L -> graceDeadlineMs
+                        batchDeadlineMs != Long.MAX_VALUE -> batchStartMs + batchDeadlineMs
+                        else -> Long.MAX_VALUE
+                    }
+                    val outcome = if (deadlineMs == Long.MAX_VALUE) {
+                        resultsChannel.receive()
+                    } else {
+                        val waitMs = deadlineMs - nowMs
+                        if (waitMs <= 0L) break
+                        withTimeoutOrNull(waitMs) { resultsChannel.receive() } ?: break
+                    }
+                    val (provider, result, elapsedMs) = outcome
                     remaining--
 
                     if (result.retryAfterMs > 0L) {
@@ -478,19 +508,17 @@ internal class LyricsDiscoveryEngine(
                         val verified = LyricsMatchVerifier.verifyAndScore(meta, cand)
                         if (verified != null) {
                             verifiedOut.add(verified)
-                            if (stopOnHighSynced &&
+                            if (earlyBest == null && stopOnHighSynced &&
                                 verified.confidence == LyricsConfidence.HIGH &&
                                 verified.isSynced
                             ) {
                                 earlyBest = verified
+                                if (graceAfterWinnerMs > 0L) {
+                                    graceDeadlineMs = System.currentTimeMillis() + graceAfterWinnerMs
+                                }
                                 break
                             }
                         }
-                    }
-
-                    if (earlyBest != null) {
-                        jobs.forEach { it.cancel() }
-                        break
                     }
                 }
             } finally {

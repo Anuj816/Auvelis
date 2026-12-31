@@ -981,5 +981,40 @@ The night city grows</response></result>""", emptyMap())
         assertEquals("Some Source", lyricsProviderDisplayName("some-source"))
     }
 
+    @Test
+    fun engine_graceWindowCollectsAlternatesAfterFastWinner() = runBlocking {
+        fun fakeProvider(id: String, tier: Int, delayMs: Long, synced: Boolean, line: String): LyricsProviderClient =
+            object : LyricsProviderClient {
+                override val providerId = id
+                override val displayName = id
+                override val tier = tier
+                override val supportsSynced = synced
+                override suspend fun search(metadata: NormalizedLyricsMetadata, queries: List<LyricsSearchQuery>): LyricsProviderResult {
+                    if (delayMs > 0L) delay(delayMs)
+                    return LyricsProviderResult(
+                        candidates = listOf(
+                            LyricsCandidate(
+                                providerId = id,
+                                matchedTitle = "Kesariya",
+                                matchedArtist = "Arijit Singh",
+                                matchedDurationSec = 268,
+                                rawLyrics = if (synced) "[00:15.00] $line\n[00:19.00] $line\n[00:24.00] $line" else "$line\n$line\n$line\n$line",
+                                isSynced = synced
+                            )
+                        )
+                    )
+                }
+            }
+        val fastSynced = fakeProvider("lrclib", tier = 1, delayMs = 0L, synced = true, line = "The night will remember your love and the heart that you gave with all that you have when the light fades")
+        val slowSynced = fakeProvider("netease", tier = 1, delayMs = 400L, synced = true, line = "Kesariya tera ishq hai piya aur chandni teri chaandni")
+        val tier2Synced = fakeProvider("kugou", tier = 2, delayMs = 0L, synced = true, line = "The night will remember your love and the heart that you gave with all that you have when the light fades")
+        val engine = LyricsDiscoveryEngine(providers = listOf(fastSynced, slowSynced, tier2Synced))
+        val result = engine.discover(LyricsTrackInput(title = "Kesariya", artist = "Arijit Singh", durationSeconds = 268))
+        assertTrue(result.isSuccess)
+        assertEquals("Fastest HIGH synced provider stays the default winner", "lrclib", result.providerId)
+        assertTrue("grace window must collect slow + tier2 alternates, got ${result.alternates}", result.alternates.size >= 3)
+        assertEquals("lrclib", result.alternates.first().providerId)
+    }
+
 }
 
