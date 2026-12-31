@@ -560,7 +560,7 @@ internal fun LyricsSourceSelectionSheet(
             ) {
                 itemsIndexed(
                     items = options,
-                    key = { index, option -> "src_$index_${option.providerId}_${option.lyrics.hashCode()}" }
+                    key = { index, option -> "src_${index}_${option.providerId}_${option.lyrics.hashCode()}" }
                 ) { index, option ->
                     val selected = index == selectedIndex
                     val preview = remember(option.lyrics) { lyricsPreviewText(option.lyrics) }
