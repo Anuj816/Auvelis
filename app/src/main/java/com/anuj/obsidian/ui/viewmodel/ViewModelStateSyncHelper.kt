@@ -16,6 +16,8 @@ import com.anuj.obsidian.data.model.SearchResultItem
 import com.anuj.obsidian.data.model.TrendingChart
 import com.anuj.obsidian.data.remote.MusicApiService
 import com.anuj.obsidian.data.remote.lyrics.LyricsLanguageOption
+import com.anuj.obsidian.data.remote.lyrics.LyricsMatchVerifier
+import com.anuj.obsidian.data.remote.lyrics.LyricsMetadataNormalizer
 import com.anuj.obsidian.data.remote.ObsidianHttpClient
 import com.anuj.obsidian.data.repository.ObsidianRepository
 import com.anuj.obsidian.data.repository.RecommendationEngine
@@ -916,6 +918,8 @@ internal class ViewModelStateSyncHelper(
                         cur?.id == track.id && cur.localFilePath == track.localFilePath
                     ) {
                         currentTrackLyricsFlow.value = track.lyrics
+                        lyricsAlternativesFlow.value = listOf(savedLyricsOption(track.lyrics))
+                        selectedLyricsAlternativeIndexFlow.value = 0
                     }
                     playerManager.updateTrackLyrics(track.id, track.lyrics, track.title, track.artist)
                 } else {
@@ -927,7 +931,9 @@ internal class ViewModelStateSyncHelper(
                         curAfter.localFilePath == track.localFilePath
                     if (isStillCurrentGen && sameTrackStillPlaying) {
                         currentTrackLyricsFlow.value = fetched
-                        lyricsAlternativesFlow.value = result.alternates
+                        lyricsAlternativesFlow.value = result.alternates.ifEmpty {
+                            if (fetched.isNotBlank()) listOf(savedLyricsOption(fetched)) else emptyList()
+                        }
                         selectedLyricsAlternativeIndexFlow.value = 0
                         if (fetched.isNotBlank()) {
                             lyricsStatusHintFlow.value = null
@@ -964,6 +970,17 @@ internal class ViewModelStateSyncHelper(
                 }
             }
         }
+    }
+
+    private fun savedLyricsOption(lyrics: String): LyricsLanguageOption {
+        val (code, label) = LyricsMetadataNormalizer.detectLyricsLanguage(lyrics)
+        return LyricsLanguageOption(
+            providerId = "saved",
+            languageCode = code,
+            languageLabel = label,
+            lyrics = lyrics,
+            isSynced = LyricsMatchVerifier.validateAndCleanSyncedLrc(lyrics) != null
+        )
     }
 
     fun selectLyricsAlternative(index: Int) {

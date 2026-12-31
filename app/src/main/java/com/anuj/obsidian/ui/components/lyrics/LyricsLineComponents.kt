@@ -61,9 +61,7 @@ import com.anuj.obsidian.ui.theme.ObsidianShapes
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.sin
 
 private val LYRIC_GLIDE_EASING = com.anuj.obsidian.ui.animation.ObsidianMotion.Lyrics.GlideEasing
 private val LYRIC_ROW_SPRING = com.anuj.obsidian.ui.animation.ObsidianMotion.Lyrics.RowSpring
@@ -163,7 +161,8 @@ internal fun LyricsLazyList(
     textMutedColor: Color,
     onWordSeekTargetMs: (Long) -> Unit,
     onLineSeekTargetMs: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showWordHighlight: Boolean = true
 ) {
     val lyricLineKeys = remember(parsedLines) {
         com.anuj.obsidian.ui.screens.buildUniqueHomeLazyKeys(parsedLines) { line ->
@@ -241,7 +240,8 @@ internal fun LyricsLazyList(
                     textPrimaryColor = textPrimaryColor,
                     textMutedColor = textMutedColor,
                     onWordClick = rememberedOnWordClick,
-                    onLineClick = rememberedOnLineClick
+                    onLineClick = rememberedOnLineClick,
+                    showWordHighlight = showWordHighlight
                 )
             }
         }
@@ -380,28 +380,9 @@ private fun KaraokeSweepWord(
         )
     }
 
-    Box(
-        modifier = Modifier
-            .graphicsLayer {
-                shape = KaraokeWordShape
-                clip = true
-                if (bypassAnimation) return@graphicsLayer
-                val shiftedMs = interpolatedPosMsState.longValue + offsetMsProvider()
-                val rawP = ((shiftedMs - token.startMs) * invWordDur).coerceIn(0f, 1f)
-                if (rawP > 0f && rawP < 1f) {
-                    val liftBell = sin(rawP * PI.toFloat())
-                    val s = 1f + 0.045f * liftBell
-                    scaleX = s
-                    scaleY = s
-                    translationY = -2.0.dp.toPx() * liftBell
-                } else {
-                    scaleX = 1f
-                    scaleY = 1f
-                    translationY = 0f
-                }
-            }
-            .clickable(onClick = onClick)
-    ) {
+    // Apple-style continuous sweep: no per-word bounce/scale, the highlight
+    // simply wipes across the word as playback reaches it.
+    Box(modifier = Modifier.clickable(onClick = onClick)) {
         Text(
             text = token.word,
             style = baseStyle
@@ -484,7 +465,8 @@ private fun LyricLineItem(
     textMutedColor: Color,
     onWordClick: (Int) -> Unit,
     onLineClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showWordHighlight: Boolean = true
 ) {
     val targetActiveFraction = if (isActive) 1f else 0f
     // Normal reading presentation: near-uniform size/opacity so distant lines
@@ -496,12 +478,14 @@ private fun LyricLineItem(
         distanceBucket == 2 -> 0.96f
         else -> 0.94f
     }
+    // Apple Music-style dimming: upcoming lines stay lighter grey, already-sung
+    // lines fade further back, current line is full white.
     val targetAlpha = when {
         !isSyncedLyrics -> 0.92f
         isActive -> 1.0f
-        distanceBucket == 1 -> if (isPassed) 0.62f else 0.58f
-        distanceBucket == 2 -> if (isPassed) 0.52f else 0.48f
-        else -> if (isPassed) 0.45f else 0.42f
+        distanceBucket == 1 -> if (isPassed) 0.50f else 0.68f
+        distanceBucket == 2 -> if (isPassed) 0.42f else 0.55f
+        else -> if (isPassed) 0.38f else 0.48f
     }
 
     val activeFractionState = if (bypassRowAnimation) {
@@ -527,13 +511,13 @@ private fun LyricLineItem(
     } else {
         animateFloatAsState(
             targetValue = targetAlpha,
-            animationSpec = tween(durationMillis = 360, easing = LYRIC_GLIDE_EASING),
+            animationSpec = LYRIC_FOCUS_SPRING,
             label = "lyric_alpha"
         )
     }
 
     val unplayedWordColor = remember(textMutedColor) { textMutedColor.copy(alpha = 0.72f) }
-    val inactiveTextColor = if (!isSyncedLyrics || isPassed) textPrimaryColor else textMutedColor
+    val inactiveTextColor = if (!isSyncedLyrics) textPrimaryColor else textMutedColor
     val lineStartMs = line.syncedLine?.startMs ?: (line.timeSeconds * 1000f).toLong().coerceAtLeast(0L)
 
     Box(
@@ -554,7 +538,7 @@ private fun LyricLineItem(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             val wordTokens = line.syncedLine?.words.orEmpty()
-            if (isSyncedLyrics && wordTokens.isNotEmpty() && isActive) {
+            if (isSyncedLyrics && showWordHighlight && wordTokens.isNotEmpty() && isActive) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalArrangement = Arrangement.spacedBy(0.dp)

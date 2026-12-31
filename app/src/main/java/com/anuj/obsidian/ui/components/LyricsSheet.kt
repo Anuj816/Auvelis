@@ -115,6 +115,7 @@ fun LyricsPanel(
     var showTranslation by remember { mutableStateOf(true) }
     var showCustomSearchDialog by remember { mutableStateOf(false) }
     var showSourceSelection by remember(track.id) { mutableStateOf(false) }
+    var showWordHighlight by remember(track.id) { mutableStateOf(true) }
 
     var searchTitleInput by remember(track.id) { mutableStateOf(track.title) }
     var searchArtistInput by remember(track.id) { mutableStateOf(track.artist) }
@@ -497,7 +498,7 @@ fun LyricsPanel(
                     )
                 }
 
-                if (languageOptions.size > 1) {
+                if (parsedLines.isNotEmpty()) {
                     LyricsSourceSwitchButton(
                         currentOption = languageOptions.getOrNull(selectedLanguageIndex),
                         optionsCount = languageOptions.size,
@@ -516,26 +517,27 @@ fun LyricsPanel(
                                 haptic.safePerform(HapticFeedbackType.TextHandleMove)
                                 onSelectLanguageIndex(index)
                                 showSourceSelection = false
+                            },
+                            showRomanized = showRomanized,
+                            showTranslation = showTranslation,
+                            hasAnyRomanization = hasAnyRomanization,
+                            hasAnyTranslation = hasAnyTranslation,
+                            onToggleRomanized = {
+                                showRomanized = !showRomanized
+                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                            },
+                            onToggleTranslation = {
+                                showTranslation = !showTranslation
+                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                            },
+                            showWordHighlight = showWordHighlight,
+                            hasWordHighlight = isSyncedLyrics && parsedLines.any { !it.syncedLine?.words.isNullOrEmpty() },
+                            onToggleWordHighlight = {
+                                showWordHighlight = !showWordHighlight
+                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
                             }
                         )
                     }
-                }
-
-                if (parsedLines.isNotEmpty() && (hasAnyRomanization || hasAnyTranslation)) {
-                    LyricsLanguageToggleBar(
-                        hasAnyRomanization = hasAnyRomanization,
-                        hasAnyTranslation = hasAnyTranslation,
-                        showRomanized = showRomanized,
-                        showTranslation = showTranslation,
-                        onToggleRomanized = {
-                            showRomanized = !showRomanized
-                            haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                        },
-                        onToggleTranslation = {
-                            showTranslation = !showTranslation
-                            haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                        }
-                    )
                 } else {
                     Spacer(modifier = Modifier.height(4.dp))
                 }
@@ -574,6 +576,7 @@ fun LyricsPanel(
                         textMutedColor = appColors.textMuted,
                         onWordSeekTargetMs = stableLyricSeekToMs,
                         onLineSeekTargetMs = stableLyricSeekToMs,
+                        showWordHighlight = showWordHighlight,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)

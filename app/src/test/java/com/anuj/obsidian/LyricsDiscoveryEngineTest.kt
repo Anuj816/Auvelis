@@ -1053,7 +1053,7 @@ The night city grows</response></result>""", emptyMap())
         assertTrue("tier3 provider missing from $ids", "genius" in ids)
         assertTrue("unverified provider missing from $ids", "kugou" in ids)
         val unverified = result.alternates.first { it.providerId == "kugou" }
-        assertEquals(Lcom.anuj.obsidian.data.remote.lyrics.LyricsConfidence.NONE, unverified.confidence)
+        assertEquals(LyricsConfidence.NONE, unverified.confidence)
         assertEquals("lrclib", result.alternates.first().providerId)
     }
 

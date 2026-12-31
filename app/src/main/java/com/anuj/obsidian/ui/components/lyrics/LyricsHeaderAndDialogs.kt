@@ -427,7 +427,8 @@ internal fun lyricsProviderDisplayName(providerId: String): String {
         "textyl" to "Textyl", "lyricsovh" to "Lyrics.ovh", "lyrist" to "Lyrist",
         "lololyrics" to "LoloLyrics", "gaana" to "Gaana", "chartlyrics" to "ChartLyrics",
         "genius" to "Genius", "lyricsplus" to "LyricsPlus", "lrcred" to "lrc.red",
-        "lyricshub" to "LyricsHub", "ytmusic" to "YouTube Music", "yt_timedtext" to "YouTube Captions"
+        "lyricshub" to "LyricsHub", "ytmusic" to "YouTube Music", "yt_timedtext" to "YouTube Captions",
+        "saved" to "Saved lyrics", "existing_track" to "Saved lyrics"
     )
     known[providerId.lowercase()]?.let { return it }
     return providerId.replace('-', ' ').replace('_', ' ')
@@ -515,6 +516,74 @@ internal fun LyricsSourceSwitchButton(
     }
 }
 
+@Composable
+private fun LyricsTypeToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    val appColors = ObsidianTheme.colors
+    Surface(
+        onClick = onClick,
+        shape = ObsidianShapes.Dp16,
+        color = if (checked) {
+            appColors.primary.copy(alpha = 0.16f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.45f)
+        },
+        border = BorderStroke(
+            width = 0.75.dp,
+            color = if (checked) {
+                appColors.primary.copy(alpha = 0.55f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.40f)
+            }
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    color = appColors.textPrimary,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                Text(
+                    text = subtitle,
+                    color = appColors.textMuted,
+                    fontSize = 11.5.sp,
+                    maxLines = 1
+                )
+            }
+            if (checked) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = "On",
+                    tint = appColors.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            } else {
+                Text(
+                    text = "Off",
+                    color = appColors.textMuted,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
 /** Bottom-sheet picker listing every provider result with a short lyrics preview. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -522,7 +591,16 @@ internal fun LyricsSourceSelectionSheet(
     options: List<LyricsLanguageOption>,
     selectedIndex: Int,
     onDismiss: () -> Unit,
-    onSelect: (Int) -> Unit
+    onSelect: (Int) -> Unit,
+    showRomanized: Boolean = true,
+    showTranslation: Boolean = true,
+    hasAnyRomanization: Boolean = false,
+    hasAnyTranslation: Boolean = false,
+    onToggleRomanized: () -> Unit = {},
+    onToggleTranslation: () -> Unit = {},
+    showWordHighlight: Boolean = true,
+    hasWordHighlight: Boolean = false,
+    onToggleWordHighlight: () -> Unit = {}
 ) {
     val appColors = ObsidianTheme.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -552,11 +630,22 @@ internal fun LyricsSourceSelectionSheet(
                 fontSize = 12.5.sp,
                 lineHeight = 17.sp
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            val hasTypeRows = hasAnyRomanization || hasAnyTranslation || hasWordHighlight
+            if (options.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = "LYRICS SOURCE",
+                    color = appColors.textMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 520.dp),
+                    .heightIn(max = if (hasTypeRows) 340.dp else 520.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 itemsIndexed(
@@ -650,86 +739,44 @@ internal fun LyricsSourceSelectionSheet(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-internal fun LyricsLanguageToggleBar(
-    hasAnyRomanization: Boolean,
-    hasAnyTranslation: Boolean,
-    showRomanized: Boolean,
-    showTranslation: Boolean,
-    onToggleRomanized: () -> Unit,
-    onToggleTranslation: () -> Unit
-) {
-    val appColors = ObsidianTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (hasAnyRomanization) {
-            Surface(
-                onClick = onToggleRomanized,
-                shape = ObsidianShapes.Dp18,
-                color = if (showRomanized) appColors.primary else Color.White.copy(alpha = 0.09f),
-                border = BorderStroke(
-                    width = 0.75.dp,
-                    color = if (showRomanized) appColors.primaryLight.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.15f)
-                ),
-                modifier = Modifier.testTag("lyrics_romanized_toggle")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Translate,
-                        contentDescription = null,
-                        tint = if (showRomanized) appColors.onPrimary else Color.White.copy(alpha = 0.75f),
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "Romanized",
-                        color = if (showRomanized) appColors.onPrimary else Color.White.copy(alpha = 0.85f),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-        if (hasAnyTranslation) {
-            Surface(
-                onClick = onToggleTranslation,
-                shape = ObsidianShapes.Dp18,
-                color = if (showTranslation) appColors.secondary else Color.White.copy(alpha = 0.09f),
-                border = BorderStroke(
-                    width = 0.75.dp,
-                    color = if (showTranslation) appColors.secondary.copy(alpha = 0.75f) else Color.White.copy(alpha = 0.15f)
-                ),
-                modifier = Modifier.testTag("lyrics_translation_toggle")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Language,
-                        contentDescription = null,
-                        tint = if (showTranslation) appColors.onSecondary else Color.White.copy(alpha = 0.75f),
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "Translation",
-                        color = if (showTranslation) appColors.onSecondary else Color.White.copy(alpha = 0.85f),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+            if (hasTypeRows) {
+                Spacer(modifier = Modifier.height(18.dp))
+                Text(
+                    text = "TYPE",
+                    color = appColors.textMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (hasAnyRomanization) {
+                        LyricsTypeToggleRow(
+                            title = "Romanized",
+                            subtitle = "Transliteration in Latin script",
+                            checked = showRomanized,
+                            testTag = "lyrics_romanized_toggle",
+                            onClick = onToggleRomanized
+                        )
+                    }
+                    if (hasAnyTranslation) {
+                        LyricsTypeToggleRow(
+                            title = "Translation",
+                            subtitle = "Translated line under the original",
+                            checked = showTranslation,
+                            testTag = "lyrics_translation_toggle",
+                            onClick = onToggleTranslation
+                        )
+                    }
+                    if (hasWordHighlight) {
+                        LyricsTypeToggleRow(
+                            title = "Word-by-word highlight",
+                            subtitle = "Sweep highlight follows the singing word",
+                            checked = showWordHighlight,
+                            testTag = "lyrics_word_highlight_toggle",
+                            onClick = onToggleWordHighlight
+                        )
+                    }
                 }
             }
         }
