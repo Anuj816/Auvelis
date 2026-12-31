@@ -64,12 +64,10 @@ import kotlinx.coroutines.flow.map
 import kotlin.math.abs
 
 private val LYRIC_GLIDE_EASING = com.anuj.obsidian.ui.animation.ObsidianMotion.Lyrics.GlideEasing
-private val LYRIC_ROW_SPRING = com.anuj.obsidian.ui.animation.ObsidianMotion.Lyrics.RowSpring
 private val LYRIC_FOCUS_SPRING = com.anuj.obsidian.ui.animation.ObsidianMotion.Lyrics.FocusSpring
 private val LYRIC_SCROLL_SPRING = com.anuj.obsidian.ui.animation.ObsidianMotion.Lyrics.ScrollSpring
 private val LYRIC_SETTLE_SPRING = com.anuj.obsidian.ui.animation.ObsidianMotion.Lyrics.SettleSpring
 private val KaraokeWordShape = ObsidianShapes.Dp6
-private val LyricProgressShape = ObsidianShapes.Dp2
 private val LyricLineCardShape = ObsidianShapes.Dp16
 
 @Immutable
@@ -406,42 +404,6 @@ private fun KaraokeSweepWord(
     }
 }
 
-@Composable
-private fun ActiveLyricProgressBar(
-    lineStartMs: Long,
-    nextLineStartMs: Long,
-    activeFractionState: State<Float>,
-    interpolatedPosMsState: LongState,
-    offsetMsProvider: () -> Long,
-    progressBrush: Brush
-) {
-    val lineDurationMs = (nextLineStartMs - lineStartMs).coerceAtLeast(400L).toFloat()
-    val invLineDur = 1.0f / lineDurationMs
-
-    Spacer(modifier = Modifier.height(6.dp))
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(3.dp)
-            .graphicsLayer {
-                shape = LyricProgressShape
-                clip = true
-                val activeF = activeFractionState.value
-                if (activeF <= 0.01f) {
-                    alpha = 0f
-                    scaleX = 0f
-                } else {
-                    val shiftedMs = interpolatedPosMsState.longValue + offsetMsProvider()
-                    val progress = ((shiftedMs - lineStartMs) * invLineDur).coerceIn(0f, 1f)
-                    scaleX = progress
-                    alpha = if (progress > 0f) activeF else 0f
-                }
-                transformOrigin = TransformOrigin(0f, 0.5f)
-            }
-            .background(progressBrush)
-    )
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LyricLineItem(
@@ -468,7 +430,6 @@ private fun LyricLineItem(
     modifier: Modifier = Modifier,
     showWordHighlight: Boolean = true
 ) {
-    val targetActiveFraction = if (isActive) 1f else 0f
     // Normal reading presentation: near-uniform size/opacity so distant lines
     // stay comfortably readable instead of shrinking into the background.
     val targetScale = when {
@@ -488,16 +449,10 @@ private fun LyricLineItem(
         else -> if (isPassed) 0.38f else 0.48f
     }
 
-    val activeFractionState = if (bypassRowAnimation) {
-        remember(targetActiveFraction) { androidx.compose.runtime.mutableFloatStateOf(targetActiveFraction) }
-    } else {
-        animateFloatAsState(
-            targetValue = targetActiveFraction,
-            animationSpec = LYRIC_ROW_SPRING,
-            label = "lyric_active_fraction"
-        )
-    }
-    val itemScaleState = if (bypassRowAnimation) {
+    // Distant rows snap instead of spring-animating: their delta is small and
+    // this keeps per-line animation work near the active line only.
+    val snapFarRows = bypassRowAnimation || distanceBucket >= 2
+    val itemScaleState = if (snapFarRows) {
         remember(targetScale) { androidx.compose.runtime.mutableFloatStateOf(targetScale) }
     } else {
         animateFloatAsState(
@@ -506,7 +461,7 @@ private fun LyricLineItem(
             label = "lyric_scale"
         )
     }
-    val itemAlphaState = if (bypassRowAnimation) {
+    val itemAlphaState = if (snapFarRows) {
         remember(targetAlpha) { androidx.compose.runtime.mutableFloatStateOf(targetAlpha) }
     } else {
         animateFloatAsState(
@@ -618,16 +573,6 @@ private fun LyricLineItem(
                 )
             }
 
-            if (isSyncedLyrics) {
-                ActiveLyricProgressBar(
-                    lineStartMs = lineStartMs,
-                    nextLineStartMs = nextLineTimeMs,
-                    activeFractionState = activeFractionState,
-                    interpolatedPosMsState = interpolatedPosMsState,
-                    offsetMsProvider = offsetMsProvider,
-                    progressBrush = activeWordBrush
-                )
-            }
         }
     }
 }

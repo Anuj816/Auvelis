@@ -394,11 +394,15 @@ fun LyricsPanel(
         if (!isSyncedLyrics || !isAutoScrollEnabled || parsedLines.isEmpty() || bypassRowAnimation) {
             return@LaunchedEffect
         }
+        var lastDriftWallMs = 0L
         snapshotFlow { interpolatedPosMsState.longValue }
             .collect { posMs ->
                 if (isUserScrollingManual || !isAutoScrollEnabled || listState.isScrollInProgress) {
                     return@collect
                 }
+                val nowWallMs = System.currentTimeMillis()
+                if (nowWallMs - lastDriftWallMs < 80L) return@collect
+                lastDriftWallMs = nowWallMs
                 val idx = activeIndexState.value
                 if (idx !in parsedLines.indices) return@collect
                 val line = syncedLines.getOrNull(idx) ?: return@collect
@@ -422,7 +426,7 @@ fun LyricsPanel(
                     deltaActive
                 }
                 val step = targetDelta * 0.28f
-                if (abs(step) > 0.6f) {
+                if (abs(step) > 1.5f) {
                     try {
                         // No instant scrollBy in this Compose version; snap-spec animateScrollBy is the instant equivalent.
                         listState.animateScrollBy(step, animationSpec = snap())

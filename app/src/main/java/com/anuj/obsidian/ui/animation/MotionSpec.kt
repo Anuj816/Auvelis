@@ -541,13 +541,13 @@ object ObsidianMotion {
             visibilityThreshold = 0.0005f
         )
         val ScrollSpring: SpringSpec<Float> = spring(
-            dampingRatio = 0.88f,
-            stiffness = 210f,
+            dampingRatio = 0.92f,
+            stiffness = 170f,
             visibilityThreshold = 0.5f
         )
         val SettleSpring: SpringSpec<Float> = spring(
-            dampingRatio = 0.90f,
-            stiffness = 320f,
+            dampingRatio = 0.94f,
+            stiffness = 260f,
             visibilityThreshold = 0.5f
         )
     }
