@@ -64,6 +64,7 @@ internal class PlaybackProgressTracker(
     // Last track id fed to Room history from the tracker tick (safety net for
     // transitions that bypass the judicious callback path, e.g. dual-deck).
     @Volatile private var lastGateStartedTrackId: Long = Long.MIN_VALUE
+    @Volatile private var lastGatePosMs: Long = 0L
 
     private val powerManager: android.os.PowerManager? by lazy {
         runCatching {
@@ -114,6 +115,10 @@ internal class PlaybackProgressTracker(
         scrobblePlayedMs = 0L
         scrobbleLastTickMs = 0L
         lyricsAutoLoadedForRequestId = -1L
+        // Force the tracker start-feed on the next tick of the new instance
+        // (covers same-track manual replays the id-change check would miss).
+        lastGateStartedTrackId = Long.MIN_VALUE
+        lastGatePosMs = 0L
     }
 
     fun start(trackId: Long, requestId: Long, fallbackDurationSec: Int) {
@@ -349,22 +354,36 @@ internal class PlaybackProgressTracker(
                             }
                         }
                     }
-                    // Exactly-once play accounting: 90% heard or a real completion, one event
-                    // per play instance. Pause/resume and repeat wraps are handled by the gate.
+                    // Play accounting from the canonical gate, feeding BOTH stores:
+                    // starts (Room history + Rewind event) register every play instance
+                    // immediately; the exactly-once completion (>=90% heard) feeds Room
+                    // completion counters. Transition callbacks also record, but their
+                    // dedup windows make tracker-feed duplicates harmless.
                     val gateTrack = currentPlayingTrackProvider()
                     if (gateTrack != null) {
-                        if (gateTrack.id != lastGateStartedTrackId) {
-                            lastGateStartedTrackId = gateTrack.id
-                            scope.safeLaunch("RecordRoomSongStarted", Dispatchers.IO) {
-                                runCatching {
-                                    ObsidianApplication.repository.recordSongStarted(gateTrack)
-                                }.onFailure { Log.w(TAG, "Room song-start record failed: ${it.message}") }
-                            }
-                        }
                         val ended = playbackState == Player.STATE_ENDED
                         val gatePosMs = currentPosition.coerceAtLeast(0L)
                             .let { if (ended) maxOf(it, duration.coerceAtLeast(0L)) else it }
                         val gateDurMs = duration.takeIf { it > 0L } ?: (fallbackDurationSec * 1000L)
+                        val prevGatePosMs = lastGatePosMs
+                        lastGatePosMs = gatePosMs
+                        val wrapRestart = gateTrack.id == lastGateStartedTrackId && gateDurMs > 0L &&
+                            prevGatePosMs * 4L >= gateDurMs * 3L && gatePosMs * 8L <= gateDurMs
+                        if (gateTrack.id != lastGateStartedTrackId || wrapRestart) {
+                            lastGateStartedTrackId = gateTrack.id
+                            scope.safeLaunch("RecordPlayStart", Dispatchers.IO) {
+                                runCatching {
+                                    ObsidianApplication.repository.recordSongStarted(gateTrack)
+                                }.onFailure { Log.w(TAG, "Room song-start record failed: ${it.message}") }
+                                runCatching {
+                                    val persisted = ListeningAnalyticsAndFolderManager
+                                        .recordTrackPlay(context, gateTrack)
+                                    if (!persisted) {
+                                        Log.w(TAG, "Rewind play-event persist failed: ${gateTrack.title}")
+                                    }
+                                }.onFailure { Log.w(TAG, "Rewind play-event record failed: ${it.message}") }
+                            }
+                        }
                         val counted = playCountGate.onSample(
                             trackId = gateTrack.id,
                             positionMs = gatePosMs,
@@ -375,21 +394,13 @@ internal class PlaybackProgressTracker(
                             nowMs = System.currentTimeMillis()
                         )
                         if (counted != null) {
-                            scope.safeLaunch("RecordRewindAnalyticsPlay", Dispatchers.IO) {
-                                val persisted = ListeningAnalyticsAndFolderManager
-                                    .recordTrackPlay(context, gateTrack, counted.startedAtMs)
-                                if (!persisted) {
-                                    playCountGate.onPersistFailed(counted)
-                                } else {
-                                    // Feed Room analytics from the same canonical count so
-                                    // Analytics registers even when transition callbacks are
-                                    // bypassed (dual-deck promotion, repeat-one wraps).
-                                    // 15s per-song dedup in the repository prevents doubles
-                                    // with the transition finalizer recording the same play.
-                                    runCatching {
-                                        ObsidianApplication.repository.recordSongCompleted(gateTrack)
-                                    }.onFailure { Log.w(TAG, "Room completion record failed: ${it.message}") }
-                                }
+                            scope.safeLaunch("RecordRoomSongCompleted", Dispatchers.IO) {
+                                // Canonical completion feed for Room analytics (15s
+                                // per-song dedup prevents doubles with the transition
+                                // finalizer recording the same play).
+                                runCatching {
+                                    ObsidianApplication.repository.recordSongCompleted(gateTrack)
+                                }.onFailure { Log.w(TAG, "Room completion record failed: ${it.message}") }
                             }
                         }
                     }
