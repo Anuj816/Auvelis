@@ -14,7 +14,8 @@ Updated: 2026-12-30
   bounded pure-function memo batch (normalizeText/splitArtists choke points,
   PreparedTrackFeatures cross-call memo, match-scoring + lyrics normalizers),
   Mornye lyrics providers (LyricsPlus/lrc.red/LyricsHub/Genius, Kugou pc fix,
-  Paxsenix Zarz fallback) + provider language alternates with picker UI.
+  Paxsenix Zarz fallback) + provider language alternates with switch-button
+  selection sheet showing per-provider lyrics previews.
 - No local Android SDK/Kotlin toolchain: CI is the only compile/test gate.
 
 ## Key paths

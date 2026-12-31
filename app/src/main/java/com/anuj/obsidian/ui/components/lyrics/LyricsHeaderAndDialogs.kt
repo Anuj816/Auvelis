@@ -12,6 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +33,7 @@ import com.anuj.obsidian.ui.theme.DesignTokens
 import com.anuj.obsidian.data.remote.lyrics.LyricsLanguageOption
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Language
@@ -38,6 +42,9 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -409,61 +416,228 @@ internal fun LyricsSyncOffsetBar(
     }
 }
 
-/** Provider/language picker for online lyrics results (winner first). */
+/** Display name for a lyrics provider id (falls back to a capitalized id). */
+internal fun lyricsProviderDisplayName(providerId: String): String {
+    val known = mapOf(
+        "lrclib" to "LRCLIB", "netease" to "NetEase", "kugou" to "KuGou",
+        "qqmusic" to "QQ Music", "musixmatch" to "Musixmatch", "paxsenix" to "Apple Music",
+        "betterlyrics" to "BetterLyrics", "simpmusic" to "SimpMusic", "karalyr" to "Karalyr",
+        "unison" to "Unison", "jiosaavn" to "JioSaavn", "kuwo" to "Kuwo", "migu" to "Migu",
+        "textyl" to "Textyl", "lyricsovh" to "Lyrics.ovh", "lyrist" to "Lyrist",
+        "lololyrics" to "LoloLyrics", "gaana" to "Gaana", "chartlyrics" to "ChartLyrics",
+        "genius" to "Genius", "lyricsplus" to "LyricsPlus", "lrcred" to "lrc.red",
+        "lyricshub" to "LyricsHub", "ytmusic" to "YouTube Music", "yt_timedtext" to "YouTube Captions"
+    )
+    known[providerId.lowercase()]?.let { return it }
+    return providerId.replace('-', ' ').replace('_', ' ')
+        .split(' ')
+        .joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
+        .ifBlank { "Online" }
+}
+
+private val LYRICS_PREVIEW_PREFIX_REGEX = Regex("""^\[[^\]]*\]\s*""")
+private val LYRICS_PREVIEW_METADATA_REGEX = Regex("""(?i)^\[(ti|ar|al|by|offset|length|re|ve|language):""")
+private val LYRICS_PREVIEW_WORD_TAG_REGEX = Regex("""<[^>]*>""")
+private val LYRICS_PREVIEW_VOCAL_TAG_REGEX = Regex("""(?i)^v[12]:\s*""")
+
+/** First [maxLines] visible lyric lines with timestamps/word-tags stripped, for source previews. */
+internal fun lyricsPreviewText(lyrics: String, maxLines: Int = 2): String {
+    if (lyrics.isBlank() || maxLines <= 0) return ""
+    val out = ArrayList<String>(maxLines)
+    for (rawLine in lyrics.lineSequence()) {
+        if (out.size >= maxLines) break
+        val trimmedStart = rawLine.trimStart()
+        if (LYRICS_PREVIEW_METADATA_REGEX.containsMatchIn(trimmedStart)) continue
+        var line = trimmedStart
+        while (true) {
+            val match = LYRICS_PREVIEW_PREFIX_REGEX.find(line) ?: break
+            line = line.substring(match.range.last + 1).trimStart()
+        }
+        line = LYRICS_PREVIEW_VOCAL_TAG_REGEX.replace(line, "")
+        line = LYRICS_PREVIEW_WORD_TAG_REGEX.replace(line, " ")
+            .replace(Regex("[ \t]+"), " ")
+            .trim()
+        if (line.isNotBlank()) out.add(line)
+    }
+    return out.joinToString("\n")
+}
+
+/** Button that opens the lyrics-source selection sheet (shown when 2+ results exist). */
 @Composable
-internal fun LyricsLanguageOptionsBar(
+internal fun LyricsSourceSwitchButton(
+    currentOption: LyricsLanguageOption?,
+    optionsCount: Int,
+    onClick: () -> Unit
+) {
+    val appColors = ObsidianTheme.colors
+    val label = currentOption?.let {
+        "${it.languageLabel} · ${lyricsProviderDisplayName(it.providerId)}"
+    } ?: "Auto"
+    Surface(
+        onClick = onClick,
+        shape = ObsidianShapes.Dp18,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
+        border = BorderStroke(
+            width = 0.75.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("lyrics_source_switch_btn")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Language,
+                contentDescription = null,
+                tint = appColors.primary,
+                modifier = Modifier.size(17.dp)
+            )
+            Text(
+                text = "Lyrics: $label",
+                color = appColors.textPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = if (optionsCount == 1) "1 source" else "$optionsCount sources",
+                color = appColors.textMuted,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+/** Bottom-sheet picker listing every provider result with a short lyrics preview. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LyricsSourceSelectionSheet(
     options: List<LyricsLanguageOption>,
     selectedIndex: Int,
+    onDismiss: () -> Unit,
     onSelect: (Int) -> Unit
 ) {
     val appColors = ObsidianTheme.colors
-    val labelCounts = remember(options) { options.groupingBy { it.languageLabel }.eachCount() }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(top = 8.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Color.Black,
+        dragHandle = null
     ) {
-        options.forEachIndexed { index, option ->
-            val selected = index == selectedIndex
-            val duplicateLabel = (labelCounts[option.languageLabel] ?: 0) > 1
-            val chipLabel = if (duplicateLabel && option.providerId.isNotBlank()) {
-                "${option.languageLabel} · ${option.providerId.replaceFirstChar { it.uppercase() }}"
-            } else {
-                option.languageLabel
-            }
-            Surface(
-                onClick = { onSelect(index) },
-                shape = ObsidianShapes.Dp18,
-                color = if (selected) appColors.primary else Color.White.copy(alpha = 0.09f),
-                border = BorderStroke(
-                    width = 0.75.dp,
-                    color = if (selected) appColors.primaryLight.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.15f)
-                ),
-                modifier = Modifier.testTag("lyrics_language_option_$index")
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = 20.dp, bottom = 28.dp)
+        ) {
+            Text(
+                text = "Choose lyrics source",
+                color = appColors.textPrimary,
+                fontFamily = ObsidianTheme.displayFont,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Providers return different languages and recordings. The preview shows each one's opening lines.",
+                color = appColors.textMuted,
+                fontSize = 12.5.sp,
+                lineHeight = 17.sp
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 520.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    if (option.isSynced) {
-                        Icon(
-                            imageVector = Icons.Default.Sync,
-                            contentDescription = null,
-                            tint = if (selected) appColors.onPrimary else Color.White.copy(alpha = 0.75f),
-                            modifier = Modifier.size(12.dp)
-                        )
+                itemsIndexed(
+                    items = options,
+                    key = { index, option -> "src_$index_${option.providerId}_${option.lyrics.hashCode()}" }
+                ) { index, option ->
+                    val selected = index == selectedIndex
+                    val preview = remember(option.lyrics) { lyricsPreviewText(option.lyrics) }
+                    Surface(
+                        onClick = { onSelect(index) },
+                        shape = ObsidianShapes.Dp16,
+                        color = if (selected) {
+                            appColors.primary.copy(alpha = 0.16f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.45f)
+                        },
+                        border = BorderStroke(
+                            width = 0.75.dp,
+                            color = if (selected) {
+                                appColors.primary.copy(alpha = 0.55f)
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.40f)
+                            }
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("lyrics_source_option_$index")
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Text(
+                                    text = lyricsProviderDisplayName(option.providerId),
+                                    color = appColors.textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = option.languageLabel,
+                                    color = appColors.textMuted,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                                if (option.isSynced) {
+                                    Icon(
+                                        imageVector = Icons.Default.Sync,
+                                        contentDescription = null,
+                                        tint = appColors.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.weight(1f))
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = "Current",
+                                        tint = appColors.primary,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Text(
+                                        text = "Current",
+                                        color = appColors.primary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = preview.ifBlank { "No preview available" },
+                                color = appColors.textSecondary,
+                                fontSize = 12.5.sp,
+                                lineHeight = 17.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                    Text(
-                        text = chipLabel,
-                        color = if (selected) appColors.onPrimary else Color.White.copy(alpha = 0.85f),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
                 }
             }
         }

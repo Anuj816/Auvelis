@@ -114,6 +114,7 @@ fun LyricsPanel(
     var showRomanized by remember { mutableStateOf(true) }
     var showTranslation by remember { mutableStateOf(true) }
     var showCustomSearchDialog by remember { mutableStateOf(false) }
+    var showSourceSelection by remember(track.id) { mutableStateOf(false) }
 
     var searchTitleInput by remember(track.id) { mutableStateOf(track.title) }
     var searchArtistInput by remember(track.id) { mutableStateOf(track.artist) }
@@ -497,14 +498,27 @@ fun LyricsPanel(
                 }
 
                 if (languageOptions.size > 1) {
-                    LyricsLanguageOptionsBar(
-                        options = languageOptions,
-                        selectedIndex = selectedLanguageIndex,
-                        onSelect = { index ->
+                    LyricsSourceSwitchButton(
+                        currentOption = languageOptions.getOrNull(selectedLanguageIndex),
+                        optionsCount = languageOptions.size,
+                        onClick = {
                             haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                            onSelectLanguageIndex(index)
+                            showSourceSelection = true
                         }
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    if (showSourceSelection) {
+                        LyricsSourceSelectionSheet(
+                            options = languageOptions,
+                            selectedIndex = selectedLanguageIndex,
+                            onDismiss = { showSourceSelection = false },
+                            onSelect = { index ->
+                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                                onSelectLanguageIndex(index)
+                                showSourceSelection = false
+                            }
+                        )
+                    }
                 }
 
                 if (parsedLines.isNotEmpty() && (hasAnyRomanization || hasAnyTranslation)) {

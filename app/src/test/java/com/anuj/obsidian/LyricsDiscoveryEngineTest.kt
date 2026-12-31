@@ -20,6 +20,8 @@ import com.anuj.obsidian.data.remote.lyrics.providers.LrcRedProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.LyricsHubProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.LyricsPlusProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.extractGeniusLyricsText
+import com.anuj.obsidian.ui.components.lyricsPreviewText
+import com.anuj.obsidian.ui.components.lyricsProviderDisplayName
 import com.anuj.obsidian.data.remote.lyrics.providers.GeniusMetadataHelper
 import com.anuj.obsidian.data.remote.lyrics.providers.JioSaavnLyricsProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.KaralyrLyricsProvider
@@ -959,6 +961,24 @@ The night city grows</response></result>""", emptyMap())
         assertEquals(1, res.candidates.size)
         assertFalse(res.candidates.first().isSynced)
         assertTrue(res.candidates.first().rawLyrics.contains("Waiting in a car"))
+    }
+
+    @Test
+    fun lyricsPreview_stripsTimestampsAndMetadata_andLimitsLines() {
+        val lrc = "[ti:Midnight City]\n[ar:M83]\n[00:15.00] Waiting in a <00:15.40>car tonight\n[00:19.00] Waiting for a ride in the dark\n[00:24.00] The night city grows"
+        val preview = lyricsPreviewText(lrc)
+        assertEquals("Waiting in a car tonight\nWaiting for a ride in the dark", preview)
+        assertEquals("", lyricsPreviewText("[ti:Only Title]\n  \n"))
+        assertEquals("Plain first line", lyricsPreviewText("Plain first line\nPlain second", maxLines = 1))
+    }
+
+    @Test
+    fun providerDisplayNames_coverKnownIdsAndFallback() {
+        assertEquals("LRCLIB", lyricsProviderDisplayName("lrclib"))
+        assertEquals("KuGou", lyricsProviderDisplayName("kugou"))
+        assertEquals("lrc.red", lyricsProviderDisplayName("lrcred"))
+        assertEquals("LyricsHub", lyricsProviderDisplayName("lyricshub"))
+        assertEquals("Some Source", lyricsProviderDisplayName("some-source"))
     }
 
 }
