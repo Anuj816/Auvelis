@@ -350,7 +350,9 @@ fun LyricsPanel(
         }
     }
 
-    // Observe activeIndex via snapshotFlow so auto-scroll reacts without recomposing LyricsSheet
+    // Initial alignment + recovery when the active line is off-screen; steady-state
+    // motion is handled by the continuous drift collector below (Apple-style slow
+    // glide instead of a spring snap at every line boundary).
     LaunchedEffect(isUserScrollingManual, isAutoScrollEnabled, isSyncedLyrics, parsedLines, bypassRowAnimation) {
         if (!isSyncedLyrics || !isAutoScrollEnabled || isUserScrollingManual || parsedLines.isEmpty()) {
             return@LaunchedEffect
@@ -359,20 +361,71 @@ fun LyricsPanel(
             .distinctUntilChanged()
             .collect { activeIndex ->
                 if (activeIndex in parsedLines.indices) {
-                    val fallbackOffsetPx = -with(density) { 160.dp.roundToPx() }
+                    val visible = listState.layoutInfo.visibleItemsInfo.any { it.index == activeIndex }
                     val immediate = !hasInitialScrolled || bypassRowAnimation
+                    val shouldAlign = immediate || !visible
                     hasInitialScrolled = true
+                    if (shouldAlign) {
+                        val fallbackOffsetPx = -with(density) { 160.dp.roundToPx() }
+                        try {
+                            smoothScrollToLyricLine(
+                                listState = listState,
+                                targetIndex = activeIndex,
+                                fallbackOffsetPx = fallbackOffsetPx,
+                                immediate = immediate
+                            )
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            com.anuj.obsidian.ObsidianCrashLogger.logException(e, "LyricsSheet.smoothScrollToLyricLine")
+                        }
+                    }
+                }
+            }
+    }
+
+    // Continuous slow drift: as playback advances through the active line, the
+    // viewport glides fractionally toward the next line's focal alignment, so
+    // text keeps moving slowly and continuously (Apple Music-style) instead of
+    // jumping at line boundaries. Runs on the 30Hz interpolated clock.
+    LaunchedEffect(isUserScrollingManual, isAutoScrollEnabled, isSyncedLyrics, parsedLines, bypassRowAnimation) {
+        if (!isSyncedLyrics || !isAutoScrollEnabled || parsedLines.isEmpty() || bypassRowAnimation) {
+            return@LaunchedEffect
+        }
+        snapshotFlow { interpolatedPosMsState.longValue }
+            .collect { posMs ->
+                if (isUserScrollingManual || !isAutoScrollEnabled || listState.isScrollInProgress) {
+                    return@collect
+                }
+                val idx = activeIndexState.value
+                if (idx !in parsedLines.indices) return@collect
+                val line = syncedLines.getOrNull(idx) ?: return@collect
+                if (line.startMs < 0L) return@collect
+                val nextStartMs = syncedLines.getOrNull(idx + 1)?.startMs ?: line.endMs
+                val durationMs = (nextStartMs - line.startMs).coerceAtLeast(400L)
+                val progress = (((posMs + trackLyricOffsetMs) - line.startMs).toFloat() / durationMs.toFloat())
+                    .coerceIn(0f, 1f)
+                val info = listState.layoutInfo
+                val viewportHeight = info.viewportSize.height
+                if (viewportHeight <= 0) return@collect
+                val focalY = viewportHeight * 0.36f
+                val activeItem = info.visibleItemsInfo.firstOrNull { it.index == idx } ?: return@collect
+                val activeCenter = activeItem.offset + activeItem.size * 0.5f
+                val deltaActive = activeCenter - focalY
+                val nextItem = info.visibleItemsInfo.firstOrNull { it.index == idx + 1 }
+                val targetDelta = if (nextItem != null) {
+                    val nextCenter = nextItem.offset + nextItem.size * 0.5f
+                    deltaActive + ((nextCenter - focalY) - deltaActive) * progress
+                } else {
+                    deltaActive
+                }
+                val step = targetDelta * 0.28f
+                if (abs(step) > 0.6f) {
                     try {
-                        smoothScrollToLyricLine(
-                            listState = listState,
-                            targetIndex = activeIndex,
-                            fallbackOffsetPx = fallbackOffsetPx,
-                            immediate = immediate
-                        )
+                        listState.scrollBy(step)
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (e: Throwable) {
-                        com.anuj.obsidian.ObsidianCrashLogger.logException(e, "LyricsSheet.smoothScrollToLyricLine")
+                    } catch (_: Throwable) {
                     }
                 }
             }

@@ -557,13 +557,41 @@ private fun LyricLineItem(
                     }
                 }
             } else {
-                Text(
-                    text = line.text,
-                    color = if (isActive) Color.White else inactiveTextColor,
-                    fontSize = 20.sp,
-                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                    lineHeight = 28.sp
-                )
+                // Plain active lines get a whole-line sweep (same continuous
+                // highlight as word-timed lines); with highlight off they are
+                // simply white, like Apple Music lines without word timings.
+                val lineSweepActive = isActive && isSyncedLyrics && showWordHighlight
+                Box {
+                    Text(
+                        text = line.text,
+                        color = if (isActive && !lineSweepActive) Color.White else inactiveTextColor,
+                        fontSize = 20.sp,
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                        lineHeight = 28.sp
+                    )
+                    if (lineSweepActive) {
+                        Text(
+                            text = line.text,
+                            color = Color.White,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 28.sp,
+                            modifier = Modifier.drawWithContent {
+                                val shiftedMs = interpolatedPosMsState.longValue + offsetMsProvider()
+                                val lineDurationMs = (nextLineTimeMs - lineStartMs).coerceAtLeast(400L).toFloat()
+                                val rawP = (((shiftedMs - lineStartMs).toFloat() / lineDurationMs).coerceIn(0f, 1f))
+                                if (rawP >= 0.999f) {
+                                    drawContent()
+                                } else if (rawP > 0.001f) {
+                                    val eased = rawP * rawP * (3f - 2f * rawP)
+                                    clipRect(right = size.width * eased) {
+                                        this@drawWithContent.drawContent()
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
             }
 
             if (showRomanized && line.romanized.isNotBlank()) {
