@@ -45,6 +45,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.anuj.obsidian.audio.lyrics.KaraokeEnhancerAndCardExporter
 import com.anuj.obsidian.audio.lyrics.SyncedLyricsParser
 import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.data.remote.lyrics.LyricsLanguageOption
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
@@ -92,6 +93,9 @@ fun LyricsPanel(
     onSeek: (Float, Boolean) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    languageOptions: List<LyricsLanguageOption> = emptyList(),
+    selectedLanguageIndex: Int = 0,
+    onSelectLanguageIndex: (Int) -> Unit = {},
     embedded: Boolean = false,
     /** Called with true while the user drags the lyrics forward (reading down), false backward. */
     onReadingDirectionChanged: ((readingDown: Boolean) -> Unit)? = null
@@ -114,9 +118,14 @@ fun LyricsPanel(
     var searchTitleInput by remember(track.id) { mutableStateOf(track.title) }
     var searchArtistInput by remember(track.id) { mutableStateOf(track.artist) }
 
-    val effectiveLyrics = remember(track.lyrics, lyricsOverride) {
+    val effectiveLyrics = remember(track.lyrics, lyricsOverride, languageOptions, selectedLanguageIndex) {
+        val selectedOption = languageOptions.getOrNull(selectedLanguageIndex)
         val override = lyricsOverride?.trim()
-        if (!override.isNullOrBlank()) override else track.lyrics
+        when {
+            selectedOption != null && selectedOption.lyrics.isNotBlank() -> selectedOption.lyrics
+            !override.isNullOrBlank() -> override
+            else -> track.lyrics
+        }
     }
 
     val initialSyncedLines = remember(effectiveLyrics) {
@@ -487,6 +496,17 @@ fun LyricsPanel(
                     )
                 }
 
+                if (languageOptions.size > 1) {
+                    LyricsLanguageOptionsBar(
+                        options = languageOptions,
+                        selectedIndex = selectedLanguageIndex,
+                        onSelect = { index ->
+                            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                            onSelectLanguageIndex(index)
+                        }
+                    )
+                }
+
                 if (parsedLines.isNotEmpty() && (hasAnyRomanization || hasAnyTranslation)) {
                     LyricsLanguageToggleBar(
                         hasAnyRomanization = hasAnyRomanization,
@@ -592,7 +612,10 @@ fun LyricsSheet(
     onFetchOnlineLyrics: () -> Unit = {},
     onSearchCustomLyrics: (String, String) -> Unit = { _, _ -> },
     onSeek: (Float, Boolean) -> Unit = { _, _ -> },
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    languageOptions: List<LyricsLanguageOption> = emptyList(),
+    selectedLanguageIndex: Int = 0,
+    onSelectLanguageIndex: (Int) -> Unit = {}
 ) {
     if (track == null) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -615,7 +638,10 @@ fun LyricsSheet(
             onSearchCustomLyrics = onSearchCustomLyrics,
             onSeek = onSeek,
             onDismiss = onDismiss,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            languageOptions = languageOptions,
+            selectedLanguageIndex = selectedLanguageIndex,
+            onSelectLanguageIndex = onSelectLanguageIndex
         )
     }
 }

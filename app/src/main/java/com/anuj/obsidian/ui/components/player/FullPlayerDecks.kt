@@ -114,6 +114,7 @@ import com.anuj.obsidian.audio.usb.UsbDacOutputManager
 import com.anuj.obsidian.data.model.PlayerControlPrefs
 import com.anuj.obsidian.data.model.AdvancedShuffleMode
 import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.data.remote.lyrics.LyricsLanguageOption
 import com.anuj.obsidian.data.model.PlaybackLoadingType
 import com.anuj.obsidian.data.model.QueueEntry
 import com.anuj.obsidian.data.model.TrackBookmarkEntity
@@ -334,6 +335,9 @@ internal fun FullPlayerLandscapeDeck(
     previousTrack: DownloadedTrack?,
     nextTrack: DownloadedTrack?,
     liveLyricsFlow: StateFlow<String>?,
+    lyricsAlternativesFlow: StateFlow<List<LyricsLanguageOption>>? = null,
+    selectedLyricsAlternativeIndexFlow: StateFlow<Int>? = null,
+    onSelectLyricsAlternative: (Int) -> Unit = {},
     isPlaying: Boolean,
     currentPositionFlow: StateFlow<Float>,
     durationSeconds: Int,
@@ -1063,6 +1067,9 @@ internal fun FullPlayerPortraitDeck(
                             liveLyricsFlow = liveLyricsFlow,
                             isFetchingLyricsFlow = isFetchingLyricsFlow,
                             lyricsStatusHintFlow = lyricsStatusHintFlow,
+                            lyricsAlternativesFlow = lyricsAlternativesFlow,
+                            selectedLyricsAlternativeIndexFlow = selectedLyricsAlternativeIndexFlow,
+                            onSelectLyricsAlternative = onSelectLyricsAlternative,
                             currentPositionFlow = currentPositionFlow,
                             isPlaying = isPlaying,
                             speed = speed,
@@ -2053,6 +2060,9 @@ private fun FullPlayerInlineLyricsSection(
     liveLyricsFlow: StateFlow<String>?,
     isFetchingLyricsFlow: StateFlow<Boolean>?,
     lyricsStatusHintFlow: StateFlow<String?>?,
+    lyricsAlternativesFlow: StateFlow<List<LyricsLanguageOption>>? = null,
+    selectedLyricsAlternativeIndexFlow: StateFlow<Int>? = null,
+    onSelectLyricsAlternative: (Int) -> Unit = {},
     currentPositionFlow: StateFlow<Float>,
     isPlaying: Boolean,
     speed: Float,
@@ -2069,6 +2079,10 @@ private fun FullPlayerInlineLyricsSection(
     val lyricsOverride by (liveLyricsFlow ?: fallbackLyrics).collectAsStateWithLifecycle()
     val isFetching by (isFetchingLyricsFlow ?: fallbackFetching).collectAsStateWithLifecycle()
     val statusHint by (lyricsStatusHintFlow ?: fallbackHint).collectAsStateWithLifecycle()
+    val fallbackAlternatives = remember { MutableStateFlow<List<LyricsLanguageOption>>(emptyList()) }
+    val fallbackSelectedIndex = remember { MutableStateFlow(0) }
+    val languageOptions by (lyricsAlternativesFlow ?: fallbackAlternatives).collectAsStateWithLifecycle()
+    val selectedLanguageIndex by (selectedLyricsAlternativeIndexFlow ?: fallbackSelectedIndex).collectAsStateWithLifecycle()
     LyricsPanel(
         track = track,
         lyricsOverride = lyricsOverride,
@@ -2077,6 +2091,9 @@ private fun FullPlayerInlineLyricsSection(
         playbackSpeed = speed,
         isFetchingOnline = isFetching,
         lyricsStatusHint = statusHint,
+        languageOptions = languageOptions,
+        selectedLanguageIndex = selectedLanguageIndex,
+        onSelectLanguageIndex = onSelectLyricsAlternative,
         onFetchOnlineLyrics = onFetchOnlineLyrics,
         onSearchCustomLyrics = onSearchCustomLyrics,
         onSeek = onSeek,

@@ -42,6 +42,7 @@ import com.anuj.obsidian.audio.lyrics.SyncedLyricsParser
 import com.anuj.obsidian.data.model.PlayerControlPrefs
 import com.anuj.obsidian.data.model.AdvancedShuffleMode
 import com.anuj.obsidian.data.model.DownloadedTrack
+import com.anuj.obsidian.data.remote.lyrics.LyricsLanguageOption
 import com.anuj.obsidian.data.model.PlaybackLoadingType
 import com.anuj.obsidian.data.model.QueueEntry
 import com.anuj.obsidian.data.model.TrackBookmarkEntity
@@ -162,6 +163,9 @@ fun FullPlayerSheet(
     liveLyricsFlow: StateFlow<String>? = null,
     isFetchingLyricsFlow: StateFlow<Boolean>? = null,
     lyricsStatusHintFlow: StateFlow<String?>? = null,
+    lyricsAlternativesFlow: StateFlow<List<LyricsLanguageOption>>? = null,
+    selectedLyricsAlternativeIndexFlow: StateFlow<Int>? = null,
+    onSelectLyricsAlternative: (Int) -> Unit = {},
     onFetchOnlineLyrics: () -> Unit = {},
     onSearchCustomLyrics: (String, String) -> Unit = { _, _ -> },
     suspendVisualizerGl: Boolean = false,
@@ -888,6 +892,9 @@ fun FullPlayerSheet(
                         previousTrack = previousTrack,
                         nextTrack = nextTrack,
                         liveLyricsFlow = liveLyricsFlow,
+                        lyricsAlternativesFlow = lyricsAlternativesFlow,
+                        selectedLyricsAlternativeIndexFlow = selectedLyricsAlternativeIndexFlow,
+                        onSelectLyricsAlternative = onSelectLyricsAlternative,
                         isPlaying = isPlaying,
                         currentPositionFlow = currentPositionFlow,
                         durationSeconds = durationSeconds,

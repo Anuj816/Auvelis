@@ -15,6 +15,7 @@ import com.anuj.obsidian.data.model.QueueEntry
 import com.anuj.obsidian.data.model.SearchResultItem
 import com.anuj.obsidian.data.model.TrendingChart
 import com.anuj.obsidian.data.remote.MusicApiService
+import com.anuj.obsidian.data.remote.lyrics.LyricsLanguageOption
 import com.anuj.obsidian.data.remote.ObsidianHttpClient
 import com.anuj.obsidian.data.repository.ObsidianRepository
 import com.anuj.obsidian.data.repository.RecommendationEngine
@@ -64,6 +65,8 @@ internal class ViewModelStateSyncHelper(
     private val isFetchingLyricsFlow: MutableStateFlow<Boolean>,
     private val currentTrackLyricsFlow: MutableStateFlow<String>,
     private val lyricsStatusHintFlow: MutableStateFlow<String?>,
+    private val lyricsAlternativesFlow: MutableStateFlow<List<LyricsLanguageOption>>,
+    private val selectedLyricsAlternativeIndexFlow: MutableStateFlow<Int>,
     private val playbackErrorMessageFlow: MutableStateFlow<String?>,
     private val visualizerFadeOpacityFlow: StateFlow<Float>,
     private val visualizerFadeModeFlow: StateFlow<VisualizerFadeController.FadeMode>,
@@ -904,6 +907,8 @@ internal class ViewModelStateSyncHelper(
             // Drop the previous track's override immediately so an open lyrics panel falls
             // back to the new track instead of showing the old song's lines while loading.
             currentTrackLyricsFlow.value = ""
+            lyricsAlternativesFlow.value = emptyList()
+            selectedLyricsAlternativeIndexFlow.value = 0
             try {
                 if (!forceRefresh && track.lyrics.isNotBlank()) {
                     val cur = playerStateFlow.value.currentTrack
@@ -922,6 +927,8 @@ internal class ViewModelStateSyncHelper(
                         curAfter.localFilePath == track.localFilePath
                     if (isStillCurrentGen && sameTrackStillPlaying) {
                         currentTrackLyricsFlow.value = fetched
+                        lyricsAlternativesFlow.value = result.alternates
+                        selectedLyricsAlternativeIndexFlow.value = 0
                         if (fetched.isNotBlank()) {
                             lyricsStatusHintFlow.value = null
                             playerStateFlow.update { state ->
@@ -957,6 +964,12 @@ internal class ViewModelStateSyncHelper(
                 }
             }
         }
+    }
+
+    fun selectLyricsAlternative(index: Int) {
+        val option = lyricsAlternativesFlow.value.getOrNull(index) ?: return
+        selectedLyricsAlternativeIndexFlow.value = index
+        currentTrackLyricsFlow.value = option.lyrics
     }
 
     fun persistPlaybackContext(immediate: Boolean = false) {

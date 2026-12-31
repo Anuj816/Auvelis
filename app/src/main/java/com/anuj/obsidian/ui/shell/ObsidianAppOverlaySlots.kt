@@ -363,6 +363,9 @@ internal fun ObsidianFullPlayerOverlaySlot(
             liveLyricsFlow = viewModel.currentTrackLyrics,
             isFetchingLyricsFlow = viewModel.isFetchingLyrics,
             lyricsStatusHintFlow = viewModel.lyricsStatusHint,
+            lyricsAlternativesFlow = viewModel.lyricsAlternatives,
+            selectedLyricsAlternativeIndexFlow = viewModel.selectedLyricsAlternativeIndex,
+            onSelectLyricsAlternative = { viewModel.selectLyricsLanguageOption(it) },
             onFetchOnlineLyrics = { viewModel.fetchLyricsForCurrentTrack(forceRefresh = true) },
             onSearchCustomLyrics = { customTitle, customArtist ->
                 viewModel.searchCustomLyricsForCurrentTrack(customTitle, customArtist)
@@ -529,6 +532,8 @@ internal fun ObsidianAppModalOverlays(
             val isFetchingLyrics by viewModel.isFetchingLyrics.collectAsStateWithLifecycle()
             val currentTrackLyrics by viewModel.currentTrackLyrics.collectAsStateWithLifecycle()
             val lyricsStatusHint by viewModel.lyricsStatusHint.collectAsStateWithLifecycle()
+            val lyricsAlternatives by viewModel.lyricsAlternatives.collectAsStateWithLifecycle()
+            val selectedLyricsAlternativeIndex by viewModel.selectedLyricsAlternativeIndex.collectAsStateWithLifecycle()
             ErrorBoundary(screenName = "Lyrics") {
                 LyricsSheet(
                     track = activeLyricsTrack,
@@ -538,6 +543,9 @@ internal fun ObsidianAppModalOverlays(
                     playbackSpeed = lyricsPlaybackSlice.third,
                     isFetchingOnline = isFetchingLyrics,
                     lyricsStatusHint = lyricsStatusHint,
+                    languageOptions = lyricsAlternatives,
+                    selectedLanguageIndex = selectedLyricsAlternativeIndex,
+                    onSelectLanguageIndex = { viewModel.selectLyricsLanguageOption(it) },
                     onFetchOnlineLyrics = { viewModel.fetchLyricsForCurrentTrack(forceRefresh = true) },
                     onSearchCustomLyrics = { customTitle, customArtist ->
                         viewModel.searchCustomLyricsForCurrentTrack(customTitle, customArtist)

@@ -12,7 +12,9 @@ Updated: 2026-12-30
   Home/Discover header-rhythm comfort pass, dock-aware bottom inset fix
   (collapsed nav dock blank band above mini-player in Library/Queue),
   bounded pure-function memo batch (normalizeText/splitArtists choke points,
-  PreparedTrackFeatures cross-call memo, match-scoring + lyrics normalizers).
+  PreparedTrackFeatures cross-call memo, match-scoring + lyrics normalizers),
+  Mornye lyrics providers (LyricsPlus/lrc.red/LyricsHub/Genius, Kugou pc fix,
+  Paxsenix Zarz fallback) + provider language alternates with picker UI.
 - No local Android SDK/Kotlin toolchain: CI is the only compile/test gate.
 
 ## Key paths

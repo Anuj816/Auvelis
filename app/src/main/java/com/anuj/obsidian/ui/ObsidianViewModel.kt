@@ -2,6 +2,7 @@ package com.anuj.obsidian.ui
 
 import com.anuj.obsidian.util.runCatchingCancellable
 import com.anuj.obsidian.data.remote.MusicApiService
+import com.anuj.obsidian.data.remote.lyrics.LyricsLanguageOption
 import android.app.Application
 import android.content.Context
 import android.net.Uri
@@ -501,6 +502,13 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
 
     internal val _lyricsStatusHint = MutableStateFlow<String?>(null)
     val lyricsStatusHint: StateFlow<String?> = _lyricsStatusHint.asStateFlow()
+
+    /** All verified lyrics results (winner first) for the current track's language picker. */
+    internal val _lyricsAlternatives = MutableStateFlow<List<LyricsLanguageOption>>(emptyList())
+    val lyricsAlternatives: StateFlow<List<LyricsLanguageOption>> = _lyricsAlternatives.asStateFlow()
+
+    internal val _selectedLyricsAlternativeIndex = MutableStateFlow(0)
+    val selectedLyricsAlternativeIndex: StateFlow<Int> = _selectedLyricsAlternativeIndex.asStateFlow()
 
     // Sleep Timer
     internal val _sleepTimerMinutes = MutableStateFlow(0)
@@ -1069,6 +1077,8 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun refreshCurrentTrackLyrics() = fetchLyricsForCurrentTrack(true)
+
+    fun selectLyricsLanguageOption(index: Int) = stateSyncHelper.selectLyricsAlternative(index)
 
     // Local Media & Folders
     val syncingFolders: StateFlow<Set<String>>

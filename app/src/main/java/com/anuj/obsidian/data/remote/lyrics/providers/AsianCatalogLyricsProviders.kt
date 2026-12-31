@@ -144,7 +144,7 @@ internal class NeteaseLyricsProvider(
 internal class KugouLyricsProvider(
     private val clientProvider: () -> OkHttpClient = { MusicApiService.apiClient },
     private val rateLimitTracker: ProviderRateLimitTracker = ProviderRateLimitTracker(),
-    private val baseUrl: String = "https://krcs.kugou.com",
+    private val baseUrl: String = "https://lyrics.kugou.com",
     private val timeoutMs: Long = 4_000L
 ) : LyricsProviderClient {
 
@@ -166,12 +166,25 @@ internal class KugouLyricsProvider(
 
         return try {
             withTimeoutOrNull(timeoutMs) {
+                // Mornye-verified pc flow (lyrics.kugou.com) first; the legacy krcs
+                // mobi host returned empty candidates for the same queries live.
+                val hosts = if (baseUrl.contains("krcs")) {
+                    listOf(baseUrl to "mobi", "https://lyrics.kugou.com" to "pc")
+                } else {
+                    listOf(baseUrl to "pc", "https://krcs.kugou.com" to "mobi")
+                }
+                for ((hostBase, clientParam) in hosts) {
                 for (q in topQueries) {
-                    val kw = if (q.artist.isNotBlank()) "${q.title} ${q.artist}" else q.title
+                    val kw = when {
+                        clientParam == "pc" && q.artist.isNotBlank() -> "${q.artist} - ${q.title}"
+                        q.artist.isNotBlank() -> "${q.title} ${q.artist}"
+                        else -> q.title
+                    }
                     val encKw = URLEncoder.encode(kw, StandardCharsets.UTF_8.toString())
                     val durMs = if (metadata.durationSeconds > 0) metadata.durationSeconds * 1000 else 0
-                    val searchUrl = "$baseUrl/search?ver=1&man=yes&client=mobi&keyword=$encKw" +
-                        (if (durMs > 0) "&duration=$durMs" else "")
+                    val searchUrl = "$hostBase/search?ver=1&man=yes&client=$clientParam&keyword=$encKw" +
+                        (if (durMs > 0) "&duration=$durMs" else "") +
+                        (if (clientParam == "pc") "&hash=" else "")
                     val req = Request.Builder()
                         .url(searchUrl)
                         .header("User-Agent", MusicApiService.BROWSER_USER_AGENT)
@@ -201,7 +214,9 @@ internal class KugouLyricsProvider(
                         val hitSinger = hit.optString("singer", "")
                         val hitDurSec = (hit.optLong("duration", 0L) / 1000L).toInt().coerceAtLeast(0)
 
-                        val downloadUrl = "$baseUrl/download?ver=1&client=mobi&fmt=lrc&charset=utf8&id=$id&accesskey=$accesskey"
+                        val downloadUrl = "$hostBase/download?ver=1&client=$clientParam&fmt=lrc&charset=utf8" +
+                            "&id=${LyricsParsingHelpers.urlEncodePathSegment(id)}" +
+                            "&accesskey=${LyricsParsingHelpers.urlEncode(accesskey)}"
                         val dReq = Request.Builder()
                             .url(downloadUrl)
                             .header("User-Agent", MusicApiService.BROWSER_USER_AGENT)
@@ -237,6 +252,8 @@ internal class KugouLyricsProvider(
                         }
                     }
                     if (candidates.isNotEmpty() || retryMs > 0L) break
+                }
+                if (candidates.isNotEmpty() || retryMs > 0L) break
                 }
                 LyricsProviderResult(candidates = candidates, retryAfterMs = retryMs, httpStatus = lastStatus)
             } ?: LyricsProviderResult(candidates = candidates, error = "timeout")

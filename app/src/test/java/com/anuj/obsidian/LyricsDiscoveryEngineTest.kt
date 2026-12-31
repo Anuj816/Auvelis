@@ -15,6 +15,11 @@ import com.anuj.obsidian.data.remote.lyrics.NormalizedLyricsMetadata
 import com.anuj.obsidian.data.remote.lyrics.ProviderRateLimitTracker
 import com.anuj.obsidian.data.remote.lyrics.providers.BetterLyricsProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.GaanaLyricsProvider
+import com.anuj.obsidian.data.remote.lyrics.providers.GeniusLyricsProvider
+import com.anuj.obsidian.data.remote.lyrics.providers.LrcRedProvider
+import com.anuj.obsidian.data.remote.lyrics.providers.LyricsHubProvider
+import com.anuj.obsidian.data.remote.lyrics.providers.LyricsPlusProvider
+import com.anuj.obsidian.data.remote.lyrics.providers.extractGeniusLyricsText
 import com.anuj.obsidian.data.remote.lyrics.providers.GeniusMetadataHelper
 import com.anuj.obsidian.data.remote.lyrics.providers.JioSaavnLyricsProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.KaralyrLyricsProvider
@@ -800,5 +805,161 @@ The night city grows</response></result>""", emptyMap())
         engine.discover(LyricsTrackInput(title = "Track One", artist = "Artist One", durationSeconds = 200))
         assertEquals(2, providerCalls.get())
     }
+    // -----------------------------------------------------------------------------------------
+    // 5. Lyrics language detection + provider-language alternates (Mornye parity)
+    // -----------------------------------------------------------------------------------------
+
+    @Test
+    fun languageDetection_scriptAndStopwords() {
+        assertEquals("en", LyricsMetadataNormalizer.detectLyricsLanguage(
+            "The night is calling and you are the one that I love, when the light will fade away with your heart"
+        ).first)
+        assertEquals("hi", LyricsMetadataNormalizer.detectLyricsLanguage(
+            "[00:15.00] मुझे इतना बताए कोई कैसे तुझसे दिल ना लगाए कोई\n[00:19.00] रब्बा ने तुझको बनाने में कर दी हुस्न की खाली तिजोरियाँ"
+        ).first)
+        assertEquals("ja", LyricsMetadataNormalizer.detectLyricsLanguage(
+            "桜舞う季節に君を思い出す 胸に刻まれた約束を守りたい 夜空に光る星のように"
+        ).first)
+        assertEquals("ko", LyricsMetadataNormalizer.detectLyricsLanguage(
+            "밤하늘에 빛나는 별처럼 너를 사랑해 이 마음은 변하지 않아 영원히 함께해요"
+        ).first)
+        assertEquals("zh", LyricsMetadataNormalizer.detectLyricsLanguage(
+            "在那遥远的地方 有一位好姑娘 人们走过了她的帐房 都要回头留恋地张望"
+        ).first)
+        assertEquals("es", LyricsMetadataNormalizer.detectLyricsLanguage(
+            "El corazón que late con la noche entera y tu amor que llena esta canción para siempre, con el alma en las manos"
+        ).first)
+        assertEquals("ta", LyricsMetadataNormalizer.detectLyricsLanguage(
+            "[language:ta]\n[00:01.00] some latin words here that would otherwise look english and the you with love"
+        ).first)
+    }
+
+    @Test
+    fun engine_alternatesWinnerFirstWithDetectedLanguages() = runBlocking {
+        val englishPlain = object : LyricsProviderClient {
+            override val providerId = "lyricshub"
+            override val displayName = "LyricsHub"
+            override val tier = 1
+            override val supportsSynced = false
+            override suspend fun search(metadata: NormalizedLyricsMetadata, queries: List<LyricsSearchQuery>) =
+                LyricsProviderResult(
+                    candidates = listOf(
+                        LyricsCandidate(
+                            providerId = providerId,
+                            matchedTitle = "Kesariya",
+                            matchedArtist = "Arijit Singh",
+                            rawLyrics = "The night will remember your love and the heart that you gave with all that you have, when the light fades away from this world",
+                            isSynced = false
+                        )
+                    )
+                )
+        }
+        val hindiSynced = object : LyricsProviderClient {
+            override val providerId = "lrclib"
+            override val displayName = "LRCLIB"
+            override val tier = 2
+            override val supportsSynced = true
+            override suspend fun search(metadata: NormalizedLyricsMetadata, queries: List<LyricsSearchQuery>) =
+                LyricsProviderResult(
+                    candidates = listOf(
+                        LyricsCandidate(
+                            providerId = providerId,
+                            matchedTitle = "Kesariya",
+                            matchedArtist = "Arijit Singh",
+                            matchedDurationSec = 268,
+                            rawLyrics = "[00:15.00] मुझे इतना बताए कोई\n[00:19.00] कैसे तुझसे दिल ना लगाए कोई\n[00:24.00] रब्बा ने तुझको बनाने में",
+                            isSynced = true
+                        )
+                    )
+                )
+        }
+        val engine = LyricsDiscoveryEngine(providers = listOf(englishPlain, hindiSynced))
+        val result = engine.discover(LyricsTrackInput(title = "Kesariya", artist = "Arijit Singh", durationSeconds = 268))
+        assertTrue(result.isSuccess)
+        assertEquals("lrclib", result.providerId)
+        assertTrue("expected winner + alternate, got ${result.alternates}", result.alternates.size >= 2)
+        assertEquals("hi", result.alternates.first().languageCode)
+        assertTrue(result.alternates.any { it.languageCode == "en" })
+    }
+
+    @Test
+    fun lyricsPlusProvider_parsesKpoeWordPayload() = runBlocking {
+        val client = mockHttpClient { _, _ ->
+            Triple(
+                200,
+                """{"type":"Word","lyrics":[{"time":15000,"duration":3000,"text":"Waiting in a car","syllabus":[{"text":"Waiting","time":15000,"duration":1000,"isBackground":false}]},{"time":19000,"duration":3000,"text":"Waiting for a ride in the dark","syllabus":[]},{"time":24000,"duration":3000,"text":"The night city grows","syllabus":[]}]}""",
+                emptyMap()
+            )
+        }
+        val meta = LyricsMetadataNormalizer.normalize(LyricsTrackInput(title = "Midnight City", artist = "M83", durationSeconds = 243))
+        val res = LyricsPlusProvider(clientProvider = { client }, baseUrls = listOf("https://lyricsplus.test/get"))
+            .search(meta, LyricsQueryPlanner.buildPlan(meta))
+        assertEquals(1, res.candidates.size)
+        assertTrue(res.candidates.first().isSynced)
+        assertTrue(res.candidates.first().rawLyrics.contains("[00:15.00] Waiting in a car"))
+    }
+
+    @Test
+    fun lrcRedProvider_fetchesTtmlByIsrcHit() = runBlocking {
+        val ttml = """<tt><body><div><p begin="00:15.000" end="00:19.000">Waiting in a car</p><p begin="00:19.000" end="00:24.000">Waiting for a ride in the dark</p><p begin="00:24.000" end="00:28.000">The night city grows</p></div></body></tt>"""
+        val client = mockHttpClient { url, _ ->
+            if (url.contains("search.json")) {
+                Triple(200, """{"hits":[{"isrc":"USCJY1431379","title":"Midnight City","artist":"M83","album":"Hurry Up","duration":243.0}]}""", emptyMap())
+            } else {
+                Triple(200, ttml, emptyMap())
+            }
+        }
+        val meta = LyricsMetadataNormalizer.normalize(LyricsTrackInput(title = "Midnight City", artist = "M83", durationSeconds = 243))
+        val res = LrcRedProvider(clientProvider = { client }, baseUrl = "https://lrc.red.test")
+            .search(meta, LyricsQueryPlanner.buildPlan(meta))
+        assertEquals(1, res.candidates.size)
+        assertTrue(res.candidates.first().isSynced)
+        assertTrue(res.candidates.first().rawLyrics.contains("Waiting in a car"))
+    }
+
+    @Test
+    fun lyricsHubProvider_searchesAndDownloadsLrc() = runBlocking {
+        val client = mockHttpClient { url, _ ->
+            if (url.contains("/api/v1/search")) {
+                Triple(200, """{"Query":"Wildest Dreams Taylor Swift","Tracks":[{"ID":1,"Name":"09. Wildest Dreams","Slug":"taylor-swift-wildest-dreams-1","ArtistName":"Taylor Swift","AlbumName":"1989","HasSynced":true,"HasPlain":true}]}""", emptyMap())
+            } else {
+                Triple(200, "[00:13.14] He said, let's get out of this town\n[00:16.60] Drive out of the city\n[00:20.04] I thought heaven cannot help me now", emptyMap())
+            }
+        }
+        val meta = LyricsMetadataNormalizer.normalize(LyricsTrackInput(title = "Wildest Dreams", artist = "Taylor Swift", durationSeconds = 220))
+        val res = LyricsHubProvider(clientProvider = { client }, baseUrl = "https://lyricshub.test")
+            .search(meta, LyricsQueryPlanner.buildPlan(meta))
+        assertEquals(1, res.candidates.size)
+        assertEquals("Wildest Dreams", res.candidates.first().matchedTitle)
+        assertTrue(res.candidates.first().isSynced)
+    }
+
+    @Test
+    fun geniusExtractor_stripsContainersAndExcludedSegments() {
+        val html = """<div data-lyrics-container="true"><div>Verse one line<br>second line</div><span data-exclude-from-selection="true">ADVERT</span></div><div data-lyrics-container="true"><div>Final chorus line</div></div>"""
+        val text = extractGeniusLyricsText(html)
+        assertTrue(text.contains("Verse one line"))
+        assertTrue(text.contains("Final chorus line"))
+        assertFalse(text.contains("ADVERT"))
+    }
+
+    @Test
+    fun geniusProvider_searchMultiThenPageScrape() = runBlocking {
+        val page = """<div data-lyrics-container="true"><div>Waiting in a car<br>Waiting for a ride in the dark</div></div>"""
+        val client = mockHttpClient { url, _ ->
+            if (url.contains("/api/search/multi")) {
+                Triple(200, """{"response":{"sections":[{"type":"song","hits":[{"type":"song","result":{"title":"Midnight City","url":"https://genius.test/M83-midnight-city-lyrics","primary_artist_names":"M83"}}]}]}}""", emptyMap())
+            } else {
+                Triple(200, page, emptyMap())
+            }
+        }
+        val meta = LyricsMetadataNormalizer.normalize(LyricsTrackInput(title = "Midnight City", artist = "M83", durationSeconds = 243))
+        val res = GeniusLyricsProvider(clientProvider = { client }, baseUrl = "https://genius.test")
+            .search(meta, LyricsQueryPlanner.buildPlan(meta))
+        assertEquals(1, res.candidates.size)
+        assertFalse(res.candidates.first().isSynced)
+        assertTrue(res.candidates.first().rawLyrics.contains("Waiting in a car"))
+    }
+
 }
 

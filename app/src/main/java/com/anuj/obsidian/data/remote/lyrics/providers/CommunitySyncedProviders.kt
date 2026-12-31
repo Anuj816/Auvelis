@@ -462,7 +462,7 @@ internal class PaxsenixLyricsProvider(
 
                         val lUrl = "$baseUrl/apple-music/lyrics?id=${LyricsParsingHelpers.urlEncode(id)}&v=2"
                         val lReq = Request.Builder().url(lUrl).header("User-Agent", DEFAULT_LYRICS_USER_AGENT).build()
-                        val lrc = clientProvider().executeCancellable(lReq) { lResp ->
+                        var lrc = clientProvider().executeCancellable(lReq) { lResp ->
                             lastStatus = lResp.code
                             val r = rateLimitTracker.parseRetryAfterMs(lResp)
                             if (r > 0L) {
@@ -471,6 +471,22 @@ internal class PaxsenixLyricsProvider(
                             }
                             if (!lResp.isSuccessful) return@executeCancellable ""
                             parsePaxsenixPayload(lResp.body?.string().orEmpty())
+                        }
+                        if (lrc.isBlank() && retryMs == 0L) {
+                            // Zarz-LRC fallback (Mornye parity) when Paxsenix has no hit.
+                            val zarzUrl = "https://api.zarz.moe/apple-music/lyrics?id=${LyricsParsingHelpers.urlEncode(id)}"
+                            val zarzReq = Request.Builder().url(zarzUrl).header("User-Agent", DEFAULT_LYRICS_USER_AGENT).build()
+                            val zarzLrc = clientProvider().executeCancellable(zarzReq) { zResp ->
+                                lastStatus = zResp.code
+                                val r = rateLimitTracker.parseRetryAfterMs(zResp)
+                                if (r > 0L) {
+                                    retryMs = r
+                                    return@executeCancellable ""
+                                }
+                                if (!zResp.isSuccessful) return@executeCancellable ""
+                                parseZarzLrcPayload(zResp.body?.string().orEmpty())
+                            }
+                            if (zarzLrc.isNotBlank()) lrc = zarzLrc
                         }
                         if (retryMs > 0L) break
                         if (lrc.isNotBlank()) {
@@ -531,6 +547,28 @@ internal class PaxsenixLyricsProvider(
             if (ms >= 0L) timed.add(ms to text)
         }
         return LyricsParsingHelpers.convertTimedLinesToLrc(timed)
+    }
+    private fun parseZarzLrcPayload(rawBody: String): String {
+        val trimmed = rawBody.trim()
+        if (trimmed.isEmpty()) return ""
+        val objStr = LyricsParsingHelpers.extractJsonObjectSubstring(trimmed)
+        if (objStr.isEmpty()) return trimmed.takeUnless { it.startsWith("<") }.orEmpty()
+        val obj = runCatching { JSONObject(objStr) }.getOrNull() ?: return ""
+        if (obj.optBoolean("error", false)) return ""
+        val elrc = obj.optString("elrc", "")
+            .ifBlank { obj.optString("elrcMultiPerson", "") }
+            .ifBlank { obj.optString("elrc_multi_person", "") }
+            .trim()
+        if (elrc.isNotBlank()) return elrc
+        val ttml = obj.optString("ttmlContent", "").ifBlank { obj.optString("ttml", "") }
+            .takeUnless { it == "null" }.orEmpty()
+        if (ttml.contains("<p", ignoreCase = true)) {
+            val (synced, plain) = LyricsParsingHelpers.parseTtmlToLrcAndPlain(ttml)
+            return synced.ifBlank { plain }
+        }
+        val plain = obj.optString("plain", "").trim()
+        if (plain.isNotBlank()) return plain
+        return parsePaxsenixPayload(trimmed)
     }
 }
 

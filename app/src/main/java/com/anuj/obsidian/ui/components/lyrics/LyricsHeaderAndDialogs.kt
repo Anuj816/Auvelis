@@ -11,6 +11,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import com.anuj.obsidian.ui.theme.DesignTokens
+import com.anuj.obsidian.data.remote.lyrics.LyricsLanguageOption
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -401,6 +404,67 @@ internal fun LyricsSyncOffsetBar(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
                 )
+            }
+        }
+    }
+}
+
+/** Provider/language picker for online lyrics results (winner first). */
+@Composable
+internal fun LyricsLanguageOptionsBar(
+    options: List<LyricsLanguageOption>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    val appColors = ObsidianTheme.colors
+    val labelCounts = remember(options) { options.groupingBy { it.languageLabel }.eachCount() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(top = 8.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        options.forEachIndexed { index, option ->
+            val selected = index == selectedIndex
+            val duplicateLabel = (labelCounts[option.languageLabel] ?: 0) > 1
+            val chipLabel = if (duplicateLabel && option.providerId.isNotBlank()) {
+                "${option.languageLabel} · ${option.providerId.replaceFirstChar { it.uppercase() }}"
+            } else {
+                option.languageLabel
+            }
+            Surface(
+                onClick = { onSelect(index) },
+                shape = ObsidianShapes.Dp18,
+                color = if (selected) appColors.primary else Color.White.copy(alpha = 0.09f),
+                border = BorderStroke(
+                    width = 0.75.dp,
+                    color = if (selected) appColors.primaryLight.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.15f)
+                ),
+                modifier = Modifier.testTag("lyrics_language_option_$index")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (option.isSynced) {
+                        Icon(
+                            imageVector = Icons.Default.Sync,
+                            contentDescription = null,
+                            tint = if (selected) appColors.onPrimary else Color.White.copy(alpha = 0.75f),
+                            modifier = Modifier.size(12.dp)
+                        )
+                    }
+                    Text(
+                        text = chipLabel,
+                        color = if (selected) appColors.onPrimary else Color.White.copy(alpha = 0.85f),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }

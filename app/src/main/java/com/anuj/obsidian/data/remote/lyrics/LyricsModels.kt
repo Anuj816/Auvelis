@@ -107,6 +107,23 @@ interface LyricsProviderClient {
 internal const val DEFAULT_LYRICS_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
+/**
+ * One selectable lyrics result (provider + detected language) from a discovery run.
+ * The winner is always first; the rest let the user switch language/provider when
+ * providers returned different-language or different-recording lyrics.
+ */
+data class LyricsLanguageOption(
+    val providerId: String = "",
+    val languageCode: String = "und",
+    val languageLabel: String = "Unknown",
+    val lyrics: String = "",
+    val isSynced: Boolean = false,
+    val confidence: LyricsConfidence = LyricsConfidence.NONE,
+    val score: Int = 0,
+    val matchedTitle: String = "",
+    val matchedArtist: String = ""
+)
+
 data class LyricsDiscoveryResult(
     val lyrics: String = "",
     val isSynced: Boolean = false,
@@ -116,7 +133,8 @@ data class LyricsDiscoveryResult(
     val status: LyricsDiscoveryStatus = LyricsDiscoveryStatus.NOT_FOUND,
     val matchedTitle: String = "",
     val matchedArtist: String = "",
-    val failureSummary: String = ""
+    val failureSummary: String = "",
+    val alternates: List<LyricsLanguageOption> = emptyList()
 ) {
     val isSuccess: Boolean
         get() = lyrics.isNotBlank() &&

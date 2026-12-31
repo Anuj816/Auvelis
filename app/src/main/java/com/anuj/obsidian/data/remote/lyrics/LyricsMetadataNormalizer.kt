@@ -438,6 +438,202 @@ object LyricsMetadataNormalizer {
             .trim()
     }
 
+    private val LRC_LANGUAGE_TAG_REGEX = Regex("""(?m)^\s*\[language:\s*([A-Za-z_-]{2,12})\]""", RegexOption.IGNORE_CASE)
+    private val LRC_BRACKET_PREFIX_REGEX = Regex("""^\[[^\]]*\]\s*""")
+    private val LATIN_TOKEN_SPLIT_REGEX = Regex("""[^\p{L}]+""")
+
+    private val LANGUAGE_LABELS = mapOf(
+        "en" to "English", "es" to "Spanish", "pt" to "Portuguese", "fr" to "French",
+        "de" to "German", "it" to "Italian", "hi" to "Hindi", "bn" to "Bengali",
+        "ta" to "Tamil", "te" to "Telugu", "kn" to "Kannada", "ml" to "Malayalam",
+        "gu" to "Gujarati", "pa" to "Punjabi", "or" to "Odia", "ur" to "Urdu",
+        "fa" to "Persian", "ar" to "Arabic", "he" to "Hebrew", "el" to "Greek",
+        "ru" to "Russian", "uk" to "Ukrainian", "zh" to "Chinese", "ja" to "Japanese",
+        "ko" to "Korean", "th" to "Thai", "am" to "Amharic", "hy" to "Armenian",
+        "ka" to "Georgian", "si" to "Sinhala", "my" to "Burmese", "km" to "Khmer",
+        "lo" to "Lao", "mn" to "Mongolian", "id" to "Indonesian", "tr" to "Turkish",
+        "pl" to "Polish", "vi" to "Vietnamese", "nl" to "Dutch"
+    )
+
+    private val LATIN_STOPWORDS: Map<String, Set<String>> = mapOf(
+        "en" to setOf("the", "and", "you", "are", "with", "this", "that", "have", "will", "your", "love", "from", "when", "what", "all", "her"),
+        "es" to setOf("el", "la", "los", "las", "una", "uno", "con", "por", "para", "que", "del", "amor", "corazon", "corazón", "esta", "este", "como"),
+        "pt" to setOf("o", "os", "as", "um", "uma", "com", "por", "para", "que", "não", "nao", "do", "da", "dos", "das", "amor", "meu", "minha"),
+        "fr" to setOf("le", "les", "des", "une", "avec", "pour", "que", "dans", "est", "sur", "pas", "amour", "mon", "ma", "mes", "nous"),
+        "de" to setOf("der", "die", "das", "und", "mit", "für", "fur", "ist", "ein", "eine", "ich", "nicht", "liebe", "und", "vom", "zum", "zur"),
+        "it" to setOf("il", "lo", "di", "con", "per", "che", "del", "della", "una", "uno", "amore", "sono", "noi", "non", "nel", "nella"),
+        "id" to setOf("yang", "dan", "aku", "kamu", "dengan", "untuk", "dari", "ini", "itu", "tidak", "cinta", "hati", "adalah")
+    )
+
+    /**
+     * Best-effort language detection for a lyrics payload: explicit LRC [language:]
+     * tag first, then Unicode script dominance, then Latin stopword scoring.
+     * Returns (code, label); und/Unknown when no signal is strong enough.
+     */
+    fun detectLyricsLanguage(lyrics: String): Pair<String, String> {
+        if (lyrics.isBlank()) return "und" to "Unknown"
+        LRC_LANGUAGE_TAG_REGEX.find(lyrics)?.let { match ->
+            val code = match.groupValues[1].lowercase(Locale.ROOT).substringBefore('-').substringBefore('_')
+            LANGUAGE_LABELS[code]?.let { return code to it }
+            return code to code.uppercase(Locale.ROOT)
+        }
+        val sample = sampleLyricsText(lyrics)
+        if (sample.isBlank()) return "und" to "Unknown"
+
+        var latin = 0
+        var devanagari = 0
+        var bengali = 0
+        var gurmukhi = 0
+        var gujarati = 0
+        var oriya = 0
+        var tamil = 0
+        var telugu = 0
+        var kannada = 0
+        var malayalam = 0
+        var arabic = 0
+        var urduMarks = 0
+        var persianMarks = 0
+        var hebrew = 0
+        var greek = 0
+        var cyrillic = 0
+        var ukrainianMarks = 0
+        var han = 0
+        var kana = 0
+        var hangul = 0
+        var thai = 0
+        var armenian = 0
+        var georgian = 0
+        var ethiopic = 0
+        var sinhala = 0
+        var myanmar = 0
+        var khmer = 0
+        var lao = 0
+        var mongolian = 0
+        var total = 0
+
+        for (ch in sample) {
+            if (!ch.isLetter()) continue
+            total++
+            val code = ch.code
+            when {
+                code in 0x0900..0x097F -> devanagari++
+                code in 0x0980..0x09FF -> bengali++
+                code in 0x0A01..0x0A75 -> gurmukhi++
+                code in 0x0A80..0x0AFF -> gujarati++
+                code in 0x0B01..0x0B77 -> oriya++
+                code in 0x0B80..0x0BFF -> tamil++
+                code in 0x0C00..0x0C7F -> telugu++
+                code in 0x0C80..0x0CFF -> kannada++
+                code in 0x0D00..0x0D7F -> malayalam++
+                code in 0x0D80..0x0DFF -> sinhala++
+                code in 0x0E00..0x0E7F -> thai++
+                code in 0x0E80..0x0EFF -> lao++
+                code in 0x1000..0x109F -> myanmar++
+                code in 0x1780..0x17FF -> khmer++
+                code in 0x1800..0x18AF -> mongolian++
+                code in 0x3040..0x30FF -> kana++
+                code in 0xAC00..0xD7AF || code in 0x1100..0x11FF || code in 0x3130..0x318F -> hangul++
+                code in 0x4E00..0x9FFF || code in 0x3400..0x4DBF -> han++
+                code in 0x0590..0x05FF -> hebrew++
+                code in 0x0370..0x03FF -> greek++
+                code in 0x0400..0x04FF -> {
+                    cyrillic++
+                    if (code == 0x0456 || code == 0x0457 || code == 0x0454 || code == 0x0491) ukrainianMarks++
+                }
+                code in 0x0530..0x058F -> armenian++
+                code in 0x10A0..0x10FF -> georgian++
+                code in 0x1200..0x137F -> ethiopic++
+                code in 0x0600..0x06FF || code in 0x0750..0x077F || code in 0xFB50..0xFDFF || code in 0xFE70..0xFEFF -> {
+                    arabic++
+                    when (code) {
+                        0x0679, 0x0688, 0x0691, 0x06D2, 0x06BE -> urduMarks++
+                        0x06AF, 0x0686, 0x067E, 0x0698 -> persianMarks++
+                    }
+                }
+                code in 0x0041..0x024F || code in 0x1E00..0x1EFF -> latin++
+                else -> Unit
+            }
+        }
+        if (total < 10) return "und" to "Unknown"
+
+        fun scriptResult(code: String, count: Int): Pair<String, String>? =
+            if (count * 100 >= total * 35) code to (LANGUAGE_LABELS[code] ?: code.uppercase(Locale.ROOT)) else null
+
+        if (kana >= 10) return "ja" to "Japanese"
+        if (hangul * 100 >= total * 35) return "ko" to "Korean"
+        scriptResult("hi", devanagari)?.let { return it }
+        scriptResult("bn", bengali)?.let { return it }
+        scriptResult("ta", tamil)?.let { return it }
+        scriptResult("te", telugu)?.let { return it }
+        scriptResult("kn", kannada)?.let { return it }
+        scriptResult("ml", malayalam)?.let { return it }
+        scriptResult("gu", gujarati)?.let { return it }
+        scriptResult("pa", gurmukhi)?.let { return it }
+        scriptResult("or", oriya)?.let { return it }
+        scriptResult("th", thai)?.let { return it }
+        scriptResult("lo", lao)?.let { return it }
+        scriptResult("my", myanmar)?.let { return it }
+        scriptResult("km", khmer)?.let { return it }
+        scriptResult("mn", mongolian)?.let { return it }
+        scriptResult("he", hebrew)?.let { return it }
+        scriptResult("el", greek)?.let { return it }
+        scriptResult("hy", armenian)?.let { return it }
+        scriptResult("ka", georgian)?.let { return it }
+        scriptResult("am", ethiopic)?.let { return it }
+        scriptResult("si", sinhala)?.let { return it }
+        if (arabic * 100 >= total * 35) {
+            return when {
+                urduMarks >= 2 && urduMarks >= persianMarks -> "ur" to "Urdu"
+                persianMarks >= 2 -> "fa" to "Persian"
+                else -> "ar" to "Arabic"
+            }
+        }
+        if (cyrillic * 100 >= total * 35) {
+            return if (ukrainianMarks >= 2) "uk" to "Ukrainian" else "ru" to "Russian"
+        }
+        if (han * 100 >= total * 35) return "zh" to "Chinese"
+
+        if (latin * 100 >= total * 35) {
+            val tokens = sample.lowercase(Locale.ROOT)
+                .split(LATIN_TOKEN_SPLIT_REGEX)
+                .filter { it.length >= 2 }
+                .take(400)
+            var bestCode = ""
+            var bestScore = 0
+            for ((code, words) in LATIN_STOPWORDS) {
+                var score = 0
+                for (token in tokens) {
+                    if (token in words) score++
+                }
+                if (score > bestScore) {
+                    bestScore = score
+                    bestCode = code
+                }
+            }
+            if (bestCode.isNotEmpty() && bestScore >= 2) {
+                return bestCode to (LANGUAGE_LABELS[bestCode] ?: bestCode.uppercase(Locale.ROOT))
+            }
+            return "und" to "Latin"
+        }
+        return "und" to "Unknown"
+    }
+
+    private fun sampleLyricsText(lyrics: String): String {
+        val sb = StringBuilder(3072)
+        for (rawLine in lyrics.lineSequence()) {
+            var line = rawLine.trim()
+            while (true) {
+                val match = LRC_BRACKET_PREFIX_REGEX.find(line) ?: break
+                line = line.substring(match.range.last + 1).trimStart()
+            }
+            if (line.isBlank()) continue
+            if (sb.isNotEmpty()) sb.append('\n')
+            sb.append(line)
+            if (sb.length >= 3000) break
+        }
+        return sb.toString()
+    }
+
     fun buildCanonicalCacheKey(
         title: String,
         primaryArtist: String,

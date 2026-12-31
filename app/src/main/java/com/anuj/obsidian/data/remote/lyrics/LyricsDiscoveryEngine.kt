@@ -3,6 +3,7 @@ package com.anuj.obsidian.data.remote.lyrics
 import com.anuj.obsidian.data.remote.lyrics.providers.BetterLyricsProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.ChartLyricsProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.GaanaLyricsProvider
+import com.anuj.obsidian.data.remote.lyrics.providers.GeniusLyricsProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.GeniusMetadataHelper
 import com.anuj.obsidian.data.remote.lyrics.providers.JioSaavnLyricsProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.KaralyrLyricsProvider
@@ -11,6 +12,9 @@ import com.anuj.obsidian.data.remote.lyrics.providers.KuwoLyricsProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.LoloLyricsProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.LrclibLyricsProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.LyristLyricsProvider
+import com.anuj.obsidian.data.remote.lyrics.providers.LrcRedProvider
+import com.anuj.obsidian.data.remote.lyrics.providers.LyricsHubProvider
+import com.anuj.obsidian.data.remote.lyrics.providers.LyricsPlusProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.LyricsOvhProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.MiguLyricsProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.MusixmatchLyricsProvider
@@ -91,9 +95,9 @@ internal class LyricsDiscoveryEngine(
          * - Tier 1 (Primary Synced & Direct Video-ID / Global): LRCLIB, SimpMusic, Karalyr, BetterLyrics,
          *   YouTube Music, Unison, NetEase, JioSaavn
          * - Tier 2 (Extended Synced Catalogs & Timed Captions): KuGou, QQ Music, Paxsenix, Textyl,
-         *   Kuwo, Migu, YouTube Captions
+         *   Kuwo, Migu, YouTube Captions, LyricsPlus, lrc.red, LyricsHub
          * - Tier 3 (Plain-Text & Regional Fallbacks): Lyrics.ovh, Lyrist, LoloLyrics, Gaana, ChartLyrics,
-         *   Musixmatch (configured keys only)
+         *   Genius, Musixmatch (configured keys only)
          */
         fun createDefaultProviders(
             rateLimitTracker: ProviderRateLimitTracker = ProviderRateLimitTracker()
@@ -107,7 +111,7 @@ internal class LyricsDiscoveryEngine(
             UnisonLyricsProvider(rateLimitTracker = rateLimitTracker),
             NeteaseLyricsProvider(rateLimitTracker = rateLimitTracker),
             JioSaavnLyricsProvider(rateLimitTracker = rateLimitTracker),
-            // Tier 2 (7 free)
+            // Tier 2 (10 free)
             KugouLyricsProvider(rateLimitTracker = rateLimitTracker),
             QqMusicLyricsProvider(rateLimitTracker = rateLimitTracker),
             PaxsenixLyricsProvider(rateLimitTracker = rateLimitTracker),
@@ -115,12 +119,16 @@ internal class LyricsDiscoveryEngine(
             KuwoLyricsProvider(rateLimitTracker = rateLimitTracker),
             MiguLyricsProvider(rateLimitTracker = rateLimitTracker),
             YoutubeTimedTextLyricsProvider(rateLimitTracker = rateLimitTracker),
+            LyricsPlusProvider(rateLimitTracker = rateLimitTracker),
+            LrcRedProvider(rateLimitTracker = rateLimitTracker),
+            LyricsHubProvider(rateLimitTracker = rateLimitTracker),
             // Tier 3 (5 free + optional licensed Musixmatch)
             LyricsOvhProvider(rateLimitTracker = rateLimitTracker),
             LyristLyricsProvider(rateLimitTracker = rateLimitTracker),
             LoloLyricsProvider(rateLimitTracker = rateLimitTracker),
             GaanaLyricsProvider(rateLimitTracker = rateLimitTracker),
             ChartLyricsProvider(rateLimitTracker = rateLimitTracker),
+            GeniusLyricsProvider(rateLimitTracker = rateLimitTracker),
             MusixmatchLyricsProvider(rateLimitTracker = rateLimitTracker)
         )
     }
@@ -274,7 +282,7 @@ internal class LyricsDiscoveryEngine(
             stopOnHighSynced = true
         )
         if (tier1Winner != null) {
-            return@withContext commitWinner(meta, tier1Winner)
+            return@withContext commitWinner(meta, tier1Winner, verifiedPool)
         }
 
         val bestAfterTier1 = verifiedPool.minWithOrNull(LyricsMatchVerifier.CANDIDATE_RANK_COMPARATOR)
@@ -295,7 +303,7 @@ internal class LyricsDiscoveryEngine(
                 stopOnHighSynced = true
             )
             if (tier2Winner != null) {
-                return@withContext commitWinner(meta, tier2Winner)
+                return@withContext commitWinner(meta, tier2Winner, verifiedPool)
             }
         }
 
@@ -329,7 +337,7 @@ internal class LyricsDiscoveryEngine(
 
         val winner = verifiedPool.minWithOrNull(LyricsMatchVerifier.CANDIDATE_RANK_COMPARATOR)
         if (winner != null) {
-            return@withContext commitWinner(meta, winner)
+            return@withContext commitWinner(meta, winner, verifiedPool)
         }
 
         rateLimitTracker.markNegative(meta.canonicalCacheKey)
@@ -345,7 +353,8 @@ internal class LyricsDiscoveryEngine(
 
     private fun commitWinner(
         meta: NormalizedLyricsMetadata,
-        winner: VerifiedLyricsCandidate
+        winner: VerifiedLyricsCandidate,
+        pool: List<VerifiedLyricsCandidate>
     ): LyricsDiscoveryResult {
         rateLimitTracker.clearNegative(meta.canonicalCacheKey)
         val finalResult = LyricsDiscoveryResult(
@@ -356,7 +365,8 @@ internal class LyricsDiscoveryEngine(
             score = winner.score,
             status = if (winner.isSynced) LyricsDiscoveryStatus.FOUND_SYNCED else LyricsDiscoveryStatus.FOUND_PLAIN,
             matchedTitle = winner.candidate.matchedTitle,
-            matchedArtist = winner.candidate.matchedArtist
+            matchedArtist = winner.candidate.matchedArtist,
+            alternates = buildLanguageOptions(winner, pool)
         )
         if (meta.canonicalCacheKey.isNotBlank()) {
             hotPositiveCache[meta.canonicalCacheKey] = finalResult
@@ -367,6 +377,41 @@ internal class LyricsDiscoveryEngine(
                 "conf=${winner.confidence} score=${winner.score} match='${winner.candidate.matchedTitle}' - '${winner.candidate.matchedArtist}'"
         )
         return finalResult
+    }
+
+    /**
+     * Winner-first selectable options from the verified pool (bounded, deduped by
+     * provider + lyrics content). Language is detected from the lyrics text itself.
+     */
+    private fun buildLanguageOptions(
+        winner: VerifiedLyricsCandidate,
+        pool: List<VerifiedLyricsCandidate>
+    ): List<LyricsLanguageOption> {
+        fun VerifiedLyricsCandidate.toOption(): LyricsLanguageOption {
+            val (code, label) = LyricsMetadataNormalizer.detectLyricsLanguage(cleanedLyrics)
+            return LyricsLanguageOption(
+                providerId = candidate.providerId,
+                languageCode = code,
+                languageLabel = label,
+                lyrics = cleanedLyrics,
+                isSynced = isSynced,
+                confidence = confidence,
+                score = score,
+                matchedTitle = candidate.matchedTitle,
+                matchedArtist = candidate.matchedArtist
+            )
+        }
+        val rest = pool
+            .filter { it !== winner }
+            .sortedWith(LyricsMatchVerifier.CANDIDATE_RANK_COMPARATOR)
+            .distinctBy { it.candidate.providerId to it.cleanedLyrics.hashCode() }
+        val options = ArrayList<LyricsLanguageOption>(minOf(pool.size, 12))
+        options.add(winner.toOption())
+        for (candidate in rest) {
+            if (options.size >= 12) break
+            options.add(candidate.toOption())
+        }
+        return options
     }
 
     private data class BatchItemOutcome(
