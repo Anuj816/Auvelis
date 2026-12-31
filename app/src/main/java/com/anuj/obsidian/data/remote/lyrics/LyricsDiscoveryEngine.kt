@@ -266,39 +266,34 @@ internal class LyricsDiscoveryEngine(
                 "ytId='${meta.youtubeVideoId}' versions=${meta.versionQualifiers} dur=${meta.durationSeconds}s"
         )
 
-        val verifiedPool = ArrayList<VerifiedLyricsCandidate>(12)
+        val verifiedPool = ArrayList<VerifiedLyricsCandidate>(16)
+        // Usable lyrics text that failed verification (wrong version/language):
+        // still surfaced in the source picker (tagged Unverified) so every
+        // provider that answered shows a preview the user can choose from.
+        val unverifiedPool = ArrayList<LyricsCandidate>(16)
         val activeProviders = providers.filter { provider ->
             provider.isConfigured() &&
                 provider.supportsInput(meta) &&
                 !rateLimitTracker.isProviderCoolingDown(provider.providerId)
         }
 
-        // Tier 1: Primary synced & high-coverage catalogs. Collect with a grace
-        // window after the first HIGH synced winner so alternate providers still
-        // land in the pool (powers the lyrics-source switcher) instead of being
-        // cancelled the moment the fastest provider answers.
+        // Every tier always runs (bounded deadlines) so every answering provider
+        // contributes a selectable result. The default winner remains the fastest
+        // HIGH-synced verified result (Tier 1 first, then Tier 2, then pool rank);
+        // later tiers only enrich the alternates list when a winner already exists.
         val tier1 = rateLimitTracker.sortByHealth(activeProviders.filter { it.tier <= 1 })
         val tier1Winner = runProviderBatch(
             batch = tier1,
             meta = meta,
             queries = queries,
             verifiedOut = verifiedPool,
+            unverifiedOut = unverifiedPool,
             stopOnHighSynced = true,
             graceAfterWinnerMs = 3_000L,
-            batchDeadlineMs = 9_000L
+            batchDeadlineMs = 12_000L
         )
 
-        val bestAfterTier1 = verifiedPool.minWithOrNull(LyricsMatchVerifier.CANDIDATE_RANK_COMPARATOR)
-        // Tier 2: Extended synced regional/community catalogs.
-        // If Tier 1 already secured HIGH plain lyrics, only check Tier 2 providers that can upgrade to synced LRC.
-        // When Tier 1 already won synced, Tier 2 still runs briefly as alternates
-        // enrichment (more provider/language choices); its winner does not replace Tier 1's.
-        val tier2Raw = if (bestAfterTier1?.confidence == LyricsConfidence.HIGH) {
-            activeProviders.filter { it.tier == 2 && it.supportsSynced }
-        } else {
-            activeProviders.filter { it.tier == 2 }
-        }
-        val tier2 = rateLimitTracker.sortByHealth(tier2Raw)
+        val tier2 = rateLimitTracker.sortByHealth(activeProviders.filter { it.tier == 2 })
         var tier2Winner: VerifiedLyricsCandidate? = null
         if (tier2.isNotEmpty()) {
             tier2Winner = runProviderBatch(
@@ -306,50 +301,45 @@ internal class LyricsDiscoveryEngine(
                 meta = meta,
                 queries = queries,
                 verifiedOut = verifiedPool,
+                unverifiedOut = unverifiedPool,
                 stopOnHighSynced = true,
-                graceAfterWinnerMs = 1_500L,
-                batchDeadlineMs = 6_000L
+                graceAfterWinnerMs = 2_000L,
+                batchDeadlineMs = 10_000L
             )
         }
-        val tierWinner = tier1Winner ?: tier2Winner
-        if (tierWinner != null && tier1Winner != null) {
-            return@withContext commitWinner(meta, tierWinner, verifiedPool)
-        }
-        if (tierWinner != null && bestAfterTier1?.isSynced == true) {
-            return@withContext commitWinner(meta, tierWinner, verifiedPool)
-        }
 
-        // Tier 3: Plain-text fallbacks (ONLY if neither Tier 1 nor Tier 2 reached HIGH confidence!)
-        val bestAfterTier2 = verifiedPool.minWithOrNull(LyricsMatchVerifier.CANDIDATE_RANK_COMPARATOR)
-        if (bestAfterTier2 == null || bestAfterTier2.confidence != LyricsConfidence.HIGH) {
-            var expandedQueries = queries
-            if (bestAfterTier2 == null && geniusMetadataHelper?.isConfigured() == true) {
-                val hint = geniusMetadataHelper.discoverCanonicalMetadata(meta)
-                if (hint != null && (!hint.title.equals(meta.cleanTitle, true) || !hint.artist.equals(meta.primaryArtist, true))) {
-                    expandedQueries = (queries + LyricsSearchQuery(
-                        title = hint.title,
-                        artist = hint.artist,
-                        label = "genius_metadata_hint",
-                        priority = 8
-                    )).distinctBy { "${it.title.lowercase()}|${it.artist.lowercase()}" }
-                }
-            }
-
-            val tier3 = rateLimitTracker.sortByHealth(activeProviders.filter { it.tier >= 3 })
-            if (tier3.isNotEmpty()) {
-                runProviderBatch(
-                    batch = tier3,
-                    meta = meta,
-                    queries = expandedQueries,
-                    verifiedOut = verifiedPool,
-                    stopOnHighSynced = true
-                )
+        var expandedQueries = queries
+        if (verifiedPool.isEmpty() && unverifiedPool.isEmpty() &&
+            geniusMetadataHelper?.isConfigured() == true
+        ) {
+            val hint = geniusMetadataHelper.discoverCanonicalMetadata(meta)
+            if (hint != null && (!hint.title.equals(meta.cleanTitle, true) || !hint.artist.equals(meta.primaryArtist, true))) {
+                expandedQueries = (queries + LyricsSearchQuery(
+                    title = hint.title,
+                    artist = hint.artist,
+                    label = "genius_metadata_hint",
+                    priority = 8
+                )).distinctBy { "${it.title.lowercase()}|${it.artist.lowercase()}" }
             }
         }
+        val tier3 = rateLimitTracker.sortByHealth(activeProviders.filter { it.tier >= 3 })
+        if (tier3.isNotEmpty()) {
+            runProviderBatch(
+                batch = tier3,
+                meta = meta,
+                queries = expandedQueries,
+                verifiedOut = verifiedPool,
+                unverifiedOut = unverifiedPool,
+                stopOnHighSynced = true,
+                graceAfterWinnerMs = 1_000L,
+                batchDeadlineMs = 8_000L
+            )
+        }
 
-        val winner = verifiedPool.minWithOrNull(LyricsMatchVerifier.CANDIDATE_RANK_COMPARATOR)
+        val winner = tier1Winner ?: tier2Winner
+            ?: verifiedPool.minWithOrNull(LyricsMatchVerifier.CANDIDATE_RANK_COMPARATOR)
         if (winner != null) {
-            return@withContext commitWinner(meta, winner, verifiedPool)
+            return@withContext commitWinner(meta, winner, verifiedPool, unverifiedPool)
         }
 
         rateLimitTracker.markNegative(meta.canonicalCacheKey)
@@ -366,7 +356,8 @@ internal class LyricsDiscoveryEngine(
     private fun commitWinner(
         meta: NormalizedLyricsMetadata,
         winner: VerifiedLyricsCandidate,
-        pool: List<VerifiedLyricsCandidate>
+        pool: List<VerifiedLyricsCandidate>,
+        unverifiedPool: List<LyricsCandidate> = emptyList()
     ): LyricsDiscoveryResult {
         rateLimitTracker.clearNegative(meta.canonicalCacheKey)
         val finalResult = LyricsDiscoveryResult(
@@ -378,7 +369,7 @@ internal class LyricsDiscoveryEngine(
             status = if (winner.isSynced) LyricsDiscoveryStatus.FOUND_SYNCED else LyricsDiscoveryStatus.FOUND_PLAIN,
             matchedTitle = winner.candidate.matchedTitle,
             matchedArtist = winner.candidate.matchedArtist,
-            alternates = buildLanguageOptions(winner, pool)
+            alternates = buildLanguageOptions(winner, pool, unverifiedPool)
         )
         if (meta.canonicalCacheKey.isNotBlank()) {
             hotPositiveCache[meta.canonicalCacheKey] = finalResult
@@ -397,7 +388,8 @@ internal class LyricsDiscoveryEngine(
      */
     private fun buildLanguageOptions(
         winner: VerifiedLyricsCandidate,
-        pool: List<VerifiedLyricsCandidate>
+        pool: List<VerifiedLyricsCandidate>,
+        unverifiedPool: List<LyricsCandidate> = emptyList()
     ): List<LyricsLanguageOption> {
         fun VerifiedLyricsCandidate.toOption(): LyricsLanguageOption {
             val (code, label) = LyricsMetadataNormalizer.detectLyricsLanguage(cleanedLyrics)
@@ -413,15 +405,50 @@ internal class LyricsDiscoveryEngine(
                 matchedArtist = candidate.matchedArtist
             )
         }
-        val rest = pool
+        val options = ArrayList<LyricsLanguageOption>(40)
+        val addedKeys = HashSet<Pair<String, Int>>()
+        fun addOption(option: LyricsLanguageOption): Boolean {
+            if (options.size >= 40) return false
+            if (!addedKeys.add(option.providerId to option.lyrics.hashCode())) return false
+            options.add(option)
+            return true
+        }
+        addOption(winner.toOption())
+        val ranked = pool
             .filter { it !== winner }
             .sortedWith(LyricsMatchVerifier.CANDIDATE_RANK_COMPARATOR)
             .distinctBy { it.candidate.providerId to it.cleanedLyrics.hashCode() }
-        val options = ArrayList<LyricsLanguageOption>(minOf(pool.size, 12))
-        options.add(winner.toOption())
-        for (candidate in rest) {
-            if (options.size >= 12) break
-            options.add(candidate.toOption())
+        // Pass 1: best result per provider, so every answering provider appears.
+        val seenProviders = HashSet<String>().apply { add(winner.candidate.providerId) }
+        for (candidate in ranked) {
+            if (candidate.candidate.providerId in seenProviders) continue
+            seenProviders.add(candidate.candidate.providerId)
+            addOption(candidate.toOption())
+        }
+        // Pass 2: remaining distinct verified results (e.g. other languages
+        // from the same provider).
+        for (candidate in ranked) {
+            addOption(candidate.toOption())
+        }
+        // Unverified usable results last, tagged via confidence=NONE in the UI.
+        val unverifiedRanked = unverifiedPool
+            .sortedBy { it.providerId }
+            .distinctBy { it.providerId to it.rawLyrics.hashCode() }
+        for (candidate in unverifiedRanked) {
+            val (code, label) = LyricsMetadataNormalizer.detectLyricsLanguage(candidate.rawLyrics)
+            addOption(
+                LyricsLanguageOption(
+                    providerId = candidate.providerId,
+                    languageCode = code,
+                    languageLabel = label,
+                    lyrics = candidate.rawLyrics,
+                    isSynced = candidate.isSynced,
+                    confidence = LyricsConfidence.NONE,
+                    score = 0,
+                    matchedTitle = candidate.matchedTitle,
+                    matchedArtist = candidate.matchedArtist
+                )
+            )
         }
         return options
     }
@@ -437,6 +464,7 @@ internal class LyricsDiscoveryEngine(
         meta: NormalizedLyricsMetadata,
         queries: List<LyricsSearchQuery>,
         verifiedOut: MutableList<VerifiedLyricsCandidate>,
+        unverifiedOut: MutableList<LyricsCandidate>? = null,
         stopOnHighSynced: Boolean,
         graceAfterWinnerMs: Long = 0L,
         batchDeadlineMs: Long = Long.MAX_VALUE
@@ -506,6 +534,19 @@ internal class LyricsDiscoveryEngine(
 
                     for (cand in result.candidates) {
                         val verified = LyricsMatchVerifier.verifyAndScore(meta, cand)
+                        if (verified == null && unverifiedOut != null) {
+                            val payload = if (cand.isSynced) {
+                                LyricsMatchVerifier.validateAndCleanSyncedLrc(cand.rawLyrics)
+                                    ?: LyricsMatchVerifier.validateAndCleanPlainLyrics(cand.rawLyrics)
+                            } else {
+                                LyricsMatchVerifier.validateAndCleanPlainLyrics(cand.rawLyrics)
+                            }
+                            if (payload != null) {
+                                unverifiedOut.add(
+                                    cand.copy(rawLyrics = payload.text, isSynced = payload.isSynced)
+                                )
+                            }
+                        }
                         if (verified != null) {
                             verifiedOut.add(verified)
                             if (earlyBest == null && stopOnHighSynced &&

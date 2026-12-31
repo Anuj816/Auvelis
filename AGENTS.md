@@ -15,7 +15,9 @@ Updated: 2026-12-30
   PreparedTrackFeatures cross-call memo, match-scoring + lyrics normalizers),
   Mornye lyrics providers (LyricsPlus/lrc.red/LyricsHub/Genius, Kugou pc fix,
   Paxsenix Zarz fallback) + provider language alternates with switch-button
-  selection sheet showing per-provider lyrics previews.
+  selection sheet showing per-provider lyrics previews; discovery always
+  collects every tier (bounded deadlines) incl. unverified results tagged
+  in the sheet, fastest verified result remains the default winner.
 - No local Android SDK/Kotlin toolchain: CI is the only compile/test gate.
 
 ## Key paths

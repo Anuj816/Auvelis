@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import com.anuj.obsidian.ui.theme.DesignTokens
+import com.anuj.obsidian.data.remote.lyrics.LyricsConfidence
 import com.anuj.obsidian.data.remote.lyrics.LyricsLanguageOption
 import com.anuj.obsidian.ui.theme.ObsidianShapes
 import androidx.compose.material.icons.Icons
@@ -603,6 +604,15 @@ internal fun LyricsSourceSelectionSheet(
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1
                                 )
+                                if (option.confidence == LyricsConfidence.NONE) {
+                                    Text(
+                                        text = "Unverified",
+                                        color = MaterialTheme.colorScheme.tertiary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
                                 if (option.isSynced) {
                                     Icon(
                                         imageVector = Icons.Default.Sync,

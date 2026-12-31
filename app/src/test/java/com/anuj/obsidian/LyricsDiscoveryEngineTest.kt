@@ -737,10 +737,11 @@ The night city grows</response></result>""", emptyMap())
             rateLimitTracker = tracker
         )
 
-        // HIGH plain match in Tier 1 skips Tier 3 plain fallback completely and caches in hotPositiveCache
+        // HIGH plain match in Tier 1 still runs Tier 3 once for source-picker
+        // completeness (winner unchanged), then caches in hotPositiveCache
         val res1 = engine.discover(LyricsTrackInput(title = "Starlight", artist = "Muse", durationSeconds = 240))
         assertEquals(LyricsDiscoveryStatus.FOUND_PLAIN, res1.status)
-        assertEquals(0, tier3Calls.get())
+        assertEquals(1, tier3Calls.get())
         assertEquals(1, tier1Calls.get())
 
         // Repeat lookup hits hotPositiveCache immediately (0 extra calls)
@@ -1013,6 +1014,46 @@ The night city grows</response></result>""", emptyMap())
         assertTrue(result.isSuccess)
         assertEquals("Fastest HIGH synced provider stays the default winner", "lrclib", result.providerId)
         assertTrue("grace window must collect slow + tier2 alternates, got ${result.alternates}", result.alternates.size >= 3)
+        assertEquals("lrclib", result.alternates.first().providerId)
+    }
+
+    @Test
+    fun engine_everyProviderResultAppearsInAlternates() = runBlocking {
+        fun fakeProvider(id: String, tier: Int, synced: Boolean, title: String, artist: String, line: String): LyricsProviderClient =
+            object : LyricsProviderClient {
+                override val providerId = id
+                override val displayName = id
+                override val tier = tier
+                override val supportsSynced = synced
+                override suspend fun search(metadata: NormalizedLyricsMetadata, queries: List<LyricsSearchQuery>): LyricsProviderResult =
+                    LyricsProviderResult(
+                        candidates = listOf(
+                            LyricsCandidate(
+                                providerId = id,
+                                matchedTitle = title,
+                                matchedArtist = artist,
+                                matchedDurationSec = 268,
+                                rawLyrics = if (synced) "[00:15.00] $line\n[00:19.00] $line\n[00:24.00] $line" else "$line\n$line\n$line\n$line",
+                                isSynced = synced
+                            )
+                        )
+                    )
+            }
+        val en = "The night will remember your love and the heart that you gave with all that you have when the light fades away from this world"
+        val tier1Winner = fakeProvider("lrclib", tier = 1, synced = true, title = "Kesariya", artist = "Arijit Singh", line = en)
+        val tier2Plain = fakeProvider("gaana", tier = 2, synced = false, title = "Kesariya", artist = "Arijit Singh", line = en)
+        val tier3Plain = fakeProvider("genius", tier = 3, synced = false, title = "Kesariya", artist = "Arijit Singh", line = en)
+        val tier2WrongSong = fakeProvider("kugou", tier = 2, synced = true, title = "Totally Different Song", artist = "Someone Else", line = en)
+        val engine = LyricsDiscoveryEngine(providers = listOf(tier1Winner, tier2Plain, tier3Plain, tier2WrongSong))
+        val result = engine.discover(LyricsTrackInput(title = "Kesariya", artist = "Arijit Singh", durationSeconds = 268))
+        assertTrue(result.isSuccess)
+        assertEquals("lrclib", result.providerId)
+        val ids = result.alternates.map { it.providerId }
+        assertTrue("tier2 verified provider missing from $ids", "gaana" in ids)
+        assertTrue("tier3 provider missing from $ids", "genius" in ids)
+        assertTrue("unverified provider missing from $ids", "kugou" in ids)
+        val unverified = result.alternates.first { it.providerId == "kugou" }
+        assertEquals(Lcom.anuj.obsidian.data.remote.lyrics.LyricsConfidence.NONE, unverified.confidence)
         assertEquals("lrclib", result.alternates.first().providerId)
     }
 
