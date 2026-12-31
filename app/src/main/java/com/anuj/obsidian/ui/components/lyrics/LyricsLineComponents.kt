@@ -41,12 +41,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -177,8 +174,8 @@ internal fun LyricsLazyList(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             itemsIndexed(
                 items = parsedLines,
@@ -365,25 +362,21 @@ private fun KaraokeSweepWord(
     val invWordDur = 1.0f / wordDurationMs
     val currentLocalStyle = LocalTextStyle.current
     // Same metrics for unplayed and highlighted text keeps every word perfectly aligned;
-    // the karaoke emphasis comes from white color + glow, not from a size jump.
+    // the karaoke emphasis comes from the sweep brush, not from a size jump or glow.
     val baseStyle = remember(currentLocalStyle, unplayedColor) {
         currentLocalStyle.copy(
             color = unplayedColor,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.ExtraBold,
-            lineHeight = 30.sp
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 28.sp
         )
     }
     val activeStyle = remember(currentLocalStyle, activeWordBrush) {
         currentLocalStyle.copy(
             brush = activeWordBrush,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.ExtraBold,
-            lineHeight = 30.sp,
-            shadow = Shadow(
-                color = Color.White.copy(alpha = 0.85f),
-                blurRadius = 18f
-            )
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 28.sp
         )
     }
 
@@ -494,19 +487,21 @@ private fun LyricLineItem(
     modifier: Modifier = Modifier
 ) {
     val targetActiveFraction = if (isActive) 1f else 0f
+    // Normal reading presentation: near-uniform size/opacity so distant lines
+    // stay comfortably readable instead of shrinking into the background.
     val targetScale = when {
-        !isSyncedLyrics -> 0.94f
+        !isSyncedLyrics -> 0.98f
         isActive -> 1.0f
-        distanceBucket == 1 -> 0.92f
-        distanceBucket == 2 -> 0.89f
-        else -> 0.87f
+        distanceBucket == 1 -> 0.98f
+        distanceBucket == 2 -> 0.96f
+        else -> 0.94f
     }
     val targetAlpha = when {
-        !isSyncedLyrics -> 0.94f
+        !isSyncedLyrics -> 0.92f
         isActive -> 1.0f
-        distanceBucket == 1 -> if (isPassed) 0.58f else 0.52f
-        distanceBucket == 2 -> if (isPassed) 0.42f else 0.36f
-        else -> if (isPassed) 0.30f else 0.25f
+        distanceBucket == 1 -> if (isPassed) 0.62f else 0.58f
+        distanceBucket == 2 -> if (isPassed) 0.52f else 0.48f
+        else -> if (isPassed) 0.45f else 0.42f
     }
 
     val activeFractionState = if (bypassRowAnimation) {
@@ -553,21 +548,8 @@ private fun LyricLineItem(
                 alpha = itemAlphaState.value.coerceIn(0f, 1f)
                 transformOrigin = TransformOrigin(0f, 0.5f)
             }
-            .drawWithCache {
-                val radiusPx = 16.dp.toPx()
-                val cr = CornerRadius(radiusPx, radiusPx)
-                onDrawBehind {
-                    val activeF = activeFractionState.value.coerceIn(0f, 1f)
-                    if (activeF > 0.005f) {
-                        drawRoundRect(
-                            color = Color.White.copy(alpha = 0.05f * activeF),
-                            cornerRadius = cr
-                        )
-                    }
-                }
-            }
             .clickable(enabled = line.timeSeconds >= 0f, onClick = onLineClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
             .testTag("lyric_line_$index")
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -594,16 +576,9 @@ private fun LyricLineItem(
                 Text(
                     text = line.text,
                     color = if (isActive) Color.White else inactiveTextColor,
-                    fontSize = 22.sp,
-                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
-                    lineHeight = 30.sp,
-                    style = LocalTextStyle.current.copy(
-                        shadow = if (isActive) {
-                            Shadow(color = Color.White.copy(alpha = 0.70f), blurRadius = 16f)
-                        } else {
-                            null
-                        }
-                    )
+                    fontSize = 20.sp,
+                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                    lineHeight = 28.sp
                 )
             }
 
