@@ -850,7 +850,7 @@ The night city grows</response></result>""", emptyMap())
                             providerId = providerId,
                             matchedTitle = "Kesariya",
                             matchedArtist = "Arijit Singh",
-                            rawLyrics = "The night will remember your love and the heart that you gave with all that you have, when the light fades away from this world",
+                            rawLyrics = "The night will remember your love\nand the heart that you gave with all that you have\nwhen the light fades away from this world\nyou are the one that I will always love",
                             isSynced = false
                         )
                     )
