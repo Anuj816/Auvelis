@@ -18,6 +18,10 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
+/** Honest per-song play count for analytics merging: completions, or starts that were not skipped. */
+internal fun analyticsPlaysFor(playCount: Int, completedCount: Int, skipCount: Int): Int =
+    maxOf(completedCount, (playCount - skipCount).coerceAtLeast(0))
+
 /**
  * ListeningStatsRepository: Tracks audio listening habits, computes analytics summary
  * (top artists, top genres, play counts), and persists played-song history for Spotify-style recommendations.
@@ -102,13 +106,9 @@ class ListeningStatsRepository(
         }
 
         for (entry in historyList) {
-            // completedCount is the honest play count; playCount also counts bare starts.
-            // Fall back to playCount only for legacy rows that predate completion tracking.
-            val plays = when {
-                entry.completedCount > 0 -> entry.completedCount
-                entry.skipCount == 0 -> entry.playCount
-                else -> 0
-            }
+            // Count completions plus starts that were never skipped: a song heard
+            // part-way (paused/stopped) still registers, a purely skipped song does not.
+            val plays = analyticsPlaysFor(entry.playCount, entry.completedCount, entry.skipCount)
             if (plays <= 0 || entry.title.isBlank()) continue
             val key = entry.songKey.ifBlank { PlayedSongHistory.buildSongKey(entry.title, entry.artist) }
             val resolvedTrack = tracksMap[entry.trackId] ?: run {

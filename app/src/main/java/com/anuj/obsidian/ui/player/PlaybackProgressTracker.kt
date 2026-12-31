@@ -61,6 +61,10 @@ internal class PlaybackProgressTracker(
     // pause/resume and progress-job restarts because it is owned by the tracker, not the job.
     private val playCountGate = PlayCountGate()
 
+    // Last track id fed to Room history from the tracker tick (safety net for
+    // transitions that bypass the judicious callback path, e.g. dual-deck).
+    @Volatile private var lastGateStartedTrackId: Long = Long.MIN_VALUE
+
     private val powerManager: android.os.PowerManager? by lazy {
         runCatching {
             context.applicationContext.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
@@ -349,6 +353,14 @@ internal class PlaybackProgressTracker(
                     // per play instance. Pause/resume and repeat wraps are handled by the gate.
                     val gateTrack = currentPlayingTrackProvider()
                     if (gateTrack != null) {
+                        if (gateTrack.id != lastGateStartedTrackId) {
+                            lastGateStartedTrackId = gateTrack.id
+                            scope.safeLaunch("RecordRoomSongStarted", Dispatchers.IO) {
+                                runCatching {
+                                    ObsidianApplication.repository.recordSongStarted(gateTrack)
+                                }.onFailure { Log.w(TAG, "Room song-start record failed: ${it.message}") }
+                            }
+                        }
                         val ended = playbackState == Player.STATE_ENDED
                         val gatePosMs = currentPosition.coerceAtLeast(0L)
                             .let { if (ended) maxOf(it, duration.coerceAtLeast(0L)) else it }
@@ -366,7 +378,18 @@ internal class PlaybackProgressTracker(
                             scope.safeLaunch("RecordRewindAnalyticsPlay", Dispatchers.IO) {
                                 val persisted = ListeningAnalyticsAndFolderManager
                                     .recordTrackPlay(context, gateTrack, counted.startedAtMs)
-                                if (!persisted) playCountGate.onPersistFailed(counted)
+                                if (!persisted) {
+                                    playCountGate.onPersistFailed(counted)
+                                } else {
+                                    // Feed Room analytics from the same canonical count so
+                                    // Analytics registers even when transition callbacks are
+                                    // bypassed (dual-deck promotion, repeat-one wraps).
+                                    // 15s per-song dedup in the repository prevents doubles
+                                    // with the transition finalizer recording the same play.
+                                    runCatching {
+                                        ObsidianApplication.repository.recordSongCompleted(gateTrack)
+                                    }.onFailure { Log.w(TAG, "Room completion record failed: ${it.message}") }
+                                }
                             }
                         }
                     }

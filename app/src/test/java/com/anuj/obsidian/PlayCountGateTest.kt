@@ -1,5 +1,6 @@
 package com.anuj.obsidian
 
+import com.anuj.obsidian.data.repository.analyticsPlaysFor
 import com.anuj.obsidian.ui.player.PlayCountGate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -135,4 +136,13 @@ class PlayCountGateTest {
         assertNotNull(retried)
         assertEquals(last!!.startedAtMs, retried!!.startedAtMs)
     }
+    @Test
+    fun analyticsPlaysCountCompletionsAndNonSkippedStarts() {
+        assertEquals(1, analyticsPlaysFor(playCount = 1, completedCount = 0, skipCount = 0))
+        assertEquals(2, analyticsPlaysFor(playCount = 5, completedCount = 1, skipCount = 3))
+        assertEquals(0, analyticsPlaysFor(playCount = 3, completedCount = 0, skipCount = 3))
+        assertEquals(2, analyticsPlaysFor(playCount = 0, completedCount = 2, skipCount = 0))
+        assertEquals(3, analyticsPlaysFor(playCount = 4, completedCount = 2, skipCount = 1))
+    }
+
 }
