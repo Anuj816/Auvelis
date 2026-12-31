@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.animation.core.snap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -422,7 +424,8 @@ fun LyricsPanel(
                 val step = targetDelta * 0.28f
                 if (abs(step) > 0.6f) {
                     try {
-                        listState.scrollBy(step)
+                        // No instant scrollBy in this Compose version; snap-spec animateScrollBy is the instant equivalent.
+                        listState.animateScrollBy(step, animationSpec = snap())
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Throwable) {
