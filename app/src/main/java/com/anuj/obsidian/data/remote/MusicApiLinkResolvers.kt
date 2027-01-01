@@ -861,6 +861,91 @@ internal object MusicApiLinkResolvers {
     }
 
     /**
+     * Amazon Music serves a JS shell with a generic <title> to normal agents,
+     * but prerenders full page meta for search crawlers. Fetching with a
+     * Googlebot UA yields titles like "Play 21 by Adele on Amazon Music"
+     * (albums) or "Rolling in the Deep song by Adele from 21 on Amazon Music"
+     * (tracks), which parse into a usable (title, artist) pair.
+     */
+    private const val AMAZON_BOT_USER_AGENT =
+        "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+
+    internal fun parseAmazonMusicTitleArtist(html: String): Pair<String, String>? {
+        fun decode(v: String): String = v.replace("&amp;", "&").replace("&quot;", "\"")
+            .replace("&#39;", "'").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">")
+            .trim()
+        val ogTitle = Regex("""(?:property|name)=["'](?:og:title|twitter:title)["']\s+content=["']([^"']*)["']""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.get(1)?.let(::decode).orEmpty()
+        val pageTitle = Regex("""<title[^>]*>([^<]*)</title>""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.get(1)?.let(::decode).orEmpty()
+        var raw = ogTitle.ifBlank { pageTitle }
+        if (raw.isBlank()) return null
+        if (raw.contains("Listen to songs", ignoreCase = true)) return null
+        // Embed player pages: "Amazon Music - Track {Title} [Explicit]".
+        raw.removePrefix("Amazon Music - Track ").let { stripped ->
+            if (stripped != raw) {
+                val title = stripped.replace(Regex("""\s*\[(Explicit|Clean)\]\s*$""", RegexOption.IGNORE_CASE), "").trim()
+                return title.takeIf { it.isNotBlank() }?.let { it to "" }
+            }
+        }
+        var cleaned = raw.removePrefix("Play ").trim()
+        cleaned = cleaned.substringBefore(" on Amazon Music")
+            .substringBefore(" | Amazon Music")
+            .substringBefore(" - Amazon Music")
+            .trim()
+        if (cleaned.isBlank() || cleaned.equals("Amazon Music", ignoreCase = true)) return null
+        val bySong = Regex("""^(.+?)\s+song\s+by\s+(.+)$""", RegexOption.IGNORE_CASE).find(cleaned)
+        val byPlain = Regex("""^(.+?)\s+by\s+(.+)$""", RegexOption.IGNORE_CASE).find(cleaned)
+        val match = bySong ?: byPlain
+        if (match != null) {
+            val title = match.groupValues[1].trim()
+            // Track pages append the album: "{Artist} from {Album}".
+            val artist = match.groupValues[2].substringBefore(" from ").trim()
+            if (title.isNotBlank() && artist.isNotBlank()) return title to artist
+        }
+        return cleaned to ""
+    }
+
+    /**
+     * Amazon-specific meta extraction: crawler-UA page fetch (track page
+     * preferred when the share carries trackAsin), then the embed player as
+     * a title-only fallback. Returns (title, artist) or null.
+     */
+    suspend fun extractAmazonMusicTitleArtist(url: String): Pair<String, String>? = withContext(Dispatchers.IO) {
+        fun fetchTitleText(target: String, ua: String): String? = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+            runCatching {
+                apiClient.executeCancellable(
+                    Request.Builder().url(target).header("User-Agent", ua).build()
+                ) { resp -> if (resp.isSuccessful) resp.body?.string() else null }
+            }.getOrNull()
+        }
+        val host = Regex("""^(https?://[^/]+)""").find(url)?.groupValues?.get(1)
+        val trackAsin = Regex("""[?&]trackAsin=([A-Za-z0-9]{10})""").find(url)?.groupValues?.get(1)
+            ?: Regex("""/tracks/([A-Za-z0-9]{10})""").find(url)?.groupValues?.get(1)
+        val candidates = ArrayList<String>(2)
+        if (host != null && trackAsin != null) {
+            candidates.add("$host/tracks/$trackAsin")
+        }
+        candidates.add(url)
+        for (candidate in candidates) {
+            val html = fetchTitleText(candidate, AMAZON_BOT_USER_AGENT) ?: continue
+            parseAmazonMusicTitleArtist(html)?.let { return@withContext it }
+        }
+        // Embed fallback (track title only, no artist).
+        val embedAsin = trackAsin
+            ?: Regex("""/(?:albums|tracks)/([A-Za-z0-9]{10})""").find(url)?.groupValues?.get(1)
+        if (!embedAsin.isNullOrBlank()) {
+            val embedHtml = fetchTitleText(
+                "https://music.amazon.com/embed/$embedAsin/?id=$embedAsin&marketplaceId=ATVPDKIKX0DER",
+                BROWSER_USER_AGENT
+            ) ?: return@withContext null
+            parseAmazonMusicTitleArtist(embedHtml)
+        } else {
+            null
+        }
+    }
+
+    /**
      * Best search query for a music-service link: rich slug (2+ words) wins;
      * otherwise fall back to native page-meta extraction (ID-only URLs),
      * then the raw slug.
@@ -888,7 +973,13 @@ internal object MusicApiLinkResolvers {
     }
 
     suspend fun resolveAmazonMusicLink(url: String): List<SearchResultItem> = withContext(Dispatchers.IO) {
-        val query = resolveMusicQueryFromLink(url).ifBlank { "Amazon Music" }
+        // Amazon pages carry no usable meta for normal agents (JS shell), so
+        // resolve via the crawler-prerendered title first; generic slug/meta
+        // extraction is only a fallback.
+        val amazonMeta = extractAmazonMusicTitleArtist(url)
+        val query = (amazonMeta?.let { meta ->
+            listOf(meta.second, meta.first).filter { it.isNotBlank() }.joinToString(" ")
+        } ?: resolveMusicQueryFromLink(url)).ifBlank { "Amazon Music" }
         val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
         val searchResults = fetchDeezerTracks(enc).ifEmpty { fetchSaavnTracks(enc) }
         searchResults.map { it.copy(id = "amzn_${it.id.removePrefix("deezer_")}", provider = "Amazon Music HD", bitDepth = "16-bit", sampleRate = "44.1 kHz") }

@@ -247,6 +247,9 @@ object MusicApiService {
     suspend fun resolveAmazonMusicLink(url: String): List<SearchResultItem> =
         MusicApiLinkResolvers.resolveAmazonMusicLink(url)
 
+    suspend fun extractAmazonMusicTitleArtist(url: String): Pair<String, String>? =
+        MusicApiLinkResolvers.extractAmazonMusicTitleArtist(url)
+
 
     suspend fun resolveGaanaLink(url: String): List<SearchResultItem> =
         MusicApiLinkResolvers.resolveGaanaLink(url)

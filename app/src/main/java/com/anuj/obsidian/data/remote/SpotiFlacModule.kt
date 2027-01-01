@@ -1003,7 +1003,10 @@ object SpotiFlacModule {
     // AMAZON MUSIC EXTENSION EXTRACTION PIPELINE
     // ---------------------------------------------------------------------------------------------
     private suspend fun extractAmazon(url: String, linkType: LinkType): List<ExtractedTrack> = withContext(Dispatchers.IO) {
-        val query = MusicApiService.resolveMusicQueryFromLink(url).ifBlank { "Amazon Music HD" }
+        val amazonMeta = MusicApiService.extractAmazonMusicTitleArtist(url)
+        val query = (amazonMeta?.let { meta ->
+            listOf(meta.second, meta.first).filter { it.isNotBlank() }.joinToString(" ")
+        } ?: MusicApiService.resolveMusicQueryFromLink(url)).ifBlank { "Amazon Music HD" }
         val enc = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
         val searchResults: List<SearchResultItem> = MusicApiService.fetchDeezerTracks(enc).ifEmpty { MusicApiService.fetchSaavnTracks(enc) }
 
