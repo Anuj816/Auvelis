@@ -457,7 +457,7 @@ def _base_ydl_opts(logger: _SilentLogger) -> dict:
         "videopassword": None,
         "netrc": False,
         "nocheckcertificate": False,
-        "socket_timeout": 12,
+        "socket_timeout": 8,
         "retries": 1,
         "fragment_retries": 1,
         "geo_bypass": False,

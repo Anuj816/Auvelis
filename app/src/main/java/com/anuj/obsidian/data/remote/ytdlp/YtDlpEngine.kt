@@ -917,6 +917,25 @@ class ChaquopyYtDlpEngine(
         if (!bypassCache && playlistStart <= 1 && !cleanUrl.contains("list=")) {
             relayExtract(cleanUrl, audioQualityId)?.let { return@withContext it }
         }
+        // Innertube fast path (single videos): one direct player POST with
+        // ANDROID_VR returns playable audio URLs in a single round-trip,
+        // versus yt-dlp's multi-request cascade below. Any failure falls
+        // through to full extraction unchanged. Fresh (bypassCache) calls
+        // skip it so 403-recovery always re-resolves via yt-dlp.
+        if (!bypassCache && playlistStart <= 1 && !cleanUrl.contains("list=")) {
+            YouTubeInnertubeFastExtractor.videoIdFromUrl(cleanUrl)?.let { videoId ->
+                YouTubeInnertubeFastExtractor.extractFast(videoId, audioQualityId)?.let { track ->
+                    Log.d(TAG, "Innertube fast path hit videoId=$videoId formats=${track.formats.size}")
+                    return@withContext YtDlpExtractResponse(
+                        ok = true,
+                        tracks = listOf(track),
+                        clientProfile = "innertube_fast",
+                        extractorVersion = _status.value.ytDlpVersion,
+                        ejsVersion = _status.value.ytDlpEjsVersion
+                    )
+                }
+            }
+        }
         val engineStatus = ensureInitialized()
         if (!engineStatus.isAvailable) {
             return@withContext YtDlpExtractResponse(
