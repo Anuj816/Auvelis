@@ -306,7 +306,7 @@ internal class LyricsDiscoveryEngine(
                     verifiedOut = verifiedPool,
                     unverifiedOut = unverifiedPool,
                     stopOnHighSynced = true,
-                    graceAfterWinnerMs = 3_000L,
+                    graceAfterWinnerMs = 2_000L,
                     batchDeadlineMs = 12_000L
                 )
             }
@@ -321,7 +321,7 @@ internal class LyricsDiscoveryEngine(
                         verifiedOut = verifiedPool,
                         unverifiedOut = unverifiedPool,
                         stopOnHighSynced = true,
-                        graceAfterWinnerMs = 2_000L,
+                        graceAfterWinnerMs = 1_500L,
                         batchDeadlineMs = 10_000L
                     )
                 }
@@ -374,7 +374,19 @@ internal class LyricsDiscoveryEngine(
                 }
             }
             if (!hintExpanded) {
-                tier3Deferred.await()
+                val hasWinner = tier1Winner != null || tier2Winner != null ||
+                    synchronized(verifiedPool) { verifiedPool.isNotEmpty() }
+                if (hasWinner) {
+                    // Lyrics can show now; the source picker backfills any
+                    // missing providers on demand (Mornye-style), so don't
+                    // hold the winner hostage to slow tier-3 fallbacks.
+                    val tier3Done = withTimeoutOrNull(1_500L) { tier3Deferred.await() }
+                    if (tier3Done == null && !tier3Deferred.isCompleted) {
+                        tier3Deferred.cancel()
+                    }
+                } else {
+                    tier3Deferred.await()
+                }
             }
         }
 
