@@ -259,7 +259,7 @@ fun TagInspectorDialog(
                         Brush.verticalGradient(
                             listOf(
                                 appColors.primary.copy(alpha = 0.12f),
-                                Color.Black.copy(alpha = 0.62f)
+                                Color.Black.copy(alpha = 0.80f)
                             )
                         )
                     )
@@ -289,10 +289,10 @@ fun TagInspectorDialog(
                             translationY = (1f - progress) * 18.dp.toPx()
                         }
                         .clip(ObsidianShapes.Dp24)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f))
                         .border(
                             0.75.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                             ObsidianShapes.Dp24
                         )
                 ) {
@@ -318,7 +318,7 @@ fun TagInspectorDialog(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .matchParentSize()
-                                .graphicsLayer { alpha = 0.22f }
+                                .graphicsLayer { alpha = 0.07f }
                                 .then(ambientBlurModifier)
                         )
                     } else if (canShowRemoteArt) {
@@ -336,7 +336,7 @@ fun TagInspectorDialog(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .matchParentSize()
-                                .graphicsLayer { alpha = 0.20f }
+                                .graphicsLayer { alpha = 0.07f }
                                 .then(ambientBlurModifier)
                         )
                     }
@@ -345,7 +345,7 @@ fun TagInspectorDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
-                            .padding(18.dp)
+                            .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 30.dp)
                     ) {
                         // Header
                         Row(
@@ -979,7 +979,8 @@ fun TagInspectorDialog(
                     value = lyricsText,
                     onValueChange = { lyricsText = it },
                     singleLine = false,
-                    maxLines = 4,
+                    maxLines = 8,
+                    modifier = Modifier.heightIn(min = 136.dp),
                     testTag = "tag_input_lyrics"
                 )
 
@@ -1104,7 +1105,7 @@ fun TagInspectorDialog(
                                 .pressSpring(scaleDown = 0.95f, shape = ObsidianShapes.Dp12)
                                 .testTag("tag_inspector_save_copy")
                         ) {
-                            Text("Save Tagged Copy", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Save Tagged Copy", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                     }
@@ -1171,7 +1172,7 @@ fun TagInspectorDialog(
                         } else {
                             Icon(imageVector = Icons.Default.Save, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Save Tags", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Save Tags", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -1375,7 +1376,7 @@ private fun TagTextField(
             unfocusedLabelColor = appColors.textSecondary,
             cursorColor = appColors.primary,
             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f)
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
         ),
         shape = ObsidianShapes.Dp12,
         modifier = modifier

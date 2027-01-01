@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.shape.CircleShape
@@ -610,30 +612,42 @@ fun LyricsPanel(
                         showWordHighlight = showWordHighlight,
                         modifier = Modifier.fillMaxSize()
                     )
-                    // Floating source pill (video-style globe button): opens the
-                    // picker without taking layout space from the lyrics area.
+                    // Floating source button, Mornye-style: small 40dp tonal
+                    // circle (tune glyph) that opens the picker/tools without
+                    // taking layout space; a progress ring replaces the glyph
+                    // while lyrics are being fetched.
                     Surface(
                         onClick = {
                             haptic.safePerform(HapticFeedbackType.TextHandleMove)
                             showSourceSelection = true
                         },
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
-                        border = BorderStroke(
-                            width = 0.75.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                        ),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(end = 2.dp, bottom = 10.dp)
+                            .size(40.dp)
                             .testTag("lyrics_source_switch_btn")
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Language,
-                            contentDescription = "Choose lyrics source",
-                            tint = appColors.primary,
-                            modifier = Modifier.padding(11.dp).size(20.dp)
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isFetchingOnline) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = appColors.primary
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = "Lyrics options",
+                                    tint = appColors.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
                     }
                     }
                 }
