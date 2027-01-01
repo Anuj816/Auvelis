@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.17.13] - 2027-01-01
+
+### Added
+- Lyrics source picker rebuilt Mornye-style: frozen snapshot, pre-allocated rows for every provider, on-demand fetching for unanswered providers, animated row growth, dimmed not-found rows, settle-then-close picks, and confirm-before-replacing saved lyrics. New providers AMLL TTML DB and LRCMux (from the Lyrics Hub extension lineup) join the cascade.
+- Play-while-downloading: tapping download on a single song starts streaming playback from the beginning immediately while the file downloads in the background (batch downloads stay silent).
+- Amazon Music links now resolve via crawler-prerendered page titles (track-aware via trackAsin, embed fallback), verified against live Amazon album/track pages.
+
+### Changed
+- Lyrics presentation is full-area like the reference video: the fetch/offset/source bars moved into the picker (Tools section) behind a small floating tonal button, type increased to 26sp with distance defocus blur and deeper fade.
+- Auto-scroll lag removed: the continuous drift collector (constant layout passes) is gone; the list springs to the focal line only at line changes, so idle playback costs zero layout work.
+- Player animations are never skipped: springs everywhere (artwork breath/zoom, swipe settle, chrome fold, stage morph, lyric rows) — and album art now gently shrinks to 0.92x while paused/stopped.
+- Equalizer overhaul (Poweramp/Mornye-style): vertical band faders wired into Settings and the DSP sheet (10/15/25/31 bands), a visible EQ Master switch with honest bypass state, and generous curve-drag capture.
+
+### Fixed
+- Player free-placement drag froze/jumped after the first drag (stale state capture after persist).
+- Tag editor sheet: bleed-through from the player behind it, clipped/wrapping action buttons, and the lyrics field opening scrolled to the end — now opaque, single-line actions, taller field opening at the LRC start.
+- GitHub releases now publish real changelog notes (sections backfilled for 2.17.0–2.17.12).
+
 ## [2.17.12] - 2026-12-31
 
 ### Fixed
