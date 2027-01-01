@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.17.14] - 2027-01-01
+
+### Added
+- YouTube superfast start: a direct Innertube player request (ANDROID_VR client, verified unthrottled audio URLs) now resolves single-video streams ahead of the yt-dlp cascade, with full yt-dlp fallback on any failure.
+- YouTube search gets the same direct Innertube fast path (compact video rows) ahead of the yt-dlp search scrape.
+
+### Changed
+- Lyrics discovery tiers now run concurrently instead of sequentially, and the winner commits early (slow tier-3 fallbacks are cancelled after a short cap once a result exists; the source picker backfills missing providers on demand). Typical time-to-lyrics drops from ~8–12s to ~2–3.5s.
+- Adapted player background now glides smoothly on song change: one 850ms color tween for the whole gradient and a two-layer 450ms cover crossfade, replacing instant image swaps and a unanimated gradient seam.
+
 ## [2.17.13] - 2027-01-01
 
 ### Added
