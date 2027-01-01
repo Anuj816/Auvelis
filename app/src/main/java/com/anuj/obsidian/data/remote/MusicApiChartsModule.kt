@@ -871,10 +871,26 @@ internal object MusicApiChartsModule {
                     }
                 }
 
-                // Prioritize live YouTube Top India songs first, supplemented seamlessly by Apple/Saavn
-                addUnique(ytIndiaTopDef.await())
-                addUnique(indiaRssDef.await())
-                addUnique(saavnIndiaPrimaryDef.await())
+                // Round-robin interleave (RSS leads): the YouTube Top-100
+                // playlist atom feed caps at 15 sticky entries, so filling
+                // from it first froze the visible top-16 for weeks while the
+                // daily-changing RSS/Saavn items sat below the fold.
+                val ytList = ytIndiaTopDef.await()
+                val rssList = indiaRssDef.await()
+                val saavnList = saavnIndiaPrimaryDef.await()
+                val sourceLists = listOf(rssList, ytList, saavnList)
+                var cursor = 0
+                var progressed = true
+                while (progressed) {
+                    progressed = false
+                    for (source in sourceLists) {
+                        if (cursor < source.size) {
+                            addUnique(listOf(source[cursor]))
+                            progressed = true
+                        }
+                    }
+                    cursor++
+                }
 
                 // Only issue secondary query if primary + YouTube + RSS produced fewer than 16 items
                 if (combined.size < 16) {

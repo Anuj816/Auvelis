@@ -256,7 +256,7 @@ internal class HomeDiscoveryCoordinator(
                 val indiaDef: Deferred<List<SearchResultItem>>? = if (refreshIndia) {
                     async {
                         stageSemaphore.withPermit {
-                            runCatching { fetchIndiaTrending(forceRefresh) }
+                            runCatching { fetchIndiaTrending(forceRefresh || !isChartFresh(INDIA_CHART_ID)) }
                                 .onFailure { if (it is CancellationException) throw it }
                                 .getOrDefault(emptyList())
                         }
@@ -265,7 +265,7 @@ internal class HomeDiscoveryCoordinator(
                 val featuredDef: Deferred<List<SearchResultItem>>? = if (refreshFeatured) {
                     async {
                         stageSemaphore.withPermit {
-                            runCatching { fetchFeatured(forceRefresh) }
+                            runCatching { fetchFeatured(forceRefresh || !isChartFresh(SECTION_FEATURED)) }
                                 .onFailure { if (it is CancellationException) throw it }
                                 .getOrDefault(emptyList())
                         }
@@ -343,7 +343,7 @@ internal class HomeDiscoveryCoordinator(
             val chartToLoad = selectedChartIdFlow.value
             val activeChartTracks = if (refreshSelected && chartToLoad != INDIA_CHART_ID) {
                 stageSemaphore.withPermit {
-                    runCatching { fetchChart(chartToLoad, forceRefresh) }
+                    runCatching { fetchChart(chartToLoad, forceRefresh || !isChartFresh(chartToLoad)) }
                         .onFailure { if (it is CancellationException) throw it }
                         .getOrDefault(emptyList())
                 }
@@ -383,7 +383,7 @@ internal class HomeDiscoveryCoordinator(
                 if (prewarmDelayMs > 0L) delay(prewarmDelayMs)
                 if (!settingsFlow.value.offlineMode && isNetworkAvailableProvider()) {
                     val globalRaw = stageSemaphore.withPermit {
-                        runCatching { fetchChart(GLOBAL_CHART_ID, forceRefresh) }
+                        runCatching { fetchChart(GLOBAL_CHART_ID, forceRefresh || !isChartFresh(GLOBAL_CHART_ID)) }
                             .onFailure { if (it is CancellationException) throw it }
                             .getOrDefault(emptyList())
                     }
