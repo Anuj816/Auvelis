@@ -138,6 +138,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -242,6 +245,20 @@ fun DiscoverScreen(
     // Saveable list state: pager pages dispose when offscreen, so without
     // this the Discover scroll position reset on every tab round-trip.
     val discoverListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    // Register scroll activity so the nav glass backdrop refreshes while
+    // this list moves behind it.
+    LaunchedEffect(discoverListState) {
+        snapshotFlow { discoverListState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { scrolling ->
+                DevicePerformanceManager.setListScrolling(discoverListState, scrolling)
+            }
+    }
+    DisposableEffect(discoverListState) {
+        onDispose {
+            DevicePerformanceManager.setListScrolling(discoverListState, false)
+        }
+    }
     val onPlayDiscoveryItem = remember(viewModel) {
         { item: SearchResultItem ->
             viewModel.playSearchResult(item, openFullPlayer = true)

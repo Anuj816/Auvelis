@@ -56,7 +56,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -186,6 +188,20 @@ internal fun LibrarySongsTab(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    // Register scroll activity so the nav glass backdrop refreshes while
+    // this list moves behind it (mirrors LyricsSheet/Home registration).
+    LaunchedEffect(songListState) {
+        snapshotFlow { songListState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { scrolling ->
+                com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(songListState, scrolling)
+            }
+    }
+    DisposableEffect(songListState) {
+        onDispose {
+            com.anuj.obsidian.ui.visualizer.DevicePerformanceManager.setListScrolling(songListState, false)
+        }
+    }
     val currentFilteredRef by rememberUpdatedState(filtered)
     val currentSelectionMode by rememberUpdatedState(isSelectionMode)
     val currentSelectedKeysProvider by rememberUpdatedState(selectedKeysProvider)

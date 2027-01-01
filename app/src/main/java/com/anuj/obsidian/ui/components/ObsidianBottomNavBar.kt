@@ -486,21 +486,29 @@ fun ObsidianSlidingBottomNavBar(
         var wasScrolling = false
         var lastCaptureMs = 0L
         while (true) {
-            val scrolling = pagerState.isScrollInProgress
+            // Any movement counts: pager swipes AND in-page list scrolls.
+            // (Previously only pager scrolls triggered captures, so the
+            // frost froze while content scrolled behind the bar.)
+            val scrolling = pagerState.isScrollInProgress ||
+                DevicePerformanceManager.isListScrollingActive
             val scrollJustEnded = wasScrolling && !scrolling
             wasScrolling = scrolling
             val dockRect = dockWindowRect
-            // Settle-triggered captures (see state comment above) plus a
-            // throttled mid-scroll refresh so tab transitions do not leave
-            // stale frost behind the lens until the pager settles.
-            // Tier gate: POTATO hardware skips PixelCopy entirely (milky
-            // tint fallback still renders); LOW captures a smaller slice.
+            // Settle-triggered captures plus a throttled mid-scroll refresh
+            // so the frost tracks content moving behind the bar instead of
+            // freezing. POTATO captures on settle only (no mid-scroll loop);
+            // LOW uses a longer mid-scroll cadence and a smaller slice.
             val perfTier = DevicePerformanceManager.currentBudget.tier
+            val isPotatoTier = perfTier == DevicePerformanceTier.POTATO
+            val midScrollIntervalMs = when (perfTier) {
+                DevicePerformanceTier.POTATO -> Long.MAX_VALUE
+                DevicePerformanceTier.LOW -> 350L
+                else -> 220L
+            }
             val nowMs = System.currentTimeMillis()
-            val shouldCapture = perfTier != DevicePerformanceTier.POTATO &&
-                (captureCount < 1 || scrollJustEnded ||
-                    pagerState.settledPage != lastCapturedPage ||
-                    (scrolling && nowMs - lastCaptureMs >= 300L))
+            val shouldCapture = captureCount < 1 || scrollJustEnded ||
+                pagerState.settledPage != lastCapturedPage ||
+                (scrolling && nowMs - lastCaptureMs >= midScrollIntervalMs)
             if (shouldCapture && !isPlayerOpen && dockRect != null && dockRect.width() > 0 && dockRect.height() > 0) {
                 val collapseNow = dockCollapseProgressProvider?.invoke() ?: fallbackDockCollapseState.value
                 if (!collapseNow.isFinite() || collapseNow <= 0.5f) {
@@ -552,7 +560,9 @@ fun ObsidianSlidingBottomNavBar(
                             val sharp = withContext(Dispatchers.Default) {
                                 downscaleSharpBackdrop(
                                     captured,
-                                    targetW = if (perfTier == DevicePerformanceTier.LOW) 288 else 512
+                                    targetW = if (perfTier == DevicePerformanceTier.POTATO ||
+                                        perfTier == DevicePerformanceTier.LOW
+                                    ) 288 else 512
                                 )
                             }
                             // captured is the pooled bitmap — retained for reuse.
