@@ -1,6 +1,14 @@
 package com.anuj.obsidian.ui.components
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
@@ -366,9 +374,13 @@ fun LyricsPanel(
             .distinctUntilChanged()
             .collect { activeIndex ->
                 if (activeIndex in parsedLines.indices) {
-                    val visible = listState.layoutInfo.visibleItemsInfo.any { it.index == activeIndex }
                     val immediate = !hasInitialScrolled || bypassRowAnimation
-                    val shouldAlign = immediate || !visible
+                    // Spring to the focal line at every line change (softened
+                    // LYRIC_SCROLL_SPRING inside smoothScrollToLyricLine). The old
+                    // continuous drift scrollBy'd every ~80ms forever: constant
+                    // layout passes = the perceived auto-scroll lag. Idle playback
+                    // now costs zero layout work; only the sweep redraws.
+                    val shouldAlign = true
                     hasInitialScrolled = true
                     if (shouldAlign) {
                         val fallbackOffsetPx = -with(density) { 160.dp.roundToPx() }
@@ -384,58 +396,6 @@ fun LyricsPanel(
                         } catch (e: Throwable) {
                             com.anuj.obsidian.ObsidianCrashLogger.logException(e, "LyricsSheet.smoothScrollToLyricLine")
                         }
-                    }
-                }
-            }
-    }
-
-    // Continuous slow drift: as playback advances through the active line, the
-    // viewport glides fractionally toward the next line's focal alignment, so
-    // text keeps moving slowly and continuously (Apple Music-style) instead of
-    // jumping at line boundaries. Runs on the 30Hz interpolated clock.
-    LaunchedEffect(isUserScrollingManual, isAutoScrollEnabled, isSyncedLyrics, parsedLines, bypassRowAnimation) {
-        if (!isSyncedLyrics || !isAutoScrollEnabled || parsedLines.isEmpty() || bypassRowAnimation) {
-            return@LaunchedEffect
-        }
-        var lastDriftWallMs = 0L
-        snapshotFlow { interpolatedPosMsState.longValue }
-            .collect { posMs ->
-                if (isUserScrollingManual || !isAutoScrollEnabled || listState.isScrollInProgress) {
-                    return@collect
-                }
-                val nowWallMs = System.currentTimeMillis()
-                if (nowWallMs - lastDriftWallMs < 80L) return@collect
-                lastDriftWallMs = nowWallMs
-                val idx = activeIndexState.value
-                if (idx !in parsedLines.indices) return@collect
-                val line = syncedLines.getOrNull(idx) ?: return@collect
-                if (line.startMs < 0L) return@collect
-                val nextStartMs = syncedLines.getOrNull(idx + 1)?.startMs ?: line.endMs
-                val durationMs = (nextStartMs - line.startMs).coerceAtLeast(400L)
-                val progress = (((posMs + trackLyricOffsetMs) - line.startMs).toFloat() / durationMs.toFloat())
-                    .coerceIn(0f, 1f)
-                val info = listState.layoutInfo
-                val viewportHeight = info.viewportSize.height
-                if (viewportHeight <= 0) return@collect
-                val focalY = viewportHeight * 0.36f
-                val activeItem = info.visibleItemsInfo.firstOrNull { it.index == idx } ?: return@collect
-                val activeCenter = activeItem.offset + activeItem.size * 0.5f
-                val deltaActive = activeCenter - focalY
-                val nextItem = info.visibleItemsInfo.firstOrNull { it.index == idx + 1 }
-                val targetDelta = if (nextItem != null) {
-                    val nextCenter = nextItem.offset + nextItem.size * 0.5f
-                    deltaActive + ((nextCenter - focalY) - deltaActive) * progress
-                } else {
-                    deltaActive
-                }
-                val step = targetDelta * 0.28f
-                if (abs(step) > 1.5f) {
-                    try {
-                        // No instant scrollBy in this Compose version; snap-spec animateScrollBy is the instant equivalent.
-                        listState.animateScrollBy(step, animationSpec = snap())
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Throwable) {
                     }
                 }
             }
@@ -524,108 +484,91 @@ fun LyricsPanel(
                     onDismiss = onDismiss
                 )
 
-                LyricsSecondaryActionBar(
-                    isFetchingOnline = isFetchingOnline,
-                    onOpenCustomSearch = {
-                        searchTitleInput = track.title
-                        searchArtistInput = track.artist
-                        showCustomSearchDialog = true
-                    },
-                    onFetchOnline = {
-                        haptic.safePerform(HapticFeedbackType.LongPress)
-                        onFetchOnlineLyrics()
+                if (parsedLines.isNotEmpty() && showSourceSelection) {
+                    // Frozen snapshot for the open sheet: live alternates updates
+                    // and position-tick recompositions must never change the
+                    // list under the user's finger (the old live-list sheet
+                    // jumped/reordered as discovery tiers landed).
+                    val frozenOptions = remember(showSourceSelection, track.id) { languageOptions }
+                    val frozenSelectedIndex = remember(showSourceSelection, track.id) { selectedLanguageIndex }
+                    val savedLyricsOption = remember(showSourceSelection, track.id, track.lyrics, frozenOptions) {
+                        if (track.lyrics.isNotBlank() &&
+                            frozenOptions.none { it.providerId == "saved" || it.providerId == "existing_track" }
+                        ) {
+                            val (code, label) = LyricsMetadataNormalizer.detectLyricsLanguage(track.lyrics)
+                            LyricsLanguageOption(
+                                providerId = "saved",
+                                languageCode = code,
+                                languageLabel = label,
+                                lyrics = track.lyrics,
+                                isSynced = LyricsMatchVerifier.validateAndCleanSyncedLrc(track.lyrics) != null
+                            )
+                        } else {
+                            null
+                        }
                     }
-                )
-
-                if (isSyncedLyrics && parsedLines.isNotEmpty()) {
-                    LyricsSyncOffsetBar(
-                        trackLyricOffsetMs = trackLyricOffsetMs,
-                        onAdjustMinus50 = {
+                    LyricsSourceSelectionSheet(
+                        track = track,
+                        options = frozenOptions,
+                        selectedIndex = frozenSelectedIndex,
+                        savedOption = savedLyricsOption,
+                        onDismiss = { showSourceSelection = false },
+                        onSelectOption = { option ->
+                            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                            onSelectLanguageOption(option)
+                            showSourceSelection = false
+                        },
+                        showRomanized = showRomanized,
+                        showTranslation = showTranslation,
+                        hasAnyRomanization = hasAnyRomanization,
+                        hasAnyTranslation = hasAnyTranslation,
+                        onToggleRomanized = {
+                            showRomanized = !showRomanized
+                            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                        },
+                        onToggleTranslation = {
+                            showTranslation = !showTranslation
+                            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                        },
+                        showWordHighlight = showWordHighlight,
+                        hasWordHighlight = isSyncedLyrics && parsedLines.any { !it.syncedLine?.words.isNullOrEmpty() },
+                        onToggleWordHighlight = {
+                            showWordHighlight = !showWordHighlight
+                            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                        },
+                        isFetchingOnline = isFetchingOnline,
+                        onFetchOnlineLyrics = {
+                            showSourceSelection = false
+                            haptic.safePerform(HapticFeedbackType.LongPress)
+                            onFetchOnlineLyrics()
+                        },
+                        onOpenCustomSearch = {
+                            showSourceSelection = false
+                            searchTitleInput = track.title
+                            searchArtistInput = track.artist
+                            showCustomSearchDialog = true
+                        },
+                        syncOffsetMs = if (isSyncedLyrics) trackLyricOffsetMs else null,
+                        onOffsetMinus50 = {
                             haptic.safePerform(HapticFeedbackType.TextHandleMove)
                             trackLyricOffsetMs = KaraokeEnhancerAndCardExporter.setTrackOffsetMs(
                                 context, track.id, trackLyricOffsetMs - 50L
                             )
                         },
-                        onResetOffset = {
+                        onOffsetReset = {
                             haptic.safePerform(HapticFeedbackType.LongPress)
                             trackLyricOffsetMs = KaraokeEnhancerAndCardExporter.setTrackOffsetMs(
                                 context, track.id, 0L
                             )
                         },
-                        onAdjustPlus50 = {
+                        onOffsetPlus50 = {
                             haptic.safePerform(HapticFeedbackType.TextHandleMove)
                             trackLyricOffsetMs = KaraokeEnhancerAndCardExporter.setTrackOffsetMs(
                                 context, track.id, trackLyricOffsetMs + 50L
                             )
                         }
                     )
-                }
-
-                if (parsedLines.isNotEmpty()) {
-                    LyricsSourceSwitchButton(
-                        currentOption = languageOptions.getOrNull(selectedLanguageIndex),
-                        optionsCount = languageOptions.size,
-                        onClick = {
-                            haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                            showSourceSelection = true
-                        }
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    if (showSourceSelection) {
-                        // Frozen snapshot for the open sheet: live alternates updates
-                        // and position-tick recompositions must never change the
-                        // list under the user's finger (the old live-list sheet
-                        // jumped/reordered as discovery tiers landed).
-                        val frozenOptions = remember(showSourceSelection, track.id) { languageOptions }
-                        val frozenSelectedIndex = remember(showSourceSelection, track.id) { selectedLanguageIndex }
-                        val savedLyricsOption = remember(showSourceSelection, track.id, track.lyrics, frozenOptions) {
-                            if (track.lyrics.isNotBlank() &&
-                                frozenOptions.none { it.providerId == "saved" || it.providerId == "existing_track" }
-                            ) {
-                                val (code, label) = LyricsMetadataNormalizer.detectLyricsLanguage(track.lyrics)
-                                LyricsLanguageOption(
-                                    providerId = "saved",
-                                    languageCode = code,
-                                    languageLabel = label,
-                                    lyrics = track.lyrics,
-                                    isSynced = LyricsMatchVerifier.validateAndCleanSyncedLrc(track.lyrics) != null
-                                )
-                            } else {
-                                null
-                            }
-                        }
-                        LyricsSourceSelectionSheet(
-                            track = track,
-                            options = frozenOptions,
-                            selectedIndex = frozenSelectedIndex,
-                            savedOption = savedLyricsOption,
-                            onDismiss = { showSourceSelection = false },
-                            onSelectOption = { option ->
-                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                                onSelectLanguageOption(option)
-                                showSourceSelection = false
-                            },
-                            showRomanized = showRomanized,
-                            showTranslation = showTranslation,
-                            hasAnyRomanization = hasAnyRomanization,
-                            hasAnyTranslation = hasAnyTranslation,
-                            onToggleRomanized = {
-                                showRomanized = !showRomanized
-                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                            },
-                            onToggleTranslation = {
-                                showTranslation = !showTranslation
-                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                            },
-                            showWordHighlight = showWordHighlight,
-                            hasWordHighlight = isSyncedLyrics && parsedLines.any { !it.syncedLine?.words.isNullOrEmpty() },
-                            onToggleWordHighlight = {
-                                showWordHighlight = !showWordHighlight
-                                haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                            }
-                        )
-                    }
-                } else {
+                } else if (parsedLines.isEmpty()) {
                     Spacer(modifier = Modifier.height(4.dp))
                 }
 
@@ -644,6 +587,7 @@ fun LyricsPanel(
                             .weight(1f)
                     )
                 } else {
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     LyricsLazyList(
                         listState = listState,
                         parsedLines = parsedLines,
@@ -664,10 +608,34 @@ fun LyricsPanel(
                         onWordSeekTargetMs = stableLyricSeekToMs,
                         onLineSeekTargetMs = stableLyricSeekToMs,
                         showWordHighlight = showWordHighlight,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
+                        modifier = Modifier.fillMaxSize()
                     )
+                    // Floating source pill (video-style globe button): opens the
+                    // picker without taking layout space from the lyrics area.
+                    Surface(
+                        onClick = {
+                            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+                            showSourceSelection = true
+                        },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                        border = BorderStroke(
+                            width = 0.75.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        ),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 2.dp, bottom = 10.dp)
+                            .testTag("lyrics_source_switch_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Language,
+                            contentDescription = "Choose lyrics source",
+                            tint = appColors.primary,
+                            modifier = Modifier.padding(11.dp).size(20.dp)
+                        )
+                    }
+                    }
                 }
 
                 LyricsFooterBar(

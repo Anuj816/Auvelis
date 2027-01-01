@@ -635,7 +635,14 @@ internal fun LyricsSourceSelectionSheet(
     onToggleTranslation: () -> Unit = {},
     showWordHighlight: Boolean = true,
     hasWordHighlight: Boolean = false,
-    onToggleWordHighlight: () -> Unit = {}
+    onToggleWordHighlight: () -> Unit = {},
+    isFetchingOnline: Boolean = false,
+    onFetchOnlineLyrics: () -> Unit = {},
+    onOpenCustomSearch: () -> Unit = {},
+    syncOffsetMs: Long? = null,
+    onOffsetMinus50: () -> Unit = {},
+    onOffsetReset: () -> Unit = {},
+    onOffsetPlus50: () -> Unit = {}
 ) {
     val appColors = ObsidianTheme.colors
     val scope = rememberCoroutineScope()
@@ -882,6 +889,33 @@ internal fun LyricsSourceSelectionSheet(
                             checked = showWordHighlight,
                             testTag = "lyrics_word_highlight_toggle",
                             onClick = onToggleWordHighlight
+                        )
+                    }
+                }
+            }
+            item(key = "tools_label") {
+                Text(
+                    text = "TOOLS",
+                    color = appColors.textMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+            item(key = "tools_bar") {
+                Column {
+                    LyricsSecondaryActionBar(
+                        isFetchingOnline = isFetchingOnline,
+                        onOpenCustomSearch = onOpenCustomSearch,
+                        onFetchOnline = onFetchOnlineLyrics
+                    )
+                    syncOffsetMs?.let { offsetMs ->
+                        LyricsSyncOffsetBar(
+                            trackLyricOffsetMs = offsetMs,
+                            onAdjustMinus50 = onOffsetMinus50,
+                            onResetOffset = onOffsetReset,
+                            onAdjustPlus50 = onOffsetPlus50
                         )
                     }
                 }

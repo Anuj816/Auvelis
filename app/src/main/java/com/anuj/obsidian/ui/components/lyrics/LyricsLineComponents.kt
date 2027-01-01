@@ -1,5 +1,7 @@
 package com.anuj.obsidian.ui.components
 
+import android.os.Build
+
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -43,6 +45,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -99,7 +104,7 @@ internal suspend fun smoothScrollToLyricLine(
 ) {
     val layoutInfo = listState.layoutInfo
     val viewportHeight = layoutInfo.viewportSize.height
-    val focalY = if (viewportHeight > 0) viewportHeight * 0.36f else (-fallbackOffsetPx).toFloat()
+    val focalY = if (viewportHeight > 0) viewportHeight * 0.30f else (-fallbackOffsetPx).toFloat()
 
     if (immediate) {
         runCatching { listState.scrollToItem(index = targetIndex, scrollOffset = -focalY.toInt()) }
@@ -171,8 +176,8 @@ internal fun LyricsLazyList(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(top = 20.dp, bottom = 280.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             itemsIndexed(
                 items = parsedLines,
@@ -364,17 +369,17 @@ private fun KaraokeSweepWord(
     val baseStyle = remember(currentLocalStyle, unplayedColor) {
         currentLocalStyle.copy(
             color = unplayedColor,
-            fontSize = 20.sp,
+            fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
-            lineHeight = 28.sp
+            lineHeight = 36.sp
         )
     }
     val activeStyle = remember(currentLocalStyle, activeWordBrush) {
         currentLocalStyle.copy(
             brush = activeWordBrush,
-            fontSize = 20.sp,
+            fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
-            lineHeight = 28.sp
+            lineHeight = 36.sp
         )
     }
 
@@ -435,18 +440,18 @@ private fun LyricLineItem(
     val targetScale = when {
         !isSyncedLyrics -> 0.98f
         isActive -> 1.0f
-        distanceBucket == 1 -> 0.98f
-        distanceBucket == 2 -> 0.96f
-        else -> 0.94f
+        distanceBucket == 1 -> 0.99f
+        distanceBucket == 2 -> 0.97f
+        else -> 0.95f
     }
     // Apple Music-style dimming: upcoming lines stay lighter grey, already-sung
     // lines fade further back, current line is full white.
     val targetAlpha = when {
         !isSyncedLyrics -> 0.92f
         isActive -> 1.0f
-        distanceBucket == 1 -> if (isPassed) 0.50f else 0.68f
-        distanceBucket == 2 -> if (isPassed) 0.42f else 0.55f
-        else -> if (isPassed) 0.38f else 0.48f
+        distanceBucket == 1 -> if (isPassed) 0.55f else 0.72f
+        distanceBucket == 2 -> if (isPassed) 0.38f else 0.52f
+        else -> if (isPassed) 0.30f else 0.40f
     }
 
     // Distant rows snap instead of spring-animating: their delta is small and
@@ -471,6 +476,14 @@ private fun LyricLineItem(
         )
     }
 
+    // Mornye-style distance defocus: near lines stay sharp, far lines blur
+    // (layer content is cached by the graphics layer, so scrolling stays
+    // paint-only). POTATO/reduced-motion rows skip it via bypassRowAnimation.
+    val blurRadiusPx = if (!bypassRowAnimation && distanceBucket >= 2) {
+        with(LocalDensity.current) { if (distanceBucket == 2) 3.dp.toPx() else 6.dp.toPx() }
+    } else {
+        0f
+    }
     val unplayedWordColor = remember(textMutedColor) { textMutedColor.copy(alpha = 0.72f) }
     val inactiveTextColor = if (!isSyncedLyrics) textPrimaryColor else textMutedColor
     val lineStartMs = line.syncedLine?.startMs ?: (line.timeSeconds * 1000f).toLong().coerceAtLeast(0L)
@@ -486,6 +499,9 @@ private fun LyricLineItem(
                 scaleY = s
                 alpha = itemAlphaState.value.coerceIn(0f, 1f)
                 transformOrigin = TransformOrigin(0f, 0.5f)
+                if (blurRadiusPx > 0f && Build.VERSION.SDK_INT >= 31) {
+                    renderEffect = BlurEffect(blurRadiusPx, blurRadiusPx, TileMode.Decal)
+                }
             }
             .clickable(enabled = line.timeSeconds >= 0f, onClick = onLineClick)
             .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -520,17 +536,17 @@ private fun LyricLineItem(
                     Text(
                         text = line.text,
                         color = if (isActive && !lineSweepActive) Color.White else inactiveTextColor,
-                        fontSize = 20.sp,
-                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                        lineHeight = 28.sp
+                        fontSize = 26.sp,
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                        lineHeight = 36.sp
                     )
                     if (lineSweepActive) {
                         Text(
                             text = line.text,
                             color = Color.White,
-                            fontSize = 20.sp,
+                            fontSize = 26.sp,
                             fontWeight = FontWeight.Bold,
-                            lineHeight = 28.sp,
+                            lineHeight = 36.sp,
                             modifier = Modifier.drawWithContent {
                                 val shiftedMs = interpolatedPosMsState.longValue + offsetMsProvider()
                                 val lineDurationMs = (nextLineTimeMs - lineStartMs).coerceAtLeast(400L).toFloat()
@@ -555,9 +571,9 @@ private fun LyricLineItem(
                 Text(
                     text = line.romanized,
                     color = if (isActive) romanizedActiveColor else unplayedWordColor,
-                    fontSize = 13.sp,
+                    fontSize = 15.sp,
                     fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-                    lineHeight = 18.sp
+                    lineHeight = 20.sp
                 )
             }
 
@@ -567,9 +583,9 @@ private fun LyricLineItem(
                 Text(
                     text = line.translation,
                     color = if (isActive) secondaryColor else translationInactiveColor,
-                    fontSize = 14.sp,
+                    fontSize = 16.sp,
                     fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-                    lineHeight = 20.sp
+                    lineHeight = 22.sp
                 )
             }
 
