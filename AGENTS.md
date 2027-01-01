@@ -1,13 +1,20 @@
 # AGENTS.md — Auvelis
-Updated: 2026-12-30
+Updated: 2027-01-01
 
 ## Goal
 - Auvelis Android music player: playback, downloads, DSP/EQ, premium UI. Ship via
   pushed version tags only when user authorizes.
 
 ## Current state
-- `v2.17.9`@`d5e4958` shipped verified (build success, release assets published).
-  Tests run had known flakes only (visualizer torn-read `test09`, Robolectric NPE).
+- `v2.17.12`@`7c16e0a` shipped verified (build+tests success, assets published).
+  Tests on main green at `68f5c8b`; known flakes only otherwise (visualizer
+  torn-read `test09`, Robolectric NPE, download-session count :270).
+- Unreleased on main: analytics gate-fed dual-store registration; lyrics
+  Mornye-style picker (frozen snapshot, pre-allocated per-provider rows,
+  on-demand fetch cap 4, settle+confirm) + AMLL/LRCMux providers; full-area
+  lyrics (bars moved into picker TOOLS, floating source pill, 26sp type,
+  distance blur API31+, drift collector removed — spring on line change only);
+  placement-drag stale-state fix; CHANGELOG backfilled 2.17.0–2.17.12.
 - Local-only commits ahead of origin (NOT pushed): selection dock placement,
   Home/Discover header-rhythm comfort pass, dock-aware bottom inset fix
   (collapsed nav dock blank band above mini-player in Library/Queue),
