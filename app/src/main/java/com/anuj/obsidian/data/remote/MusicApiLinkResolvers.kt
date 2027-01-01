@@ -912,7 +912,7 @@ internal object MusicApiLinkResolvers {
      * a title-only fallback. Returns (title, artist) or null.
      */
     suspend fun extractAmazonMusicTitleArtist(url: String): Pair<String, String>? = withContext(Dispatchers.IO) {
-        fun fetchTitleText(target: String, ua: String): String? = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
+        suspend fun fetchTitleText(target: String, ua: String): String? = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
             runCatching {
                 apiClient.executeCancellable(
                     Request.Builder().url(target).header("User-Agent", ua).build()
