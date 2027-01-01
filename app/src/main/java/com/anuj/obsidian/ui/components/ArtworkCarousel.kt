@@ -222,15 +222,13 @@ fun ArtworkCarousel(
         }
     }
 
-    // Obsidian signature playing/paused artwork breathing scale (GPU graphicsLayer only; pauses when offscreen/reduced-motion)
-    // No paused shrink: a smaller idle artwork read as a sudden glitch when the player opened.
+    // Playing/paused artwork scale: full size while playing, gently shrunk
+    // while paused/stopped. Always spring-animated (never snapped/skipped);
+    // the value is read only inside graphicsLayer blocks, so the animation
+    // frames cost no recomposition.
     val playBreathScale = animateFloatAsState(
-        targetValue = 1.0f,
-        animationSpec = if (isReducedMotion || !isVisible) {
-            androidx.compose.animation.core.snap()
-        } else {
-            ObsidianMotion.ArtworkPlayScaleSpring
-        },
+        targetValue = if (isPlaying) 1.0f else 0.92f,
+        animationSpec = ObsidianMotion.ArtworkPlayScaleSpring,
         label = "artwork_play_breath_scale"
     )
 
@@ -243,11 +241,6 @@ fun ArtworkCarousel(
         dragSettleJob?.cancel()
         queuedSkipCallbacks.clear()
         handoffSnapTargetIdHolder[0] = NO_TRACK_ID
-        if (reducedMotionState.value) {
-            dragOffsetPx.floatValue = 0f
-            dragSettleJob = scope.launch { dragOffsetAnim.snapTo(0f) }
-            return
-        }
         dragSettleJob = scope.launch {
             dragOffsetAnim.snapTo(delta)
             dragOffsetAnim.animateTo(
@@ -285,18 +278,13 @@ fun ArtworkCarousel(
         dragSettleJob?.cancel()
         handoffSnapTargetIdHolder[0] = targetTrackId
         dragSettleJob = scope.launch {
-            if (reducedMotionState.value) {
-                dragOffsetAnim.snapTo(targetOffset)
-                dragOffsetPx.floatValue = targetOffset
-            } else {
-                dragOffsetAnim.snapTo(startOffset)
-                dragOffsetAnim.animateTo(
-                    targetValue = targetOffset,
-                    initialVelocity = initialVelocity,
-                    animationSpec = ObsidianMotion.CarouselSnapSpring
-                ) {
-                    dragOffsetPx.floatValue = value
-                }
+            dragOffsetAnim.snapTo(startOffset)
+            dragOffsetAnim.animateTo(
+                targetValue = targetOffset,
+                initialVelocity = initialVelocity,
+                animationSpec = ObsidianMotion.CarouselSnapSpring
+            ) {
+                dragOffsetPx.floatValue = value
             }
             ObsidianHapticService.onTrackTransition(isManual = true, view = view)
             ownerAction()
@@ -307,16 +295,11 @@ fun ArtworkCarousel(
             if (currentTrackIdState.value == startTrackId) {
                 // Owner ignored the swipe (no-op callback): spring the artwork back into place.
                 handoffSnapTargetIdHolder[0] = NO_TRACK_ID
-                if (reducedMotionState.value) {
-                    dragOffsetAnim.snapTo(0f)
-                    dragOffsetPx.floatValue = 0f
-                } else {
-                    dragOffsetAnim.animateTo(
-                        targetValue = 0f,
-                        animationSpec = ObsidianMotion.CarouselBounceSpring
-                    ) {
-                        dragOffsetPx.floatValue = value
-                    }
+                dragOffsetAnim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = ObsidianMotion.CarouselBounceSpring
+                ) {
+                    dragOffsetPx.floatValue = value
                 }
             }
         }
@@ -442,8 +425,8 @@ fun ArtworkCarousel(
         val colorScheme = androidx.compose.material3.MaterialTheme.colorScheme
         var is3dParallaxZoomed by remember(track.id) { mutableStateOf(false) }
         val parallaxZoomScaleState = animateFloatAsState(
-            targetValue = if (is3dParallaxZoomed && !isReducedMotion && isVisible) 1.03f else 1.0f,
-            animationSpec = if (isReducedMotion || !isVisible) androidx.compose.animation.core.snap() else ObsidianMotion.PlayerScaleSpring,
+            targetValue = if (is3dParallaxZoomed) 1.03f else 1.0f,
+            animationSpec = ObsidianMotion.PlayerScaleSpring,
             label = "artwork_zoom_scale"
         )
         val restBorderColor = remember(colorScheme.outlineVariant) { colorScheme.outlineVariant.copy(alpha = 0.55f) }
@@ -617,7 +600,7 @@ fun ArtworkCarousel(
                     // The incoming cover is fully opaque on top from the first frame, while the
                     // outgoing one only fades underneath where it is covered. No frame can show
                     // the previous artwork, which is what read as a microflash.
-                    if (isReducedMotion || targetState.id == handoffSnapTargetIdHolder[0]) {
+                    if (targetState.id == handoffSnapTargetIdHolder[0]) {
                         fadeIn(androidx.compose.animation.core.snap()) togetherWith
                             fadeOut(androidx.compose.animation.core.snap())
                     } else {
@@ -651,17 +634,10 @@ fun ArtworkCarousel(
             val activeFeedback = feedbackKind
             AnimatedVisibility(
                 visible = activeFeedback != null,
-                enter = if (isReducedMotion) {
-                    ObsidianMotion.Sheets.ReducedFadeIn
-                } else {
-                    fadeIn(ObsidianMotion.Micro.QuickFadeTween) + scaleIn(MotionSpec.SpringPop, initialScale = 0.72f)
-                },
-                exit = if (isReducedMotion) {
-                    ObsidianMotion.Sheets.ReducedFadeOut
-                } else {
-                    fadeOut(ObsidianMotion.Player.AmbientBackdropTween) +
-                        scaleOut(ObsidianMotion.Player.AmbientBackdropTween, targetScale = 0.88f)
-                },
+                enter = fadeIn(ObsidianMotion.Micro.QuickFadeTween) +
+                    scaleIn(MotionSpec.SpringPop, initialScale = 0.72f),
+                exit = fadeOut(ObsidianMotion.Player.AmbientBackdropTween) +
+                    scaleOut(ObsidianMotion.Player.AmbientBackdropTween, targetScale = 0.88f),
                 modifier = Modifier
                     .align(
                         when (activeFeedback) {

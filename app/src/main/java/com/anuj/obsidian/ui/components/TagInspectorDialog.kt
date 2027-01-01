@@ -981,6 +981,7 @@ fun TagInspectorDialog(
                     onValueChange = { lyricsText = it },
                     singleLine = false,
                     maxLines = 8,
+                    initialSelectionAtStart = true,
                     modifier = Modifier.heightIn(min = 136.dp),
                     testTag = "tag_input_lyrics"
                 )
@@ -1359,9 +1360,44 @@ private fun TagTextField(
     modifier: Modifier = Modifier,
     singleLine: Boolean = true,
     maxLines: Int = 1,
-    testTag: String = ""
+    testTag: String = "",
+    initialSelectionAtStart: Boolean = false
 ) {
     val appColors = ObsidianTheme.colors
+    if (initialSelectionAtStart) {
+        // Long multi-line text (embedded LRC) must open at the START: the
+        // String overload parks the cursor at the end, leaving the field
+        // scrolled mid-song showing a stray wrapped tail + timestamp.
+        var fieldValue by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(0))) }
+        LaunchedEffect(value) {
+            if (fieldValue.text != value) {
+                fieldValue = androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(0))
+            }
+        }
+        OutlinedTextField(
+            value = fieldValue,
+            onValueChange = { fieldValue = it; onValueChange(it.text) },
+            label = { Text(label, fontSize = 11.5.sp) },
+            singleLine = singleLine,
+            maxLines = maxLines,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = appColors.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                focusedTextColor = appColors.textPrimary,
+                unfocusedTextColor = appColors.textPrimary,
+                focusedLabelColor = appColors.primary,
+                unfocusedLabelColor = appColors.textSecondary,
+                cursorColor = appColors.primary,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
+            ),
+            shape = ObsidianShapes.Dp12,
+            modifier = modifier
+                .fillMaxWidth()
+                .testTag(testTag)
+        )
+        return
+    }
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,

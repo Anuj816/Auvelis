@@ -454,27 +454,19 @@ private fun LyricLineItem(
         else -> if (isPassed) 0.30f else 0.40f
     }
 
-    // Distant rows snap instead of spring-animating: their delta is small and
-    // this keeps per-line animation work near the active line only.
-    val snapFarRows = bypassRowAnimation || distanceBucket >= 2
-    val itemScaleState = if (snapFarRows) {
-        remember(targetScale) { androidx.compose.runtime.mutableFloatStateOf(targetScale) }
-    } else {
-        animateFloatAsState(
-            targetValue = targetScale,
-            animationSpec = LYRIC_FOCUS_SPRING,
-            label = "lyric_scale"
-        )
-    }
-    val itemAlphaState = if (snapFarRows) {
-        remember(targetAlpha) { androidx.compose.runtime.mutableFloatStateOf(targetAlpha) }
-    } else {
-        animateFloatAsState(
-            targetValue = targetAlpha,
-            animationSpec = LYRIC_FOCUS_SPRING,
-            label = "lyric_alpha"
-        )
-    }
+    // Every row springs (animations are never skipped): springs only run at
+    // line transitions, settle idle, and are read in the graphicsLayer draw
+    // phase below, so full animation costs no per-frame recomposition.
+    val itemScaleState = animateFloatAsState(
+        targetValue = targetScale,
+        animationSpec = LYRIC_FOCUS_SPRING,
+        label = "lyric_scale"
+    )
+    val itemAlphaState = animateFloatAsState(
+        targetValue = targetAlpha,
+        animationSpec = LYRIC_FOCUS_SPRING,
+        label = "lyric_alpha"
+    )
 
     // Mornye-style distance defocus: near lines stay sharp, far lines blur
     // (layer content is cached by the graphics layer, so scrolling stays

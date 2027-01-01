@@ -925,18 +925,12 @@ internal fun FullPlayerPortraitDeck(
     // Real layout collapse (not alpha): the header folds into the top edge and the controls
     // into the bottom edge, so the lyrics stage grows to fill the freed space. Reduced motion
     // snaps instead of springing.
-    fun chromeEnter(edge: Alignment.Vertical) = if (playerIsReducedMotion) {
-        fadeIn(animationSpec = snap()) + expandVertically(animationSpec = snap(), expandFrom = edge)
-    } else {
+    fun chromeEnter(edge: Alignment.Vertical) =
         fadeIn(animationSpec = ObsidianMotion.Player.FadeEnterSpring) +
             expandVertically(animationSpec = ObsidianMotion.Component.ExpandVerticalSpring, expandFrom = edge)
-    }
-    fun chromeExit(edge: Alignment.Vertical) = if (playerIsReducedMotion) {
-        fadeOut(animationSpec = snap()) + shrinkVertically(animationSpec = snap(), shrinkTowards = edge)
-    } else {
+    fun chromeExit(edge: Alignment.Vertical) =
         fadeOut(animationSpec = ObsidianMotion.Player.FadeExitSpring) +
             shrinkVertically(animationSpec = ObsidianMotion.Component.ShrinkVerticalSpring, shrinkTowards = edge)
-    }
 
     Column(
         modifier = modifier
@@ -974,10 +968,7 @@ internal fun FullPlayerPortraitDeck(
         AnimatedContent(
             targetState = portraitStage,
             transitionSpec = {
-                if (playerIsReducedMotion) {
-                    (ObsidianMotion.Sheets.ReducedFadeIn togetherWith ObsidianMotion.Sheets.ReducedFadeOut)
-                        .using(SizeTransform(clip = false) { _, _ -> snap() })
-                } else {
+                run {
                     // Each stage enters along its own axis: the queue pops up over the artwork
                     // (scale + short rise) instead of sliding in like a page; lyrics rise from below.
                     val enter = when (targetState) {
