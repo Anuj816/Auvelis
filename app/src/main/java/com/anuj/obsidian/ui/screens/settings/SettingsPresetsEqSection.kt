@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -191,6 +192,32 @@ fun LazyListScope.settingsPresetsEqSection(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "EQ Master",
+                            color = colors.textPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (dspState.isDspEnabled) "Equalizer is shaping the sound" else "Equalizer bypassed — sliders have no effect",
+                            color = if (dspState.isDspEnabled) colors.textSecondary else colors.goldAccent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    Switch(
+                        checked = dspState.isDspEnabled,
+                        onCheckedChange = { viewModel.setDspEnabled(it) },
+                        modifier = Modifier.testTag("settings_eq_master_switch")
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     for (count in listOf(10, 15, 25, 31)) {
@@ -220,61 +247,16 @@ fun LazyListScope.settingsPresetsEqSection(
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
-                val bandFreqLabels = eqFreqLabelsFor(dspState.eqBandCount)
-                for (bandIndex in 0 until dspState.eqBandCount) {
-                    val freqLabel = bandFreqLabels.getOrElse(bandIndex) { "$bandIndex" } + " Hz" 
-                    val currentGain = dspState.eqGains.getOrElse(bandIndex) { 0f }
-                    val bandAccent = when {
-                        currentGain > 0.05f -> colors.primary
-                        currentGain < -0.05f -> colors.goldAccent
-                        else -> colors.textSecondary
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = freqLabel,
-                            color = colors.textSecondary,
-                            fontSize = 11.5.sp,
-                            fontFamily = ObsidianTheme.bodyFont,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.width(48.dp)
-                        )
-
-                        Slider(
-                            value = currentGain.let { if (it.isFinite()) it.coerceIn(-12f, 12f) else 0f },
-                            onValueChange = { viewModel.setEqGain(bandIndex, it) },
-                            valueRange = -12f..12f,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("eq_band_slider_$bandIndex"),
-                            colors = SliderDefaults.colors(
-                                thumbColor = bandAccent,
-                                activeTrackColor = if (currentGain >= 0f) colors.primary else colors.goldAccent,
-                                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                            )
-                        )
-
-                        Surface(
-                            shape = EqPresetShape6,
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.48f),
-                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                            modifier = Modifier.width(56.dp)
-                        ) {
-                            Text(
-                                text = formatSignedFixed(currentGain, 1, includePlusOnZero = false),
-                                color = if (currentGain > 0.05f || currentGain < -0.05f) bandAccent else colors.textMuted,
-                                fontSize = 11.5.sp,
-                                fontFamily = ObsidianTheme.bodyFont,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
+                // Poweramp/Mornye-style vertical band faders.
+                com.anuj.obsidian.ui.components.EqualizerSliders(
+                    gains = dspState.eqGains,
+                    bands = dspState.eqGains,
+                    enabled = dspState.isDspEnabled,
+                    gainRange = 12f,
+                    freqLabels = eqFreqLabelsFor(dspState.eqBandCount),
+                    onBandChange = { index, gain -> viewModel.setEqGain(index, gain) },
+                    modifier = Modifier.testTag("settings_eq_vertical_faders")
+                )
                 ToneSliderSurface(
                     label = "Preamp Master Gain",
                     valueText = "${formatSignedFixed(dspState.preampGainDb, 1, includePlusOnZero = true)} dB",

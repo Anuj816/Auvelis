@@ -168,6 +168,12 @@ internal class ViewModelSettingsDspCoordinator(
         persistDsp()
     }
 
+    fun setDspEnabled(enabled: Boolean) {
+        dspStateFlow.update { it.copy(isDspEnabled = enabled) }
+        ObsidianDspEngine.updateState { it.copy(isMasterEnabled = enabled) }
+        persistDsp()
+    }
+
     fun setPreampGain(db: Float) {
         val clamped = db.coerceIn(-12f, 12f)
         dspStateFlow.update { it.copy(preampGainDb = clamped) }

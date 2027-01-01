@@ -71,8 +71,10 @@ fun FrequencyResponseCurveCanvas(
                     // an actual curve point. Touches elsewhere on the graph are left
                     // unconsumed so the surrounding LazyColumn/page owns the scroll.
                     var eqMode = false
+                    var dragStartPos = Offset.Zero
                     detectDragGestures(
                         onDragStart = { offset ->
+                            dragStartPos = offset
                             val innerW = (size.width - padXPx * 2f).coerceAtLeast(1f)
                             val innerH = (size.height - padYPx * 2f).coerceAtLeast(1f)
                             val stepX = innerW / (safeBandCount - 1).toFloat()
@@ -86,10 +88,21 @@ fun FrequencyResponseCurveCanvas(
                                 val d = kotlin.math.hypot(offset.x - px, offset.y - py)
                                 if (d < nearest) nearest = d
                             }
-                            eqMode = nearest <= 32.dp.toPx()
+                            eqMode = nearest <= 64.dp.toPx()
                             if (eqMode) applyDrag(offset)
                         },
                         onDrag = { change, _ ->
+                            if (!eqMode) {
+                                // Horizontal-dominant drags anywhere on the graph
+                                // engage EQ editing (page still owns vertical scrolls).
+                                val dx = change.position.x - dragStartPos.x
+                                val dy = change.position.y - dragStartPos.y
+                                if (kotlin.math.abs(dx) > 40.dp.toPx() &&
+                                    kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f
+                                ) {
+                                    eqMode = true
+                                }
+                            }
                             if (eqMode) {
                                 applyDrag(change.position)
                                 change.consume()

@@ -314,56 +314,22 @@ internal fun EqualizerAndPresetsTab(
                     else -> FREQ_LABELS
                 }
 
-                val numBands = dspState.eqBandMode
-                val gains = dspState.eqGains
-
-                for (i in 0 until numBands) {
-                    val gain = gains.getOrElse(i) { 0f }
-                    val freqLabel = (freqs.getOrElse(i) { "$i" }) + " Hz"
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = freqLabel,
-                            color = appColors.textPrimary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.width(62.dp)
-                        )
-
-                        Slider(
-                            value = gain.let { if (it.isFinite()) it.coerceIn(-15f, 15f) else 0f },
-                            onValueChange = { newVal ->
-                                val updated = MutableList(maxOf(numBands, gains.size)) { idx ->
-                                    gains.getOrElse(idx) { 0f }
-                                }
-                                updated[i] = newVal
-                                ObsidianDspEngine.updateState { it.copy(eqGains = updated) }
-                            },
-                            valueRange = -15f..15f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = if (gain > 0f) appColors.primary else if (gain < 0f) appColors.secondary else appColors.textMuted,
-                                activeTrackColor = if (gain >= 0f) appColors.primary else appColors.secondary,
-                                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                            ),
-                            modifier = Modifier.weight(1f)
-                        )
-
-                        Text(
-                            text = "${formatSignedFixed(gain, 1, includePlusOnZero = true)} dB",
-                            color = if (gain > 0f) appColors.primary else if (gain < 0f) appColors.secondary else appColors.textMuted,
-                            fontSize = 11.sp,
-                            fontFamily = ObsidianTheme.monoFont,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.width(58.dp)
-                        )
-                    }
-                }
+                EqualizerSliders(
+                    gains = dspState.eqGains,
+                    bands = dspState.eqGains,
+                    enabled = dspState.isMasterEnabled,
+                    gainRange = 15f,
+                    freqLabels = freqs.map { if (it.endsWith("Hz")) it else "$it Hz" },
+                    onBandChange = { index, gain ->
+                        ObsidianDspEngine.updateState { current ->
+                            val count = current.eqBandMode.coerceAtLeast(10)
+                            val list = MutableList(count) { current.eqGains.getOrElse(it) { 0f } }
+                            if (index in list.indices) list[index] = gain
+                            current.copy(eqGains = list)
+                        }
+                    },
+                    modifier = Modifier.testTag("dsp_eq_vertical_faders")
+                )
             }
         }
 

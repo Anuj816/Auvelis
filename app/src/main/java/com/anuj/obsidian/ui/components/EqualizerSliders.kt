@@ -37,6 +37,8 @@ fun EqualizerSliders(
     gains: List<Float> = List(10) { 0f },
     bands: List<Float> = gains,
     enabled: Boolean = true,
+    gainRange: Float = 12f,
+    freqLabels: List<String> = EQ_BAND_FREQUENCIES,
     onBandChange: (Int, Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -51,9 +53,9 @@ fun EqualizerSliders(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        EQ_BAND_FREQUENCIES.forEachIndexed { index, freqLabel ->
+        freqLabels.forEachIndexed { index, freqLabel ->
             val rawGain = activeBands.getOrElse(index) { 0f }
-            val gain = if (rawGain.isFinite()) rawGain.coerceIn(-12f, 12f) else 0f
+            val gain = if (rawGain.isFinite()) rawGain.coerceIn(-gainRange, gainRange) else 0f
             val readoutColor by animateColorAsState(
                 targetValue = if (gain != 0f) colors.primary else colors.textMuted,
                 animationSpec = MotionSpec.SpringColor,
@@ -79,9 +81,9 @@ fun EqualizerSliders(
                     contentAlignment = Alignment.Center
                 ) {
                     Slider(
-                        value = gain.let { if (it.isFinite()) it.coerceIn(-12f, 12f) else 0f },
-                        onValueChange = { onBandChange(index, it.coerceIn(-12f, 12f)) },
-                        valueRange = -12f..12f,
+                        value = gain,
+                        onValueChange = { onBandChange(index, it.coerceIn(-gainRange, gainRange)) },
+                        valueRange = -gainRange..gainRange,
                         enabled = enabled,
                         colors = SliderDefaults.colors(
                             thumbColor = colors.primary,
