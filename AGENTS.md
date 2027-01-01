@@ -6,8 +6,9 @@ Updated: 2027-01-01
   pushed version tags only when user authorizes.
 
 ## Current state
-- `v2.17.13`@`f471edc` shipped verified (build+tests success, assets published,
-  real CHANGELOG section). Known test flakes only (visualizer torn-read
+- `v2.17.14`@`69278f8` shipped verified (build+tests success, assets published,
+  YT Innertube fast start/search, concurrent early-commit lyrics, smooth
+  adapted background). v2.17.13@`f471edc` before it. Known test flakes only (visualizer torn-read
   `test09`, Robolectric NPE, download-session count :270, notification art :287).
 - Landed in 2.17.13: analytics gate-fed dual-store registration; Mornye lyrics
   picker + AMLL/LRCMux; full-area smooth lyrics (drift removed, distance blur,
