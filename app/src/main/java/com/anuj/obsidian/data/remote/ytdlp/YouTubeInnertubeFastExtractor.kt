@@ -6,7 +6,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
 /**
@@ -72,10 +74,7 @@ internal object YouTubeInnertubeFastExtractor {
             .put("racyCheckOk", true)
             .put("contentCheckOk", true)
             .toString()
-        val requestBody = okhttp3.RequestBody.create(
-            okhttp3.MediaType.parse("application/json"),
-            body
-        )
+        val requestBody = body.toRequestBody("application/json".toMediaType())
         val request = Request.Builder()
             .url(URL_TEMPLATE.format(API_KEY))
             .post(requestBody)
@@ -107,7 +106,8 @@ internal object YouTubeInnertubeFastExtractor {
             val codecs = mime.substringAfter("codecs=", "").trim('"', ' ')
             val ext = when {
                 mime.contains("webm") -> "webm"
-                mime.contains("mp4") -> codecs.startsWith("mp4a") -> "m4a" else "mp4"
+                mime.contains("mp4") && codecs.startsWith("mp4a") -> "m4a"
+                mime.contains("mp4") -> "mp4"
                 else -> mime.substringBefore(";").substringAfter("/").ifBlank { "m4a" }
             }
             val bitrateKbps = (f.optLong("bitrate", 0L) / 1000L).toInt()
