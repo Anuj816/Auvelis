@@ -793,7 +793,8 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
         searchCoordinator.importAndPlayPlaylistUrl(url, shuffle)
     fun startArtistRadio(artistName: String, seedTitle: String = "") =
         searchCoordinator.startArtistRadio(artistName, seedTitle)
-    fun downloadSingle(item: SearchResultItem) = libraryPlaylistCoordinator.downloadSingle(item)
+    fun downloadSingle(item: SearchResultItem, autoPlay: Boolean = true) =
+        libraryPlaylistCoordinator.downloadSingle(item, autoPlay = autoPlay)
     fun triggerDownload(item: SearchResultItem) = downloadSingle(item)
     fun downloadTrendingChart(chart: TrendingChart) = libraryPlaylistCoordinator.downloadTrendingChart(chart)
     fun cancelDownload(taskId: Long) = libraryPlaylistCoordinator.cancelDownload(taskId)

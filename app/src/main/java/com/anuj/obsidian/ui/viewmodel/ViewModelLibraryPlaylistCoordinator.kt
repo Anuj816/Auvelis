@@ -52,7 +52,9 @@ internal class ViewModelLibraryPlaylistCoordinator(
     ) -> Unit,
     private val resolveOnlineStreamUrl: suspend (PlaylistOnlineTrack) -> String?,
     private val closeTagInspector: () -> Unit,
-    private val showToast: (String, Int) -> Unit
+    private val showToast: (String, Int) -> Unit,
+    /** Starts streaming playback for a just-downloaded item (play-while-downloading). */
+    private val playSearchItem: (SearchResultItem) -> Unit = {}
 ) {
     private var autoScanStartupJob: Job? = null
     private var hasCompletedInitialGrace = false
@@ -72,7 +74,7 @@ internal class ViewModelLibraryPlaylistCoordinator(
         }
     }
 
-    fun downloadSingle(item: SearchResultItem) {
+    fun downloadSingle(item: SearchResultItem, autoPlay: Boolean = true) {
         val extSnapshot = allExtensionsFlow.value
         val enabledIds = if (extSnapshot.isEmpty()) {
             setOf("jiosaavn", "soundcloud", "ytmusic-spotiflac")
@@ -98,11 +100,25 @@ internal class ViewModelLibraryPlaylistCoordinator(
             providerSource = item.provider,
             sourceTrackId = item.id
         )
-        showToast("Downloading ${item.title}", Toast.LENGTH_SHORT)
+        // Play-while-downloading: start streaming from the beginning right
+        // away (the download keeps writing the file in the background; this
+        // play instance rides the stream, the next play uses the file).
+        // Batch downloads pass autoPlay=false so they never hijack playback.
+        val current = playerManager.getCurrentTrack()
+        val sameAsPlaying = current != null &&
+            current.title.trim().equals(item.title.trim(), ignoreCase = true) &&
+            current.artist.trim().equals(item.artist.trim(), ignoreCase = true)
+        val willAutoPlay = autoPlay && !sameAsPlaying && !repository.settings.value.offlineMode
+        if (willAutoPlay) {
+            playSearchItem(item)
+            showToast("Playing while downloading ${item.title}", Toast.LENGTH_SHORT)
+        } else {
+            showToast("Downloading ${item.title}", Toast.LENGTH_SHORT)
+        }
     }
 
     fun downloadTrendingChart(chart: TrendingChart) {
-        chart.tracks.forEach { downloadSingle(it) }
+        chart.tracks.forEach { downloadSingle(it, autoPlay = false) }
     }
 
     fun cancelDownload(taskId: Long) {

@@ -728,7 +728,7 @@ fun HomeScreen(
 
                         Button(
                             onClick = {
-                                scopedSearchResults.forEach { viewModel.downloadSingle(it) }
+                                scopedSearchResults.forEach { viewModel.downloadSingle(it, autoPlay = false) }
                                 android.widget.Toast.makeText(context, "Started ${scopedSearchResults.size} download(s)", android.widget.Toast.LENGTH_SHORT).show()
                             },
                             colors = secondaryActionColors,

@@ -260,7 +260,8 @@ internal fun ObsidianViewModel.buildLibraryPlaylistCoordinator(): ViewModelLibra
             runCatching { searchPlaybackCoordinator.resolveStreamUrl(item) }.getOrNull()
         },
         closeTagInspector = ::closeTagInspector,
-        showToast = ::showToast
+        showToast = ::showToast,
+        playSearchItem = { item -> playSearchResult(item, openFullPlayer = false) }
     )
 }
 
