@@ -2,6 +2,7 @@ package com.anuj.obsidian.ui.components
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -59,7 +60,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -428,6 +434,7 @@ internal fun lyricsProviderDisplayName(providerId: String): String {
         "lololyrics" to "LoloLyrics", "gaana" to "Gaana", "chartlyrics" to "ChartLyrics",
         "genius" to "Genius", "lyricsplus" to "LyricsPlus", "lrcred" to "lrc.red",
         "lyricshub" to "LyricsHub", "ytmusic" to "YouTube Music", "yt_timedtext" to "YouTube Captions",
+        "lrcmux" to "LRCMux", "amllttml" to "AMLL TTML DB",
         "saved" to "Saved lyrics", "existing_track" to "Saved lyrics"
     )
     known[providerId.lowercase()]?.let { return it }
@@ -584,14 +591,41 @@ private fun LyricsTypeToggleRow(
     }
 }
 
-/** Bottom-sheet picker listing every provider result with a short lyrics preview. */
+/** Per-row picker state: a reply updates only its own row (Mornye-style). */
+private class LyricsPickerRowState(
+    val key: String,
+    val providerId: String,
+    initialOption: LyricsLanguageOption?,
+    /** Index into the frozen snapshot options, or -1 for saved/fetched rows. */
+    val snapshotIndex: Int
+) {
+    var option by mutableStateOf(initialOption)
+    var loading by mutableStateOf(initialOption == null)
+}
+
+private val LYRICS_WORD_TIMING_REGEX = Regex("""<\d+:\d+(?:[.:]\d+)?>""")
+
+/**
+ * Mornye-style lyrics source picker:
+ * - Frozen snapshot: the sheet never sees live flow mutations, so rows cannot
+ *   jump, reorder, or change under the user's finger while it is open.
+ * - Pre-allocated rows: every configured provider gets a row up front; rows
+ *   already answered by discovery fill instantly, the rest show a spinner and
+ *   fetch on demand (concurrency 4), updating only their own row.
+ * - Row growth is animated ([animateContentSize]) and missing providers stay
+ *   listed, dimmed, instead of the list reformatting around them.
+ * - Picking settles (check mark) before the sheet closes, and replacing the
+ *   song's saved lyrics asks first; declining keeps the list open.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LyricsSourceSelectionSheet(
+    track: DownloadedTrack,
     options: List<LyricsLanguageOption>,
     selectedIndex: Int,
+    savedOption: LyricsLanguageOption?,
     onDismiss: () -> Unit,
-    onSelect: (Int) -> Unit,
+    onSelectOption: (LyricsLanguageOption) -> Unit,
     showRomanized: Boolean = true,
     showTranslation: Boolean = true,
     hasAnyRomanization: Boolean = false,
@@ -603,154 +637,222 @@ internal fun LyricsSourceSelectionSheet(
     onToggleWordHighlight: () -> Unit = {}
 ) {
     val appColors = ObsidianTheme.colors
+    val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val trackInput = remember(track.id, track.title, track.artist) {
+        com.anuj.obsidian.data.remote.lyrics.LyricsTrackInput(
+            title = track.title,
+            artist = track.artist,
+            album = track.album,
+            durationSeconds = track.durationSeconds,
+            isrc = track.isrc
+        )
+    }
+
+    // Rows are built once per open from the frozen snapshot. Keys never depend
+    // on lyrics content, so a row keeps its identity (and scroll place) for
+    // the whole life of the sheet.
+    val rows = remember(options, savedOption) {
+        val built = ArrayList<LyricsPickerRowState>(options.size + 24)
+        if (savedOption != null) {
+            built.add(LyricsPickerRowState("saved", savedOption.providerId, savedOption, -1))
+        }
+        val perProviderCount = HashMap<String, Int>()
+        options.forEachIndexed { index, option ->
+            val occurrence = perProviderCount.getOrDefault(option.providerId, 0)
+            perProviderCount[option.providerId] = occurrence + 1
+            built.add(
+                LyricsPickerRowState(
+                    key = "opt_${option.providerId}_$occurrence",
+                    providerId = option.providerId,
+                    initialOption = option,
+                    snapshotIndex = index
+                )
+            )
+        }
+        val represented = options.mapTo(HashSet()) { it.providerId }
+        val pickerIds = runCatching {
+            com.anuj.obsidian.data.remote.MusicApiService.lyricsPickerProviderIds(trackInput)
+        }.getOrDefault(emptyList())
+        for (providerId in pickerIds) {
+            if (providerId in represented) continue
+            built.add(LyricsPickerRowState("prov_$providerId", providerId, null, -1))
+        }
+        built
+    }
+
+    // On-demand fetch for rows discovery did not answer. Concurrency-capped
+    // workers (Mornye uses 4) so opening the sheet never floods every provider
+    // at once; each completion touches only its own row state.
+    LaunchedEffect(rows) {
+        val pending = rows.filter { it.option == null }
+        if (pending.isEmpty()) return@LaunchedEffect
+        val semaphore = kotlinx.coroutines.sync.Semaphore(4)
+        pending.forEach { row ->
+            launch {
+                semaphore.withPermit {
+                    val fetched = runCatching {
+                        com.anuj.obsidian.data.remote.MusicApiService.discoverLyricsFromProvider(
+                            trackInput, row.providerId
+                        )
+                    }.getOrNull()
+                    row.option = fetched
+                    row.loading = false
+                }
+            }
+        }
+    }
+
+    var settlingKey by remember { mutableStateOf<String?>(null) }
+    var pendingConfirmRow by remember { mutableStateOf<LyricsPickerRowState?>(null) }
+
+    fun isCurrentRow(row: LyricsPickerRowState): Boolean {
+        if (row.snapshotIndex >= 0) return row.snapshotIndex == selectedIndex
+        // Saved row is current when there is no selected snapshot option.
+        return row.key == "saved" && options.getOrNull(selectedIndex) == null
+    }
+
+    fun settlePick(row: LyricsPickerRowState) {
+        val option = row.option ?: return
+        if (settlingKey != null) return
+        settlingKey = row.key
+        scope.launch {
+            kotlinx.coroutines.delay(320L)
+            onSelectOption(option)
+            onDismiss()
+        }
+    }
+
+    fun requestPick(row: LyricsPickerRowState) {
+        val option = row.option ?: return
+        if (settlingKey != null) return
+        val currentIsSaved = rows.firstOrNull { isCurrentRow(it) }
+            ?.let { it.providerId == "saved" || it.providerId == "existing_track" } == true
+        val pickedIsCurrent = isCurrentRow(row)
+        if (currentIsSaved && !pickedIsCurrent) {
+            pendingConfirmRow = row
+        } else {
+            settlePick(row)
+        }
+    }
+
+    pendingConfirmRow?.let { pendingRow ->
+        AlertDialog(
+            onDismissRequest = { pendingConfirmRow = null },
+            title = {
+                Text(
+                    text = "Replace the lyrics?",
+                    color = appColors.textPrimary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp
+                )
+            },
+            text = {
+                Text(
+                    text = "This replaces the lyrics saved with the song, including your own edits.",
+                    color = appColors.textSecondary,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingConfirmRow = null
+                        settlePick(pendingRow)
+                    },
+                    modifier = Modifier.testTag("lyrics_replace_confirm_btn")
+                ) {
+                    Text(text = "Replace", color = appColors.primary, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingConfirmRow = null },
+                    modifier = Modifier.testTag("lyrics_replace_cancel_btn")
+                ) {
+                    Text(text = "Cancel", color = appColors.textMuted)
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        )
+    }
+
+    val hasTypeRows = hasAnyRomanization || hasAnyTranslation || hasWordHighlight
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = Color.Black,
         dragHandle = null
     ) {
-        Column(
+        // One scrollable list including header and Type rows: fixed height cap
+        // means the sheet never changes height as results land or type
+        // availability flips, which was a visible jump source.
+        LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(top = 20.dp, bottom = 28.dp)
+                .heightIn(max = 580.dp)
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = "Choose lyrics source",
-                color = appColors.textPrimary,
-                fontFamily = ObsidianTheme.displayFont,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Providers return different languages and recordings. The preview shows each one's opening lines.",
-                color = appColors.textMuted,
-                fontSize = 12.5.sp,
-                lineHeight = 17.sp
-            )
-            val hasTypeRows = hasAnyRomanization || hasAnyTranslation || hasWordHighlight
-            if (options.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(14.dp))
-                Text(
-                    text = "LYRICS SOURCE",
-                    color = appColors.textMuted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = if (hasTypeRows) 340.dp else 520.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                itemsIndexed(
-                    items = options,
-                    key = { index, option -> "src_${index}_${option.providerId}_${option.lyrics.hashCode()}" }
-                ) { index, option ->
-                    val selected = index == selectedIndex
-                    val preview = remember(option.lyrics) { lyricsPreviewText(option.lyrics) }
-                    Surface(
-                        onClick = { onSelect(index) },
-                        shape = ObsidianShapes.Dp16,
-                        color = if (selected) {
-                            appColors.primary.copy(alpha = 0.16f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.45f)
-                        },
-                        border = BorderStroke(
-                            width = 0.75.dp,
-                            color = if (selected) {
-                                appColors.primary.copy(alpha = 0.55f)
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.40f)
-                            }
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("lyrics_source_option_$index")
-                    ) {
-                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
-                                Text(
-                                    text = lyricsProviderDisplayName(option.providerId),
-                                    color = appColors.textPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = option.languageLabel,
-                                    color = appColors.textMuted,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1
-                                )
-                                if (option.confidence == LyricsConfidence.NONE) {
-                                    Text(
-                                        text = "Unverified",
-                                        color = MaterialTheme.colorScheme.tertiary,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1
-                                    )
-                                }
-                                if (option.isSynced) {
-                                    Icon(
-                                        imageVector = Icons.Default.Sync,
-                                        contentDescription = null,
-                                        tint = appColors.primary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.weight(1f))
-                                if (selected) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = "Current",
-                                        tint = appColors.primary,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                    Text(
-                                        text = "Current",
-                                        color = appColors.primary,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = preview.ifBlank { "No preview available" },
-                                color = appColors.textSecondary,
-                                fontSize = 12.5.sp,
-                                lineHeight = 17.sp,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+            item(key = "header") {
+                Column(modifier = Modifier.padding(top = 20.dp)) {
+                    Text(
+                        text = "Choose lyrics source",
+                        color = appColors.textPrimary,
+                        fontFamily = ObsidianTheme.displayFont,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Providers return different languages and recordings. The preview shows each one's opening lines.",
+                        color = appColors.textMuted,
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp
+                    )
                 }
             }
-            if (hasTypeRows) {
-                Spacer(modifier = Modifier.height(18.dp))
-                Text(
-                    text = "TYPE",
-                    color = appColors.textMuted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp
+            if (options.isNotEmpty() || savedOption != null) {
+                item(key = "source_label") {
+                    Text(
+                        text = "LYRICS SOURCE",
+                        color = appColors.textMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+            itemsIndexed(
+                items = rows,
+                key = { _, row -> row.key }
+            ) { rowIndex, row ->
+                LyricsPickerRow(
+                    row = row,
+                    isCurrent = isCurrentRow(row),
+                    isSettling = settlingKey == row.key,
+                    enabled = row.option != null && settlingKey == null,
+                    onClick = { requestPick(row) },
+                    modifier = Modifier.testTag("lyrics_source_option_$rowIndex")
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (hasAnyRomanization) {
+            }
+            if (hasTypeRows) {
+                item(key = "type_label") {
+                    Text(
+                        text = "TYPE",
+                        color = appColors.textMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+                if (hasAnyRomanization) {
+                    item(key = "type_romanized") {
                         LyricsTypeToggleRow(
                             title = "Romanized",
                             subtitle = "Transliteration in Latin script",
@@ -759,7 +861,9 @@ internal fun LyricsSourceSelectionSheet(
                             onClick = onToggleRomanized
                         )
                     }
-                    if (hasAnyTranslation) {
+                }
+                if (hasAnyTranslation) {
+                    item(key = "type_translation") {
                         LyricsTypeToggleRow(
                             title = "Translation",
                             subtitle = "Translated line under the original",
@@ -768,7 +872,9 @@ internal fun LyricsSourceSelectionSheet(
                             onClick = onToggleTranslation
                         )
                     }
-                    if (hasWordHighlight) {
+                }
+                if (hasWordHighlight) {
+                    item(key = "type_word") {
                         LyricsTypeToggleRow(
                             title = "Word-by-word highlight",
                             subtitle = "Sweep highlight follows the singing word",
@@ -779,7 +885,153 @@ internal fun LyricsSourceSelectionSheet(
                     }
                 }
             }
+            item(key = "bottom_spacer") {
+                Spacer(modifier = Modifier.height(20.dp))
+            }
         }
+    }
+}
+
+@Composable
+private fun LyricsPickerRow(
+    row: LyricsPickerRowState,
+    isCurrent: Boolean,
+    isSettling: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val appColors = ObsidianTheme.colors
+    val option = row.option
+    val usable = option != null
+    val selected = isCurrent || isSettling
+    val preview = remember(option?.lyrics) {
+        option?.let { lyricsPreviewText(it.lyrics) }.orEmpty()
+    }
+    val kindLabel = remember(option?.lyrics) {
+        when {
+            option == null -> null
+            !option.isSynced -> "Plain"
+            LYRICS_WORD_TIMING_REGEX.containsMatchIn(option.lyrics) -> "Word-synced"
+            else -> "Synced"
+        }
+    }
+    val shape = ObsidianShapes.Dp16
+    val cardModifier = modifier
+        .fillMaxWidth()
+        .animateContentSize(
+            animationSpec = androidx.compose.animation.core.tween(durationMillis = 220)
+        )
+        .graphicsLayer { alpha = if (!row.loading && !usable) 0.5f else 1f }
+    val cardColor = if (selected) {
+        appColors.primary.copy(alpha = 0.16f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.45f)
+    }
+    val cardBorder = BorderStroke(
+        width = 0.75.dp,
+        color = if (selected) {
+            appColors.primary.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.40f)
+        }
+    )
+    val content: @Composable () -> Unit = {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text(
+                    text = lyricsProviderDisplayName(row.providerId),
+                    color = appColors.textPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                if (option != null) {
+                    Text(
+                        text = option.languageLabel,
+                        color = appColors.textMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                    if (option.confidence == LyricsConfidence.NONE) {
+                        Text(
+                            text = "Unverified",
+                            color = MaterialTheme.colorScheme.tertiary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                    if (option.isSynced) {
+                        Icon(
+                            imageVector = Icons.Default.Sync,
+                            contentDescription = null,
+                            tint = appColors.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                when {
+                    row.loading -> {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = appColors.primary
+                        )
+                    }
+                    selected -> {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Current",
+                            tint = appColors.primary,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = "Current",
+                            color = appColors.primary,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = when {
+                    row.loading -> "Searching ${lyricsProviderDisplayName(row.providerId)}…"
+                    !usable -> kindLabel ?: "Not found"
+                    preview.isBlank() -> "No preview available"
+                    kindLabel != null -> "$kindLabel · $preview"
+                    else -> preview
+                },
+                color = appColors.textSecondary,
+                fontSize = 12.5.sp,
+                lineHeight = 17.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+    if (usable && enabled) {
+        Surface(
+            onClick = onClick,
+            shape = shape,
+            color = cardColor,
+            border = cardBorder,
+            modifier = cardModifier
+        ) { content() }
+    } else {
+        Surface(
+            shape = shape,
+            color = cardColor,
+            border = cardBorder,
+            modifier = cardModifier
+        ) { content() }
     }
 }
 

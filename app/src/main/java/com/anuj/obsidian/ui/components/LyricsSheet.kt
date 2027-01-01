@@ -48,6 +48,8 @@ import com.anuj.obsidian.audio.lyrics.KaraokeEnhancerAndCardExporter
 import com.anuj.obsidian.audio.lyrics.SyncedLyricsParser
 import com.anuj.obsidian.data.model.DownloadedTrack
 import com.anuj.obsidian.data.remote.lyrics.LyricsLanguageOption
+import com.anuj.obsidian.data.remote.lyrics.LyricsMatchVerifier
+import com.anuj.obsidian.data.remote.lyrics.LyricsMetadataNormalizer
 import com.anuj.obsidian.ui.animation.safePerform
 import com.anuj.obsidian.ui.theme.ObsidianTheme
 import com.anuj.obsidian.ui.visualizer.DevicePerformanceManager
@@ -98,6 +100,7 @@ fun LyricsPanel(
     languageOptions: List<LyricsLanguageOption> = emptyList(),
     selectedLanguageIndex: Int = 0,
     onSelectLanguageIndex: (Int) -> Unit = {},
+    onSelectLanguageOption: (LyricsLanguageOption) -> Unit = {},
     embedded: Boolean = false,
     /** Called with true while the user drags the lyrics forward (reading down), false backward. */
     onReadingDirectionChanged: ((readingDown: Boolean) -> Unit)? = null
@@ -569,13 +572,37 @@ fun LyricsPanel(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     if (showSourceSelection) {
+                        // Frozen snapshot for the open sheet: live alternates updates
+                        // and position-tick recompositions must never change the
+                        // list under the user's finger (the old live-list sheet
+                        // jumped/reordered as discovery tiers landed).
+                        val frozenOptions = remember(showSourceSelection, track.id) { languageOptions }
+                        val frozenSelectedIndex = remember(showSourceSelection, track.id) { selectedLanguageIndex }
+                        val savedLyricsOption = remember(showSourceSelection, track.id, track.lyrics, frozenOptions) {
+                            if (track.lyrics.isNotBlank() &&
+                                frozenOptions.none { it.providerId == "saved" || it.providerId == "existing_track" }
+                            ) {
+                                val (code, label) = LyricsMetadataNormalizer.detectLyricsLanguage(track.lyrics)
+                                LyricsLanguageOption(
+                                    providerId = "saved",
+                                    languageCode = code,
+                                    languageLabel = label,
+                                    lyrics = track.lyrics,
+                                    isSynced = LyricsMatchVerifier.validateAndCleanSyncedLrc(track.lyrics) != null
+                                )
+                            } else {
+                                null
+                            }
+                        }
                         LyricsSourceSelectionSheet(
-                            options = languageOptions,
-                            selectedIndex = selectedLanguageIndex,
+                            track = track,
+                            options = frozenOptions,
+                            selectedIndex = frozenSelectedIndex,
+                            savedOption = savedLyricsOption,
                             onDismiss = { showSourceSelection = false },
-                            onSelect = { index ->
+                            onSelectOption = { option ->
                                 haptic.safePerform(HapticFeedbackType.TextHandleMove)
-                                onSelectLanguageIndex(index)
+                                onSelectLanguageOption(option)
                                 showSourceSelection = false
                             },
                             showRomanized = showRomanized,
@@ -692,7 +719,8 @@ fun LyricsSheet(
     onDismiss: () -> Unit,
     languageOptions: List<LyricsLanguageOption> = emptyList(),
     selectedLanguageIndex: Int = 0,
-    onSelectLanguageIndex: (Int) -> Unit = {}
+    onSelectLanguageIndex: (Int) -> Unit = {},
+    onSelectLanguageOption: (LyricsLanguageOption) -> Unit = {}
 ) {
     if (track == null) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -718,7 +746,8 @@ fun LyricsSheet(
             modifier = Modifier.fillMaxSize(),
             languageOptions = languageOptions,
             selectedLanguageIndex = selectedLanguageIndex,
-            onSelectLanguageIndex = onSelectLanguageIndex
+            onSelectLanguageIndex = onSelectLanguageIndex,
+            onSelectLanguageOption = onSelectLanguageOption
         )
     }
 }

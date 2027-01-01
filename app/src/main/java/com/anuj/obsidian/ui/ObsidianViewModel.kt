@@ -1080,6 +1080,9 @@ class ObsidianViewModel(application: Application) : AndroidViewModel(application
 
     fun selectLyricsLanguageOption(index: Int) = stateSyncHelper.selectLyricsAlternative(index)
 
+    fun selectLyricsLanguageOption(option: LyricsLanguageOption) =
+        stateSyncHelper.selectLyricsAlternativeOption(option)
+
     // Local Media & Folders
     val syncingFolders: StateFlow<Set<String>>
         get() = libraryPlaylistCoordinator.syncingFolders

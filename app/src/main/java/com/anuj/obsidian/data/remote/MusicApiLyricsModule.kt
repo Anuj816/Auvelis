@@ -2,6 +2,7 @@ package com.anuj.obsidian.data.remote
 
 import com.anuj.obsidian.data.remote.lyrics.LyricsDiscoveryEngine
 import com.anuj.obsidian.data.remote.lyrics.LyricsDiscoveryResult
+import com.anuj.obsidian.data.remote.lyrics.LyricsLanguageOption
 import com.anuj.obsidian.data.remote.lyrics.LyricsTrackInput
 
 /**
@@ -48,6 +49,11 @@ internal object MusicApiLyricsModule {
         )
         return if (result.isSuccess) result.lyrics else ""
     }
+
+    fun pickerProviderIds(input: LyricsTrackInput): List<String> = engine.pickerProviderIds(input)
+
+    suspend fun discoverFromProvider(input: LyricsTrackInput, providerId: String): LyricsLanguageOption? =
+        engine.discoverFromProvider(input, providerId)
 
     fun clearNegativeCache(title: String, artist: String, album: String = "", isrc: String = "") {
         if (!engineInitialized) return

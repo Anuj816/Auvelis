@@ -366,6 +366,7 @@ internal fun ObsidianFullPlayerOverlaySlot(
             lyricsAlternativesFlow = viewModel.lyricsAlternatives,
             selectedLyricsAlternativeIndexFlow = viewModel.selectedLyricsAlternativeIndex,
             onSelectLyricsAlternative = { viewModel.selectLyricsLanguageOption(it) },
+            onSelectLyricsAlternativeOption = { viewModel.selectLyricsLanguageOption(it) },
             onFetchOnlineLyrics = { viewModel.fetchLyricsForCurrentTrack(forceRefresh = true) },
             onSearchCustomLyrics = { customTitle, customArtist ->
                 viewModel.searchCustomLyricsForCurrentTrack(customTitle, customArtist)
@@ -546,6 +547,7 @@ internal fun ObsidianAppModalOverlays(
                     languageOptions = lyricsAlternatives,
                     selectedLanguageIndex = selectedLyricsAlternativeIndex,
                     onSelectLanguageIndex = { viewModel.selectLyricsLanguageOption(it) },
+                    onSelectLanguageOption = { viewModel.selectLyricsLanguageOption(it) },
                     onFetchOnlineLyrics = { viewModel.fetchLyricsForCurrentTrack(forceRefresh = true) },
                     onSearchCustomLyrics = { customTitle, customArtist ->
                         viewModel.searchCustomLyricsForCurrentTrack(customTitle, customArtist)

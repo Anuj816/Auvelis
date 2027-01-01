@@ -989,6 +989,25 @@ internal class ViewModelStateSyncHelper(
         currentTrackLyricsFlow.value = option.lyrics
     }
 
+    /**
+     * Selects an option fetched on demand by the source picker (Mornye-style):
+     * reuses its index when the option already exists in the alternates flow,
+     * otherwise appends it and selects it. Session-only, like index selection.
+     */
+    fun selectLyricsAlternativeOption(option: LyricsLanguageOption) {
+        val list = lyricsAlternativesFlow.value
+        val existingIndex = list.indexOfFirst {
+            it.providerId == option.providerId && it.lyrics == option.lyrics
+        }
+        if (existingIndex >= 0) {
+            selectedLyricsAlternativeIndexFlow.value = existingIndex
+        } else {
+            lyricsAlternativesFlow.value = list + option
+            selectedLyricsAlternativeIndexFlow.value = list.size
+        }
+        currentTrackLyricsFlow.value = option.lyrics
+    }
+
     fun persistPlaybackContext(immediate: Boolean = false) {
         persistPlaybackContextJob?.cancel()
         if (playerManager.getCurrentTrack() == null) return

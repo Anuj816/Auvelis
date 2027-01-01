@@ -778,6 +778,15 @@ object MusicApiService {
     ): com.anuj.obsidian.data.remote.lyrics.LyricsDiscoveryResult =
         MusicApiLyricsModule.discoverLyrics(input, forceRefresh)
 
+    fun lyricsPickerProviderIds(input: com.anuj.obsidian.data.remote.lyrics.LyricsTrackInput): List<String> =
+        MusicApiLyricsModule.pickerProviderIds(input)
+
+    suspend fun discoverLyricsFromProvider(
+        input: com.anuj.obsidian.data.remote.lyrics.LyricsTrackInput,
+        providerId: String
+    ): com.anuj.obsidian.data.remote.lyrics.LyricsLanguageOption? =
+        MusicApiLyricsModule.discoverFromProvider(input, providerId)
+
     suspend fun downloadAudioStream(
         title: String,
         artist: String,

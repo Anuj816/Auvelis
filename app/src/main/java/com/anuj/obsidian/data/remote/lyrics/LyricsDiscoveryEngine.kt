@@ -14,6 +14,8 @@ import com.anuj.obsidian.data.remote.lyrics.providers.LrclibLyricsProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.LyristLyricsProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.LrcRedProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.LyricsHubProvider
+import com.anuj.obsidian.data.remote.lyrics.providers.AmllTtmlProvider
+import com.anuj.obsidian.data.remote.lyrics.providers.LrcMuxProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.LyricsPlusProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.LyricsOvhProvider
 import com.anuj.obsidian.data.remote.lyrics.providers.MiguLyricsProvider
@@ -123,6 +125,8 @@ internal class LyricsDiscoveryEngine(
             LyricsPlusProvider(rateLimitTracker = rateLimitTracker),
             LrcRedProvider(rateLimitTracker = rateLimitTracker),
             LyricsHubProvider(rateLimitTracker = rateLimitTracker),
+            LrcMuxProvider(rateLimitTracker = rateLimitTracker),
+            AmllTtmlProvider(rateLimitTracker = rateLimitTracker),
             // Tier 3 (5 free + optional licensed Musixmatch)
             LyricsOvhProvider(rateLimitTracker = rateLimitTracker),
             LyristLyricsProvider(rateLimitTracker = rateLimitTracker),
@@ -386,25 +390,27 @@ internal class LyricsDiscoveryEngine(
      * Winner-first selectable options from the verified pool (bounded, deduped by
      * provider + lyrics content). Language is detected from the lyrics text itself.
      */
+    private fun VerifiedLyricsCandidate.toLanguageOption(): LyricsLanguageOption {
+        val (code, label) = LyricsMetadataNormalizer.detectLyricsLanguage(cleanedLyrics)
+        return LyricsLanguageOption(
+            providerId = candidate.providerId,
+            languageCode = code,
+            languageLabel = label,
+            lyrics = cleanedLyrics,
+            isSynced = isSynced,
+            confidence = confidence,
+            score = score,
+            matchedTitle = candidate.matchedTitle,
+            matchedArtist = candidate.matchedArtist
+        )
+    }
+
     private fun buildLanguageOptions(
         winner: VerifiedLyricsCandidate,
         pool: List<VerifiedLyricsCandidate>,
         unverifiedPool: List<LyricsCandidate> = emptyList()
     ): List<LyricsLanguageOption> {
-        fun VerifiedLyricsCandidate.toOption(): LyricsLanguageOption {
-            val (code, label) = LyricsMetadataNormalizer.detectLyricsLanguage(cleanedLyrics)
-            return LyricsLanguageOption(
-                providerId = candidate.providerId,
-                languageCode = code,
-                languageLabel = label,
-                lyrics = cleanedLyrics,
-                isSynced = isSynced,
-                confidence = confidence,
-                score = score,
-                matchedTitle = candidate.matchedTitle,
-                matchedArtist = candidate.matchedArtist
-            )
-        }
+        fun VerifiedLyricsCandidate.toOption(): LyricsLanguageOption = toLanguageOption()
         val options = ArrayList<LyricsLanguageOption>(40)
         val addedKeys = HashSet<Pair<String, Int>>()
         fun addOption(option: LyricsLanguageOption): Boolean {
@@ -452,6 +458,79 @@ internal class LyricsDiscoveryEngine(
         }
         return options
     }
+
+    /**
+     * Provider ids the Mornye-style picker lists for [input]: every configured
+     * provider that supports this track, in lineup order. Rows are allocated
+     * up front so the sheet never has to insert/reorder rows as results land.
+     */
+    fun pickerProviderIds(input: LyricsTrackInput): List<String> {
+        if (input.title.isBlank() || isOfflineProvider()) return emptyList()
+        val meta = LyricsMetadataNormalizer.normalize(input)
+        return providers
+            .filter { it.isConfigured() && it.supportsInput(meta) }
+            .map { it.providerId }
+    }
+
+    /**
+     * On-demand single-provider lookup for the picker (Mornye-style): asks one
+     * provider fresh and returns its best verified option, or its best usable
+     * unverified payload (confidence NONE), or null when it has nothing.
+     */
+    suspend fun discoverFromProvider(input: LyricsTrackInput, providerId: String): LyricsLanguageOption? =
+        withContext(Dispatchers.IO) {
+            if (input.title.isBlank() || isOfflineProvider()) return@withContext null
+            val meta = LyricsMetadataNormalizer.normalize(input)
+            val queries = LyricsQueryPlanner.buildPlan(meta)
+            if (queries.isEmpty() && meta.youtubeVideoId.isBlank()) return@withContext null
+            val provider = providers.firstOrNull { it.providerId == providerId } ?: return@withContext null
+            if (!provider.isConfigured() || !provider.supportsInput(meta)) return@withContext null
+            val result = try {
+                provider.search(meta, queries)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                LyricsProviderResult(error = t.message.orEmpty())
+            }
+            var bestVerified: VerifiedLyricsCandidate? = null
+            var bestUnverified: LyricsCandidate? = null
+            for (cand in result.candidates) {
+                val verified = LyricsMatchVerifier.verifyAndScore(meta, cand)
+                if (verified != null) {
+                    val current = bestVerified
+                    if (current == null ||
+                        LyricsMatchVerifier.CANDIDATE_RANK_COMPARATOR.compare(verified, current) < 0
+                    ) {
+                        bestVerified = verified
+                    }
+                } else if (bestUnverified == null) {
+                    val payload = if (cand.isSynced) {
+                        LyricsMatchVerifier.validateAndCleanSyncedLrc(cand.rawLyrics)
+                            ?: LyricsMatchVerifier.validateAndCleanPlainLyrics(cand.rawLyrics)
+                    } else {
+                        LyricsMatchVerifier.validateAndCleanPlainLyrics(cand.rawLyrics)
+                    }
+                    if (payload != null) {
+                        bestUnverified = cand.copy(rawLyrics = payload.text, isSynced = payload.isSynced)
+                    }
+                }
+            }
+            val verified = bestVerified
+            if (verified != null) return@withContext verified.toLanguageOption()
+            val unverified = bestUnverified ?: return@withContext null
+            val (code, label) = LyricsMetadataNormalizer.detectLyricsLanguage(unverified.rawLyrics)
+            LyricsLanguageOption(
+                providerId = unverified.providerId,
+                languageCode = code,
+                languageLabel = label,
+                lyrics = unverified.rawLyrics,
+                isSynced = unverified.isSynced,
+                confidence = LyricsConfidence.NONE,
+                score = 0,
+                matchedTitle = unverified.matchedTitle,
+                matchedArtist = unverified.matchedArtist
+            )
+        }
 
     private data class BatchItemOutcome(
         val provider: LyricsProviderClient,
