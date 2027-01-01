@@ -634,6 +634,14 @@ class ChaquopyYtDlpEngine(
 
     private suspend fun performYouTubeSearch(cleanQuery: String, boundedLimit: Int): YtDlpSearchResponse {
         relaySearch(cleanQuery, boundedLimit)?.let { return it }
+        // Innertube search fast path: one direct POST (ANDROID_VR) versus
+        // yt-dlp's search scrape. Any failure falls through unchanged.
+        YouTubeInnertubeFastExtractor.searchFast(cleanQuery, boundedLimit)?.let { fastTracks ->
+            if (fastTracks.isNotEmpty()) {
+                Log.d(TAG, "Innertube search fast path hit query='$cleanQuery' results=${fastTracks.size}")
+                return YtDlpSearchResponse(ok = true, tracks = fastTracks)
+            }
+        }
         val engineStatus = ensureInitialized()
         if (!engineStatus.isAvailable) {
             return YtDlpSearchResponse(

@@ -64,6 +64,41 @@ class InnertubeFastExtractorTest {
     }
 
     @Test
+    fun parsesCompactSearchRenderers() {
+        val json = """
+            {"contents":{"sectionListRenderer":{"contents":[{"itemSectionRenderer":{"contents":[
+              {"compactVideoRenderer":{
+                "videoId":"Umqb9KENgmk",
+                "title":{"runs":[{"text":"Tum Hi Ho song"}]},
+                "longBylineText":{"runs":[{"text":"T-Series"}]},
+                "lengthText":{"simpleText":"5:20"},
+                "thumbnail":{"thumbnails":[{"url":"https://i.ytimg.com/vi/Umqb9KENgmk/default.jpg"}]}
+              }},
+              {"compactVideoRenderer":{
+                "videoId":"Umqb9KENgmk",
+                "title":{"runs":[{"text":"duplicate id"}]},
+                "lengthText":{"simpleText":"5:20"}
+              }},
+              {"compactVideoRenderer":{
+                "videoId":"abcDEF12345",
+                "title":{"runs":[{"text":"Hour long mix"}]},
+                "longBylineText":{"runs":[{"text":"DJ Mixes"}]},
+                "lengthText":{"simpleText":"1:02:03"},
+                "thumbnail":{"thumbnails":[{"url":"https://i.ytimg.com/vi/abcDEF12345/hqdefault.jpg"}]}
+              }}
+            ]}}]}}}
+        """.trimIndent()
+        val tracks = YouTubeInnertubeFastExtractor.parseSearchResponse(json, 10)
+        assertNotNull(tracks)
+        tracks!!
+        assertEquals(2, tracks.size)
+        assertEquals("Tum Hi Ho song", tracks[0].title)
+        assertEquals("T-Series", tracks[0].artist)
+        assertEquals(320, tracks[0].durationSeconds)
+        assertEquals(3723, tracks[1].durationSeconds)
+    }
+
+    @Test
     fun videoIdExtraction() {
         assertEquals(
             "dQw4w9WgXcQ",

@@ -39,6 +39,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Semaphore
@@ -286,58 +288,94 @@ internal class LyricsDiscoveryEngine(
         // HIGH-synced verified result (Tier 1 first, then Tier 2, then pool rank);
         // later tiers only enrich the alternates list when a winner already exists.
         val tier1 = rateLimitTracker.sortByHealth(activeProviders.filter { it.tier <= 1 })
-        val tier1Winner = runProviderBatch(
-            batch = tier1,
-            meta = meta,
-            queries = queries,
-            verifiedOut = verifiedPool,
-            unverifiedOut = unverifiedPool,
-            stopOnHighSynced = true,
-            graceAfterWinnerMs = 3_000L,
-            batchDeadlineMs = 12_000L
-        )
-
         val tier2 = rateLimitTracker.sortByHealth(activeProviders.filter { it.tier == 2 })
-        var tier2Winner: VerifiedLyricsCandidate? = null
-        if (tier2.isNotEmpty()) {
-            tier2Winner = runProviderBatch(
-                batch = tier2,
-                meta = meta,
-                queries = queries,
-                verifiedOut = verifiedPool,
-                unverifiedOut = unverifiedPool,
-                stopOnHighSynced = true,
-                graceAfterWinnerMs = 2_000L,
-                batchDeadlineMs = 10_000L
-            )
-        }
-
-        var expandedQueries = queries
-        if (verifiedPool.isEmpty() && unverifiedPool.isEmpty() &&
-            geniusMetadataHelper?.isConfigured() == true
-        ) {
-            val hint = geniusMetadataHelper.discoverCanonicalMetadata(meta)
-            if (hint != null && (!hint.title.equals(meta.cleanTitle, true) || !hint.artist.equals(meta.primaryArtist, true))) {
-                expandedQueries = (queries + LyricsSearchQuery(
-                    title = hint.title,
-                    artist = hint.artist,
-                    label = "genius_metadata_hint",
-                    priority = 8
-                )).distinctBy { "${it.title.lowercase()}|${it.artist.lowercase()}" }
-            }
-        }
         val tier3 = rateLimitTracker.sortByHealth(activeProviders.filter { it.tier >= 3 })
-        if (tier3.isNotEmpty()) {
-            runProviderBatch(
-                batch = tier3,
-                meta = meta,
-                queries = expandedQueries,
-                verifiedOut = verifiedPool,
-                unverifiedOut = unverifiedPool,
-                stopOnHighSynced = true,
-                graceAfterWinnerMs = 1_000L,
-                batchDeadlineMs = 8_000L
-            )
+
+        // All tiers run concurrently (each batch keeps its own deadline/grace
+        // semantics): total discovery time is the slowest tier, not the sum
+        // (~30s worst case sequentially). Winner priority is unchanged
+        // (tier1 > tier2 > pool rank); pools are synchronized (see batch adds).
+        var tier1Winner: VerifiedLyricsCandidate? = null
+        var tier2Winner: VerifiedLyricsCandidate? = null
+        coroutineScope {
+            val tier1Deferred = async {
+                runProviderBatch(
+                    batch = tier1,
+                    meta = meta,
+                    queries = queries,
+                    verifiedOut = verifiedPool,
+                    unverifiedOut = unverifiedPool,
+                    stopOnHighSynced = true,
+                    graceAfterWinnerMs = 3_000L,
+                    batchDeadlineMs = 12_000L
+                )
+            }
+            val tier2Deferred = async {
+                if (tier2.isEmpty()) {
+                    null
+                } else {
+                    runProviderBatch(
+                        batch = tier2,
+                        meta = meta,
+                        queries = queries,
+                        verifiedOut = verifiedPool,
+                        unverifiedOut = unverifiedPool,
+                        stopOnHighSynced = true,
+                        graceAfterWinnerMs = 2_000L,
+                        batchDeadlineMs = 10_000L
+                    )
+                }
+            }
+            val tier3Deferred = async {
+                if (tier3.isEmpty()) {
+                    null
+                } else {
+                    runProviderBatch(
+                        batch = tier3,
+                        meta = meta,
+                        queries = queries,
+                        verifiedOut = verifiedPool,
+                        unverifiedOut = unverifiedPool,
+                        stopOnHighSynced = true,
+                        graceAfterWinnerMs = 1_000L,
+                        batchDeadlineMs = 8_000L
+                    )
+                }
+            }
+            tier1Winner = tier1Deferred.await()
+            tier2Winner = tier2Deferred.await()
+
+            // Genius hint expansion only matters when nothing usable arrived:
+            // supersede the base-query tier-3 batch with hint-expanded queries.
+            val poolsEmpty = synchronized(verifiedPool) { verifiedPool.isEmpty() } &&
+                synchronized(unverifiedPool) { unverifiedPool.isEmpty() }
+            var hintExpanded = false
+            if (poolsEmpty && tier3.isNotEmpty() && geniusMetadataHelper?.isConfigured() == true) {
+                val hint = geniusMetadataHelper.discoverCanonicalMetadata(meta)
+                if (hint != null && (!hint.title.equals(meta.cleanTitle, true) || !hint.artist.equals(meta.primaryArtist, true))) {
+                    val expandedQueries = (queries + LyricsSearchQuery(
+                        title = hint.title,
+                        artist = hint.artist,
+                        label = "genius_metadata_hint",
+                        priority = 8
+                    )).distinctBy { "${it.title.lowercase()}|${it.artist.lowercase()}" }
+                    tier3Deferred.cancel()
+                    runProviderBatch(
+                        batch = tier3,
+                        meta = meta,
+                        queries = expandedQueries,
+                        verifiedOut = verifiedPool,
+                        unverifiedOut = unverifiedPool,
+                        stopOnHighSynced = true,
+                        graceAfterWinnerMs = 1_000L,
+                        batchDeadlineMs = 8_000L
+                    )
+                    hintExpanded = true
+                }
+            }
+            if (!hintExpanded) {
+                tier3Deferred.await()
+            }
         }
 
         val winner = tier1Winner ?: tier2Winner
@@ -621,13 +659,15 @@ internal class LyricsDiscoveryEngine(
                                 LyricsMatchVerifier.validateAndCleanPlainLyrics(cand.rawLyrics)
                             }
                             if (payload != null) {
-                                unverifiedOut.add(
-                                    cand.copy(rawLyrics = payload.text, isSynced = payload.isSynced)
-                                )
+                                synchronized(unverifiedOut) {
+                                    unverifiedOut.add(
+                                        cand.copy(rawLyrics = payload.text, isSynced = payload.isSynced)
+                                    )
+                                }
                             }
                         }
                         if (verified != null) {
-                            verifiedOut.add(verified)
+                            synchronized(verifiedOut) { verifiedOut.add(verified) }
                             if (earlyBest == null && stopOnHighSynced &&
                                 verified.confidence == LyricsConfidence.HIGH &&
                                 verified.isSynced

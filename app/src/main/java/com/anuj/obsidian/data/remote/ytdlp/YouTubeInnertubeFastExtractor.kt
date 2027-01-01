@@ -159,4 +159,125 @@ internal object YouTubeInnertubeFastExtractor {
             formats = formats
         )
     }
+
+    /**
+     * Direct Innertube video search (ANDROID_VR returns compactVideoRenderer
+     * rows). One round-trip versus yt-dlp's search scrape. Returns null on
+     * any failure so callers fall back to yt-dlp search unchanged.
+     */
+    suspend fun searchFast(query: String, limit: Int): List<YtDlpTrackInfo>? =
+        withContext(Dispatchers.IO) {
+            try {
+                withTimeoutOrNull(5_000L) {
+                    searchFastInternal(query, limit)
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                null
+            }
+        }
+
+    private suspend fun searchFastInternal(query: String, limit: Int): List<YtDlpTrackInfo>? {
+        val body = JSONObject()
+            .put(
+                "context", JSONObject().put(
+                    "client", JSONObject()
+                        .put("clientName", "ANDROID_VR")
+                        .put("clientVersion", "1.65.10")
+                        .put("deviceModel", "Oculus Quest 3")
+                        .put("hl", "en")
+                        .put("gl", "US")
+                )
+            )
+            .put("query", query)
+            .put("params", "EgIQAQ%3D%3D")
+            .toString()
+        val requestBody = body.toRequestBody("application/json".toMediaType())
+        val request = Request.Builder()
+            .url("https://www.youtube.com/youtubei/v1/search?key=$API_KEY&prettyPrint=false")
+            .post(requestBody)
+            .header("Content-Type", "application/json")
+            .header("User-Agent", "ANDROID_VR/1.65.10")
+            .header("X-YouTube-Client-Name", "28")
+            .header("X-YouTube-Client-Version", "1.65.10")
+            .build()
+        val raw = MusicApiService.apiClient.executeCancellable(request) { resp ->
+            if (resp.isSuccessful) resp.body?.string() else null
+        } ?: return null
+        return parseSearchResponse(raw, limit)
+    }
+
+    internal fun parseSearchResponse(rawJson: String, limit: Int): List<YtDlpTrackInfo>? {
+        val root = runCatching { JSONObject(rawJson) }.getOrNull() ?: return null
+        val renderers = ArrayList<JSONObject>()
+        fun walk(node: Any?) {
+            when (node) {
+                is JSONObject -> {
+                    node.optJSONObject("compactVideoRenderer")?.let { renderers.add(it) }
+                    node.optJSONObject("videoRenderer")?.let { renderers.add(it) }
+                    val keys = node.keys()
+                    while (keys.hasNext()) {
+                        walk(node.opt(keys.next()))
+                    }
+                }
+                is org.json.JSONArray -> {
+                    for (i in 0 until node.length()) walk(node.opt(i))
+                }
+            }
+        }
+        walk(root)
+        if (renderers.isEmpty()) return null
+        val out = ArrayList<YtDlpTrackInfo>()
+        val seen = HashSet<String>()
+        for (renderer in renderers) {
+            val videoId = renderer.optString("videoId", "")
+            if (videoId.isBlank() || !seen.add(videoId)) continue
+            val title = runsText(renderer.optJSONObject("title"))
+            if (title.isBlank()) continue
+            val bylineRuns = renderer.optJSONObject("longBylineText")?.optJSONArray("runs")
+            val channel = bylineRuns?.optJSONObject(0)?.optString("text", "").orEmpty()
+            val lengthText = renderer.optJSONObject("lengthText")?.optString("simpleText", "").orEmpty()
+            val duration = parseDurationText(lengthText)
+            val thumbs = renderer.optJSONObject("thumbnail")?.optJSONArray("thumbnails")
+            val thumbnail = if (thumbs != null && thumbs.length() > 0) {
+                thumbs.optJSONObject(thumbs.length() - 1)?.optString("url", "").orEmpty()
+            } else {
+                ""
+            }
+            out.add(
+                YtDlpTrackInfo(
+                    videoId = videoId,
+                    webpageUrl = "https://www.youtube.com/watch?v=$videoId",
+                    title = title,
+                    artist = channel,
+                    channel = channel,
+                    durationSeconds = duration,
+                    thumbnailUrl = thumbnail
+                )
+            )
+            if (out.size >= limit) break
+        }
+        return out.ifEmpty { null }
+    }
+
+    private fun runsText(node: JSONObject?): String {
+        if (node == null) return ""
+        val runs = node.optJSONArray("runs") ?: return node.optString("simpleText", "")
+        val sb = StringBuilder()
+        for (i in 0 until runs.length()) {
+            sb.append(runs.optJSONObject(i)?.optString("text", "").orEmpty())
+        }
+        return sb.toString().trim()
+    }
+
+    private fun parseDurationText(text: String): Int {
+        if (text.isBlank()) return 0
+        var total = 0
+        for (part in text.split(":")) {
+            val value = part.trim().toIntOrNull() ?: return 0
+            total = total * 60 + value
+        }
+        return total
+    }
 }
