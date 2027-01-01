@@ -2,7 +2,12 @@ package com.anuj.obsidian.ui.components.player
 
 import android.text.format.DateFormat
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -447,19 +452,19 @@ internal fun FullPlayerAmbientBackdrop(
 ) {
     // Album art drives the backdrop instead of tinting chrome: dim the extracted
     // background enough that white text stays readable, then bloom primary/secondary over it.
-    val baseBackground = remember(backgroundColor) {
+    // Base shade recomputed only when the raw target changes (not per frame).
+    val baseBackgroundTarget = remember(backgroundColor) {
         androidx.compose.ui.graphics.lerp(backgroundColor, Color.Black, 0.30f)
     }
-    val colorSpec = if (isReducedMotion) {
-        androidx.compose.animation.core.snap<Color>()
-    } else {
-        androidx.compose.animation.core.tween<Color>(durationMillis = 560)
-    }
+    // One glide for the whole backdrop, matching the sheet palette tween.
+    // (Inputs are the raw extracted targets; re-animating already-animated
+    // colors double-filtered the motion and read as crawl/teleport.)
+    val colorSpec = com.anuj.obsidian.ui.animation.ObsidianMotion.Player.ColorExtractTween
     val tonalTopColorState = androidx.compose.animation.animateColorAsState(
         targetValue = if (isFixedMode) {
             backgroundColor
         } else {
-            androidx.compose.ui.graphics.lerp(baseBackground, targetPrimaryColor, 0.38f)
+            androidx.compose.ui.graphics.lerp(baseBackgroundTarget, targetPrimaryColor, 0.38f)
         },
         animationSpec = colorSpec,
         label = "m3_player_ambient_top"
@@ -468,10 +473,17 @@ internal fun FullPlayerAmbientBackdrop(
         targetValue = if (isFixedMode) {
             backgroundColor
         } else {
-            androidx.compose.ui.graphics.lerp(baseBackground, targetSecondaryColor, 0.20f)
+            androidx.compose.ui.graphics.lerp(baseBackgroundTarget, targetSecondaryColor, 0.20f)
         },
         animationSpec = colorSpec,
         label = "m3_player_ambient_mid"
+    )
+    // Bottom of the gradient glides too (was drawn unanimated = the visible
+    // teleport seam). Read only inside the draw block below.
+    val baseBackgroundState = androidx.compose.animation.animateColorAsState(
+        targetValue = baseBackgroundTarget,
+        animationSpec = colorSpec,
+        label = "m3_player_ambient_base"
     )
 
     // A 192px decode stretched across the screen reads as a smooth soft-focus backdrop while
@@ -487,7 +499,6 @@ internal fun FullPlayerAmbientBackdrop(
                 .size(192)
                 .allowRgb565(false)
                 .precision(coil.size.Precision.INEXACT)
-                .crossfade(320)
                 .build()
         }
     }
@@ -509,7 +520,7 @@ internal fun FullPlayerAmbientBackdrop(
                         } else {
                             val topColor = tonalTopColorState.value
                             val midColor = tonalMidColorState.value
-                            val bgColor = baseBackground
+                            val bgColor = baseBackgroundState.value
                             val existingBrush = cachedBrush
                             val brush = if (
                                 existingBrush != null &&
@@ -555,13 +566,22 @@ internal fun FullPlayerAmbientBackdrop(
         )
 
         if (!isFixedMode && artworkRequest != null) {
-            AsyncImage(
-                model = artworkRequest,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alpha = 0.36f,
+            AnimatedContent(
+                targetState = artworkRequest,
+                transitionSpec = {
+                    fadeIn(tween(450)) togetherWith fadeOut(tween(450))
+                },
+                label = "ambient_art_crossfade",
                 modifier = Modifier.fillMaxSize()
-            )
+            ) { request ->
+                AsyncImage(
+                    model = request,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alpha = 0.36f,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
 
         Spacer(

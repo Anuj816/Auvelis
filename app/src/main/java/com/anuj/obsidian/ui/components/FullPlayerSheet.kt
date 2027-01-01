@@ -813,12 +813,16 @@ fun FullPlayerSheet(
             val isCanvasActiveOnStage = isStageVisualPlaying && (!isOpaqueOverlayCoveringStage || showCanvasSheet)
             val isVisualizerActiveOnStage = isStageVisualPlaying && (!isOpaqueOverlayCoveringStage || showVisualizerSheet)
 
+            // Raw extracted targets in: the backdrop runs the single
+            // 850ms glide itself. Passing the already-animated dynamic*
+            // colors made it chase a moving target (double-filtered
+            // motion that stuttered/teleported mid-change).
             FullPlayerAmbientBackdrop(
                 isFixedMode = settings.visualizerBackgroundMode == "fixed",
                 artworkModel = track,
-                targetPrimaryColor = dynamicPrimaryColor,
-                targetSecondaryColor = dynamicSecondaryColor,
-                backgroundColor = dynamicBackgroundColor,
+                targetPrimaryColor = extractedPrimary,
+                targetSecondaryColor = extractedSecondary,
+                backgroundColor = extractedBackground,
                 isReducedMotion = playerIsReducedMotion
             )
 
