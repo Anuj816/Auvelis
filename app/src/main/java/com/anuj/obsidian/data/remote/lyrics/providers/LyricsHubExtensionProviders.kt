@@ -104,7 +104,7 @@ internal class LrcMuxProvider(
         var retryMs = 0L
         return try {
             withTimeoutOrNull(timeoutMs) {
-                fun request(extraQuery: String): Pair<List<MuxLine>, Boolean>? {
+                suspend fun request(extraQuery: String): Pair<List<MuxLine>, Boolean>? {
                     val parts = ArrayList<String>(6)
                     parts.add("artist=${LyricsParsingHelpers.urlEncode(q.artist)}")
                     parts.add("title=${LyricsParsingHelpers.urlEncode(q.title)}")
@@ -237,7 +237,7 @@ internal class AmllTtmlProvider(
                     if (retryMs > 0L) break
                     if (songsJson == null || songsJson.length() == 0) continue
 
-                    val scoredHits = ArrayList<Triple<Float, Long, Triple<String, String, Int>>>()
+                    val scoredHits = ArrayList<Triple<Double, Long, Triple<String, String, Int>>>()
                     for (i in 0 until songsJson.length().coerceAtMost(6)) {
                         val sObj = songsJson.optJSONObject(i) ?: continue
                         val id = sObj.optLong("id", 0L)
