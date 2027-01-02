@@ -835,61 +835,6 @@ fun ObsidianSlidingBottomNavBar(
                         .fillMaxWidth()
                         .height(64.dp)
                         .padding(horizontal = 6.dp, vertical = 5.dp)
-                        .pointerInput(destCount, lensEnabled) {
-                            if (!lensEnabled) return@pointerInput
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val down = awaitFirstDown(requireUnconsumed = false)
-                                    val widthPx = size.width.toFloat()
-                                    if (widthPx > 0f && !halfFolded) {
-                                        val visual = floor(down.position.x / widthPx * destCount)
-                                            .toInt().coerceIn(0, destCount - 1)
-                                        pressedIndex = if (isRtl) destCount - 1 - visual else visual
-                                        syncLift()
-                                    }
-                                    var done = false
-                                    while (!done) {
-                                        val ev = awaitPointerEvent(PointerEventPass.Initial)
-                                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: continue
-                                        if (!ch.pressed) done = true
-                                    }
-                                    pressedIndex = null
-                                    syncLift()
-                                }
-                            }
-                        }
-                        .pointerInput(destCount) {
-                            detectHorizontalDragGestures(
-                                onDragStart = { offset ->
-                                    velocityTracker.resetTracking()
-                                    preview(offset.x, size.width.toFloat())
-                                },
-                                onHorizontalDrag = { change, _ ->
-                                    velocityTracker.addPosition(change.uptimeMillis, change.position)
-                                    preview(change.position.x, size.width.toFloat())
-                                    change.consume()
-                                },
-                                onDragEnd = {
-                                    val index = dragIndex
-                                    val velocity = alignmentVelocityPx(
-                                        velocityTracker.calculateVelocity().x,
-                                        size.width.toFloat()
-                                    )
-                                    dragIndex = null
-                                    dragging = false
-                                    releaseVelocity = velocity
-                                    if (index != null) onDestinationChanged(index)
-                                    syncLift()
-                                },
-                                onDragCancel = {
-                                    dragIndex = null
-                                    dragging = false
-                                    releaseVelocity = null
-                                    followTo(slotAlignment(selectedDest), null)
-                                    syncLift()
-                                }
-                            )
-                        }
                 ) {
                     val pillWidthPx = with(density) { maxWidth.toPx() }
                     val pillHeightPx = with(density) { maxHeight.toPx() }
@@ -1003,6 +948,71 @@ fun ObsidianSlidingBottomNavBar(
                             isDark = isDark
                         )
                     }
+
+                    // Gesture overlay (Mornye Listener + GestureDetector sit
+                    // above the items): topmost in Main pass so drags commit
+                    // reliably both directions; the press observer reads the
+                    // Initial pass only and never consumes, so item taps and
+                    // drag commits are never starved.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(destCount, lensEnabled) {
+                                if (!lensEnabled) return@pointerInput
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        val widthPx = size.width.toFloat()
+                                        if (widthPx > 0f && !halfFolded) {
+                                            val visual = floor(down.position.x / widthPx * destCount)
+                                                .toInt().coerceIn(0, destCount - 1)
+                                            pressedIndex = if (isRtl) destCount - 1 - visual else visual
+                                            syncLift()
+                                        }
+                                        var done = false
+                                        while (!done) {
+                                            val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                            val ch = ev.changes.firstOrNull { it.id == down.id } ?: continue
+                                            if (!ch.pressed) done = true
+                                        }
+                                        pressedIndex = null
+                                        syncLift()
+                                    }
+                                }
+                            }
+                            .pointerInput(destCount) {
+                                detectHorizontalDragGestures(
+                                    onDragStart = { offset ->
+                                        velocityTracker.resetTracking()
+                                        preview(offset.x, size.width.toFloat())
+                                    },
+                                    onHorizontalDrag = { change, _ ->
+                                        velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                        preview(change.position.x, size.width.toFloat())
+                                        change.consume()
+                                    },
+                                    onDragEnd = {
+                                        val index = dragIndex
+                                        val velocity = alignmentVelocityPx(
+                                            velocityTracker.calculateVelocity().x,
+                                            size.width.toFloat()
+                                        )
+                                        dragIndex = null
+                                        dragging = false
+                                        releaseVelocity = velocity
+                                        if (index != null) onDestinationChanged(index)
+                                        syncLift()
+                                    },
+                                    onDragCancel = {
+                                        dragIndex = null
+                                        dragging = false
+                                        releaseVelocity = null
+                                        followTo(slotAlignment(selectedDest), null)
+                                        syncLift()
+                                    }
+                                )
+                            }
+                    )
 
                 }
             }
