@@ -1118,7 +1118,7 @@ fun ObsidianSlidingBottomNavBar(
                                 unselectedColor = if (glassOn) Color.White.copy(alpha = 0.95f) else colorScheme.onSurface.copy(alpha = 0.88f),
                                 isReducedMotion = isReducedMotion,
                                 indication = tabRipple,
-                                onSelectTab = { onOpenSearch.invoke() },
+                                onSelectTab = { onOpenSearch?.invoke() },
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
@@ -1128,6 +1128,8 @@ fun ObsidianSlidingBottomNavBar(
                 }
             }
         }
+    }
+}
 @Composable
 private fun ObsidianNavTabItem(
     item: ObsidianNavItem,
