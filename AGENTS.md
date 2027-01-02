@@ -25,6 +25,10 @@ Updated: 2027-01-01
   selection sheet showing per-provider lyrics previews; discovery always
   collects every tier (bounded deadlines) incl. unverified results tagged
   in the sheet, fastest verified result remains the default winner.
+- Local-only `482ce83` (NOT pushed): nav reverted from Mornye replica to old
+  Material design (detached search orb, no magnifying lens, plain tonal pill,
+  outlined unselected glyphs); miniplayer collapse-shrink moved to draw-phase
+  scale (was per-frame relayout glitch). Note v2.17.15 shipped the Mornye nav.
 - No local Android SDK/Kotlin toolchain: CI is the only compile/test gate.
 
 ## Key paths
