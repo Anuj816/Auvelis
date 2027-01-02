@@ -185,11 +185,13 @@ class NavigationAndFastScrollTest {
         composeTestRule.waitForIdle()
         assertEquals(AppTab.LIBRARY, selectedTab)
 
-        // Single-finger horizontal drag from left toward Queue settles near rightmost destination
+        // Single-finger horizontal drag from left toward Queue settles on Queue.
+        // (Dock now has 4 slots incl. integrated search; delta-based drag
+        // from Library (slot 1) needs ~+1.2 slots ≈ +30% of dock width.)
         composeTestRule.onNodeWithTag("nav_dock_container").performTouchInput {
             down(Offset(left + width * 0.14f, centerY))
-            moveTo(Offset(left + width * 0.50f, centerY))
-            moveTo(Offset(left + width * 0.88f, centerY))
+            moveTo(Offset(left + width * 0.30f, centerY))
+            moveTo(Offset(left + width * 0.44f, centerY))
             up()
         }
         composeTestRule.waitForIdle()
