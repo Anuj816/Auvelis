@@ -133,28 +133,28 @@ internal fun ObsidianBottomNavigationSection(
                         tab = AppTab.HOME,
                         label = "Home",
                         selectedIcon = Icons.Filled.Home,
-                        unselectedIcon = Icons.Filled.Home,
+                        unselectedIcon = Icons.Outlined.Home,
                         testTag = "nav_tab_home"
                     ),
                     ObsidianNavItem(
                         tab = AppTab.LIBRARY,
                         label = "Library",
                         selectedIcon = Icons.Filled.LibraryMusic,
-                        unselectedIcon = Icons.Filled.LibraryMusic,
+                        unselectedIcon = Icons.Outlined.LibraryMusic,
                         testTag = "nav_tab_library"
                     ),
                     ObsidianNavItem(
                         tab = AppTab.QUEUE,
                         label = "Queue",
                         selectedIcon = Icons.AutoMirrored.Filled.QueueMusic,
-                        unselectedIcon = Icons.AutoMirrored.Filled.QueueMusic,
+                        unselectedIcon = Icons.AutoMirrored.Outlined.QueueMusic,
                         testTag = "nav_tab_queue"
                     ),
                     ObsidianNavItem(
                         tab = AppTab.DISCOVER,
                         label = "Discover",
                         selectedIcon = Icons.Filled.Explore,
-                        unselectedIcon = Icons.Filled.Explore,
+                        unselectedIcon = Icons.Outlined.Explore,
                         testTag = "nav_tab_discover"
                     )
                 )

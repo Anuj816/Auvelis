@@ -185,20 +185,13 @@ class NavigationAndFastScrollTest {
         composeTestRule.waitForIdle()
         assertEquals(AppTab.LIBRARY, selectedTab)
 
-        // Dragging to the far right lands on the integrated Search segment
-        // (slot 3 of 4) and opens search instead of switching tabs.
+        // Single-finger horizontal drag from left toward Queue settles near rightmost destination
         composeTestRule.onNodeWithTag("nav_dock_container").performTouchInput {
             down(Offset(left + width * 0.14f, centerY))
             moveTo(Offset(left + width * 0.50f, centerY))
             moveTo(Offset(left + width * 0.88f, centerY))
             up()
         }
-        composeTestRule.waitForIdle()
-        assertEquals(1, searchClickedCount)
-        assertEquals(AppTab.LIBRARY, selectedTab)
-
-        // Tapping Queue selects it (setup for the left-swipe step below).
-        composeTestRule.onNodeWithTag("nav_tab_queue").performClick()
         composeTestRule.waitForIdle()
         assertEquals(AppTab.QUEUE, selectedTab)
 
@@ -216,10 +209,10 @@ class NavigationAndFastScrollTest {
         composeTestRule.waitForIdle()
         assertTrue("Expected swipe left from QUEUE to land left of QUEUE, got $selectedTab", selectedTab.ordinal < AppTab.QUEUE.ordinal)
 
-        // Integrated search segment tap works alongside draggable pill
+        // Search orb tap works alongside draggable pill
         composeTestRule.onNodeWithTag("nav_search_orb").performClick()
         composeTestRule.waitForIdle()
-        assertEquals(2, searchClickedCount)
+        assertEquals(1, searchClickedCount)
     }
 
     // ------------------------------------------------------------------------

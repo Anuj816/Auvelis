@@ -19,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -165,29 +164,6 @@ internal fun ObsidianMiniPlayerSlot(
         modifier = Modifier
             .widthIn(max = 720.dp)
             .fillMaxWidth()
-            .layout { measurable, constraints ->
-                // Same geometry as padding(end = reserve), but progress is read in the
-                // layout phase so dock animation never recomposes the mini-player.
-                val raw = dockCollapseProgressProvider()
-                val progress = if (raw.isFinite()) raw.coerceIn(0f, 1f) else 0f
-                val reservePx = miniPlayerDockCollapseReserveDp(progress).dp.roundToPx()
-                val bounded = constraints.hasBoundedWidth
-                val childMaxWidth = if (bounded) {
-                    (constraints.maxWidth - reservePx).coerceAtLeast(0)
-                } else {
-                    constraints.maxWidth
-                }
-                val childMinWidth = (constraints.minWidth - reservePx)
-                    .coerceAtLeast(0)
-                    .coerceAtMost(childMaxWidth)
-                val placeable = measurable.measure(
-                    constraints.copy(minWidth = childMinWidth, maxWidth = childMaxWidth)
-                )
-                val width = if (bounded) constraints.maxWidth else placeable.width + reservePx
-                layout(width, placeable.height) {
-                    placeable.placeRelative(0, 0)
-                }
-            }
             .offset {
                 val raw = dockCollapseProgressProvider()
                 val progress = if (raw.isFinite()) raw.coerceIn(0f, 1f) else 0f
@@ -203,9 +179,19 @@ internal fun ObsidianMiniPlayerSlot(
                 // underneath instead of merely translating with the finger.
                 val rawExpand = expandProgressProvider()
                 val expand = if (isReducedMotion || !rawExpand.isFinite()) 0f else rawExpand.coerceIn(0f, 1f)
-                val s = 1f + expand * 0.13f
-                scaleX = s
-                scaleY = s
+                // Dock-collapse shrink in the draw phase: the old layout-phase width
+                // animation re-measured the whole bar every frame (text/artwork
+                // relayout thrash = visible glitch). Scaling the layer gives the
+                // same visual shrink with zero relayout.
+                val rawCollapse = dockCollapseProgressProvider()
+                val collapse = if (rawCollapse.isFinite()) rawCollapse.coerceIn(0f, 1f) else 0f
+                val reserveFraction = if (size.width > 0f) {
+                    (miniPlayerDockCollapseReserveDp(collapse).dp.toPx() / size.width).coerceIn(0f, 0.45f)
+                } else {
+                    0f
+                }
+                scaleX = (1f + expand * 0.13f) * (1f - reserveFraction)
+                scaleY = 1f + expand * 0.13f
                 alpha = 1f - expand * 0.16f
                 // Anchor lift at the dock edge so the bar grows upward, not over the nav bar.
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)

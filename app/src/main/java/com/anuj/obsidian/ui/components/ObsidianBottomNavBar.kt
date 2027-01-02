@@ -6,11 +6,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.geometry.Rect
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
@@ -263,12 +258,6 @@ internal fun resolveNavDragSettleIndex(
     return safeSlot.roundToInt().coerceIn(0, maxIdx)
 }
 
-/** True ellipse for the selection lens (Mornye-style oval, not a stadium). */
-private val NavLensOvalShape = object : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
-        Outline.Generic(Path().apply { addOval(Rect(0f, 0f, size.width, size.height)) })
-}
-
 @Immutable
 data class ObsidianNavItem(
     val tab: AppTab,
@@ -335,7 +324,6 @@ fun ObsidianSlidingBottomNavBar(
     val latestItems by rememberUpdatedState(items)
     val latestClampedActive by rememberUpdatedState(clampedActive)
     val latestOnSelectTab by rememberUpdatedState(onSelectTab)
-    val latestOnOpenSearch by rememberUpdatedState(onOpenSearch)
 
     LaunchedEffect(pagerState) {
         pagerState.interactionSource.interactions.collect { interaction ->
@@ -353,9 +341,9 @@ fun ObsidianSlidingBottomNavBar(
         }
     }
 
-    LaunchedEffect(clampedActive, isDraggingBar, isReducedMotion, isSearchActive, onOpenSearch) {
+    LaunchedEffect(clampedActive, isDraggingBar, isReducedMotion) {
         if (!isDraggingBar) {
-            val target = if (isSearchActive && onOpenSearch != null) items.size.toFloat() else clampedActive.toFloat()
+            val target = clampedActive.toFloat()
             if (abs(indicatorSlotAnim.value - target) > 0.001f) {
                 if (isReducedMotion) {
                     indicatorSlotAnim.snapTo(target)
@@ -395,14 +383,6 @@ fun ObsidianSlidingBottomNavBar(
     val dockColor = remember(colorScheme.surfaceContainerHigh, colorScheme.onSurface, glassIntensity) {
         if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.06f, glassIntensity))
         else colorScheme.surfaceContainerHigh
-    }
-    // Selection lens gradient: bright catch at the top, refracting glow at the base.
-    val pillLensBrush = remember(colorScheme.onSurface, glassIntensity) {
-        Brush.verticalGradient(
-            0f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.12f, glassIntensity)),
-            0.5f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.06f, glassIntensity)),
-            1f to colorScheme.onSurface.copy(alpha = glassAlphaFor(0.09f, glassIntensity))
-        )
     }
     val activePillBg = remember(colorScheme.surfaceContainerHigh, colorScheme.onSurface, glassIntensity) {
         if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.40f, glassIntensity))
@@ -514,8 +494,8 @@ fun ObsidianSlidingBottomNavBar(
             val isPotatoTier = perfTier == DevicePerformanceTier.POTATO
             val midScrollIntervalMs = when (perfTier) {
                 DevicePerformanceTier.POTATO -> Long.MAX_VALUE
-                DevicePerformanceTier.LOW -> 280L
-                else -> 160L
+                DevicePerformanceTier.LOW -> 350L
+                else -> 220L
             }
             val nowMs = System.currentTimeMillis()
             val shouldCapture = captureCount < 1 || scrollJustEnded ||
@@ -524,7 +504,9 @@ fun ObsidianSlidingBottomNavBar(
             if (shouldCapture && !isPlayerOpen && dockRect != null && dockRect.width() > 0 && dockRect.height() > 0) {
                 val collapseNow = dockCollapseProgressProvider?.invoke() ?: fallbackDockCollapseState.value
                 if (!collapseNow.isFinite() || collapseNow <= 0.5f) {
-                    val unionRight = dockRect.right
+                    val orbGapPx = with(density) { 10.dp.toPx() }.toInt()
+                    val orbWPx = with(density) { 64.dp.toPx() }.toInt()
+                    val unionRight = dockRect.right + orbGapPx + orbWPx
                     val captureRect = android.graphics.Rect(dockRect.left, dockRect.top, unionRight, dockRect.bottom)
                     captureHidden = true
                     try {
@@ -739,7 +721,7 @@ fun ObsidianSlidingBottomNavBar(
                     }
                     .padding(horizontal = 5.dp, vertical = 5.dp)
             ) {
-                val slotCount = items.size.coerceAtLeast(1) + if (onOpenSearch != null) 1 else 0
+                val slotCount = items.size.coerceAtLeast(1)
                 val slotWidthDp = maxWidth / slotCount
                 val trackWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
                 val slotWidthPx = with(density) { slotWidthDp.toPx() }.coerceAtLeast(1f)
@@ -855,8 +837,6 @@ fun ObsidianSlidingBottomNavBar(
                                             val targetItem = latestItems.getOrNull(targetIdx)
                                             if (targetItem != null) {
                                                 latestOnSelectTab(targetItem.tab)
-                                            } else if (targetIdx == latestItems.size) {
-                                                latestOnOpenSearch?.invoke()
                                             }
                                             if (targetIdx == latestClampedActive) {
                                                 indicatorSlotAnim.animateTo(
@@ -873,7 +853,7 @@ fun ObsidianSlidingBottomNavBar(
                         }
                 ) {
                     // Smooth Material 3 active tonal indicator pill (GPU-only translationX)
-                    if (true) { // lens always present: tabs + integrated search segment
+                    if (!isSearchActive || isDraggingBar) {
                         Box(
                             modifier = Modifier
                                 .width(slotWidthDp)
@@ -916,17 +896,17 @@ fun ObsidianSlidingBottomNavBar(
                                     }
                                     val morphDist = kotlin.math.abs(morphTarget - slot)
                                     val velStretch = (kotlin.math.abs(indicatorSlotAnim.velocity) * 0.012f).coerceIn(0f, 0.18f)
-                                    val widthMorph = 1f + (morphDist * 0.38f).coerceIn(0f, 0.45f) + velStretch * 0.5f
-                                    scaleX = lens.first * 1.50f * widthMorph
+                                    val widthMorph = 1f + (morphDist * 0.70f).coerceIn(0f, 0.80f) + velStretch * 0.5f
+                                    scaleX = lens.first * 1.05f * widthMorph
                                     // Lens floats inset (slot height ~84% of capsule):
                                     // it no longer overflows into the rim; a wide
                                     // morph squashes height slightly, like the
                                     // reference bubble mid-travel.
-                                    scaleY = lens.second * 1.04f * (1f - (widthMorph - 1f) * 0.07f) * (1f - velStretch * 0.3f)
-                                    shape = NavLensOvalShape
+                                    scaleY = lens.second * (1f - (widthMorph - 1f) * 0.07f) * (1f - velStretch * 0.3f)
+                                    shape = CircleShape
                                     clip = true
                                 }
-                                .then(if (glassOn) Modifier.background(pillLensBrush) else Modifier.background(activePillBg))
+                                .background(activePillBg)
                                 .drawWithCache {
                                     // Rim gradient cached per size — the lens redraws
                                     // every drag/animation frame; rebuilding the
@@ -941,22 +921,6 @@ fun ObsidianSlidingBottomNavBar(
                                         end = Offset(size.width, size.height)
                                     )
                                     val corner = CornerRadius(size.height / 2f, size.height / 2f)
-                                    val ovalPath = Path().apply { addOval(Rect(0f, 0f, size.width, size.height)) }
-                                    val ovalInsetPath = Path().apply {
-                                        addOval(Rect(1.dp.toPx(), 1.dp.toPx(), size.width - 1.dp.toPx(), size.height - 1.dp.toPx()))
-                                    }
-                                    val ovalInset2Path = Path().apply {
-                                        addOval(Rect(2.dp.toPx(), 2.dp.toPx(), size.width - 2.dp.toPx(), size.height - 2.dp.toPx()))
-                                    }
-                                    // Barrel profile weights for the magnification slices:
-                                    // center strips magnify more (lens bulge), edges less.
-                                    val stripCount = 12
-                                    val stripWeights = FloatArray(stripCount) { strip ->
-                                        val cy = (strip + 0.5f) / stripCount
-                                        val d = 2f * cy - 1f
-                                        1f / (0.74f + 0.42f * (1f - d * d))
-                                    }
-                                    val stripWeightSum = stripWeights.sum()
                                     val shadeBrush = Brush.verticalGradient(
                                         colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.10f)),
                                         startY = size.height * 0.55f,
@@ -972,51 +936,6 @@ fun ObsidianSlidingBottomNavBar(
                                         radius = 46.dp.toPx()
                                     )
                                     onDrawBehind {
-                                        val backdrop = sharpBackdropImageState.value ?: backdropImageState.value
-                                        if (glassOn && backdrop != null) {
-                                            // Lens refraction: draw this slot's slice of the
-                                            // backdrop magnified ~1.15x, clipped by the lens.
-                                            val slotNow = when {
-                                                isDraggingBar -> dragSlotState.floatValue
-                                                ((isPagerUserDragging || pagerState.targetPage == latestClampedActive) &&
-                                                    pagerState.isScrollInProgress) ->
-                                                    pagerState.currentPage + pagerState.currentPageOffsetFraction
-                                                else -> indicatorSlotAnim.value
-                                            }
-                                            val slotsF = slotCount.toFloat()
-                                            val dockSliceW = (backdrop.width * backdropDockFraction).roundToInt().coerceIn(1, backdrop.width)
-                                            val srcW = (dockSliceW / slotsF).roundToInt().coerceAtLeast(1)
-                                            val srcX = ((slotNow.coerceIn(0f, slotsF) / slotsF) * dockSliceW).roundToInt().coerceIn(0, (dockSliceW - srcW).coerceAtLeast(0))
-                                            // Barrel-distorted magnification: 12 horizontal
-                                            // strips, center magnified most (lens bulge).
-                                            val dstTotalH = size.height * 1.48f
-                                            var srcYFloat = 0f
-                                            var dstYFloat = -(dstTotalH - size.height) / 2f
-                                            for (strip in 0 until stripCount) {
-                                                val cy = (strip + 0.5f) / stripCount
-                                                val d = 2f * cy - 1f
-                                                val profile = 0.74f + 0.42f * (1f - d * d)
-                                                val stripDstW = size.width * 1.55f * profile / 1.12f
-                                                val stripDstH = dstTotalH / stripCount
-                                                val stripSrcH = backdrop.height.toFloat() * (stripWeights[strip] / stripWeightSum)
-                                                drawImage(
-                                                    image = backdrop,
-                                                    srcOffset = IntOffset(srcX, srcYFloat.roundToInt()),
-                                                    srcSize = IntSize(srcW, stripSrcH.roundToInt().coerceAtLeast(1)),
-                                                    dstOffset = IntOffset(
-                                                        (-(stripDstW - size.width) / 2f).roundToInt(),
-                                                        dstYFloat.roundToInt()
-                                                    ),
-                                                    dstSize = IntSize(
-                                                        stripDstW.roundToInt(),
-                                                        (stripDstH + 1f).roundToInt()
-                                                    ),
-                                                    alpha = backdropAlpha.value
-                                                )
-                                                srcYFloat += stripSrcH
-                                                dstYFloat += stripDstH
-                                            }
-                                        }
                                         drawRect(brush = pillSheen)
                                         // Fixed light source in dock space: the highlight
                                         // stays put while the lens slides through it.
@@ -1033,7 +952,7 @@ fun ObsidianSlidingBottomNavBar(
                                             radius = 46.dp.toPx(),
                                             center = Offset(lightX, 0f)
                                         )
-                                        drawPath(path = ovalPath, brush = shadeBrush)
+                                        drawRoundRect(brush = shadeBrush, cornerRadius = corner)
                                         // Inner top highlight: the lens's upper edge
                                         // catches light from inside the glass.
                                         drawLine(
@@ -1043,28 +962,32 @@ fun ObsidianSlidingBottomNavBar(
                                             strokeWidth = 1.dp.toPx(),
                                             cap = StrokeCap.Round
                                         )
-                                        drawPath(
-                                            path = ovalPath,
+                                        drawRoundRect(
                                             brush = rimBrush,
+                                            cornerRadius = corner,
                                             style = Stroke(width = 1.25.dp.toPx())
                                         )
                                         // Dark bottom rim: the lens's lower edge drops
                                         // a shadow line onto the capsule (reference).
-                                        drawPath(
-                                            path = ovalPath,
+                                        drawRoundRect(
                                             brush = lensBottomShadeBrush,
+                                            cornerRadius = corner,
                                             style = Stroke(width = 1.dp.toPx())
                                         )
                                         // Chromatic fringe: offset cyan/magenta edge
                                         // strokes fake lens dispersion at the rim.
-                                        drawPath(
-                                            path = ovalInsetPath,
-                                            color = Color.Cyan.copy(alpha = 0.16f),
+                                        drawRoundRect(
+                                            color = Color.Cyan.copy(alpha = 0.10f),
+                                            topLeft = Offset(1.dp.toPx(), 0f),
+                                            size = Size(size.width - 2.dp.toPx(), size.height),
+                                            cornerRadius = corner,
                                             style = Stroke(width = 0.75.dp.toPx())
                                         )
-                                        drawPath(
-                                            path = ovalInset2Path,
-                                            color = Color.Magenta.copy(alpha = 0.12f),
+                                        drawRoundRect(
+                                            color = Color.Magenta.copy(alpha = 0.08f),
+                                            topLeft = Offset(-1.dp.toPx(), 0f),
+                                            size = Size(size.width - 2.dp.toPx(), size.height),
+                                            cornerRadius = corner,
                                             style = Stroke(width = 0.75.dp.toPx())
                                         )
                                     }
@@ -1092,33 +1015,11 @@ fun ObsidianSlidingBottomNavBar(
                             ObsidianNavTabItem(
                                 item = item,
                                 isSelected = isSelected,
-                                selectedColor = appColors.primary,
-                                unselectedColor = if (glassOn) Color.White.copy(alpha = 0.95f) else colorScheme.onSurface.copy(alpha = 0.88f),
+                                selectedColor = colorScheme.onSurface,
+                                unselectedColor = colorScheme.onSurface.copy(alpha = 0.88f),
                                 isReducedMotion = isReducedMotion,
                                 indication = tabRipple,
                                 onSelectTab = onSelectTab,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-                        }
-                        // Search as the final dock segment (Mornye layout):
-                        // the lens travels onto it while search is active.
-                        if (onOpenSearch != null) {
-                            ObsidianNavTabItem(
-                                item = ObsidianNavItem(
-                                    tab = items.first().tab,
-                                    label = "Search",
-                                    selectedIcon = Icons.Filled.Search,
-                                    unselectedIcon = Icons.Filled.Search,
-                                    testTag = "nav_search_orb"
-                                ),
-                                isSelected = isSearchActive,
-                                selectedColor = appColors.primary,
-                                unselectedColor = if (glassOn) Color.White.copy(alpha = 0.95f) else colorScheme.onSurface.copy(alpha = 0.88f),
-                                isReducedMotion = isReducedMotion,
-                                indication = tabRipple,
-                                onSelectTab = { onOpenSearch?.invoke() },
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
@@ -1128,8 +1029,37 @@ fun ObsidianSlidingBottomNavBar(
                 }
             }
         }
+
+        // Dedicated Material 3 Search Button
+        if (onOpenSearch != null) {
+            ObsidianNavSearchOrb(
+                isSearchActive = isSearchActive,
+                activeBgColor = searchActiveFill,
+                inactiveBgColor = searchGlassFill,
+                activeTintColor = colorScheme.onSurface,
+                inactiveTintColor = colorScheme.onSurface,
+                activeBorder = BorderStroke(0.dp, Color.Transparent),
+                inactiveBorder = BorderStroke(0.dp, Color.Transparent),
+                isReducedMotion = isReducedMotion,
+                onOpenSearch = onOpenSearch,
+                backdropImageState = combinedBackdropState,
+                backdropAlphaAnim = backdropAlpha,
+                backdropSrcOffsetFraction = dockWindowRect?.let { r ->
+                    val gapPx = with(density) { 10.dp.toPx() }
+                    val orbWPx = with(density) { 64.dp.toPx() }
+                    (r.width() + gapPx) / (r.width() + gapPx + orbWPx).coerceAtLeast(1f)
+                } ?: 0f,
+                backdropSrcWidthFraction = dockWindowRect?.let { r ->
+                    val gapPx = with(density) { 10.dp.toPx() }
+                    val orbWPx = with(density) { 64.dp.toPx() }
+                    orbWPx / (r.width() + gapPx + orbWPx).coerceAtLeast(1f)
+                } ?: 0f,
+                hiddenForCapture = captureHidden
+            )
+        }
     }
 }
+
 @Composable
 private fun ObsidianNavTabItem(
     item: ObsidianNavItem,
@@ -1201,7 +1131,7 @@ private fun ObsidianNavTabContentLeaf(
         contentDescription = item.label,
         tint = contentTint,
         modifier = Modifier
-            .size(25.dp)
+            .size(24.dp)
             .graphicsLayer {
                 val s = iconScaleState.value
                 scaleX = s
@@ -1213,7 +1143,7 @@ private fun ObsidianNavTabContentLeaf(
         text = item.label,
         color = contentTint,
         fontFamily = ObsidianTheme.bodyFont,
-        fontSize = 11.sp,
+        fontSize = DesignTokens.Type.micro,
         letterSpacing = 0.1.sp,
         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
         maxLines = 1,
@@ -1286,25 +1216,6 @@ private fun ObsidianNavSearchOrb(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    val bmp = backdropImageState?.value
-                    val anim = backdropAlphaAnim
-                    if (bmp != null && anim != null && backdropSrcWidthFraction > 0f) {
-                        val srcX = (bmp.width * backdropSrcOffsetFraction).roundToInt().coerceIn(0, bmp.width)
-                        val srcW = (bmp.width * backdropSrcWidthFraction).roundToInt().coerceIn(1, bmp.width - srcX)
-                        val magnifiedW = size.width * 1.45f
-                        val magnifiedH = size.height * 1.45f
-                        drawImage(
-                            image = bmp,
-                            srcOffset = IntOffset(srcX, 0),
-                            srcSize = IntSize(srcW, bmp.height),
-                            dstOffset = IntOffset(
-                                (-(magnifiedW - size.width) / 2f).roundToInt(),
-                                (-(magnifiedH - size.height) / 2f).roundToInt()
-                            ),
-                            dstSize = IntSize(magnifiedW.roundToInt(), magnifiedH.roundToInt()),
-                            alpha = anim.value
-                        )
-                    }
                     drawCircle(color = Color.White.copy(alpha = 0.16f))
                     // Rim light (matches dock): gradient circle stroke.
                     drawCircle(
