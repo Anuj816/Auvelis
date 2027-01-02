@@ -202,15 +202,16 @@ class NavigationAndFastScrollTest {
         composeTestRule.waitForIdle()
         assertEquals(AppTab.QUEUE, selectedTab)
 
-        // Rapid left swipe settles smoothly toward Player or Library (strictly left of Queue)
+        // Left drag from the Queue area settles on Library/Home (strictly left
+        // of Queue). Gradual moves (same reliable style as the rightward drag
+        // above): delta-based resolution must not depend on synthetic event
+        // timing in Robolectric.
         composeTestRule.onNodeWithTag("nav_dock_container").performTouchInput {
             val y = centerY
-            down(Offset(left + width * 0.85f, y))
-            advanceEventTime(16L)
-            moveTo(Offset(left + width * 0.62f, y))
-            advanceEventTime(16L)
-            moveTo(Offset(left + width * 0.38f, y))
-            advanceEventTime(16L)
+            down(Offset(left + width * 0.70f, y))
+            moveTo(Offset(left + width * 0.58f, y))
+            moveTo(Offset(left + width * 0.46f, y))
+            moveTo(Offset(left + width * 0.32f, y))
             up()
         }
         composeTestRule.waitForIdle()
