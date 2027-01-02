@@ -514,8 +514,8 @@ fun ObsidianSlidingBottomNavBar(
             val isPotatoTier = perfTier == DevicePerformanceTier.POTATO
             val midScrollIntervalMs = when (perfTier) {
                 DevicePerformanceTier.POTATO -> Long.MAX_VALUE
-                DevicePerformanceTier.LOW -> 350L
-                else -> 220L
+                DevicePerformanceTier.LOW -> 280L
+                else -> 160L
             }
             val nowMs = System.currentTimeMillis()
             val shouldCapture = captureCount < 1 || scrollJustEnded ||
@@ -917,12 +917,12 @@ fun ObsidianSlidingBottomNavBar(
                                     val morphDist = kotlin.math.abs(morphTarget - slot)
                                     val velStretch = (kotlin.math.abs(indicatorSlotAnim.velocity) * 0.012f).coerceIn(0f, 0.18f)
                                     val widthMorph = 1f + (morphDist * 0.38f).coerceIn(0f, 0.45f) + velStretch * 0.5f
-                                    scaleX = lens.first * 1.42f * widthMorph
+                                    scaleX = lens.first * 1.50f * widthMorph
                                     // Lens floats inset (slot height ~84% of capsule):
                                     // it no longer overflows into the rim; a wide
                                     // morph squashes height slightly, like the
                                     // reference bubble mid-travel.
-                                    scaleY = lens.second * 0.92f * (1f - (widthMorph - 1f) * 0.07f) * (1f - velStretch * 0.3f)
+                                    scaleY = lens.second * 1.04f * (1f - (widthMorph - 1f) * 0.07f) * (1f - velStretch * 0.3f)
                                     shape = NavLensOvalShape
                                     clip = true
                                 }
@@ -954,7 +954,7 @@ fun ObsidianSlidingBottomNavBar(
                                     val stripWeights = FloatArray(stripCount) { strip ->
                                         val cy = (strip + 0.5f) / stripCount
                                         val d = 2f * cy - 1f
-                                        1f / (0.82f + 0.30f * (1f - d * d))
+                                        1f / (0.74f + 0.42f * (1f - d * d))
                                     }
                                     val stripWeightSum = stripWeights.sum()
                                     val shadeBrush = Brush.verticalGradient(
@@ -995,7 +995,7 @@ fun ObsidianSlidingBottomNavBar(
                                             for (strip in 0 until stripCount) {
                                                 val cy = (strip + 0.5f) / stripCount
                                                 val d = 2f * cy - 1f
-                                                val profile = 0.82f + 0.30f * (1f - d * d)
+                                                val profile = 0.74f + 0.42f * (1f - d * d)
                                                 val stripDstW = size.width * 1.55f * profile / 1.12f
                                                 val stripDstH = dstTotalH / stripCount
                                                 val stripSrcH = backdrop.height.toFloat() * (stripWeights[strip] / stripWeightSum)
@@ -1059,12 +1059,12 @@ fun ObsidianSlidingBottomNavBar(
                                         // strokes fake lens dispersion at the rim.
                                         drawPath(
                                             path = ovalInsetPath,
-                                            color = Color.Cyan.copy(alpha = 0.10f),
+                                            color = Color.Cyan.copy(alpha = 0.16f),
                                             style = Stroke(width = 0.75.dp.toPx())
                                         )
                                         drawPath(
                                             path = ovalInset2Path,
-                                            color = Color.Magenta.copy(alpha = 0.08f),
+                                            color = Color.Magenta.copy(alpha = 0.12f),
                                             style = Stroke(width = 0.75.dp.toPx())
                                         )
                                     }
