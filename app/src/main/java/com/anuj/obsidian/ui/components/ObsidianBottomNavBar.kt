@@ -427,16 +427,9 @@ fun ObsidianSlidingBottomNavBar(
     // without strobing on a fast loop.
     val backdropWindow = (LocalContext.current as? Activity)?.window
     val backdropImageState = remember { mutableStateOf<ImageBitmap?>(null) }
-    // Sharp (unblurred) capture for lens/orb magnification: the reference
-    // lens shows crisp magnified content, not frost-blurred pixels.
-    val sharpBackdropImageState = remember { mutableStateOf<ImageBitmap?>(null) }
-    val combinedBackdropState = remember {
-        derivedStateOf { sharpBackdropImageState.value ?: backdropImageState.value }
-    }
     var backdropDockFraction by remember { mutableFloatStateOf(1f) }
     var backdropBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var pooledCaptureBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var sharpBackdropBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var captureHidden by remember { mutableStateOf(false) }
     var dockWindowRect by remember { mutableStateOf<android.graphics.Rect?>(null) }
     val backdropAlpha = remember { Animatable(0f) }
@@ -448,9 +441,6 @@ fun ObsidianSlidingBottomNavBar(
             backdropImageState.value = null
             pooledCaptureBitmap?.recycle()
             pooledCaptureBitmap = null
-            sharpBackdropBitmap?.recycle()
-            sharpBackdropBitmap = null
-            sharpBackdropImageState.value = null
         }
     }
 
@@ -549,27 +539,10 @@ fun ObsidianSlidingBottomNavBar(
                             lastCapturedPage = pagerState.settledPage
                             backdropDockFraction = dockRect.width().toFloat() / captureRect.width().coerceAtLeast(1)
                             val blurred = withContext(Dispatchers.Default) { downscaleAndBlurBackdrop(captured) }
-                            val sharp = withContext(Dispatchers.Default) {
-                                downscaleSharpBackdrop(
-                                    captured,
-                                    targetW = if (perfTier == DevicePerformanceTier.POTATO ||
-                                        perfTier == DevicePerformanceTier.LOW
-                                    ) 288 else 512
-                                )
-                            }
                             // captured is the pooled bitmap — retained for reuse.
                             val previous = backdropBitmap
                             backdropBitmap = blurred
                             backdropImageState.value = blurred?.asImageBitmap()
-                            val prevSharp = sharpBackdropBitmap
-                            sharpBackdropBitmap = sharp
-                            sharpBackdropImageState.value = sharp?.asImageBitmap()
-                            if (prevSharp != null && prevSharp !== sharp) {
-                                scope.launch {
-                                    kotlinx.coroutines.delay(96)
-                                    runCatching { prevSharp.recycle() }
-                                }
-                            }
                             if (previous != null && previous !== blurred) {
                                 scope.launch {
                                     kotlinx.coroutines.delay(96)
@@ -1042,18 +1015,6 @@ fun ObsidianSlidingBottomNavBar(
                 inactiveBorder = BorderStroke(0.dp, Color.Transparent),
                 isReducedMotion = isReducedMotion,
                 onOpenSearch = onOpenSearch,
-                backdropImageState = combinedBackdropState,
-                backdropAlphaAnim = backdropAlpha,
-                backdropSrcOffsetFraction = dockWindowRect?.let { r ->
-                    val gapPx = with(density) { 10.dp.toPx() }
-                    val orbWPx = with(density) { 64.dp.toPx() }
-                    (r.width() + gapPx) / (r.width() + gapPx + orbWPx).coerceAtLeast(1f)
-                } ?: 0f,
-                backdropSrcWidthFraction = dockWindowRect?.let { r ->
-                    val gapPx = with(density) { 10.dp.toPx() }
-                    val orbWPx = with(density) { 64.dp.toPx() }
-                    orbWPx / (r.width() + gapPx + orbWPx).coerceAtLeast(1f)
-                } ?: 0f,
                 hiddenForCapture = captureHidden
             )
         }
@@ -1163,10 +1124,6 @@ private fun ObsidianNavSearchOrb(
     inactiveBorder: BorderStroke,
     isReducedMotion: Boolean,
     onOpenSearch: () -> Unit,
-    backdropImageState: androidx.compose.runtime.State<ImageBitmap?>? = null,
-    backdropAlphaAnim: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>? = null,
-    backdropSrcOffsetFraction: Float = 0f,
-    backdropSrcWidthFraction: Float = 0f,
     hiddenForCapture: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
@@ -1252,18 +1209,6 @@ private fun downscaleAndBlurBackdrop(source: Bitmap): Bitmap? {
     val blurred = boxBlurBackdrop(scaled, radius = 2)
     if (blurred !== scaled) scaled.recycle()
     return blurred
-}
-
-/** Unblurred downscale of a capture, for lens/orb magnification slices. */
-private fun downscaleSharpBackdrop(source: Bitmap, targetW: Int = 512): Bitmap? {
-    val safeW = source.width.coerceAtLeast(1)
-    val scale = (targetW.toFloat() / safeW).coerceAtMost(1f)
-    val scaledW = (safeW * scale).toInt().coerceAtLeast(1)
-    val scaledH = (source.height * scale).toInt().coerceAtLeast(1)
-    val scaled = Bitmap.createScaledBitmap(source, scaledW, scaledH, true)
-    // createScaledBitmap returns the source itself when dims already match:
-    // never hand back the pooled capture (it is overwritten next round).
-    return if (scaled === source) source.copy(Bitmap.Config.ARGB_8888, false) else scaled
 }
 
 private fun boxBlurBackdrop(src: Bitmap, radius: Int): Bitmap {
