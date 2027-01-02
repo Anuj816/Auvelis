@@ -708,8 +708,14 @@ internal fun Modifier.dockAwareBottomBarInset(
     val rawProgress = dockCollapseProgressProvider?.invoke() ?: 0f
     val progress = if (rawProgress.isFinite()) rawProgress.coerceIn(0f, 1f) else 0f
     val fullInsetPx = bottomBarInset.roundToPx().coerceAtLeast(0)
-    val navHeightPx = if (bottomNavHeightPx > 0) bottomNavHeightPx else 74.dp.roundToPx()
-    val reductionPx = (progress * navHeightPx.coerceAtLeast(0)).roundToInt()
+    val navHeightPx = if (bottomNavHeightPx > 0) bottomNavHeightPx else 88.dp.roundToPx()
+    // Mornye fold: the miniplayer descends into the spacer+chrome space, so
+    // the folded visual top sits (spacer + 4dp) below the resting inset
+    // boundary — not the full chrome height. Shrinking by the full height
+    // let content slide under the folded player/circles.
+    val spacerPx = (fullInsetPx - navHeightPx).coerceAtLeast(0)
+    val reductionPx = (progress * (spacerPx + 4.dp.roundToPx())).roundToInt()
+        .coerceAtMost(fullInsetPx)
     val effectiveInsetPx = (fullInsetPx - reductionPx).coerceAtLeast(0)
     val childMaxHeight = if (constraints.hasBoundedHeight) {
         (constraints.maxHeight - effectiveInsetPx).coerceAtLeast(0)

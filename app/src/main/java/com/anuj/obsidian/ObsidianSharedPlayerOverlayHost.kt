@@ -115,14 +115,13 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
     ) {
         val isReducedPlayerMotion = unifiedReducedMotion
         val isReducedDockMotion = isObsidianReducedMotion()
-        val bottomNavOffsetDp = if (isExpandedLayout) {
-            12.dp
-        } else if (bottomNavHeightPx > 0) {
-            with(density) { bottomNavHeightPx.toDp() }
-        } else {
-            74.dp
-        }
-        val bottomNavOffsetPx = with(density) { bottomNavOffsetDp.toPx() }
+        // Mornye chrome geometry (fixed, not measured): navBarsPadding is
+        // applied on the Box below, so the offset is measured from above
+        // the system inset. 91dp resting = 8dp bottom pad + 80dp slot + 3dp
+        // miniplayer internal bottom padding. Fold travel (72dp) lands the
+        // card bottom exactly on the folded circles' baseline (16dp).
+        val bottomNavOffsetDp = if (isExpandedLayout) 12.dp else 91.dp
+        val bottomNavOffsetPx = with(density) { 72.dp.toPx() }
         // Fallback only when no shared host progress is supplied (e.g. direct previews);
         // production passes one hoisted animation so the nav bar and mini-player stay in sync.
         val fallbackDockCollapseState = animateFloatAsState(

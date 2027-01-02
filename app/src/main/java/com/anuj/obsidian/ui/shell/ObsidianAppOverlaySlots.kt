@@ -185,12 +185,12 @@ internal fun ObsidianMiniPlayerSlot(
                 // squashed the text/artwork. Mornye's folded chrome leaves a 60dp
                 // spacer each side of the player; mirror that with a uniform
                 // scale (both axes, so content actually shrinks proportionally
-                // instead of congesting) inset 72dp per side to clear the
-                // folded leading/search circles, zero relayout.
+                // instead of congesting) inset 84dp per side (72dp circle zone
+                // + 12dp internal card padding), zero relayout.
                 val rawCollapse = dockCollapseProgressProvider()
                 val collapse = if (rawCollapse.isFinite()) rawCollapse.coerceIn(0f, 1f) else 0f
                 val foldedFraction = if (size.width > 0f) {
-                    ((size.width - 144.dp.toPx()) / size.width).coerceIn(0.6f, 1f)
+                    ((size.width - 168.dp.toPx()) / size.width).coerceIn(0.58f, 1f)
                 } else {
                     1f
                 }
