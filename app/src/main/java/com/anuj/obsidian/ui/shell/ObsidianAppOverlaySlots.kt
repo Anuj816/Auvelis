@@ -50,6 +50,7 @@ import com.anuj.obsidian.ui.screens.ImmersiveVisualizerScreen
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.math.round
+import kotlin.math.roundToInt
 
 @Immutable
 internal data class FullPlayerOverlaySettingsSlice(
