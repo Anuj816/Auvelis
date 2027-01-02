@@ -395,7 +395,7 @@ fun ObsidianSlidingBottomNavBar(
             foldVelocity = ((v - lastValue) * 1000f / dt).coerceIn(-4f, 4f)
             lastValue = v
             lastMs = now
-            foldAnim.snapTo(v)
+            if (abs(foldAnim.value - v) > 0.0005f) foldAnim.snapTo(v)
         }
     }
     LaunchedEffect(fallbackFold.value, dockCollapseProgressProvider) {
@@ -417,8 +417,10 @@ fun ObsidianSlidingBottomNavBar(
     val slideAnim = remember { Animatable(slotAlignment(selectedDest)) }
     val pressAnim = remember { Animatable(0f) }
     var dragging by remember { mutableStateOf(false) }
-    var dragIndex by remember { mutableStateOf<Int?>(null) }
-    var pressedIndex by remember { mutableStateOf<Int?>(null) }
+    // Synchronous finger-tracking override: while dragging, slot/lens
+    // offsets read this directly (zero queued-snap lag); cleared on release
+    // after the animatable is synced to the finger-derived slot.
+    var dragAlignmentOverride by remember { mutableStateOf<Float?>(null) }
     var landed by remember { mutableStateOf(true) }
     var slideTarget by remember { mutableStateOf<Float?>(null) }
     var releaseVelocity by remember { mutableStateOf<Float?>(null) }
@@ -433,7 +435,7 @@ fun ObsidianSlidingBottomNavBar(
 
     var liftTarget by remember { mutableStateOf(false) }
     fun syncLift() {
-        val lifted = lensEnabledNow && (pressedIndex != null || draggingNow || !landed)
+        val lifted = lensEnabledNow && (draggingNow || !landed)
         if (lifted == liftTarget) return
         liftTarget = lifted
         pressJob?.cancel()
@@ -516,11 +518,12 @@ fun ObsidianSlidingBottomNavBar(
                         landed = false
                         syncLift()
                     }
-                    slideAnim.snapTo(
-                        slotAlignmentForSlotFloat(
-                            slotFloat.coerceIn(0f, items.lastIndex.toFloat())
-                        )
+                    val pagerTarget = slotAlignmentForSlotFloat(
+                        slotFloat.coerceIn(0f, items.lastIndex.toFloat())
                     )
+                    if (abs(slideAnim.value - pagerTarget) > 0.0005f) {
+                        slideAnim.snapTo(pagerTarget)
+                    }
                 }
             }
     }
@@ -535,39 +538,6 @@ fun ObsidianSlidingBottomNavBar(
         if (index != selectedDest) {
             haptic.safePerform(HapticFeedbackType.TextHandleMove)
         }
-    }
-
-    val velocityTracker = remember { VelocityTracker() }
-    val latestOnDestinationChange by rememberUpdatedState<(Int) -> Unit> { idx -> onDestinationChanged(idx) }
-
-    fun alignmentVelocityPx(velocityPxPerSec: Float, widthPx: Float): Float {
-        val travel = widthPx * (1f - 1f / destCount.coerceAtLeast(1))
-        if (travel <= 0f) return 0f
-        val rtl = if (isRtl) -1f else 1f
-        return velocityPxPerSec * 2f / travel * rtl
-    }
-
-    fun preview(pointerXPx: Float, widthPx: Float) {
-        if (widthPx <= 0f || destCount == 0 || halfFolded) return
-        val visual = floor(pointerXPx / widthPx * destCount).toInt().coerceIn(0, destCount - 1)
-        val logical = if (isRtl) destCount - 1 - visual else visual
-        val halfItem = widthPx / destCount / 2f
-        val position = if (widthPx <= halfItem * 2f) {
-            0f
-        } else {
-            ((pointerXPx.coerceIn(halfItem, widthPx - halfItem) - halfItem) /
-                (widthPx - 2f * halfItem)) * 2f - 1f
-        }
-        val alignment = if (isRtl) -position else position
-        dragIndex = logical
-        dragging = true
-        slideTarget = null
-        val targetAlignment = alignment.coerceIn(-1f, 1f)
-        if (abs(slideAnim.value - targetAlignment) > 0.0005f) {
-            previewJob?.cancel()
-            previewJob = scope.launch { slideAnim.snapTo(targetAlignment) }
-        }
-        syncLift()
     }
 
     // ---- Backdrop capture over the exact chrome rect (frost).
@@ -893,6 +863,7 @@ fun ObsidianSlidingBottomNavBar(
                                                 horizontalLocked = true
                                                 dragging = true
                                                 originAlignment = slideAnim.value
+                                                dragAlignmentOverride = originAlignment
                                                 pressJob?.cancel()
                                                 pressJob = scope.launch {
                                                     pressAnim.animateTo(1f, MornyeFastSpring)
@@ -908,14 +879,10 @@ fun ObsidianSlidingBottomNavBar(
                                                 originSlot + deltaSlots,
                                                 (destCount - 1).toFloat()
                                             )
-                                            // snapTo is suspend and the gesture
-                                            // scope is @RestrictsSuspension: run it
-                                            // on the composition scope, cancelling
-                                            // the previous queued snap.
-                                            dragSnapJob?.cancel()
-                                            dragSnapJob = scope.launch {
-                                                slideAnim.snapTo(slotAlignmentForSlotFloat(targetSlot))
-                                            }
+                                            // Synchronous override (no queued snap lag):
+                                            // offsets read this in the layout phase.
+                                            dragAlignmentOverride =
+                                                slotAlignmentForSlotFloat(targetSlot)
                                         }
                                     }
                                 } finally {
@@ -943,9 +910,11 @@ fun ObsidianSlidingBottomNavBar(
                                             )
                                         }
                                         dragging = false
-                                        dragIndex = null
+                                        dragAlignmentOverride = null
                                         dragSnapJob?.cancel()
-                                        dragSnapJob = null
+                                        dragSnapJob = scope.launch {
+                                            slideAnim.snapTo(slotAlignmentForSlotFloat(currentSlot))
+                                        }
                                         pressJob?.cancel()
                                         pressJob = scope.launch {
                                             pressAnim.animateTo(0f, MornyeFastSpring)
@@ -968,7 +937,7 @@ fun ObsidianSlidingBottomNavBar(
                             .width(with(density) { slotWPx.toDp() })
                             .height(with(density) { pillHeightPx.toDp() })
                             .offset {
-                                val alignment = slideAnim.value.coerceIn(-1f, 1f)
+                                val alignment = (dragAlignmentOverride ?: slideAnim.value).coerceIn(-1f, 1f)
                                 val shown = if (isRtl) -alignment else alignment
                                 val frac = ((shown + 1f) / 2f).coerceIn(0f, 1f)
                                 val x = frac * (pillWidthPx - slotWPx)
@@ -1001,7 +970,7 @@ fun ObsidianSlidingBottomNavBar(
                     // on coarse steps instead of every animation frame.
                     val quantizedLens by remember(destCount) {
                         derivedStateOf {
-                            val s = (slideAnim.value.coerceIn(-1f, 1f) * 32f).roundToInt() / 32f
+                            val s = ((dragAlignmentOverride ?: slideAnim.value).coerceIn(-1f, 1f) * 32f).roundToInt() / 32f
                             val p = (pressAnim.value.coerceIn(0f, 1f) * 16f).roundToInt() / 16f
                             s to p
                         }
@@ -1075,7 +1044,7 @@ fun ObsidianSlidingBottomNavBar(
                             pillHeightPx = pillHeightPx,
                             slotWPx = slotWPx,
                             isRtl = isRtl,
-                            slideProvider = { slideAnim.value },
+                            slideProvider = { dragAlignmentOverride ?: slideAnim.value },
                             pressProvider = { pressAnim.value },
                             isDark = isDark
                         )
@@ -1458,7 +1427,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMornyeGlassSlic
 }
 
 private fun downscaleAndBlurBackdrop(source: Bitmap): Bitmap? {
-    val targetW = 192
+    val targetW = 160
     val safeW = source.width.coerceAtLeast(1)
     val scale = targetW.toFloat() / safeW
     val targetH = (source.height * scale).toInt().coerceAtLeast(1)
