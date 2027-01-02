@@ -1085,8 +1085,11 @@ fun ObsidianSlidingBottomNavBar(
             }
 
             // -- Compact side circles (leading + search), Mornye moving icons --
-            // Always composed; fold geometry is read in layout/draw phases
-            // and visibility via layer alpha, so folding never recomposes.
+            // Only composed once the fold crosses its threshold: an alpha-0
+            // circle still participates in hit-testing and would overlay the
+            // resting tab slots (dead/misplaced touches). Fold geometry inside
+            // the circle still animates from the shared progress provider.
+            if (fullyFolded) {
             CompactCircle(
                 dest = destinations[leadingIndex],
                 isSelected = leadingIndex == selectedDest,
@@ -1131,6 +1134,7 @@ fun ObsidianSlidingBottomNavBar(
                     },
                     onClick = { onOpenSearch?.invoke() }
                 )
+            }
             }
         }
     }
