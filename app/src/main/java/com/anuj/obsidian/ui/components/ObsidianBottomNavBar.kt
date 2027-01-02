@@ -924,7 +924,6 @@ fun ObsidianSlidingBottomNavBar(
                                         contentDescription = dest.label
                                     }
                                     .clickable(
-                                        enabled = !halfFolded,
                                         role = Role.Tab,
                                         onClick = { onDestinationChanged(index) }
                                     )
@@ -1049,7 +1048,6 @@ fun ObsidianSlidingBottomNavBar(
                 frostLuma = frostCenterLuma,
                 chromeWidthDp = chromeWidthDp.value,
                 isDark = isDark,
-                enabled = fullyFolded,
                 foldProvider = { foldAnim.value },
                 velocityProvider = { foldVelocity },
                 positionProvider = {
@@ -1074,7 +1072,6 @@ fun ObsidianSlidingBottomNavBar(
                     frostLuma = frostCenterLuma,
                     chromeWidthDp = chromeWidthDp.value,
                     isDark = isDark,
-                    enabled = halfFolded,
                     foldProvider = { foldAnim.value },
                     velocityProvider = { foldVelocity },
                     positionProvider = {
@@ -1168,7 +1165,6 @@ private fun androidx.compose.foundation.layout.BoxScope.CompactCircle(
     frostLuma: Float,
     chromeWidthDp: Float,
     isDark: Boolean,
-    enabled: Boolean,
     foldProvider: () -> Float,
     velocityProvider: () -> Float,
     positionProvider: () -> Pair<Float, Float>,
@@ -1271,7 +1267,7 @@ private fun androidx.compose.foundation.layout.BoxScope.CompactCircle(
                         contentDescription = dest.label
                     }
                     .clickable(
-                        enabled = enabled,
+                        enabled = if (alignStart) foldProvider() >= 0.995f else foldProvider() >= 0.5f,
                         role = Role.Tab,
                         onClick = onClick
                     )
