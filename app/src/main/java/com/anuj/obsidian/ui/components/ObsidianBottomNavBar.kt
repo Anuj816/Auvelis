@@ -11,6 +11,19 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import android.view.PixelCopy
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.semantics.contentDescription
+import kotlin.math.pow
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitPointerEventScope
+import androidx.compose.animation.core.spring
 import kotlin.coroutines.resume
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -268,9 +281,41 @@ data class ObsidianNavItem(
 )
 
 /**
- * Clean Material 3 Floating Navigation Bar with tonal pill active indicator,
- * one-finger horizontal drag & quick-swipe destination selection, and dedicated Search button.
+ * Mornye bottom bar port (MornyeBottomBar + MornyeTabBar +
+ * MornyeSelectionPill): glass capsule that folds into compact side
+ * circles, selection lens with held magnification, Search as the last
+ * destination. See port notes at the Mornye constants below.
  */
+// Ported from Mornye (lib/widgets/mornye_bottom_bar.dart,
+// lib/widgets/mornye_chrome.dart MornyeTabBar/MornyeGlass,
+// lib/widgets/mornye_selection_pill.dart, lib/widgets/mornye_glass_press.dart)
+// and liquid_glass_widgets 1.30.0 ios27Light/ios27Dark/ios27Indicator
+// presets. Android has no live backdrop-filter shader, so the glass
+// backdrop is the PixelCopy capture pipeline below (frost + sharp slice
+// with edge refraction strips); every Mornye parameter (sizes, springs,
+// opacities, growth, landing distance) is kept as in source.
+
+// MornyeMotion springs (SwiftUI-style duration+bounce ->
+// stiffness (2pi/duration)^2, dampingRatio 1-bounce approx of Flutter's
+// withDurationAndBounce): fast 250/0, carry 480/0.15, glassMorph 480/0.22,
+// glassPress 300/0.25.
+private val MornyeFastSpring = spring<Float>(dampingRatio = 1f, stiffness = 631f, visibilityThreshold = 0.0005f)
+private val MornyeCarrySpring = spring<Float>(dampingRatio = 0.85f, stiffness = 171f, visibilityThreshold = 0.0005f)
+private val MornyeGlassMorphSpring = spring<Float>(dampingRatio = 0.78f, stiffness = 171f, visibilityThreshold = 0.0005f)
+private val MornyeGlassPressSpring = spring<Float>(dampingRatio = 0.75f, stiffness = 438f, visibilityThreshold = 0.0005f)
+
+private const val MornyeFoldedSizeDp = 52f
+private const val MornyePillRadiusDp = 32f
+private const val MornyeHeldWidthGrowth = 0.28f
+private const val MornyeHeldHeightGrowth = 0.34f
+private const val MornyeHeldLensDepth = 0.34f
+private const val MornyeHeldLensIndex = 1.24f
+private const val MornyeHeldLensFringe = 0.25f
+private const val MornyeLandingDistanceSlots = 0.18f
+private const val MornyeGlassClarityRest = 0.75f
+
+private fun mornyeTabOpacity(fold: Float): Float = (1f - fold / 0.45f).coerceIn(0f, 1f)
+
 @Composable
 fun ObsidianSlidingBottomNavBar(
     items: List<ObsidianNavItem>,
@@ -290,163 +335,212 @@ fun ObsidianSlidingBottomNavBar(
     if (items.isEmpty()) return
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
-    val layoutDirection = LocalLayoutDirection.current
-    val isRtl = layoutDirection == LayoutDirection.Rtl
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val colorScheme = MaterialTheme.colorScheme
     val isReducedMotion = isObsidianReducedMotion()
     val scope = rememberCoroutineScope()
-    val clampedActive = activeIndex.coerceIn(0, items.lastIndex)
-    val fallbackDockCollapseState = animateFloatAsState(
+    val glassIntensity = LocalGlassIntensity.current
+    val glassOn = glassIntensity > 0f
+    val perfTier = DevicePerformanceManager.currentBudget.tier
+    val isDark = colorScheme.background.luminance() < 0.5f
+
+    // Destinations: tabs + Search as the last destination (Mornye shell).
+    val hasSearch = onOpenSearch != null
+    val destinations = remember(items, hasSearch) {
+        if (hasSearch) {
+            items + ObsidianNavItem(
+                tab = items.first().tab,
+                label = "Search",
+                selectedIcon = Icons.Filled.Search,
+                unselectedIcon = Icons.Filled.Search,
+                testTag = "nav_search_orb"
+            )
+        } else {
+            items
+        }
+    }
+    val destCount = destinations.size
+    val searchIndex = destCount - 1
+    val selectedDest = if (isSearchActive && hasSearch) {
+        searchIndex
+    } else {
+        activeIndex.coerceIn(0, items.lastIndex)
+    }
+    val leadingIndex = if (selectedDest == searchIndex && hasSearch) 0 else selectedDest
+    val lensEnabled = glassOn && glassIntensity > 0.2f && !isReducedMotion &&
+        perfTier != DevicePerformanceTier.POTATO
+
+    fun slotAlignment(index: Int): Float =
+        if (destCount <= 1) 0f else -1f + 2f * index / (destCount - 1)
+    fun slotAlignmentForSlotFloat(slotFloat: Float): Float =
+        if (destCount <= 1) 0f else (-1f + 2f * slotFloat / (destCount - 1)).coerceIn(-1f, 1f)
+
+    // ---- Fold (collapse) animation: follows the shared dock-collapse
+    // progress so nav and mini-player stay in sync; velocity retained for
+    // the Mornye capsule stretch.
+    val foldAnim = remember { Animatable(if (isDockCollapsed) 1f else 0f) }
+    var foldVelocity by remember { mutableFloatStateOf(0f) }
+    val fallbackFold = animateFloatAsState(
         targetValue = if (isDockCollapsed) 1f else 0f,
-        animationSpec = when {
-            isReducedMotion -> snap()
-            // Critical damping: no overshoot past the dock row or negative alpha.
-            isDockCollapsed -> ObsidianMotion.Navigation.DockCollapseSpring
-            else -> ObsidianMotion.Navigation.DockRevealSpring
-        },
-        label = "nav_dock_collapse"
+        animationSpec = if (isReducedMotion) snap() else MornyeGlassMorphSpring,
+        label = "mornye_fold_fallback"
     )
+    LaunchedEffect(dockCollapseProgressProvider) {
+        if (dockCollapseProgressProvider == null) return@LaunchedEffect
+        var lastValue = foldAnim.value
+        var lastMs = System.currentTimeMillis()
+        snapshotFlow { dockCollapseProgressProvider.invoke() }.collect { v ->
+            val now = System.currentTimeMillis()
+            val dt = (now - lastMs).coerceAtLeast(1)
+            foldVelocity = ((v - lastValue) * 1000f / dt).coerceIn(-4f, 4f)
+            lastValue = v
+            lastMs = now
+            foldAnim.snapTo(v)
+        }
+    }
+    LaunchedEffect(fallbackFold.value, dockCollapseProgressProvider) {
+        if (dockCollapseProgressProvider != null) return@LaunchedEffect
+        foldAnim.snapTo(fallbackFold.value)
+    }
 
-    var isDraggingBar by remember { mutableStateOf(false) }
-    var settleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    val dragSlotState = remember { mutableFloatStateOf(clampedActive.toFloat()) }
-    var isPagerUserDragging by remember { mutableStateOf(false) }
-    val indicatorSlotAnim = remember { Animatable(clampedActive.toFloat()) }
-    // Liquid settle: dock pops 3% on tab change, springs back to rest.
-    val dockPopAnim = remember { Animatable(1f) }
-    LaunchedEffect(clampedActive) {
-        if (!isReducedMotion) {
-            dockPopAnim.snapTo(1.03f)
-            dockPopAnim.animateTo(1f, animationSpec = ObsidianMotion.Navigation.DockRevealSpring)
+    // ---- Selection pill state (MornyeSelectionPill).
+    val slideAnim = remember { Animatable(slotAlignment(selectedDest)) }
+    val pressAnim = remember { Animatable(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    var dragIndex by remember { mutableStateOf<Int?>(null) }
+    var pressedIndex by remember { mutableStateOf<Int?>(null) }
+    var landed by remember { mutableStateOf(true) }
+    var slideTarget by remember { mutableStateOf<Float?>(null) }
+    var releaseVelocity by remember { mutableStateOf<Float?>(null) }
+    var followJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var previewJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var pressJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val lensEnabledNow by rememberUpdatedState(lensEnabled)
+    val draggingNow by rememberUpdatedState(dragging)
+    val searchActiveNow by rememberUpdatedState(isSearchActive && hasSearch)
+
+    fun syncLift() {
+        val lifted = lensEnabledNow && (pressedIndex != null || draggingNow || !landed)
+        pressJob?.cancel()
+        pressJob = scope.launch {
+            pressAnim.animateTo(
+                targetValue = if (lifted) 1f else 0f,
+                animationSpec = MornyeFastSpring,
+                initialVelocity = pressAnim.velocity
+            )
         }
     }
 
-    val latestItems by rememberUpdatedState(items)
-    val latestClampedActive by rememberUpdatedState(clampedActive)
-    val latestOnSelectTab by rememberUpdatedState(onSelectTab)
-
-    LaunchedEffect(pagerState) {
-        pagerState.interactionSource.interactions.collect { interaction ->
-            if (interaction is DragInteraction.Start) {
-                isPagerUserDragging = true
+    fun followTo(target: Float, velocity: Float?) {
+        followJob?.cancel()
+        slideTarget = target
+        landed = false
+        syncLift()
+        followJob = scope.launch {
+            try {
+                slideAnim.animateTo(
+                    targetValue = target,
+                    animationSpec = MornyeCarrySpring,
+                    initialVelocity = velocity ?: slideAnim.velocity
+                )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
             }
+            landed = true
+            syncLift()
         }
     }
 
-    LaunchedEffect(pagerState.isScrollInProgress, isPagerUserDragging, items.size) {
-        if (!pagerState.isScrollInProgress && isPagerUserDragging) {
-            val settled = pagerState.currentPage.coerceIn(0, (items.size - 1).coerceAtLeast(0)).toFloat()
-            indicatorSlotAnim.snapTo(settled)
-            isPagerUserDragging = false
-        }
-    }
-
-    LaunchedEffect(clampedActive, isDraggingBar, isReducedMotion) {
-        if (!isDraggingBar) {
-            val target = clampedActive.toFloat()
-            if (abs(indicatorSlotAnim.value - target) > 0.001f) {
-                if (isReducedMotion) {
-                    indicatorSlotAnim.snapTo(target)
-                } else {
-                    indicatorSlotAnim.animateTo(
-                        targetValue = target,
-                        animationSpec = ObsidianMotion.Navigation.LensSpring
-                    )
+    // Landing check (Mornye _slideMoved): lift ends within 0.18 slots.
+    LaunchedEffect(slideAnim) {
+        snapshotFlow { slideAnim.value }.collect { value ->
+            val target = slideTarget
+            if (!landed && target != null && destCount > 1) {
+                val slots = abs(value - target) * (destCount - 1) / 2f
+                if (slots <= MornyeLandingDistanceSlots) {
+                    landed = true
+                    syncLift()
                 }
             }
         }
     }
 
-    val hoveredDragIndex by remember(items.size) {
-        derivedStateOf {
-            if (isDraggingBar) {
-                dragSlotState.floatValue.roundToInt().coerceIn(0, (items.size - 1).coerceAtLeast(0))
-            } else {
-                -1
+    // Follow committed selection unless a drag or pager scroll holds the pill.
+    LaunchedEffect(selectedDest, destCount) {
+        if (dragging) return@LaunchedEffect
+        val velocity = releaseVelocity
+        releaseVelocity = null
+        if (isReducedMotion) {
+            slideTarget = slotAlignment(selectedDest)
+            landed = true
+            slideAnim.snapTo(slotAlignment(selectedDest))
+            syncLift()
+            return@LaunchedEffect
+        }
+        followTo(slotAlignment(selectedDest), velocity)
+    }
+
+    // Pager follows: while the pager scrolls (swipe or tap flight) the pill
+    // tracks the fractional page exactly, as before.
+    LaunchedEffect(pagerState, destCount) {
+        snapshotFlow {
+            Triple(
+                pagerState.isScrollInProgress,
+                pagerState.currentPage,
+                pagerState.currentPageOffsetFraction
+            )
+        }.collect { (scrolling, page, fraction) ->
+            if (scrolling && !draggingNow && !searchActiveNow) {
+                followJob?.cancel()
+                followJob = null
+                slideTarget = null
+                if (landed) {
+                    landed = false
+                    syncLift()
+                }
+                val slotFloat = (page + fraction).coerceIn(0f, items.lastIndex.toFloat())
+                slideAnim.snapTo(slotAlignmentForSlotFloat(slotFloat))
+            } else if (!scrolling && !draggingNow && slideTarget == null && !landed) {
+                landed = true
+                syncLift()
             }
         }
     }
 
-    LaunchedEffect(hoveredDragIndex, isDraggingBar) {
-        if (isDraggingBar && hoveredDragIndex >= 0) {
-            haptic.safePerform(HapticFeedbackType.TextHandleMove)
+    fun onDestinationChanged(index: Int) {
+        val dest = destinations.getOrNull(index) ?: return
+        if (index == searchIndex && hasSearch) {
+            onOpenSearch?.invoke()
+        } else {
+            onSelectTab(dest.tab)
+        }
+        if (index != selectedDest) {
+            safePerform(haptic) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
         }
     }
 
-    // iOS ultra-thin material: a low-alpha neutral tint (white in dark, black in
-    // light) so scrolling page content glows through the frost — no theme/accent
-    // tint anywhere. Opaque palette surface only when liquid glass is off.
-    // Brushes are remembered (drawBehind runs per frame; allocating gradients
-    // there would churn on every scroll/animation frame).
-    val glassIntensity = LocalGlassIntensity.current
-    val glassOn = glassIntensity > 0f
-    val dockColor = remember(colorScheme.surfaceContainerHigh, colorScheme.onSurface, glassIntensity) {
-        if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.06f, glassIntensity))
-        else colorScheme.surfaceContainerHigh
-    }
-    val activePillBg = remember(colorScheme.surfaceContainerHigh, colorScheme.onSurface, glassIntensity) {
-        if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.40f, glassIntensity))
-        else lerp(colorScheme.surfaceContainerHigh, colorScheme.onSurface, 0.12f)
-    }
-    val dockSheen = remember {
-        Brush.verticalGradient(
-            0f to Color.White.copy(alpha = 0.34f),
-            0.45f to Color.White.copy(alpha = 0.10f),
-            1f to Color.Black.copy(alpha = 0.07f)
-        )
-    }
-    // Milky bright frost like the reference bar: lightens whatever sits
-    // behind the capsule (also the pre-capture fallback fill).
-    val milkyBrush = remember {
-        Brush.verticalGradient(
-            0f to Color.White.copy(alpha = 0.30f),
-            1f to Color.White.copy(alpha = 0.16f)
-        )
-    }
-    val pillSheen = remember {
-        Brush.verticalGradient(
-            0f to Color.White.copy(alpha = 0.22f),
-            0.55f to Color.Transparent
-        )
-    }
-    val searchGlassFill = remember(colorScheme.surfaceContainerHigh, colorScheme.onSurface, glassIntensity) {
-        if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.10f, glassIntensity))
-        else colorScheme.surfaceContainerHigh
-    }
-    val searchActiveFill = remember(colorScheme.surfaceContainerHigh, colorScheme.onSurface, glassIntensity) {
-        if (glassOn) colorScheme.onSurface.copy(alpha = glassAlphaFor(0.18f, glassIntensity))
-        else lerp(colorScheme.surfaceContainerHigh, colorScheme.onSurface, 0.12f)
-    }
-
-    // Backdrop capture: PixelCopy of the EXACT rect beneath the bar so
-    // the lens refracts what's actually behind it (the old shifted strip
-    // above the dock put miniplayer/list text inside the lens). The bar
-    // hides for ~2 frames per capture; captures fire on settle (first
-    // capture, scroll end, page change) plus throttled mid-transition
-    // refreshes while the pager scrolls, so the frost tracks tab swipes
-    // without strobing on a fast loop.
+    // ---- Backdrop capture over the exact chrome rect (frost + sharp).
     val backdropWindow = (LocalContext.current as? Activity)?.window
-    val backdropImageState = remember { mutableStateOf<ImageBitmap?>(null) }
-    var backdropDockFraction by remember { mutableFloatStateOf(1f) }
-    var backdropBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    val frostState = remember { mutableStateOf<ImageBitmap?>(null) }
+    val sharpState = remember { mutableStateOf<ImageBitmap?>(null) }
+    var frostBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var frostCenterLuma by remember { mutableFloatStateOf(0.5f) }
+    var sharpBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var pooledCaptureBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var captureHidden by remember { mutableStateOf(false) }
-    var dockWindowRect by remember { mutableStateOf<android.graphics.Rect?>(null) }
+    var chromeWindowRect by remember { mutableStateOf<android.graphics.Rect?>(null) }
     val backdropAlpha = remember { Animatable(0f) }
+    var backdropFadePlayed by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         onDispose {
-            backdropBitmap?.recycle()
-            backdropBitmap = null
-            backdropImageState.value = null
-            pooledCaptureBitmap?.recycle()
-            pooledCaptureBitmap = null
+            frostBitmap?.recycle(); frostBitmap = null; frostState.value = null
+            sharpBitmap?.recycle(); sharpBitmap = null; sharpState.value = null
+            pooledCaptureBitmap?.recycle(); pooledCaptureBitmap = null
         }
     }
-
-    var backdropFadePlayed by remember { mutableStateOf(false) }
-    LaunchedEffect(backdropImageState.value) {
-        if (backdropImageState.value != null) {
+    LaunchedEffect(frostState.value) {
+        if (frostState.value != null) {
             if (isReducedMotion || backdropFadePlayed) {
                 backdropAlpha.snapTo(1f)
             } else {
@@ -460,73 +554,56 @@ fun ObsidianSlidingBottomNavBar(
     val backdropLifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(glassOn, backdropWindow, pagerState.settledPage, isPlayerOpen) {
         if (!glassOn || backdropWindow == null || Build.VERSION.SDK_INT < 26 || isPlayerOpen) return@LaunchedEffect
-        // STARTED-gated: no PixelCopy churn while the app is backgrounded.
         backdropLifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-        kotlinx.coroutines.delay(150)
-        var captureCount = 0
-        var lastCapturedPage = -1
-        var wasScrolling = false
-        var lastCaptureMs = 0L
-        while (true) {
-            // Any movement counts: pager swipes AND in-page list scrolls.
-            // (Previously only pager scrolls triggered captures, so the
-            // frost froze while content scrolled behind the bar.)
-            val scrolling = pagerState.isScrollInProgress ||
-                DevicePerformanceManager.isListScrollingActive
-            val scrollJustEnded = wasScrolling && !scrolling
-            wasScrolling = scrolling
-            val dockRect = dockWindowRect
-            // Settle-triggered captures plus a throttled mid-scroll refresh
-            // so the frost tracks content moving behind the bar instead of
-            // freezing. POTATO captures on settle only (no mid-scroll loop);
-            // LOW uses a longer mid-scroll cadence and a smaller slice.
-            val perfTier = DevicePerformanceManager.currentBudget.tier
-            val isPotatoTier = perfTier == DevicePerformanceTier.POTATO
-            val midScrollIntervalMs = when (perfTier) {
-                DevicePerformanceTier.POTATO -> Long.MAX_VALUE
-                DevicePerformanceTier.LOW -> 350L
-                else -> 220L
-            }
-            val nowMs = System.currentTimeMillis()
-            val shouldCapture = captureCount < 1 || scrollJustEnded ||
-                pagerState.settledPage != lastCapturedPage ||
-                (scrolling && nowMs - lastCaptureMs >= midScrollIntervalMs)
-            if (shouldCapture && !isPlayerOpen && dockRect != null && dockRect.width() > 0 && dockRect.height() > 0) {
-                val collapseNow = dockCollapseProgressProvider?.invoke() ?: fallbackDockCollapseState.value
-                if (!collapseNow.isFinite() || collapseNow <= 0.5f) {
-                    val orbGapPx = with(density) { 10.dp.toPx() }.toInt()
-                    val orbWPx = with(density) { 64.dp.toPx() }.toInt()
-                    val unionRight = dockRect.right + orbGapPx + orbWPx
-                    val captureRect = android.graphics.Rect(dockRect.left, dockRect.top, unionRight, dockRect.bottom)
+            kotlinx.coroutines.delay(150)
+            var captureCount = 0
+            var lastCapturedPage = -1
+            var wasScrolling = false
+            var lastCaptureMs = 0L
+            while (true) {
+                val scrolling = pagerState.isScrollInProgress ||
+                    DevicePerformanceManager.isListScrollingActive
+                val scrollJustEnded = wasScrolling && !scrolling
+                wasScrolling = scrolling
+                val chromeRect = chromeWindowRect
+                val tier = DevicePerformanceManager.currentBudget.tier
+                val midScrollIntervalMs = when (tier) {
+                    DevicePerformanceTier.POTATO -> Long.MAX_VALUE
+                    DevicePerformanceTier.LOW -> 350L
+                    else -> 220L
+                }
+                val nowMs = System.currentTimeMillis()
+                val shouldCapture = captureCount < 1 || scrollJustEnded ||
+                    pagerState.settledPage != lastCapturedPage ||
+                    (scrolling && nowMs - lastCaptureMs >= midScrollIntervalMs)
+                if (shouldCapture && !isPlayerOpen && chromeRect != null &&
+                    chromeRect.width() > 0 && chromeRect.height() > 0
+                ) {
                     captureHidden = true
                     try {
-                        // Let ~2 dock-less frames present so PixelCopy reads
-                        // the page beneath the bar, then restore at once.
                         withFrameNanos { }
                         withFrameNanos { }
                         val captured = withContext(Dispatchers.Main) {
                             suspendCancellableCoroutine<Bitmap?> { cont ->
-                                // Pooled destination: PixelCopy needs a full-res bitmap
-                                // (~900KB); re-allocating per capture churned GC.
                                 val existing = pooledCaptureBitmap
                                 val dest = if (existing != null &&
-                                    existing.width == captureRect.width() &&
-                                    existing.height == captureRect.height() &&
+                                    existing.width == chromeRect.width() &&
+                                    existing.height == chromeRect.height() &&
                                     !existing.isRecycled
                                 ) {
                                     existing
                                 } else {
                                     existing?.recycle()
-                                    Bitmap.createBitmap(captureRect.width(), captureRect.height(), Bitmap.Config.ARGB_8888)
+                                    Bitmap.createBitmap(chromeRect.width(), chromeRect.height(), Bitmap.Config.ARGB_8888)
                                         .also { pooledCaptureBitmap = it }
                                 }
                                 PixelCopy.request(
-                                    backdropWindow, captureRect, dest,
+                                    backdropWindow, chromeRect, dest,
                                     { result ->
                                         if (result == PixelCopy.SUCCESS) {
                                             if (cont.isActive) cont.resume(dest)
-                                        } else {
-                                            if (cont.isActive) cont.resume(null)
+                                        } else if (cont.isActive) {
+                                            cont.resume(null)
                                         }
                                     },
                                     Handler(Looper.getMainLooper())
@@ -537,16 +614,39 @@ fun ObsidianSlidingBottomNavBar(
                             captureCount++
                             lastCaptureMs = System.currentTimeMillis()
                             lastCapturedPage = pagerState.settledPage
-                            backdropDockFraction = dockRect.width().toFloat() / captureRect.width().coerceAtLeast(1)
                             val blurred = withContext(Dispatchers.Default) { downscaleAndBlurBackdrop(captured) }
-                            // captured is the pooled bitmap — retained for reuse.
-                            val previous = backdropBitmap
-                            backdropBitmap = blurred
-                            backdropImageState.value = blurred?.asImageBitmap()
-                            if (previous != null && previous !== blurred) {
+                            val sharp = if (tier == DevicePerformanceTier.POTATO) {
+                                null
+                            } else {
+                                withContext(Dispatchers.Default) {
+                                    downscaleSharpBackdrop(
+                                        captured,
+                                        targetW = if (tier == DevicePerformanceTier.LOW) 288 else 512
+                                    )
+                                }
+                            }
+                            if (blurred != null && blurred.width > 0 && blurred.height > 0) {
+                                val px = blurred.getPixel(blurred.width / 2, blurred.height / 2)
+                                frostCenterLuma = (0.2126f * android.graphics.Color.red(px) +
+                                    0.7152f * android.graphics.Color.green(px) +
+                                    0.0722f * android.graphics.Color.blue(px)) / 255f
+                            }
+                            val prevFrost = frostBitmap
+                            frostBitmap = blurred
+                            frostState.value = blurred?.asImageBitmap()
+                            val prevSharp = sharpBitmap
+                            sharpBitmap = sharp
+                            sharpState.value = sharp?.asImageBitmap()
+                            if (prevFrost != null && prevFrost !== blurred) {
                                 scope.launch {
                                     kotlinx.coroutines.delay(96)
-                                    runCatching { previous.recycle() }
+                                    runCatching { prevFrost.recycle() }
+                                }
+                            }
+                            if (prevSharp != null && prevSharp !== sharp) {
+                                scope.launch {
+                                    kotlinx.coroutines.delay(96)
+                                    runCatching { prevSharp.recycle() }
                                 }
                             }
                         }
@@ -554,652 +654,834 @@ fun ObsidianSlidingBottomNavBar(
                         captureHidden = false
                     }
                 }
+                kotlinx.coroutines.delay(if (scrolling) 100L else 300L)
             }
-            kotlinx.coroutines.delay(if (scrolling) 100L else 300L)
-        }
         }
     }
 
-    Row(
+    // MornyeGlass tint math at the user's clarity (Auvelis glassIntensity
+    // maps to Mornye glassClarity; rest = 0.75).
+    val clarity = glassIntensity.coerceIn(0f, 1f)
+    val tinted = ((MornyeGlassClarityRest - clarity) / (MornyeGlassClarityRest - 0.2f)).coerceIn(0f, 1f)
+    val thinned = ((clarity - MornyeGlassClarityRest) / (1f - MornyeGlassClarityRest)).coerceIn(0f, 1f)
+    val navigationOpacity = if (isDark) 0.36f else 0.49f
+    val glassTintColor = remember(colorScheme, isDark, tinted, thinned, navigationOpacity) {
+        val material = if (isDark) Color(0x1FFFFFFF) else Color(0x87F8F8F8)
+        val veil = 1f + (0.6f - 1f) * thinned
+        val veiled = material.copy(alpha = material.alpha * veil)
+        if (tinted <= 0f) {
+            veiled
+        } else {
+            val tint = if (isDark) {
+                // Color.alphaBlend(baseTint, black@0.35): base over black.
+                val fgA = navigationOpacity * 0.82f
+                val outA = fgA + 0.35f * (1f - fgA)
+                val src = colorScheme.surfaceContainerHigh
+                Color(
+                    red = src.red * fgA / outA,
+                    green = src.green * fgA / outA,
+                    blue = src.blue * fgA / outA,
+                    alpha = outA
+                )
+            } else {
+                Color.White.copy(alpha = (navigationOpacity * 0.88f).coerceIn(0.5f, 1f))
+            }
+            androidx.compose.ui.graphics.lerp(veiled, tint, tinted)
+        }
+    }
+
+    val milkyBrush = remember {
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = 0.30f),
+            1f to Color.White.copy(alpha = 0.16f)
+        )
+    }
+
+    // ---- Chrome layout (Mornye shell: SafeArea min L20 R20 B8, centered).
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 0.dp)
+            .padding(bottom = 8.dp)
     ) {
-        // Primary Material 3 Navigation Pill Container with one-finger horizontal drag support
-        Surface(
-            shape = CircleShape,
-            color = dockColor,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
+        val chromeWidthDp = maxWidth
+        val fold = foldAnim.value
+        val amount = when {
+            fold > 0.995f -> 1f
+            fold < 0.005f -> 0f
+            else -> fold.coerceIn(0f, 1f)
+        }
+        val folded = amount >= 0.995f
+        val labelHeightDp = 16f
+        val fullIconBottom = 8f + maxOf(64f, 37f + labelHeightDp) / 2f + (labelHeightDp + 2f) / 2f
+        fun fullIconStartDp(index: Int): Float {
+            val tabInset = 6f
+            return tabInset + (chromeWidthDp.value - tabInset * 2f) / destCount * (index + 0.5f)
+        }
+
+        Box(
             modifier = Modifier
-                .weight(1f)
-                .height(64.dp)
-                .graphicsLayer {
-                    val raw = dockCollapseProgressProvider?.invoke() ?: fallbackDockCollapseState.value
-                    val progress = if (raw.isFinite()) raw.coerceIn(0f, 1f) else 0f
-                    translationY = progress * (size.height + 12.dp.toPx())
-                    alpha = (1f - progress) * if (captureHidden) 0f else 1f
-                    // Dock edge zoom: the capsule leans/scales as the lens
-                    // rubber-bands past either end (pager edge overscroll feeds in too).
-                    val lensPos = if (isDraggingBar) dragSlotState.floatValue else indicatorSlotAnim.value
-                    val zoom = computeNavDockEdgeZoom(
-                        lensPos = lensPos,
-                        maxSlot = (items.size - 1).toFloat().coerceAtLeast(0f),
-                        externalEdgeOverscroll = pagerEdgeOverscrollProvider()
-                    )
-                    if (zoom.scaleX != 1f || zoom.scaleY != 1f || zoom.shiftFraction != 0f) {
-                        transformOrigin = TransformOrigin(zoom.pivotFractionX, 0.5f)
-                        scaleX = zoom.scaleX
-                        scaleY = zoom.scaleY
-                        translationX = zoom.shiftFraction * size.width * 0.03f
-                    }
-                    scaleX *= dockPopAnim.value
-                    scaleY *= dockPopAnim.value
-                }
-                .testTag("nav_dock_container")
+                .fillMaxWidth()
                 .onGloballyPositioned { coords ->
-                    val b = coords.boundsInWindow()
-                    dockWindowRect = android.graphics.Rect(
-                        b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt()
+                    val r = coords.boundsInWindow()
+                    chromeWindowRect = android.graphics.Rect(
+                        r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt()
                     )
                 }
+                .graphicsLayer { alpha = if (captureHidden) 0f else 1f }
+                .height(80.dp)
         ) {
+            // -- Tab capsule + pill stage (MornyeTabBar) --
             BoxWithConstraints(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .drawWithCache {
-                        // Rim + base-shade brushes cached per size — the dock
-                        // redraws during collapse/fade animations; rebuilding
-                        // gradients per draw would churn allocations.
-                        val rimBrush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.85f),
-                                Color.White.copy(alpha = 0.40f),
-                                Color.White.copy(alpha = 0.18f)
-                            ),
-                            start = Offset(0f, 0f),
-                            end = Offset(size.width, size.height)
-                        )
-                        val shadeBrush = Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.10f)),
-                            startY = size.height * 0.55f,
-                            endY = size.height
-                        )
-                        val corner = CornerRadius(size.height / 2f, size.height / 2f)
-                        val specularColor = Color.White.copy(alpha = 0.30f)
-                        val leftGlowBrush = Brush.horizontalGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.35f), Color.Transparent),
-                            startX = 0f,
-                            endX = size.width * 0.18f
-                        )
-                        val rightGlowBrush = Brush.horizontalGradient(
-                            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.35f)),
-                            startX = size.width * 0.82f,
-                            endX = size.width
-                        )
-                        onDrawBehind {
-                            val backdrop = backdropImageState.value
-                            if (glassOn && backdrop != null) {
-                                val dockSliceW = (backdrop.width * backdropDockFraction).roundToInt().coerceIn(1, backdrop.width)
-                                drawImage(
-                                    image = backdrop,
-                                    srcOffset = IntOffset.Zero,
-                                    srcSize = IntSize(dockSliceW, backdrop.height),
-                                    dstSize = IntSize(size.width.toInt(), size.height.toInt()),
-                                    alpha = backdropAlpha.value
-                                )
-                            }
-                            // Glass sheen + specular top edge: the 1px light catch
-                            // along the rim is what makes frosted material read as glass.
-                            if (glassOn && backdrop == null) {
-                                drawRect(brush = milkyBrush)
-                            }
-                            drawRect(brush = dockSheen)
-                            drawRoundRect(brush = shadeBrush, cornerRadius = corner)
-                            drawLine(
-                                color = specularColor,
-                                start = Offset(0f, 0.75.dp.toPx()),
-                                end = Offset(size.width, 0.75.dp.toPx()),
-                                strokeWidth = 1.dp.toPx()
-                            )
-                            // Rim light around the whole capsule (brightest top-left).
-                            drawRoundRect(
-                                brush = rimBrush,
-                                cornerRadius = corner,
-                                style = Stroke(width = 1.dp.toPx())
-                            )
-                            // Inner rim line: glass thickness at the edge.
-                            drawRoundRect(
-                                color = Color.White.copy(alpha = 0.12f),
-                                topLeft = Offset(1.5.dp.toPx(), 1.5.dp.toPx()),
-                                size = Size(size.width - 3.dp.toPx(), size.height - 3.dp.toPx()),
-                                cornerRadius = CornerRadius((size.height - 3.dp.toPx()) / 2f, (size.height - 3.dp.toPx()) / 2f),
-                                style = Stroke(width = 0.75.dp.toPx())
-                            )
-                            // Edge glow intensifies as the lens presses each end.
-                            val edgeZoom = computeNavDockEdgeZoom(
-                                lensPos = if (isDraggingBar) dragSlotState.floatValue else indicatorSlotAnim.value,
-                                maxSlot = (items.size - 1).toFloat().coerceAtLeast(0f),
-                                externalEdgeOverscroll = pagerEdgeOverscrollProvider()
-                            )
-                            if (edgeZoom.leftEdgeIntensity > 0.001f) {
-                                drawRect(brush = leftGlowBrush, alpha = edgeZoom.leftEdgeIntensity)
-                            }
-                            if (edgeZoom.rightEdgeIntensity > 0.001f) {
-                                drawRect(brush = rightGlowBrush, alpha = edgeZoom.rightEdgeIntensity)
-                            }
-                        }
-                    }
-                    .padding(horizontal = 5.dp, vertical = 5.dp)
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .height(80.dp)
             ) {
-                val slotCount = items.size.coerceAtLeast(1)
-                val slotWidthDp = maxWidth / slotCount
-                val trackWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
-                val slotWidthPx = with(density) { slotWidthDp.toPx() }.coerceAtLeast(1f)
+                val slotWidthPx = with(density) { maxWidth.toPx() }
+                val capsuleWidth = (chromeWidthDp.value + (MornyeFoldedSizeDp - chromeWidthDp.value) * amount).dp
+                val capsuleHeight = (64f + (MornyeFoldedSizeDp - 64f) * amount).dp
+                val capsuleRadius = (32f + (MornyeFoldedSizeDp / 2f - 32f) * amount).dp
+                val capsuleBottomInset = (8f * (1f - amount)).dp
 
+                // Capsule glass (MornyeGlass.navigation + _capsule morph).
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .pointerInput(slotCount, trackWidthPx, slotWidthPx, isRtl) {
-                            if (slotCount <= 1) return@pointerInput
-                            val touchSlop = viewConfiguration.touchSlop
-                            val horizontalSlop = (touchSlop * 0.75f).coerceAtLeast(6f)
-
-                            awaitEachGesture {
-                                val down = awaitFirstDown(
-                                    requireUnconsumed = false,
-                                    pass = PointerEventPass.Initial
+                        .align(Alignment.BottomStart)
+                        .padding(bottom = capsuleBottomInset)
+                        .width(capsuleWidth)
+                        .height(capsuleHeight)
+                        .shadow(
+                            elevation = if (isDark) 2.dp else 7.dp,
+                            shape = RoundedCornerShape(capsuleRadius),
+                            ambientColor = Color.Black.copy(alpha = if (isDark) 0.14f else 0.08f),
+                            spotColor = Color.Black.copy(alpha = if (isDark) 0.14f else 0.08f)
+                        )
+                        .clip(RoundedCornerShape(capsuleRadius))
+                        .graphicsLayer {
+                            val p = if (lensEnabled) pressAnim.value.coerceIn(0f, 1f) else 0f
+                            scaleX = 1f + 0.025f * p
+                            scaleY = 1f + 0.06f * p
+                        }
+                        .drawWithCache {
+                            val rimBrush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0x40FFFFFF),
+                                    Color(0x0DFFFFFF),
+                                    Color(0x0A000000),
+                                    Color(0x0DFFFFFF),
+                                    Color(0x26FFFFFF)
+                                ),
+                                startY = 0f,
+                                endY = size.height,
+                                stops = listOf(0f, 0.14f, 0.5f, 0.86f, 1f)
+                            )
+                            val corner = CornerRadius(capsuleRadius.toPx(), capsuleRadius.toPx())
+                            onDrawBehind {
+                                // Flat fallback fill (MornyeGlass tint).
+                                drawRect(color = if (glassOn) Color.Transparent else colorScheme.surfaceContainerHigh)
+                                val frost = frostState.value
+                                if (glassOn && frost == null) {
+                                    drawRect(brush = milkyBrush)
+                                }
+                                if (glassOn && frost != null) {
+                                    val chromeW = slotWidthPx.coerceAtLeast(1f)
+                                    drawMornyeGlassSlice(
+                                        bitmap = frost,
+                                        chromeWidthPx = chromeW,
+                                        chromeHeightPx = with(density) { 80.dp.toPx() },
+                                        leftPx = 0f,
+                                        topPx = with(density) { (80f - capsuleBottomInset.value - capsuleHeight.value).dp.toPx() },
+                                        edgeBoost = 0.5f * (0.45f + 0.15f * if (lensEnabled) pressAnim.value.coerceIn(0f, 1f) else 0f) / 0.45f,
+                                        centerBoost = 0f
+                                    )
+                                    drawRect(color = glassTintColor)
+                                    if (isDark) {
+                                        // bodyShade 0.55: darken bright backdrop by luma^2.
+                                        val luma = frostCenterLuma
+                                        drawRect(color = Color.Black.copy(alpha = (0.55f * luma * luma).coerceIn(0f, 0.55f)))
+                                    }
+                                }
+                                // _MornyeGlassRim: contact edge + illuminated gradient.
+                                drawRoundRect(
+                                    color = Color.Black.copy(alpha = if (isDark) 0.5f else 0.16f),
+                                    topLeft = Offset(0.25.dp.toPx(), 0.25.dp.toPx()),
+                                    size = Size(size.width - 0.5.dp.toPx(), size.height - 0.5.dp.toPx()),
+                                    cornerRadius = corner,
+                                    style = Stroke(width = 0.5.dp.toPx())
                                 )
-                                val startX = down.position.x
-                                var totalDx = 0f
-                                var totalDy = 0f
-                                var dragOriginSlot = 0f
-                                var horizontalLocked = false
-                                var interrupted = false
-                                var activePointerId = down.id
-                                val startSlotIndex = latestClampedActive
-                                val velocityTracker = VelocityTracker()
-                                velocityTracker.addPosition(down.uptimeMillis, down.position)
-
-                                try {
-                                    while (true) {
-                                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                                        val change = event.changes.firstOrNull { it.id == activePointerId }
-                                            ?: event.changes.firstOrNull()
-                                            ?: break
-                                        activePointerId = change.id
-
-                                        // Cancel gracefully if a second pointer disrupts single-finger drag
-                                        val pressedCount = event.changes.count { it.pressed }
-                                        if (horizontalLocked && pressedCount > 1) {
-                                            interrupted = true
-                                            break
-                                        }
-
-                                        velocityTracker.addPosition(change.uptimeMillis, change.position)
-
-                                        if (!change.pressed) {
-                                            if (horizontalLocked) {
-                                                change.consume()
-                                            }
-                                            break
-                                        }
-
-                                        if (change.isConsumed && !horizontalLocked) {
-                                            interrupted = true
-                                            break
-                                        }
-
-                                        val delta = change.positionChange()
-                                        totalDx += delta.x
-                                        totalDy += delta.y
-
-                                        if (!horizontalLocked) {
-                                            val absX = abs(totalDx)
-                                            val absY = abs(totalDy)
-                                            if (absY > touchSlop && absY >= absX) {
-                                                // Vertical gesture (e.g. scrolling/sheet drag) wins cleanly
-                                                break
-                                            }
-                                            if (absX > horizontalSlop && absX > absY * 1.25f) {
-                                                settleJob?.cancel()
-                                                horizontalLocked = true
-                                                isDraggingBar = true
-                                                // Delta-based dragging: the lens continues from its
-                                                // current animated position and follows finger
-                                                // movement 1:1 — grabbing anywhere never teleports
-                                                // it (the old absolute mapping jumped on every grab).
-                                                dragOriginSlot = indicatorSlotAnim.value.coerceIn(
-                                                    0f, (slotCount - 1).toFloat().coerceAtLeast(0f)
-                                                )
-                                                dragSlotState.floatValue = dragOriginSlot
-                                                change.consume()
-                                            }
-                                        } else {
-                                            change.consume()
-                                            // Pixel-delta dragging: totalDx is cumulative px
-                                            // since touch-down (unclamped), so the lens follows
-                                            // across the whole bar instead of stalling where
-                                            // the clamped slot mapping saturates.
-                                            val deltaSlots = (if (isRtl) -totalDx else totalDx) / slotWidthPx.coerceAtLeast(1f)
-                                            dragSlotState.floatValue = computeNavRubberBandSlot(
-                                                dragOriginSlot + deltaSlots,
-                                                (slotCount - 1).toFloat().coerceAtLeast(0f)
-                                            )
-                                        }
-                                    }
-                                } finally {
-                                    if (horizontalLocked) {
-                                        val currentSlot = dragSlotState.floatValue
-                                        val rawVelX = velocityTracker.calculateVelocity().x
-                                        val orientedVelX = if (isRtl) -rawVelX else rawVelX
-                                        val safeSlotWidth = slotWidthPx.coerceAtLeast(1f)
-                                        val velSlotsPerSec = if (interrupted) 0f else (orientedVelX / safeSlotWidth)
-                                        val targetIdx = resolveNavDragSettleIndex(
-                                            currentSlot = currentSlot,
-                                            velocityXSlotsPerSec = velSlotsPerSec,
-                                            itemCount = slotCount,
-                                            startIndex = startSlotIndex
-                                        )
-                                        isDraggingBar = false
-                                        settleJob?.cancel()
-                                        settleJob = scope.launch {
-                                            indicatorSlotAnim.snapTo(currentSlot)
-                                            val targetItem = latestItems.getOrNull(targetIdx)
-                                            if (targetItem != null) {
-                                                latestOnSelectTab(targetItem.tab)
-                                            }
-                                            if (targetIdx == latestClampedActive) {
-                                                indicatorSlotAnim.animateTo(
-                                                    targetValue = targetIdx.toFloat(),
-                                                    animationSpec = if (isReducedMotion) snap() else ObsidianMotion.Navigation.LensSpring
-                                                )
-                                            }
-                                        }
-                                    } else {
-                                        isDraggingBar = false
-                                    }
+                                if (glassOn) {
+                                    drawRoundRect(
+                                        brush = rimBrush,
+                                        topLeft = Offset(0.8.dp.toPx(), 0.8.dp.toPx()),
+                                        size = Size(size.width - 1.6.dp.toPx(), size.height - 1.6.dp.toPx()),
+                                        cornerRadius = CornerRadius(
+                                            (capsuleRadius.toPx() - 0.8.dp.toPx()).coerceAtLeast(0f),
+                                            (capsuleRadius.toPx() - 0.8.dp.toPx()).coerceAtLeast(0f)
+                                        ),
+                                        style = Stroke(width = 0.6.dp.toPx())
+                                    )
                                 }
                             }
                         }
+                        .testTag("nav_dock_container")
+                )
+
+                // Pill stage: padding h6 v5 around 54dp items (MornyeTabBar).
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(bottom = capsuleBottomInset)
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .padding(horizontal = 6.dp, vertical = 5.dp)
                 ) {
-                    // Smooth Material 3 active tonal indicator pill (GPU-only translationX)
-                    if (!isSearchActive || isDraggingBar) {
+                    val pillWidthPx = with(density) { maxWidth.toPx() }
+                    val pillHeightPx = with(density) { maxHeight.toPx() }
+                    val slotWPx = if (destCount > 0) pillWidthPx / destCount else pillWidthPx
+                    val velocityTracker = remember { VelocityTracker() }
+                    val amountNow by rememberUpdatedState(amount)
+
+                    fun alignmentVelocityPx(velocityPxPerSec: Float, widthPx: Float): Float {
+                        val travel = widthPx * (1f - 1f / destCount.coerceAtLeast(1))
+                        if (travel <= 0f) return 0f
+                        val rtl = if (isRtl) -1f else 1f
+                        return velocityPxPerSec * 2f / travel * rtl
+                    }
+                    fun preview(pointerXPx: Float, widthPx: Float) {
+                        if (widthPx <= 0f || destCount == 0 || amountNow >= 0.5f) return
+                        val visual = floor(pointerXPx / widthPx * destCount).toInt().coerceIn(0, destCount - 1)
+                        val logical = if (isRtl) destCount - 1 - visual else visual
+                        val halfItem = widthPx / destCount / 2f
+                        val position = if (widthPx <= halfItem * 2f) {
+                            0f
+                        } else {
+                            ((pointerXPx.coerceIn(halfItem, widthPx - halfItem) - halfItem) /
+                                (widthPx - 2f * halfItem)) * 2f - 1f
+                        }
+                        val alignment = if (isRtl) -position else position
+                        dragIndex = logical
+                        dragging = true
+                        slideTarget = null
+                        previewJob?.cancel()
+                        previewJob = scope.launch { slideAnim.snapTo(alignment.coerceIn(-1f, 1f)) }
+                        syncLift()
+                    }
+
+                    // Moving pill slot (fill + held lens), fixed slot size.
+                    Box(
+                        modifier = Modifier
+                            .width(with(density) { slotWPx.toDp() })
+                            .height(with(density) { pillHeightPx.toDp() })
+                            .offset {
+                                val alignment = slideAnim.value.coerceIn(-1f, 1f)
+                                val shown = if (isRtl) -alignment else alignment
+                                val frac = ((shown + 1f) / 2f).coerceIn(0f, 1f)
+                                val x = frac * (pillWidthPx - slotWPx)
+                                IntOffset(x.roundToInt(), 0)
+                            }
+                            .graphicsLayer {
+                                val p = if (lensEnabled) pressAnim.value.coerceIn(0f, 1f) else 0f
+                                scaleX = 1f + MornyeHeldWidthGrowth * p
+                                scaleY = 1f + MornyeHeldHeightGrowth * p
+                                transformOrigin = TransformOrigin(0.5f, 0.5f)
+                            }
+                    ) {
+                        // Resting fill (fades out as the held lens lifts).
+                        val fillAlpha = if (lensEnabled) {
+                            1f - pressAnim.value.coerceIn(0f, 1f)
+                        } else {
+                            1f
+                        }
+                        val restingFill = if (isDark) Color.Black.copy(alpha = 0.42f) else colorScheme.onSurface.copy(alpha = 0.08f)
                         Box(
                             modifier = Modifier
-                                .width(slotWidthDp)
-                                .fillMaxHeight()
-                                .graphicsLayer {
-                                    val maxSlot = (slotCount - 1).toFloat().coerceAtLeast(0f)
-                                    val slot = when {
-                                        isDraggingBar -> dragSlotState.floatValue
-                                        // Follow the pager during BOTH user swipes and
-                                        // programmatic tab-tap scrolls so the lens and
-                                        // page arrive together (no spring desync).
-                                        ((isPagerUserDragging || pagerState.targetPage == latestClampedActive) &&
-                                            pagerState.isScrollInProgress) ->
-                                            (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, maxSlot)
-                                        else -> indicatorSlotAnim.value.coerceIn(0f, maxSlot)
-                                    }
-                                    translationX = slot.coerceIn(0f, maxSlot) * slotWidthPx
-                                    // Lens pop-out: the selection capsule slightly
-                                    // overflows its slot and stretches mid-drag.
-                                    val lens = computeNavLensScale(slot.coerceIn(0f, maxSlot), 0f, maxSlot, 1f)
-                                    // Liquid width morph (reference behavior): the lens
-                                    // stretches wide toward its target mid-flight —
-                                    // distance-driven, settling round on arrival —
-                                    // plus a velocity contribution.
-                                    // Morph target mirrors the slot source: during a
-                                    // pager flight it is the pager's targetPage (stable
-                                    // for the whole flight), so distance decays smoothly
-                                    // to zero — keying off clampedActive popped the
-                                    // width in one frame when it flipped at settle.
-                                    // During pager scrolls the pill stays normal slot
-                                    // size (target == current slot): the wide morph
-                                    // read as "too long" while swiping pages. Stretch
-                                    // now applies only to bar drags and tap flights
-                                    // driven by the indicator anim.
-                                    val morphTarget = when {
-                                        isDraggingBar -> clampedActive.toFloat()
-                                        ((isPagerUserDragging || pagerState.targetPage == latestClampedActive) &&
-                                            pagerState.isScrollInProgress) -> slot
-                                        else -> clampedActive.toFloat()
-                                    }
-                                    val morphDist = kotlin.math.abs(morphTarget - slot)
-                                    val velStretch = (kotlin.math.abs(indicatorSlotAnim.velocity) * 0.012f).coerceIn(0f, 0.18f)
-                                    val widthMorph = 1f + (morphDist * 0.22f).coerceIn(0f, 0.20f) + velStretch * 0.15f
-                                    scaleX = lens.first * 1.05f * widthMorph
-                                    // Lens floats inset (slot height ~84% of capsule):
-                                    // it no longer overflows into the rim; a wide
-                                    // morph squashes height slightly, like the
-                                    // reference bubble mid-travel.
-                                    scaleY = lens.second * (1f - (widthMorph - 1f) * 0.07f) * (1f - velStretch * 0.3f)
-                                    shape = CircleShape
-                                    clip = true
-                                }
-                                .background(activePillBg)
-                                .drawWithCache {
-                                    // Rim gradient cached per size — the lens redraws
-                                    // every drag/animation frame; rebuilding the
-                                    // brush each draw would churn allocations.
-                                    val rimBrush = Brush.linearGradient(
-                                        colors = listOf(
-                                            Color.White.copy(alpha = 0.82f),
-                                            Color.White.copy(alpha = 0.38f),
-                                            Color.White.copy(alpha = 0.20f)
-                                        ),
-                                        start = Offset(0f, 0f),
-                                        end = Offset(size.width, size.height)
-                                    )
-                                    val corner = CornerRadius(size.height / 2f, size.height / 2f)
-                                    val shadeBrush = Brush.verticalGradient(
-                                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.10f)),
-                                        startY = size.height * 0.55f,
-                                        endY = size.height
-                                    )
-                                    val lensBottomShadeBrush = Brush.verticalGradient(
-                                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.22f)),
-                                        startY = size.height * 0.6f,
-                                        endY = size.height
-                                    )
-                                    val highlightBrush = Brush.radialGradient(
-                                        colors = listOf(Color.White.copy(alpha = 0.20f), Color.Transparent),
-                                        radius = 46.dp.toPx()
-                                    )
-                                    onDrawBehind {
-                                        drawRect(brush = pillSheen)
-                                        // Fixed light source in dock space: the highlight
-                                        // stays put while the lens slides through it.
-                                        val heroSlotNow = when {
-                                            isDraggingBar -> dragSlotState.floatValue
-                                            ((isPagerUserDragging || pagerState.targetPage == latestClampedActive) &&
-                                                pagerState.isScrollInProgress) ->
-                                                pagerState.currentPage + pagerState.currentPageOffsetFraction
-                                            else -> indicatorSlotAnim.value
-                                        }
-                                        val lightX = size.width * (items.size.coerceAtLeast(1) * 0.32f - heroSlotNow)
-                                        drawCircle(
-                                            brush = highlightBrush,
-                                            radius = 46.dp.toPx(),
-                                            center = Offset(lightX, 0f)
-                                        )
-                                        drawRoundRect(brush = shadeBrush, cornerRadius = corner)
-                                        // Inner top highlight: the lens's upper edge
-                                        // catches light from inside the glass.
-                                        drawLine(
-                                            color = Color.White.copy(alpha = 0.32f),
-                                            start = Offset(size.width * 0.22f, 1.25.dp.toPx()),
-                                            end = Offset(size.width * 0.78f, 1.25.dp.toPx()),
-                                            strokeWidth = 1.dp.toPx(),
-                                            cap = StrokeCap.Round
-                                        )
-                                        drawRoundRect(
-                                            brush = rimBrush,
-                                            cornerRadius = corner,
-                                            style = Stroke(width = 1.25.dp.toPx())
-                                        )
-                                        // Dark bottom rim: the lens's lower edge drops
-                                        // a shadow line onto the capsule (reference).
-                                        drawRoundRect(
-                                            brush = lensBottomShadeBrush,
-                                            cornerRadius = corner,
-                                            style = Stroke(width = 1.dp.toPx())
-                                        )
-                                        // Chromatic fringe: offset cyan/magenta edge
-                                        // strokes fake lens dispersion at the rim.
-                                        drawRoundRect(
-                                            color = Color.Cyan.copy(alpha = 0.10f),
-                                            topLeft = Offset(1.dp.toPx(), 0f),
-                                            size = Size(size.width - 2.dp.toPx(), size.height),
-                                            cornerRadius = corner,
-                                            style = Stroke(width = 0.75.dp.toPx())
-                                        )
-                                        drawRoundRect(
-                                            color = Color.Magenta.copy(alpha = 0.08f),
-                                            topLeft = Offset(-1.dp.toPx(), 0f),
-                                            size = Size(size.width - 2.dp.toPx(), size.height),
-                                            cornerRadius = corner,
-                                            style = Stroke(width = 0.75.dp.toPx())
-                                        )
-                                    }
-                                }
-                                .testTag("nav_active_indicator")
+                                .fillMaxSize()
+                                .shadow(1.dp, RoundedCornerShape(MornyePillRadiusDp.dp), clip = false)
+                                .background(restingFill.copy(alpha = restingFill.alpha * fillAlpha), RoundedCornerShape(MornyePillRadiusDp.dp))
+                                .border(0.5.dp, colorScheme.onSurface.copy(alpha = 0.05f * fillAlpha), RoundedCornerShape(MornyePillRadiusDp.dp))
                         )
                     }
 
-                    val visualSelectedIndex = if (isDraggingBar && hoveredDragIndex >= 0) {
-                        hoveredDragIndex
-                    } else {
-                        clampedActive
-                    }
-
-                    // Liquid glass has no ink ripple — taps read through
-                    // the lens pop/pill motion instead.
-                    val tabRipple = remember { ripple(bounded = true, color = Color.Transparent) }
-
+                    // Foreground items (fade with _TabOpacity during fold).
                     Row(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = mornyeTabOpacity(foldAnim.value) }
                     ) {
-                        items.forEachIndexed { index, item ->
-                            val isSelected = (!isSearchActive || isDraggingBar) && index == visualSelectedIndex
-                            ObsidianNavTabItem(
-                                item = item,
-                                isSelected = isSelected,
-                                selectedColor = colorScheme.onSurface,
-                                unselectedColor = colorScheme.onSurface.copy(alpha = 0.88f),
-                                isReducedMotion = isReducedMotion,
-                                indication = tabRipple,
-                                onSelectTab = onSelectTab,
+                        destinations.forEachIndexed { index, dest ->
+                            val isSelectedDest = index == selectedDest
+                            // Mask coverage: lens rect vs item rect (draw-phase
+                            // values read in composition during springs only).
+                            val slideNow = slideAnim.value.coerceIn(-1f, 1f)
+                            val pressNow = if (lensEnabled) pressAnim.value.coerceIn(0f, 1f) else 0f
+                            val shownAlign = if (isRtl) -slideNow else slideNow
+                            val lensCenterFrac = (((shownAlign + 1f) / 2f).coerceIn(0f, 1f) *
+                                (1f - 1f / destCount) + 0.5f / destCount).coerceIn(0f, 1f)
+                            val lensHalfFrac = (0.5f / destCount) * (1f + MornyeHeldWidthGrowth * pressNow)
+                            val itemStart = index.toFloat() / destCount
+                            val itemEnd = (index + 1).toFloat() / destCount
+                            val overlap = (minOf(itemEnd, lensCenterFrac + lensHalfFrac) -
+                                maxOf(itemStart, lensCenterFrac - lensHalfFrac)).coerceIn(0f, 1f)
+                            val coverage = (overlap * destCount).coerceIn(0f, 1f)
+                            val itemColor = androidx.compose.ui.graphics.lerp(colorScheme.onSurface, colorScheme.primary, coverage)
+                            Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
+                                    .selectable(
+                                        selected = isSelectedDest,
+                                        enabled = amount < 0.5f,
+                                        role = Role.Tab,
+                                        onClick = { onDestinationChanged(index) }
+                                    )
+                                    .testTag(dest.testTag)
+                                    .semantics { contentDescription = dest.label },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = dest.selectedIcon,
+                                        contentDescription = dest.label,
+                                        tint = itemColor,
+                                        modifier = Modifier.size(25.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = dest.label,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.W600,
+                                        color = itemColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Held interaction lens (over foreground, under finger).
+                    if (lensEnabled) {
+                        HeldLens(
+                            pillWidthPx = pillWidthPx,
+                            pillHeightPx = pillHeightPx,
+                            slotWPx = slotWPx,
+                            destCount = destCount,
+                            isRtl = isRtl,
+                            slideProvider = { slideAnim.value },
+                            pressProvider = { pressAnim.value },
+                            sharpState = sharpState,
+                            frostState = frostState,
+                            chromeWidthPx = slotWidthPx,
+                            isDark = isDark
+                        )
+                    }
+
+                    // Gestures: press-lift tracking + horizontal drag preview.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(destCount, lensEnabled) {
+                                if (!lensEnabled) return@pointerInput
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        val widthPx = size.width.toFloat()
+                                        if (widthPx > 0f && amountNow < 0.5f) {
+                                            val visual = floor(down.position.x / widthPx * destCount)
+                                                .toInt().coerceIn(0, destCount - 1)
+                                            pressedIndex = if (isRtl) destCount - 1 - visual else visual
+                                            syncLift()
+                                        }
+                                        val up = waitForUpOrCancellation()
+                                        if (up != null) {
+                                            pressedIndex = null
+                                            syncLift()
+                                        } else {
+                                            pressedIndex = null
+                                            syncLift()
+                                        }
+                                    }
+                                }
+                            }
+                            .pointerInput(destCount, pillWidthPx, lensEnabled) {
+                                velocityTracker.resetTracking()
+                                detectHorizontalDragGestures(
+                                    onDragStart = { offset ->
+                                        velocityTracker.resetTracking()
+                                        preview(offset.x, pillWidthPx)
+                                    },
+                                    onHorizontalDrag = { change, _ ->
+                                        velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                        preview(change.position.x, pillWidthPx)
+                                        change.consume()
+                                    },
+                                    onDragEnd = {
+                                        val index = dragIndex
+                                        val velocity = alignmentVelocityPx(
+                                            velocityTracker.calculateVelocity().x,
+                                            pillWidthPx
+                                        )
+                                        dragIndex = null
+                                        dragging = false
+                                        releaseVelocity = velocity
+                                        if (index != null) onDestinationChanged(index)
+                                        syncLift()
+                                    },
+                                    onDragCancel = {
+                                        dragIndex = null
+                                        dragging = false
+                                        releaseVelocity = null
+                                        followTo(slotAlignment(selectedDest), null)
+                                        syncLift()
+                                    }
+                                )
+                            }
+                    )
+                }
+            }
+
+            // -- Compact side circles (leading + search), Mornye moving icons --
+            val showLeading = folded
+            val showSearchCircle = hasSearch && amount > 0f
+            if (showLeading || showSearchCircle) {
+                val clampedFold = fold.coerceIn(0f, 1f)
+                val grown = clampedFold.toDouble().pow(0.6).toFloat() * (1f + abs(fold - clampedFold) * 2f)
+                val stretch = (abs(foldVelocity) * 0.045f).coerceIn(0f, 0.28f)
+                if (showLeading) {
+                    val leadingDest = destinations[leadingIndex]
+                    val xDp = (fullIconStartDp(leadingIndex) - MornyeFoldedSizeDp / 2f) * (1f - amount)
+                    val bottomDp = fullIconBottom * (1f - amount) + 34f * amount - MornyeFoldedSizeDp / 2f
+                    CompactCircle(
+                        dest = leadingDest,
+                        isSelected = leadingIndex == selectedDest,
+                        xDp = xDp,
+                        bottomDp = bottomDp,
+                        alignStart = true,
+                        glassOn = glassOn,
+                        glassTintColor = glassTintColor,
+                        frostState = frostState,
+                        frostLuma = frostCenterLuma,
+                        chromeWidthDp = chromeWidthDp.value,
+                        isDark = isDark,
+                        stretchScaleX = grown * (1f + stretch),
+                        stretchScaleY = grown * (1f - stretch * 0.6f),
+                        onClick = {
+                            if (leadingIndex == 0) onSelectTab(items.first().tab)
+                            else onSelectTab(destinations[leadingIndex].tab)
+                        }
+                    )
+                }
+                if (showSearchCircle) {
+                    val searchDest = destinations[searchIndex]
+                    val fromRightDp = (chromeWidthDp.value - fullIconStartDp(searchIndex) - MornyeFoldedSizeDp / 2f) * (1f - amount)
+                    val bottomDp = fullIconBottom * (1f - amount) + 34f * amount - MornyeFoldedSizeDp / 2f
+                    CompactCircle(
+                        dest = searchDest,
+                        isSelected = selectedDest == searchIndex,
+                        xDp = fromRightDp,
+                        bottomDp = bottomDp,
+                        alignStart = false,
+                        glassOn = glassOn,
+                        glassTintColor = glassTintColor,
+                        frostState = frostState,
+                        frostLuma = frostCenterLuma,
+                        chromeWidthDp = chromeWidthDp.value,
+                        isDark = isDark,
+                        stretchScaleX = grown * (1f + stretch),
+                        stretchScaleY = grown * (1f - stretch * 0.6f),
+                        onClick = { onOpenSearch?.invoke() }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeldLens(
+    pillWidthPx: Float,
+    pillHeightPx: Float,
+    slotWPx: Float,
+    destCount: Int,
+    isRtl: Boolean,
+    slideProvider: () -> Float,
+    pressProvider: () -> Float,
+    sharpState: androidx.compose.runtime.State<ImageBitmap?>,
+    frostState: androidx.compose.runtime.State<ImageBitmap?>,
+    chromeWidthPx: Float,
+    isDark: Boolean
+) {
+    Box(
+        modifier = Modifier
+            .width(with(LocalDensity.current) { slotWPx.toDp() })
+            .height(with(LocalDensity.current) { pillHeightPx.toDp() })
+            .offset {
+                val alignment = slideProvider().coerceIn(-1f, 1f)
+                val shown = if (isRtl) -alignment else alignment
+                val frac = ((shown + 1f) / 2f).coerceIn(0f, 1f)
+                val x = frac * (pillWidthPx - slotWPx)
+                IntOffset(x.roundToInt(), 0)
+            }
+            .graphicsLayer {
+                val p = pressProvider().coerceIn(0f, 1f)
+                scaleX = 1f + MornyeHeldWidthGrowth * p
+                scaleY = 1f + MornyeHeldHeightGrowth * p
+                transformOrigin = TransformOrigin(0.5f, 0.5f)
+                alpha = if (p <= 0.001f) 0f else 1f
+            }
+            .clip(RoundedCornerShape(MornyePillRadiusDp.dp))
+            .drawBehind {
+                val p = pressProvider().coerceIn(0f, 1f)
+                if (p <= 0.001f) return@drawBehind
+                val bmp = sharpState.value ?: frostState.value
+                if (bmp != null) {
+                    val alignment = slideProvider().coerceIn(-1f, 1f)
+                    val shown = if (isRtl) -alignment else alignment
+                    val frac = ((shown + 1f) / 2f).coerceIn(0f, 1f)
+                    val slotLeftInPill = frac * (pillWidthPx - slotWPx)
+                    val chromeLeftPx = 6.dp.toPx() + slotLeftInPill
+                    val chromeW = chromeWidthPx.coerceAtLeast(1f)
+                    val fracLeft = (chromeLeftPx / chromeW).coerceIn(0f, 1f)
+                    val fracTop = 13f / 80f
+                    val fracW = (slotWPx / chromeW).coerceIn(0f, 1f)
+                    drawMornyeLensSlice(
+                        bitmap = bmp,
+                        fracLeft = fracLeft,
+                        fracTop = fracTop,
+                        fracW = fracW,
+                        fracH = (pillHeightPx / with(density) { 80.dp.toPx() }).coerceIn(0f, 1f)
+                    )
+                }
+                val corner = CornerRadius(size.height / 2f, size.height / 2f)
+                // Chromatic fringe (held lens chromaticAberration 0.25).
+                drawRoundRect(
+                    color = Color.Cyan.copy(alpha = MornyeHeldLensFringe * 0.8f),
+                    topLeft = Offset(1.dp.toPx(), 0f),
+                    size = Size(size.width - 2.dp.toPx(), size.height),
+                    cornerRadius = corner,
+                    style = Stroke(width = 0.75.dp.toPx())
+                )
+                drawRoundRect(
+                    color = Color.Magenta.copy(alpha = MornyeHeldLensFringe * 0.6f),
+                    topLeft = Offset(-1.dp.toPx(), 0f),
+                    size = Size(size.width - 2.dp.toPx(), size.height),
+                    cornerRadius = corner,
+                    style = Stroke(width = 0.75.dp.toPx())
+                )
+                // rimShade hairline + top specular (ios27Indicator rimLight 1).
+                drawRoundRect(
+                    color = Color.Black.copy(alpha = if (isDark) 0.25f else 0.12f),
+                    topLeft = Offset(0.5.dp.toPx(), 0.5.dp.toPx()),
+                    size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()),
+                    cornerRadius = corner,
+                    style = Stroke(width = 0.75.dp.toPx())
+                )
+                drawLine(
+                    color = Color.White.copy(alpha = 0.35f),
+                    start = Offset(size.width * 0.22f, 1.dp.toPx()),
+                    end = Offset(size.width * 0.78f, 1.dp.toPx()),
+                    strokeWidth = 1.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+    )
+}
+
+@Composable
+private fun CompactCircle(
+    dest: ObsidianNavItem,
+    isSelected: Boolean,
+    xDp: Float,
+    bottomDp: Float,
+    alignStart: Boolean,
+    glassOn: Boolean,
+    glassTintColor: Color,
+    frostState: androidx.compose.runtime.State<ImageBitmap?>,
+    frostLuma: Float,
+    chromeWidthDp: Float,
+    isDark: Boolean,
+    stretchScaleX: Float,
+    stretchScaleY: Float,
+    onClick: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val iconColor = if (isSelected) colorScheme.primary else colorScheme.onSurface
+    Box(
+        modifier = Modifier
+            .align(if (alignStart) Alignment.BottomStart else Alignment.BottomEnd)
+            .offset {
+                val x = xDp.dp.roundToPx()
+                IntOffset(if (alignStart) x else -x, -bottomDp.dp.roundToPx())
+            }
+            .size(MornyeFoldedSizeDp.dp)
+    ) {
+        // Glass surface with Mornye capsule stretch (side capsules only).
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = stretchScaleX
+                    scaleY = stretchScaleY
+                    transformOrigin = TransformOrigin(0.5f, 0.5f)
+                }
+                .clip(CircleShape)
+                .drawWithCache {
+                    val rimBrush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0x40FFFFFF),
+                            Color(0x0DFFFFFF),
+                            Color(0x0A000000),
+                            Color(0x0DFFFFFF),
+                            Color(0x26FFFFFF)
+                        ),
+                        startY = 0f,
+                        endY = size.height,
+                        stops = listOf(0f, 0.14f, 0.5f, 0.86f, 1f)
+                    )
+                    onDrawBehind {
+                        drawRect(color = if (glassOn) Color.Transparent else colorScheme.surfaceContainerHigh)
+                        val frost = frostState.value
+                        if (glassOn && frost != null) {
+                            val chromeW = with(density) { chromeWidthDp.dp.toPx() }.coerceAtLeast(1f)
+                            val chromeH = with(density) { 80.dp.toPx() }.coerceAtLeast(1f)
+                            val leftDp = if (alignStart) xDp else chromeWidthDp - xDp - MornyeFoldedSizeDp
+                            val topDp = 80f - bottomDp - MornyeFoldedSizeDp
+                            drawMornyeGlassSlice(
+                                bitmap = frost,
+                                chromeWidthPx = chromeW,
+                                chromeHeightPx = chromeH,
+                                leftPx = with(density) { leftDp.dp.toPx() },
+                                topPx = with(density) { topDp.dp.toPx() },
+                                edgeBoost = 0.5f,
+                                centerBoost = 0f
+                            )
+                            drawRect(color = glassTintColor)
+                            if (isDark) {
+                                val luma = frostLuma
+                                drawRect(color = Color.Black.copy(alpha = (0.55f * luma * luma).coerceIn(0f, 0.55f)))
+                            }
+                        }
+                        drawCircle(
+                            color = Color.Black.copy(alpha = if (isDark) 0.5f else 0.16f),
+                            radius = size.minDimension / 2f - 0.25.dp.toPx(),
+                            style = Stroke(width = 0.5.dp.toPx())
+                        )
+                        if (glassOn) {
+                            drawCircle(
+                                brush = rimBrush,
+                                radius = size.minDimension / 2f - 0.8.dp.toPx(),
+                                style = Stroke(width = 0.6.dp.toPx())
                             )
                         }
                     }
                 }
-            }
-        }
-
-        // Dedicated Material 3 Search Button
-        if (onOpenSearch != null) {
-            ObsidianNavSearchOrb(
-                isSearchActive = isSearchActive,
-                activeBgColor = searchActiveFill,
-                inactiveBgColor = searchGlassFill,
-                activeTintColor = colorScheme.onSurface,
-                inactiveTintColor = colorScheme.onSurface,
-                activeBorder = BorderStroke(0.dp, Color.Transparent),
-                inactiveBorder = BorderStroke(0.dp, Color.Transparent),
-                isReducedMotion = isReducedMotion,
-                onOpenSearch = onOpenSearch,
-                hiddenForCapture = captureHidden
-            )
-        }
-    }
-}
-
-@Composable
-private fun ObsidianNavTabItem(
-    item: ObsidianNavItem,
-    isSelected: Boolean,
-    selectedColor: Color,
-    unselectedColor: Color,
-    isReducedMotion: Boolean,
-    indication: androidx.compose.foundation.Indication,
-    onSelectTab: (AppTab) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val haptic = LocalHapticFeedback.current
-    val contentTintState = animateColorAsState(
-        targetValue = if (isSelected) selectedColor else unselectedColor,
-        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
-        label = "m3_nav_tint_${item.testTag}"
-    )
-    val iconScaleState = animateFloatAsState(
-        targetValue = if (isSelected) 1.07f else 1f,
-        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringMicro,
-        label = "m3_nav_scale_${item.testTag}"
-    )
-    val interactionSource = remember { MutableInteractionSource() }
-    val handleClick = remember(haptic, onSelectTab, item.tab) {
-        {
-            haptic.safePerform(HapticFeedbackType.TextHandleMove)
-            onSelectTab(item.tab)
-        }
-    }
-
-    Column(
-        modifier = modifier
-            .graphicsLayer {
-                shape = ObsidianShapes.Dp22
-                clip = true
-            }
-            .semantics(mergeDescendants = true) {
-                selected = isSelected
-            }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = indication,
-                role = Role.Tab,
-                onClick = handleClick
-            )
-            .testTag(item.testTag),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        ObsidianNavTabContentLeaf(
-            item = item,
-            isSelected = isSelected,
-            contentTintState = contentTintState,
-            iconScaleState = iconScaleState
         )
+        // Icon button with MornyeGlassPress deformation + pointer light.
+        MornyePressBox(
+            radiusDp = MornyeFoldedSizeDp / 2f,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .selectable(selected = isSelected, role = Role.Tab, onClick = onClick)
+                    .testTag(dest.testTag + "_compact")
+                    .semantics { contentDescription = dest.label },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = dest.selectedIcon,
+                    contentDescription = dest.label,
+                    tint = iconColor,
+                    modifier = Modifier.size(25.dp)
+                )
+            }
+        }
     }
 }
 
+/** MornyeGlassPress port: swell + drag lean + pointer light, paint only. */
 @Composable
-private fun ObsidianNavTabContentLeaf(
-    item: ObsidianNavItem,
-    isSelected: Boolean,
-    contentTintState: State<Color>,
-    iconScaleState: State<Float>
+private fun MornyePressBox(
+    radiusDp: Float,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
 ) {
-    val contentTint = contentTintState.value
-    Icon(
-        imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-        contentDescription = item.label,
-        tint = contentTint,
-        modifier = Modifier
-            .size(24.dp)
-            .graphicsLayer {
-                val s = iconScaleState.value
-                scaleX = s
-                scaleY = s
-            }
-    )
-    Spacer(modifier = Modifier.height(2.dp))
-    Text(
-        text = item.label,
-        color = contentTint,
-        fontFamily = ObsidianTheme.bodyFont,
-        fontSize = DesignTokens.Type.micro,
-        letterSpacing = 0.1.sp,
-        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-        maxLines = 1,
-        softWrap = false,
-        overflow = TextOverflow.Ellipsis
-    )
-}
+    val scope = rememberCoroutineScope()
+    val pressAnim = remember { Animatable(0f) }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    var pointerPos by remember { mutableStateOf<Offset?>(null) }
+    var active by remember { mutableStateOf(false) }
+    var pressJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val density = LocalDensity.current
 
-@Composable
-private fun ObsidianNavSearchOrb(
-    isSearchActive: Boolean,
-    activeBgColor: Color,
-    inactiveBgColor: Color,
-    activeTintColor: Color,
-    inactiveTintColor: Color,
-    activeBorder: BorderStroke,
-    inactiveBorder: BorderStroke,
-    isReducedMotion: Boolean,
-    onOpenSearch: () -> Unit,
-    hiddenForCapture: Boolean = false
-) {
-    val haptic = LocalHapticFeedback.current
-    val searchBg by animateColorAsState(
-        targetValue = if (isSearchActive) activeBgColor else inactiveBgColor,
-        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
-        label = "m3_search_btn_bg"
-    )
-    val orbInteraction = remember { MutableInteractionSource() }
-    val orbPressed by orbInteraction.collectIsPressedAsState()
-    val orbScale by animateFloatAsState(
-        targetValue = if (orbPressed) 0.92f else if (isSearchActive) 1.08f else 1f,
-        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringMicro,
-        label = "m3_search_btn_scale"
-    )
-    val searchTintState = animateColorAsState(
-        targetValue = if (isSearchActive) activeTintColor else inactiveTintColor,
-        animationSpec = if (isReducedMotion) snap() else MotionSpec.SpringColor,
-        label = "m3_search_btn_tint"
-    )
-    val handleClick = remember(haptic, onOpenSearch) {
-        {
-            haptic.safePerform(HapticFeedbackType.TextHandleMove)
-            onOpenSearch()
+    fun settle() {
+        pressJob?.cancel()
+        pressJob = scope.launch {
+            pressAnim.animateTo(
+                targetValue = if (active) 1f else 0f,
+                animationSpec = MornyeGlassPressSpring,
+                initialVelocity = pressAnim.velocity
+            )
         }
     }
 
-    Surface(
-        onClick = handleClick,
-        interactionSource = orbInteraction,
-        shape = CircleShape,
-        color = searchBg,
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        border = if (isSearchActive) activeBorder else inactiveBorder,
-        modifier = Modifier
-            .size(64.dp)
-            .graphicsLayer {
-                scaleX = orbScale
-                scaleY = orbScale
-                alpha = if (hiddenForCapture) 0f else 1f
+    Box(
+        modifier = modifier
+            .pointerInput(radiusDp) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        active = true
+                        pointerPos = down.position
+                        dragOffset = Offset.Zero
+                        settle()
+                        var cancelled = false
+                        var done = false
+                        while (!done) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                                ?: continue
+                            pointerPos = change.position
+                            dragOffset = change.position - down.position
+                            if (!change.pressed) {
+                                cancelled = change.isCanceled
+                                done = true
+                            }
+                        }
+                        active = false
+                        if (cancelled) dragOffset = Offset.Zero
+                        settle()
+                    }
+                }
             }
-            .testTag("nav_search_orb")
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    drawCircle(color = Color.White.copy(alpha = 0.16f))
-                    // Rim light (matches dock): gradient circle stroke.
+            .graphicsLayer {
+                val press = pressAnim.value
+                if (press != 0f && size.width > 0f && size.height > 0f) {
+                    val shortest = minOf(size.width, size.height)
+                    val swell = (shortest * 0.10f).coerceIn(2.dp.toPx(), 5.dp.toPx()) * press
+                    val bias = maxOf(press, 0f)
+                    val leanX = (dragOffset.x / 40.dp.toPx()).coerceIn(-1f, 1f)
+                    val leanY = (dragOffset.y / 40.dp.toPx()).coerceIn(-1f, 1f)
+                    scaleX = 1f + swell / size.width + (abs(leanX) * 0.05f - abs(leanY) * 0.025f) * bias
+                    scaleY = 1f + swell / size.height + (abs(leanY) * 0.05f - abs(leanX) * 0.025f) * bias
+                    translationX = leanX * 3.dp.toPx() * bias
+                    translationY = leanY * 3.dp.toPx() * bias
+                    transformOrigin = TransformOrigin(0.5f, 0.5f)
+                }
+            }
+            .drawBehind {
+                val strength = pressAnim.value.coerceIn(0f, 1f)
+                if (strength > 0f) {
+                    val focus = pointerPos ?: center
+                    val reach = maxOf(size.width, size.height).coerceIn(40.dp.toPx(), 180.dp.toPx())
                     drawCircle(
-                        brush = Brush.linearGradient(
+                        brush = Brush.radialGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.75f),
-                                Color.White.copy(alpha = 0.35f),
-                                Color.White.copy(alpha = 0.16f)
+                                Color.White.copy(alpha = 0.20f * strength),
+                                Color.White.copy(alpha = 0f)
                             ),
-                            start = Offset(0f, 0f),
-                            end = Offset(size.width, size.height)
+                            center = focus,
+                            radius = reach
                         ),
-                        style = Stroke(width = 1.dp.toPx())
+                        radius = reach,
+                        center = focus
                     )
                 }
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Search,
-                contentDescription = if (isSearchActive) "Close search" else "Search music",
-                tint = searchTintState.value,
-                modifier = Modifier.size(23.dp)
-            )
-        }
+            }
+    ) {
+        content()
     }
 }
 
-/** Downscales a capture to frost width and box-blurs it (cheap at ~140px wide). */
+/** Frost slice with paraxial edge refraction strips (capsule) or dome
+ *  magnification strips (held lens centerBoost). */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMornyeGlassSlice(
+    bitmap: ImageBitmap,
+    chromeWidthPx: Float,
+    chromeHeightPx: Float,
+    leftPx: Float,
+    topPx: Float,
+    edgeBoost: Float,
+    centerBoost: Float
+) {
+    val bmpW = bitmap.width.toFloat().coerceAtLeast(1f)
+    val bmpH = bitmap.height.toFloat().coerceAtLeast(1f)
+    val srcLeft = (leftPx / chromeWidthPx.coerceAtLeast(1f) * bmpW).roundToInt()
+        .coerceIn(0, bitmap.width - 1)
+    val srcTop = (topPx / chromeHeightPx.coerceAtLeast(1f) * bmpH).roundToInt()
+    val srcW = (size.width / chromeWidthPx.coerceAtLeast(1f) * bmpW).roundToInt()
+        .coerceIn(1, bitmap.width - srcLeft)
+    val sliceH = (size.height / chromeHeightPx.coerceAtLeast(1f) * bmpH).roundToInt()
+        .coerceIn(1, bitmap.height - srcTop.coerceIn(0, bitmap.height - 1))
+    val safeTop = srcTop.coerceIn(0, bitmap.height - sliceH.coerceAtMost(bitmap.height))
+    drawMornyeStripSlice(bitmap, srcLeft, safeTop, srcW, sliceH, edgeBoost, centerBoost)
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMornyeLensSlice(
+    bitmap: ImageBitmap,
+    fracLeft: Float,
+    fracTop: Float,
+    fracW: Float,
+    fracH: Float
+) {
+    val srcX = (fracLeft * bitmap.width).roundToInt().coerceIn(0, bitmap.width - 1)
+    val srcY = (fracTop * bitmap.height).roundToInt().coerceIn(0, bitmap.height - 1)
+    val srcW = (fracW * bitmap.width).roundToInt().coerceIn(1, bitmap.width - srcX)
+    val srcH = (fracH * bitmap.height).roundToInt().coerceIn(1, bitmap.height - srcY)
+    // ios27Indicator dome: center magnifies most.
+    drawMornyeStripSlice(bitmap, srcX, srcY, srcW, srcH, edgeBoost = 0f, centerBoost = 0.35f)
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMornyeStripSlice(
+    bitmap: ImageBitmap,
+    srcX: Int,
+    srcY: Int,
+    srcW: Int,
+    srcH: Int,
+    edgeBoost: Float,
+    centerBoost: Float
+) {
+    val strips = 12
+    val weights = FloatArray(strips) { strip ->
+        val cy = (strip + 0.5f) / strips
+        val d = 2f * cy - 1f
+        val magnify = 1f + centerBoost * (1f - d * d) + edgeBoost * abs(d).pow(3)
+        1f / magnify
+    }
+    val sum = weights.sum()
+    var srcYFloat = srcY.toFloat()
+    var dstY = 0f
+    val stripDstH = size.height / strips
+    for (strip in 0 until strips) {
+        val stripSrcH = srcH * (weights[strip] / sum)
+        drawImage(
+            image = bitmap,
+            srcOffset = IntOffset(srcX, srcYFloat.roundToInt().coerceIn(0, bitmap.height - 1)),
+            srcSize = IntSize(srcW, stripSrcH.roundToInt().coerceAtLeast(1)),
+            dstOffset = IntOffset(0, dstY.roundToInt()),
+            dstSize = IntSize(size.width.roundToInt(), (stripDstH + 1f).roundToInt())
+        )
+        srcYFloat += stripSrcH
+        dstY += stripDstH
+    }
+}
+
+private fun downscaleSharpBackdrop(source: Bitmap, targetW: Int = 512): Bitmap? {
+    val safeW = source.width.coerceAtLeast(1)
+    val scale = (targetW.toFloat() / safeW).coerceAtMost(1f)
+    val scaledW = (safeW * scale).toInt().coerceAtLeast(1)
+    val scaledH = (source.height * scale).toInt().coerceAtLeast(1)
+    val scaled = Bitmap.createScaledBitmap(source, scaledW, scaledH, true)
+    return if (scaled === source) source.copy(Bitmap.Config.ARGB_8888, false) else scaled
+}
+
+
 private fun downscaleAndBlurBackdrop(source: Bitmap): Bitmap? {
     val targetW = 192
     val safeW = source.width.coerceAtLeast(1)

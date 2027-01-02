@@ -29,6 +29,12 @@ Updated: 2027-01-01
   Material design (detached search orb, no magnifying lens, plain tonal pill,
   outlined unselected glyphs); miniplayer collapse-shrink moved to draw-phase
   scale (was per-frame relayout glitch). Note v2.17.15 shipped the Mornye nav.
+- Local-only nav rebuild from scratch (Mornye source port): MornyeBottomBar/
+  MornyeTabBar/MornyeSelectionPill/MornyeGlassPress + liquid_glass_widgets
+  1.30.0 ios27 presets ported to Compose (Search = last destination inside
+  capsule, held lens, fold-to-circles morph, capture-based frost/refraction);
+  miniplayer collapse shrink is now uniform scale (content actually shrinks)
+  inset to clear folded circles. NOT pushed yet in this state.
 - No local Android SDK/Kotlin toolchain: CI is the only compile/test gate.
 
 ## Key paths

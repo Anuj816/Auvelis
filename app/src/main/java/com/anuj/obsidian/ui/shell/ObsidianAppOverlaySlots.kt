@@ -181,23 +181,25 @@ internal fun ObsidianMiniPlayerSlot(
                 val expand = if (isReducedMotion || !rawExpand.isFinite()) 0f else rawExpand.coerceIn(0f, 1f)
                 // Dock-collapse shrink in the draw phase: the old layout-phase width
                 // animation re-measured the whole bar every frame (text/artwork
-                // relayout thrash = visible glitch). Scaling the layer gives the
-                // same visual shrink with zero relayout.
+                // relayout thrash = visible glitch), and a horizontal-only scale
+                // squashed the text/artwork. Mornye's folded chrome leaves a 60dp
+                // spacer each side of the player; mirror that with a uniform
+                // scale (both axes, so content actually shrinks proportionally
+                // instead of congesting) inset 72dp per side to clear the
+                // folded leading/search circles, zero relayout.
                 val rawCollapse = dockCollapseProgressProvider()
                 val collapse = if (rawCollapse.isFinite()) rawCollapse.coerceIn(0f, 1f) else 0f
-                val reserveFraction = if (size.width > 0f) {
-                    (miniPlayerDockCollapseReserveDp(collapse).dp.toPx() / size.width).coerceIn(0f, 0.45f)
+                val foldedFraction = if (size.width > 0f) {
+                    ((size.width - 144.dp.toPx()) / size.width).coerceIn(0.6f, 1f)
                 } else {
-                    0f
+                    1f
                 }
-                scaleX = (1f + expand * 0.13f) * (1f - reserveFraction)
-                scaleY = 1f + expand * 0.13f
+                val collapseScale = 1f - collapse * (1f - foldedFraction)
+                scaleX = (1f + expand * 0.13f) * collapseScale
+                scaleY = (1f + expand * 0.13f) * collapseScale
                 alpha = 1f - expand * 0.16f
                 // Anchor lift at the dock edge so the bar grows upward, not over the nav bar.
-                // As dock-collapse progresses the X anchor slides to the left edge:
-                // the shrink then eats in from the right, leaving the search orb
-                // (which stays visible while the dock collapses) uncovered.
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f * (1f - collapse), 1f)
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
             },
         track = miniSlice.currentTrack,
         isPlaying = miniSlice.isPlaying,
