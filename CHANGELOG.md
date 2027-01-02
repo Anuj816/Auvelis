@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.17.16] - 2027-01-02
+
+### Changed
+- Navigation bar is back to the clean Material design: search is a detached orb button again (not a dock tab), icons are filled-when-selected / outlined-when-not in theme colors, and the selection indicator is a plain tonal pill — the magnifying/oval lens experiment is removed.
+- Nav backdrop capture optimized: refreshes now only produce the blurred frost the dock actually draws (the unused sharp magnification capture was removed), roughly halving per-capture cost.
+
+### Fixed
+- Mini-player shrink animation no longer glitches: dock-collapse shrinking now scales in the draw phase instead of re-measuring the whole bar's layout every animation frame.
+
 ## [2.17.15] - 2027-01-02
 
 ### Changed
