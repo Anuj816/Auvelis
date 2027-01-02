@@ -904,13 +904,13 @@ fun ObsidianSlidingBottomNavBar(
                                     }
                                     val morphDist = kotlin.math.abs(morphTarget - slot)
                                     val velStretch = (kotlin.math.abs(indicatorSlotAnim.velocity) * 0.012f).coerceIn(0f, 0.18f)
-                                    val widthMorph = 1f + (morphDist * 0.70f).coerceIn(0f, 0.80f) + velStretch * 0.5f
-                                    scaleX = lens.first * 1.05f * widthMorph
+                                    val widthMorph = 1f + (morphDist * 0.38f).coerceIn(0f, 0.45f) + velStretch * 0.5f
+                                    scaleX = lens.first * 1.42f * widthMorph
                                     // Lens floats inset (slot height ~84% of capsule):
                                     // it no longer overflows into the rim; a wide
                                     // morph squashes height slightly, like the
                                     // reference bubble mid-travel.
-                                    scaleY = lens.second * (1f - (widthMorph - 1f) * 0.07f) * (1f - velStretch * 0.3f)
+                                    scaleY = lens.second * 0.92f * (1f - (widthMorph - 1f) * 0.07f) * (1f - velStretch * 0.3f)
                                     shape = CircleShape
                                     clip = true
                                 }
@@ -959,8 +959,8 @@ fun ObsidianSlidingBottomNavBar(
                                             val dockSliceW = (backdrop.width * backdropDockFraction).roundToInt().coerceIn(1, backdrop.width)
                                             val srcW = (dockSliceW / slotsF).roundToInt().coerceAtLeast(1)
                                             val srcX = ((slotNow.coerceIn(0f, slotsF) / slotsF) * dockSliceW).roundToInt().coerceIn(0, (dockSliceW - srcW).coerceAtLeast(0))
-                                            val dstW = size.width * 1.34f
-                                            val dstH = size.height * 1.30f
+                                            val dstW = size.width * 1.55f
+                                            val dstH = size.height * 1.48f
                                             drawImage(
                                                 image = backdrop,
                                                 srcOffset = IntOffset(srcX, 0),
@@ -1049,8 +1049,8 @@ fun ObsidianSlidingBottomNavBar(
                             ObsidianNavTabItem(
                                 item = item,
                                 isSelected = isSelected,
-                                selectedColor = colorScheme.onSurface,
-                                unselectedColor = colorScheme.onSurface.copy(alpha = 0.88f),
+                                selectedColor = if (glassOn) Color(0xFF3FE3F5) else colorScheme.onSurface,
+                                unselectedColor = if (glassOn) Color.White.copy(alpha = 0.95f) else colorScheme.onSurface.copy(alpha = 0.88f),
                                 isReducedMotion = isReducedMotion,
                                 indication = tabRipple,
                                 onSelectTab = onSelectTab,
@@ -1070,8 +1070,8 @@ fun ObsidianSlidingBottomNavBar(
                 isSearchActive = isSearchActive,
                 activeBgColor = searchActiveFill,
                 inactiveBgColor = searchGlassFill,
-                activeTintColor = colorScheme.onSurface,
-                inactiveTintColor = colorScheme.onSurface,
+                activeTintColor = if (glassOn) Color(0xFF3FE3F5) else colorScheme.onSurface,
+                inactiveTintColor = if (glassOn) Color.White.copy(alpha = 0.95f) else colorScheme.onSurface,
                 activeBorder = BorderStroke(0.dp, Color.Transparent),
                 inactiveBorder = BorderStroke(0.dp, Color.Transparent),
                 isReducedMotion = isReducedMotion,
@@ -1165,7 +1165,7 @@ private fun ObsidianNavTabContentLeaf(
         contentDescription = item.label,
         tint = contentTint,
         modifier = Modifier
-            .size(24.dp)
+            .size(25.dp)
             .graphicsLayer {
                 val s = iconScaleState.value
                 scaleX = s
@@ -1177,7 +1177,7 @@ private fun ObsidianNavTabContentLeaf(
         text = item.label,
         color = contentTint,
         fontFamily = ObsidianTheme.bodyFont,
-        fontSize = DesignTokens.Type.micro,
+        fontSize = 11.sp,
         letterSpacing = 0.1.sp,
         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
         maxLines = 1,
@@ -1255,8 +1255,8 @@ private fun ObsidianNavSearchOrb(
                     if (bmp != null && anim != null && backdropSrcWidthFraction > 0f) {
                         val srcX = (bmp.width * backdropSrcOffsetFraction).roundToInt().coerceIn(0, bmp.width)
                         val srcW = (bmp.width * backdropSrcWidthFraction).roundToInt().coerceIn(1, bmp.width - srcX)
-                        val magnifiedW = size.width * 1.25f
-                        val magnifiedH = size.height * 1.25f
+                        val magnifiedW = size.width * 1.45f
+                        val magnifiedH = size.height * 1.45f
                         drawImage(
                             image = bmp,
                             srcOffset = IntOffset(srcX, 0),
