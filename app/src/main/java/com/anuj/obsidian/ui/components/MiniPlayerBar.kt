@@ -47,6 +47,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -639,28 +649,29 @@ fun MiniPlayerBar(
                         modifier = Modifier.weight(1f)
                     ) { animTrack ->
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
+                            MarqueeText(
                                 text = animTrack.title,
-                                color = colors.textPrimary,
-                                fontFamily = ObsidianTheme.displayFont,
-                                fontSize = DesignTokens.Type.headline,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.25).sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(
+                                    color = colors.textPrimary,
+                                    fontFamily = ObsidianTheme.displayFont,
+                                    fontSize = DesignTokens.Type.headline,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.25).sp
+                                ),
+                                reducedMotion = isReducedMotion,
                                 modifier = Modifier
                                     .sharedTrackTitle(animTrack.id, alignment = Alignment.CenterStart)
-                                    .basicMarquee()
                                     .testTag("mini_player_title")
                             )
                             Spacer(modifier = Modifier.height(1.dp))
-                            Text(
+                            MarqueeText(
                                 text = animTrack.artist.ifBlank { "Unknown Artist" },
-                                color = colors.textSecondary,
-                                fontFamily = ObsidianTheme.bodyFont,
-                                fontSize = DesignTokens.Type.body,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                style = TextStyle(
+                                    color = colors.textSecondary,
+                                    fontFamily = ObsidianTheme.bodyFont,
+                                    fontSize = DesignTokens.Type.body
+                                ),
+                                reducedMotion = isReducedMotion,
                                 modifier = Modifier
                                     .sharedTrackArtist(animTrack.id, alignment = Alignment.CenterStart)
                                     .testTag("mini_player_artist")
@@ -1078,4 +1089,78 @@ private fun MiniPlayerSeekbarTrackCanvas(
                 }
             }
     )
+}
+
+/**
+ * Single-line text that slides smoothly when it overflows: brief pause,
+ * constant-speed linear travel (45dp/s), seamless wrap (second copy lands
+ * exactly where the first started), pause, repeat. Offset is read in the
+ * draw phase only — scrolling costs zero recomposition. Static ellipsis
+ * when the text fits or reduced motion is on.
+ */
+@Composable
+private fun MarqueeText(
+    text: String,
+    style: TextStyle,
+    reducedMotion: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val fullWidthPx = remember(text, style, textMeasurer) {
+        textMeasurer.measure(
+            text = text,
+            style = style,
+            maxLines = 1,
+            constraints = Constraints(maxWidth = Int.MAX_VALUE)
+        ).size.width
+    }
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val containerWidthPx = with(density) { maxWidth.toPx() }
+        val overflows = !reducedMotion && fullWidthPx > containerWidthPx && containerWidthPx > 0f
+        if (!overflows) {
+            Text(
+                text = text,
+                style = style,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            val offsetAnim = remember(text) { Animatable(0f) }
+            val gapPx = with(density) { 48.dp.toPx() }
+            val velocityPxPerSec = with(density) { 45.dp.toPx() }
+            LaunchedEffect(text, fullWidthPx) {
+                val travelPx = fullWidthPx + gapPx
+                val durationMs = (travelPx / velocityPxPerSec * 1000f)
+                    .toInt().coerceAtLeast(600)
+                while (true) {
+                    kotlinx.coroutines.delay(1200L)
+                    offsetAnim.snapTo(0f)
+                    offsetAnim.animateTo(
+                        targetValue = travelPx,
+                        animationSpec = tween(durationMillis = durationMs, easing = LinearEasing)
+                    )
+                    kotlinx.coroutines.delay(2000L)
+                }
+            }
+            Box(modifier = Modifier.clip(androidx.compose.ui.graphics.RectangleShape)) {
+                Row(
+                    modifier = Modifier.graphicsLayer {
+                        translationX = -offsetAnim.value
+                    }
+                ) {
+                    Text(text = text, style = style, maxLines = 1, softWrap = false)
+                    Spacer(modifier = Modifier.width(48.dp))
+                    Text(
+                        text = text,
+                        style = style,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.clearAndSetSemantics { }
+                    )
+                }
+            }
+        }
+    }
 }

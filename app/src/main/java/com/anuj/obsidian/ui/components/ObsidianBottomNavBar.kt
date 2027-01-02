@@ -29,6 +29,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.boundsInWindow
@@ -402,6 +403,16 @@ fun ObsidianSlidingBottomNavBar(
         if (dockCollapseProgressProvider != null) return@LaunchedEffect
         foldAnim.snapTo(fallbackFold.value)
     }
+    // Threshold flips only: fold geometry reads foldAnim in layout/draw
+    // phases, so composition recomposes solely when these cross.
+    var halfFolded by remember { mutableStateOf(false) }
+    var fullyFolded by remember { mutableStateOf(false) }
+    LaunchedEffect(foldAnim) {
+        snapshotFlow { foldAnim.value }.collect { v ->
+            halfFolded = v >= 0.5f
+            fullyFolded = v >= 0.995f
+        }
+    }
 
     // ---- Selection pill state (MornyeSelectionPill).
     val slideAnim = remember { Animatable(slotAlignment(selectedDest)) }
@@ -522,32 +533,16 @@ fun ObsidianSlidingBottomNavBar(
     // ---- Backdrop capture over the exact chrome rect (frost + sharp).
     val backdropWindow = (LocalContext.current as? Activity)?.window
     val frostState = remember { mutableStateOf<ImageBitmap?>(null) }
-    val sharpState = remember { mutableStateOf<ImageBitmap?>(null) }
     var frostBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var frostCenterLuma by remember { mutableFloatStateOf(0.5f) }
-    var sharpBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var pooledCaptureBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var captureHidden by remember { mutableStateOf(false) }
     var chromeWindowRect by remember { mutableStateOf<android.graphics.Rect?>(null) }
-    val backdropAlpha = remember { Animatable(0f) }
-    var backdropFadePlayed by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         onDispose {
             frostBitmap?.recycle(); frostBitmap = null; frostState.value = null
-            sharpBitmap?.recycle(); sharpBitmap = null; sharpState.value = null
             pooledCaptureBitmap?.recycle(); pooledCaptureBitmap = null
-        }
-    }
-    LaunchedEffect(frostState.value) {
-        if (frostState.value != null) {
-            if (isReducedMotion || backdropFadePlayed) {
-                backdropAlpha.snapTo(1f)
-            } else {
-                backdropAlpha.snapTo(0f)
-                backdropAlpha.animateTo(1f, animationSpec = tween(durationMillis = 240))
-                backdropFadePlayed = true
-            }
         }
     }
 
@@ -566,16 +561,11 @@ fun ObsidianSlidingBottomNavBar(
                 val scrollJustEnded = wasScrolling && !scrolling
                 wasScrolling = scrolling
                 val chromeRect = chromeWindowRect
-                val tier = DevicePerformanceManager.currentBudget.tier
-                val midScrollIntervalMs = when (tier) {
-                    DevicePerformanceTier.POTATO -> Long.MAX_VALUE
-                    DevicePerformanceTier.LOW -> 350L
-                    else -> 220L
-                }
-                val nowMs = System.currentTimeMillis()
+                // Settle-only captures (super-optimized): first frame, scroll
+                // end (pager or list), page change. No mid-scroll refresh —
+                // the frost is tint-dominated, so a stale frame reads fine.
                 val shouldCapture = captureCount < 1 || scrollJustEnded ||
-                    pagerState.settledPage != lastCapturedPage ||
-                    (scrolling && nowMs - lastCaptureMs >= midScrollIntervalMs)
+                    pagerState.settledPage != lastCapturedPage
                 if (shouldCapture && !isPlayerOpen && chromeRect != null &&
                     chromeRect.width() > 0 && chromeRect.height() > 0
                 ) {
@@ -615,16 +605,6 @@ fun ObsidianSlidingBottomNavBar(
                             lastCaptureMs = System.currentTimeMillis()
                             lastCapturedPage = pagerState.settledPage
                             val blurred = withContext(Dispatchers.Default) { downscaleAndBlurBackdrop(captured) }
-                            val sharp = if (tier == DevicePerformanceTier.POTATO) {
-                                null
-                            } else {
-                                withContext(Dispatchers.Default) {
-                                    downscaleSharpBackdrop(
-                                        captured,
-                                        targetW = if (tier == DevicePerformanceTier.LOW) 288 else 512
-                                    )
-                                }
-                            }
                             if (blurred != null && blurred.width > 0 && blurred.height > 0) {
                                 val px = blurred.getPixel(blurred.width / 2, blurred.height / 2)
                                 frostCenterLuma = (0.2126f * android.graphics.Color.red(px) +
@@ -634,19 +614,10 @@ fun ObsidianSlidingBottomNavBar(
                             val prevFrost = frostBitmap
                             frostBitmap = blurred
                             frostState.value = blurred?.asImageBitmap()
-                            val prevSharp = sharpBitmap
-                            sharpBitmap = sharp
-                            sharpState.value = sharp?.asImageBitmap()
                             if (prevFrost != null && prevFrost !== blurred) {
                                 scope.launch {
                                     kotlinx.coroutines.delay(96)
                                     runCatching { prevFrost.recycle() }
-                                }
-                            }
-                            if (prevSharp != null && prevSharp !== sharp) {
-                                scope.launch {
-                                    kotlinx.coroutines.delay(96)
-                                    runCatching { prevSharp.recycle() }
                                 }
                             }
                         }
@@ -654,7 +625,7 @@ fun ObsidianSlidingBottomNavBar(
                         captureHidden = false
                     }
                 }
-                kotlinx.coroutines.delay(if (scrolling) 100L else 300L)
+                kotlinx.coroutines.delay(if (scrolling) 100L else 500L)
             }
         }
     }
@@ -706,13 +677,6 @@ fun ObsidianSlidingBottomNavBar(
             .padding(bottom = 8.dp)
     ) {
         val chromeWidthDp = maxWidth
-        val fold = foldAnim.value
-        val amount = when {
-            fold > 0.995f -> 1f
-            fold < 0.005f -> 0f
-            else -> fold.coerceIn(0f, 1f)
-        }
-        val folded = amount >= 0.995f
         val labelHeightDp = 16f
         val fullIconBottom = 8f + maxOf(64f, 37f + labelHeightDp) / 2f + (labelHeightDp + 2f) / 2f
         fun fullIconStartDp(index: Int): Float {
@@ -740,25 +704,33 @@ fun ObsidianSlidingBottomNavBar(
                     .height(80.dp)
             ) {
                 val slotWidthPx = with(density) { maxWidth.toPx() }
-                val capsuleWidth = (chromeWidthDp.value + (MornyeFoldedSizeDp - chromeWidthDp.value) * amount).dp
-                val capsuleHeight = (64f + (MornyeFoldedSizeDp - 64f) * amount).dp
-                val capsuleRadius = (32f + (MornyeFoldedSizeDp / 2f - 32f) * amount).dp
-                val capsuleBottomInset = (8f * (1f - amount)).dp
 
                 // Capsule glass (MornyeGlass.navigation + _capsule morph).
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(bottom = capsuleBottomInset)
-                        .width(capsuleWidth)
-                        .height(capsuleHeight)
+                        .layout { measurable, constraints ->
+                            val amt = foldAnim.value.coerceIn(0f, 1f)
+                            val w = (constraints.maxWidth * (1f - amt) + 52.dp.toPx() * amt)
+                                .roundToInt().coerceAtLeast(1)
+                            val capH = ((64f + (52f - 64f) * amt).dp.toPx()).roundToInt().coerceAtLeast(1)
+                            val inset = ((8f * (1f - amt)).dp.toPx()).roundToInt()
+                            val placeable = measurable.measure(
+                                Constraints(minWidth = w, maxWidth = w, minHeight = capH, maxHeight = capH)
+                            )
+                            layout(w, capH + inset) { placeable.place(0, 0) }
+                        }
+                ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
                         .shadow(
                             elevation = if (isDark) 2.dp else 7.dp,
-                            shape = RoundedCornerShape(capsuleRadius),
+                            shape = RoundedCornerShape(50),
                             ambientColor = Color.Black.copy(alpha = if (isDark) 0.14f else 0.08f),
                             spotColor = Color.Black.copy(alpha = if (isDark) 0.14f else 0.08f)
                         )
-                        .clip(RoundedCornerShape(capsuleRadius))
+                        .clip(RoundedCornerShape(50))
                         .graphicsLayer {
                             val p = if (lensEnabled) pressAnim.value.coerceIn(0f, 1f) else 0f
                             scaleX = 1f + 0.025f * p
@@ -777,7 +749,7 @@ fun ObsidianSlidingBottomNavBar(
                                 endY = size.height,
                                 stops = listOf(0f, 0.14f, 0.5f, 0.86f, 1f)
                             )
-                            val corner = CornerRadius(capsuleRadius.toPx(), capsuleRadius.toPx())
+                            val corner = CornerRadius(size.height / 2f, size.height / 2f)
                             onDrawBehind {
                                 // Flat fallback fill (MornyeGlass tint).
                                 drawRect(color = if (glassOn) Color.Transparent else colorScheme.surfaceContainerHigh)
@@ -787,14 +759,13 @@ fun ObsidianSlidingBottomNavBar(
                                 }
                                 if (glassOn && frost != null) {
                                     val chromeW = slotWidthPx.coerceAtLeast(1f)
+                                    val amt = foldAnim.value.coerceIn(0f, 1f)
                                     drawMornyeGlassSlice(
                                         bitmap = frost,
                                         chromeWidthPx = chromeW,
                                         chromeHeightPx = with(density) { 80.dp.toPx() },
                                         leftPx = 0f,
-                                        topPx = with(density) { (80f - capsuleBottomInset.value - capsuleHeight.value).dp.toPx() },
-                                        edgeBoost = 0.5f * (0.45f + 0.15f * if (lensEnabled) pressAnim.value.coerceIn(0f, 1f) else 0f) / 0.45f,
-                                        centerBoost = 0f
+                                        topPx = with(density) { (8f + 20f * amt).dp.toPx() }
                                     )
                                     drawRect(color = glassTintColor)
                                     if (isDark) {
@@ -817,8 +788,8 @@ fun ObsidianSlidingBottomNavBar(
                                         topLeft = Offset(0.8.dp.toPx(), 0.8.dp.toPx()),
                                         size = Size(size.width - 1.6.dp.toPx(), size.height - 1.6.dp.toPx()),
                                         cornerRadius = CornerRadius(
-                                            (capsuleRadius.toPx() - 0.8.dp.toPx()).coerceAtLeast(0f),
-                                            (capsuleRadius.toPx() - 0.8.dp.toPx()).coerceAtLeast(0f)
+                                            (size.height / 2f - 0.8.dp.toPx()).coerceAtLeast(0f),
+                                            (size.height / 2f - 0.8.dp.toPx()).coerceAtLeast(0f)
                                         ),
                                         style = Stroke(width = 0.6.dp.toPx())
                                     )
@@ -827,12 +798,13 @@ fun ObsidianSlidingBottomNavBar(
                         }
                         .testTag("nav_dock_container")
                 )
+                }
 
                 // Pill stage: padding h6 v5 around 54dp items (MornyeTabBar).
                 BoxWithConstraints(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(bottom = capsuleBottomInset)
+                        .padding(bottom = 8.dp)
                         .fillMaxWidth()
                         .height(64.dp)
                         .padding(horizontal = 6.dp, vertical = 5.dp)
@@ -841,7 +813,6 @@ fun ObsidianSlidingBottomNavBar(
                     val pillHeightPx = with(density) { maxHeight.toPx() }
                     val slotWPx = if (destCount > 0) pillWidthPx / destCount else pillWidthPx
                     val velocityTracker = remember { VelocityTracker() }
-                    val amountNow by rememberUpdatedState(amount)
 
                     fun alignmentVelocityPx(velocityPxPerSec: Float, widthPx: Float): Float {
                         val travel = widthPx * (1f - 1f / destCount.coerceAtLeast(1))
@@ -850,7 +821,7 @@ fun ObsidianSlidingBottomNavBar(
                         return velocityPxPerSec * 2f / travel * rtl
                     }
                     fun preview(pointerXPx: Float, widthPx: Float) {
-                        if (widthPx <= 0f || destCount == 0 || amountNow >= 0.5f) return
+                        if (widthPx <= 0f || destCount == 0 || halfFolded) return
                         val visual = floor(pointerXPx / widthPx * destCount).toInt().coerceIn(0, destCount - 1)
                         val logical = if (isRtl) destCount - 1 - visual else visual
                         val halfItem = widthPx / destCount / 2f
@@ -932,7 +903,7 @@ fun ObsidianSlidingBottomNavBar(
                                     .fillMaxHeight()
                                     .selectable(
                                         selected = isSelectedDest,
-                                        enabled = amount < 0.5f,
+                                        enabled = !halfFolded,
                                         role = Role.Tab,
                                         onClick = { onDestinationChanged(index) }
                                     )
@@ -970,13 +941,9 @@ fun ObsidianSlidingBottomNavBar(
                             pillWidthPx = pillWidthPx,
                             pillHeightPx = pillHeightPx,
                             slotWPx = slotWPx,
-                            destCount = destCount,
                             isRtl = isRtl,
                             slideProvider = { slideAnim.value },
                             pressProvider = { pressAnim.value },
-                            sharpState = sharpState,
-                            frostState = frostState,
-                            chromeWidthPx = slotWidthPx,
                             isDark = isDark
                         )
                     }
@@ -991,7 +958,7 @@ fun ObsidianSlidingBottomNavBar(
                                     while (true) {
                                         val down = awaitFirstDown(requireUnconsumed = false)
                                         val widthPx = size.width.toFloat()
-                                        if (widthPx > 0f && amountNow < 0.5f) {
+                                        if (widthPx > 0f && !halfFolded) {
                                             val visual = floor(down.position.x / widthPx * destCount)
                                                 .toInt().coerceIn(0, destCount - 1)
                                             pressedIndex = if (isRtl) destCount - 1 - visual else visual
@@ -1046,57 +1013,54 @@ fun ObsidianSlidingBottomNavBar(
             }
 
             // -- Compact side circles (leading + search), Mornye moving icons --
-            val showLeading = folded
-            val showSearchCircle = hasSearch && amount > 0f
-            if (showLeading || showSearchCircle) {
-                val clampedFold = fold.coerceIn(0f, 1f)
-                val grown = clampedFold.toDouble().pow(0.6).toFloat() * (1f + abs(fold - clampedFold) * 2f)
-                val stretch = (abs(foldVelocity) * 0.045f).coerceIn(0f, 0.28f)
-                if (showLeading) {
-                    val leadingDest = destinations[leadingIndex]
-                    val xDp = (fullIconStartDp(leadingIndex) - MornyeFoldedSizeDp / 2f) * (1f - amount)
-                    val bottomDp = fullIconBottom * (1f - amount) + 34f * amount - MornyeFoldedSizeDp / 2f
-                    CompactCircle(
-                        dest = leadingDest,
-                        isSelected = leadingIndex == selectedDest,
-                        xDp = xDp,
-                        bottomDp = bottomDp,
-                        alignStart = true,
-                        glassOn = glassOn,
-                        glassTintColor = glassTintColor,
-                        frostState = frostState,
-                        frostLuma = frostCenterLuma,
-                        chromeWidthDp = chromeWidthDp.value,
-                        isDark = isDark,
-                        stretchScaleX = grown * (1f + stretch),
-                        stretchScaleY = grown * (1f - stretch * 0.6f),
-                        onClick = {
-                            if (leadingIndex == 0) onSelectTab(items.first().tab)
-                            else onSelectTab(destinations[leadingIndex].tab)
-                        }
-                    )
+            // Always composed; fold geometry is read in layout/draw phases
+            // and visibility via layer alpha, so folding never recomposes.
+            CompactCircle(
+                dest = destinations[leadingIndex],
+                isSelected = leadingIndex == selectedDest,
+                alignStart = true,
+                glassOn = glassOn,
+                glassTintColor = glassTintColor,
+                frostState = frostState,
+                frostLuma = frostCenterLuma,
+                chromeWidthDp = chromeWidthDp.value,
+                isDark = isDark,
+                enabled = fullyFolded,
+                foldProvider = { foldAnim.value },
+                velocityProvider = { foldVelocity },
+                positionProvider = {
+                    val amt = foldAnim.value.coerceIn(0f, 1f)
+                    val x = (fullIconStartDp(leadingIndex) - MornyeFoldedSizeDp / 2f) * (1f - amt)
+                    val bottom = fullIconBottom * (1f - amt) + 34f * amt - MornyeFoldedSizeDp / 2f
+                    x to bottom
+                },
+                onClick = {
+                    if (leadingIndex == 0) onSelectTab(items.first().tab)
+                    else onSelectTab(destinations[leadingIndex].tab)
                 }
-                if (showSearchCircle) {
-                    val searchDest = destinations[searchIndex]
-                    val fromRightDp = (chromeWidthDp.value - fullIconStartDp(searchIndex) - MornyeFoldedSizeDp / 2f) * (1f - amount)
-                    val bottomDp = fullIconBottom * (1f - amount) + 34f * amount - MornyeFoldedSizeDp / 2f
-                    CompactCircle(
-                        dest = searchDest,
-                        isSelected = selectedDest == searchIndex,
-                        xDp = fromRightDp,
-                        bottomDp = bottomDp,
-                        alignStart = false,
-                        glassOn = glassOn,
-                        glassTintColor = glassTintColor,
-                        frostState = frostState,
-                        frostLuma = frostCenterLuma,
-                        chromeWidthDp = chromeWidthDp.value,
-                        isDark = isDark,
-                        stretchScaleX = grown * (1f + stretch),
-                        stretchScaleY = grown * (1f - stretch * 0.6f),
-                        onClick = { onOpenSearch?.invoke() }
-                    )
-                }
+            )
+            if (hasSearch) {
+                CompactCircle(
+                    dest = destinations[searchIndex],
+                    isSelected = selectedDest == searchIndex,
+                    alignStart = false,
+                    glassOn = glassOn,
+                    glassTintColor = glassTintColor,
+                    frostState = frostState,
+                    frostLuma = frostCenterLuma,
+                    chromeWidthDp = chromeWidthDp.value,
+                    isDark = isDark,
+                    enabled = halfFolded,
+                    foldProvider = { foldAnim.value },
+                    velocityProvider = { foldVelocity },
+                    positionProvider = {
+                        val amt = foldAnim.value.coerceIn(0f, 1f)
+                        val fromRight = (chromeWidthDp.value - fullIconStartDp(searchIndex) - MornyeFoldedSizeDp / 2f) * (1f - amt)
+                        val bottom = fullIconBottom * (1f - amt) + 34f * amt - MornyeFoldedSizeDp / 2f
+                        fromRight to bottom
+                    },
+                    onClick = { onOpenSearch?.invoke() }
+                )
             }
         }
     }
@@ -1107,13 +1071,9 @@ private fun HeldLens(
     pillWidthPx: Float,
     pillHeightPx: Float,
     slotWPx: Float,
-    destCount: Int,
     isRtl: Boolean,
     slideProvider: () -> Float,
     pressProvider: () -> Float,
-    sharpState: androidx.compose.runtime.State<ImageBitmap?>,
-    frostState: androidx.compose.runtime.State<ImageBitmap?>,
-    chromeWidthPx: Float,
     isDark: Boolean
 ) {
     Box(
@@ -1138,25 +1098,6 @@ private fun HeldLens(
             .drawBehind {
                 val p = pressProvider().coerceIn(0f, 1f)
                 if (p <= 0.001f) return@drawBehind
-                val bmp = sharpState.value ?: frostState.value
-                if (bmp != null) {
-                    val alignment = slideProvider().coerceIn(-1f, 1f)
-                    val shown = if (isRtl) -alignment else alignment
-                    val frac = ((shown + 1f) / 2f).coerceIn(0f, 1f)
-                    val slotLeftInPill = frac * (pillWidthPx - slotWPx)
-                    val chromeLeftPx = 6.dp.toPx() + slotLeftInPill
-                    val chromeW = chromeWidthPx.coerceAtLeast(1f)
-                    val fracLeft = (chromeLeftPx / chromeW).coerceIn(0f, 1f)
-                    val fracTop = 13f / 80f
-                    val fracW = (slotWPx / chromeW).coerceIn(0f, 1f)
-                    drawMornyeLensSlice(
-                        bitmap = bmp,
-                        fracLeft = fracLeft,
-                        fracTop = fracTop,
-                        fracW = fracW,
-                        fracH = (pillHeightPx / with(density) { 80.dp.toPx() }).coerceIn(0f, 1f)
-                    )
-                }
                 val corner = CornerRadius(size.height / 2f, size.height / 2f)
                 // Chromatic fringe (held lens chromaticAberration 0.25).
                 drawRoundRect(
@@ -1196,8 +1137,6 @@ private fun HeldLens(
 private fun CompactCircle(
     dest: ObsidianNavItem,
     isSelected: Boolean,
-    xDp: Float,
-    bottomDp: Float,
     alignStart: Boolean,
     glassOn: Boolean,
     glassTintColor: Color,
@@ -1205,8 +1144,10 @@ private fun CompactCircle(
     frostLuma: Float,
     chromeWidthDp: Float,
     isDark: Boolean,
-    stretchScaleX: Float,
-    stretchScaleY: Float,
+    enabled: Boolean,
+    foldProvider: () -> Float,
+    velocityProvider: () -> Float,
+    positionProvider: () -> Pair<Float, Float>,
     onClick: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -1215,18 +1156,32 @@ private fun CompactCircle(
         modifier = Modifier
             .align(if (alignStart) Alignment.BottomStart else Alignment.BottomEnd)
             .offset {
+                val (xDp, bottomDp) = positionProvider()
                 val x = xDp.dp.roundToPx()
                 IntOffset(if (alignStart) x else -x, -bottomDp.dp.roundToPx())
             }
             .size(MornyeFoldedSizeDp.dp)
+            .graphicsLayer {
+                val fold = foldProvider()
+                alpha = if (alignStart) {
+                    if (fold >= 0.995f) 1f else 0f
+                } else {
+                    if (fold > 0.001f) 1f else 0f
+                }
+            }
     ) {
         // Glass surface with Mornye capsule stretch (side capsules only).
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    scaleX = stretchScaleX
-                    scaleY = stretchScaleY
+                    val fold = foldProvider()
+                    val clamped = fold.coerceIn(0f, 1f)
+                    val grown = clamped.toDouble().pow(0.6).toFloat() *
+                        (1f + abs(fold - clamped) * 2f)
+                    val stretch = (abs(velocityProvider()) * 0.045f).coerceIn(0f, 0.28f)
+                    scaleX = grown * (1f + stretch)
+                    scaleY = grown * (1f - stretch * 0.6f)
                     transformOrigin = TransformOrigin(0.5f, 0.5f)
                 }
                 .clip(CircleShape)
@@ -1247,18 +1202,17 @@ private fun CompactCircle(
                         drawRect(color = if (glassOn) Color.Transparent else colorScheme.surfaceContainerHigh)
                         val frost = frostState.value
                         if (glassOn && frost != null) {
+                            val (posX, posBottom) = positionProvider()
                             val chromeW = with(density) { chromeWidthDp.dp.toPx() }.coerceAtLeast(1f)
                             val chromeH = with(density) { 80.dp.toPx() }.coerceAtLeast(1f)
-                            val leftDp = if (alignStart) xDp else chromeWidthDp - xDp - MornyeFoldedSizeDp
-                            val topDp = 80f - bottomDp - MornyeFoldedSizeDp
+                            val leftDp = if (alignStart) posX else chromeWidthDp - posX - MornyeFoldedSizeDp
+                            val topDp = 80f - posBottom - MornyeFoldedSizeDp
                             drawMornyeGlassSlice(
                                 bitmap = frost,
                                 chromeWidthPx = chromeW,
                                 chromeHeightPx = chromeH,
                                 leftPx = with(density) { leftDp.dp.toPx() },
-                                topPx = with(density) { topDp.dp.toPx() },
-                                edgeBoost = 0.5f,
-                                centerBoost = 0f
+                                topPx = with(density) { topDp.dp.toPx() }
                             )
                             drawRect(color = glassTintColor)
                             if (isDark) {
@@ -1289,7 +1243,12 @@ private fun CompactCircle(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .selectable(selected = isSelected, role = Role.Tab, onClick = onClick)
+                    .selectable(
+                        selected = isSelected,
+                        enabled = enabled,
+                        role = Role.Tab,
+                        onClick = onClick
+                    )
                     .testTag(dest.testTag + "_compact")
                     .semantics { contentDescription = dest.label },
                 contentAlignment = Alignment.Center
@@ -1406,9 +1365,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMornyeGlassSlic
     chromeWidthPx: Float,
     chromeHeightPx: Float,
     leftPx: Float,
-    topPx: Float,
-    edgeBoost: Float,
-    centerBoost: Float
+    topPx: Float
 ) {
     val bmpW = bitmap.width.toFloat().coerceAtLeast(1f)
     val bmpH = bitmap.height.toFloat().coerceAtLeast(1f)
@@ -1420,67 +1377,14 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMornyeGlassSlic
     val sliceH = (size.height / chromeHeightPx.coerceAtLeast(1f) * bmpH).roundToInt()
         .coerceIn(1, bitmap.height - srcTop.coerceIn(0, bitmap.height - 1))
     val safeTop = srcTop.coerceIn(0, bitmap.height - sliceH.coerceAtMost(bitmap.height))
-    drawMornyeStripSlice(bitmap, srcLeft, safeTop, srcW, sliceH, edgeBoost, centerBoost)
+    drawImage(
+        image = bitmap,
+        srcOffset = IntOffset(srcLeft, safeTop),
+        srcSize = IntSize(srcW, sliceH),
+        dstOffset = IntOffset(0, 0),
+        dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
+    )
 }
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMornyeLensSlice(
-    bitmap: ImageBitmap,
-    fracLeft: Float,
-    fracTop: Float,
-    fracW: Float,
-    fracH: Float
-) {
-    val srcX = (fracLeft * bitmap.width).roundToInt().coerceIn(0, bitmap.width - 1)
-    val srcY = (fracTop * bitmap.height).roundToInt().coerceIn(0, bitmap.height - 1)
-    val srcW = (fracW * bitmap.width).roundToInt().coerceIn(1, bitmap.width - srcX)
-    val srcH = (fracH * bitmap.height).roundToInt().coerceIn(1, bitmap.height - srcY)
-    // ios27Indicator dome: center magnifies most.
-    drawMornyeStripSlice(bitmap, srcX, srcY, srcW, srcH, edgeBoost = 0f, centerBoost = 0.35f)
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMornyeStripSlice(
-    bitmap: ImageBitmap,
-    srcX: Int,
-    srcY: Int,
-    srcW: Int,
-    srcH: Int,
-    edgeBoost: Float,
-    centerBoost: Float
-) {
-    val strips = 12
-    val weights = FloatArray(strips) { strip ->
-        val cy = (strip + 0.5f) / strips
-        val d = 2f * cy - 1f
-        val magnify = 1f + centerBoost * (1f - d * d) + edgeBoost * abs(d).pow(3)
-        1f / magnify
-    }
-    val sum = weights.sum()
-    var srcYFloat = srcY.toFloat()
-    var dstY = 0f
-    val stripDstH = size.height / strips
-    for (strip in 0 until strips) {
-        val stripSrcH = srcH * (weights[strip] / sum)
-        drawImage(
-            image = bitmap,
-            srcOffset = IntOffset(srcX, srcYFloat.roundToInt().coerceIn(0, bitmap.height - 1)),
-            srcSize = IntSize(srcW, stripSrcH.roundToInt().coerceAtLeast(1)),
-            dstOffset = IntOffset(0, dstY.roundToInt()),
-            dstSize = IntSize(size.width.roundToInt(), (stripDstH + 1f).roundToInt())
-        )
-        srcYFloat += stripSrcH
-        dstY += stripDstH
-    }
-}
-
-private fun downscaleSharpBackdrop(source: Bitmap, targetW: Int = 512): Bitmap? {
-    val safeW = source.width.coerceAtLeast(1)
-    val scale = (targetW.toFloat() / safeW).coerceAtMost(1f)
-    val scaledW = (safeW * scale).toInt().coerceAtLeast(1)
-    val scaledH = (source.height * scale).toInt().coerceAtLeast(1)
-    val scaled = Bitmap.createScaledBitmap(source, scaledW, scaledH, true)
-    return if (scaled === source) source.copy(Bitmap.Config.ARGB_8888, false) else scaled
-}
-
 
 private fun downscaleAndBlurBackdrop(source: Bitmap): Bitmap? {
     val targetW = 192
