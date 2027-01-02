@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.17.17] - 2027-01-02
+
+### Changed
+- Navigation bar rebuilt from scratch as a faithful port of Mornye's bottom bar: glass capsule with the iOS 27 liquid-glass material parameters, selection pill with held-lens swell, drag-under-finger preview with release-velocity carry, Search as the last capsule destination, and a fold where the capsule morphs into compact leading/search circles while the foreground fades.
+- Nav rendering is optimized: backdrop captures only fire on settle (no mid-scroll PixelCopy churn), the frost/tint/rim draws are single-pass, and all fold geometry reads in layout/draw phases so collapsing costs no recomposition.
+- Mini-player now truly shrinks when the chrome folds — a uniform scale of the whole bar (text and artwork shrink proportionally instead of being squeezed by a narrower layout), clearing the folded side circles.
+- Long song titles and artist names in the mini-player slide smoothly in a seamless marquee (pause, constant-speed travel, wrap) only when they don’t fit; short names stay static.
+
 ## [2.17.16] - 2027-01-02
 
 ### Changed
