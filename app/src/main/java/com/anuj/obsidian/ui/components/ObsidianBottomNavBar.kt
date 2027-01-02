@@ -429,8 +429,11 @@ fun ObsidianSlidingBottomNavBar(
     val draggingNow by rememberUpdatedState(dragging)
     val searchActiveNow by rememberUpdatedState(isSearchActive && hasSearch)
 
+    var liftTarget by remember { mutableStateOf(false) }
     fun syncLift() {
         val lifted = lensEnabledNow && (pressedIndex != null || draggingNow || !landed)
+        if (lifted == liftTarget) return
+        liftTarget = lifted
         pressJob?.cancel()
         pressJob = scope.launch {
             pressAnim.animateTo(
@@ -493,28 +496,31 @@ fun ObsidianSlidingBottomNavBar(
     // Pager follows: while the pager scrolls (swipe or tap flight) the pill
     // tracks the fractional page exactly, as before.
     LaunchedEffect(pagerState, destCount) {
-        snapshotFlow {
-            Triple(
-                pagerState.isScrollInProgress,
-                pagerState.currentPage,
-                pagerState.currentPageOffsetFraction
-            )
-        }.collect { (scrolling, page, fraction) ->
-            if (scrolling && !draggingNow && !searchActiveNow) {
-                followJob?.cancel()
-                followJob = null
-                slideTarget = null
-                if (landed) {
-                    landed = false
+        launch {
+            snapshotFlow { pagerState.isScrollInProgress }.collect { scrolling ->
+                if (!scrolling && !draggingNow && slideTarget == null && !landed) {
+                    landed = true
                     syncLift()
                 }
-                val slotFloat = (page + fraction).coerceIn(0f, items.lastIndex.toFloat())
-                slideAnim.snapTo(slotAlignmentForSlotFloat(slotFloat))
-            } else if (!scrolling && !draggingNow && slideTarget == null && !landed) {
-                landed = true
-                syncLift()
             }
         }
+        snapshotFlow { pagerState.currentPage + pagerState.currentPageOffsetFraction }
+            .collect { slotFloat ->
+                if (pagerState.isScrollInProgress && !draggingNow && !searchActiveNow) {
+                    followJob?.cancel()
+                    followJob = null
+                    slideTarget = null
+                    if (landed) {
+                        landed = false
+                        syncLift()
+                    }
+                    slideAnim.snapTo(
+                        slotAlignmentForSlotFloat(
+                            slotFloat.coerceIn(0f, items.lastIndex.toFloat())
+                        )
+                    )
+                }
+            }
     }
 
     fun onDestinationChanged(index: Int) {
@@ -553,8 +559,11 @@ fun ObsidianSlidingBottomNavBar(
         dragIndex = logical
         dragging = true
         slideTarget = null
-        previewJob?.cancel()
-        previewJob = scope.launch { slideAnim.snapTo(alignment.coerceIn(-1f, 1f)) }
+        val targetAlignment = alignment.coerceIn(-1f, 1f)
+        if (abs(slideAnim.value - targetAlignment) > 0.0005f) {
+            previewJob?.cancel()
+            previewJob = scope.launch { slideAnim.snapTo(targetAlignment) }
+        }
         syncLift()
     }
 
@@ -653,7 +662,7 @@ fun ObsidianSlidingBottomNavBar(
                         captureHidden = false
                     }
                 }
-                kotlinx.coroutines.delay(if (scrolling) 100L else 500L)
+                kotlinx.coroutines.delay(if (scrolling) 100L else 1000L)
             }
         }
     }
@@ -874,6 +883,16 @@ fun ObsidianSlidingBottomNavBar(
                         )
                     }
 
+                    // Quantized lens state: item mask colors recompose only
+                    // on coarse steps instead of every animation frame.
+                    val quantizedLens by remember(destCount) {
+                        derivedStateOf {
+                            val s = (slideAnim.value.coerceIn(-1f, 1f) * 32f).roundToInt() / 32f
+                            val p = (pressAnim.value.coerceIn(0f, 1f) * 16f).roundToInt() / 16f
+                            s to p
+                        }
+                    }
+
                     // Foreground items (fade with _TabOpacity during fold).
                     Row(
                         modifier = Modifier
@@ -884,8 +903,8 @@ fun ObsidianSlidingBottomNavBar(
                             val isSelectedDest = index == selectedDest
                             // Mask coverage: lens rect vs item rect (draw-phase
                             // values read in composition during springs only).
-                            val slideNow = slideAnim.value.coerceIn(-1f, 1f)
-                            val pressNow = if (lensEnabled) pressAnim.value.coerceIn(0f, 1f) else 0f
+                            val slideNow = quantizedLens.first
+                            val pressNow = if (lensEnabled) quantizedLens.second else 0f
                             val shownAlign = if (isRtl) -slideNow else slideNow
                             val lensCenterFrac = (((shownAlign + 1f) / 2f).coerceIn(0f, 1f) *
                                 (1f - 1f / destCount) + 0.5f / destCount).coerceIn(0f, 1f)

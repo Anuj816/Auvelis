@@ -679,6 +679,7 @@ fun MiniPlayerBar(
                                     letterSpacing = (-0.25).sp
                                 ),
                                 reducedMotion = isReducedMotion,
+                                active = isPlaying,
                                 modifier = Modifier
                                     .sharedTrackTitle(animTrack.id, alignment = Alignment.CenterStart)
                                     .testTag("mini_player_title")
@@ -692,6 +693,7 @@ fun MiniPlayerBar(
                                     fontSize = DesignTokens.Type.body
                                 ),
                                 reducedMotion = isReducedMotion,
+                                active = isPlaying,
                                 modifier = Modifier
                                     .sharedTrackArtist(animTrack.id, alignment = Alignment.CenterStart)
                                     .testTag("mini_player_artist")
@@ -1123,6 +1125,7 @@ private fun MarqueeText(
     text: String,
     style: TextStyle,
     reducedMotion: Boolean,
+    active: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val textMeasurer = rememberTextMeasurer()
@@ -1137,7 +1140,7 @@ private fun MarqueeText(
     }
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val containerWidthPx = with(density) { maxWidth.toPx() }
-        val overflows = !reducedMotion && fullWidthPx > containerWidthPx && containerWidthPx > 0f
+        val overflows = !reducedMotion && active && fullWidthPx > containerWidthPx && containerWidthPx > 0f
         if (!overflows) {
             Text(
                 text = text,

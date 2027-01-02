@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.18.0] - 2027-01-02
+
+### Changed
+- Navigation bar rebuilt from scratch as a faithful Mornye port: folding liquid-glass capsule (selected destination morphs into compact leading/search circles), selection lens with held swell, drag-under-finger preview with release-velocity carry, Search as the last capsule destination.
+- Rendering fully optimized around it: settle-only backdrop captures, single-draw frost/tint/rim, fold geometry read in layout/draw phases (zero recomposition while collapsing), quantized mask colors, gesture detectors that never starve item taps.
+- Adapted background is superfast: 220ms palette glide, 180ms ambient crossfade, smaller palette samples, and the mini-player prewarms the playing track’s palette so opening the player recolors instantly.
+- Mini-player truly shrinks (uniform scale, no text/artwork congestion) on the folded circles’ baseline, and long song titles/artists slide smoothly in a seamless marquee only when they don’t fit (paused while playback is paused).
+
 ## [2.17.17] - 2027-01-02
 
 ### Changed
