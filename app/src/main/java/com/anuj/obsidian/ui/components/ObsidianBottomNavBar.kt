@@ -539,6 +539,7 @@ fun ObsidianSlidingBottomNavBar(
             haptic.safePerform(HapticFeedbackType.TextHandleMove)
         }
     }
+    val latestOnDestinationChange by rememberUpdatedState<(Int) -> Unit> { idx -> onDestinationChanged(idx) }
 
     // ---- Backdrop capture over the exact chrome rect (frost).
     val backdropWindow = (LocalContext.current as? Activity)?.window

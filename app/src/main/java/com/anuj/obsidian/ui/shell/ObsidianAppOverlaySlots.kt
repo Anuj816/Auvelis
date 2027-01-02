@@ -7,6 +7,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -165,6 +166,24 @@ internal fun ObsidianMiniPlayerSlot(
         modifier = Modifier
             .widthIn(max = 720.dp)
             .fillMaxWidth()
+            .layout { measurable, constraints ->
+                // Mornye folded row: [circle][60dp spacer][player][60dp spacer]
+                // [circle] inside 20dp chrome padding. The player therefore
+                // layout-insets from 0 to 68dp per side (80dp to the card edge
+                // incl. the bar's own 12dp padding) as the fold progresses,
+                // sliding in between the leading/search circles on their
+                // baseline instead of overlaying them.
+                val rawP = dockCollapseProgressProvider()
+                val p = if (rawP.isFinite()) rawP.coerceIn(0f, 1f) else 0f
+                val inset = (p * 68.dp.toPx()).roundToInt()
+                val childMax = (constraints.maxWidth - inset * 2).coerceAtLeast(0)
+                val placeable = measurable.measure(
+                    constraints.copy(minWidth = 0, maxWidth = childMax)
+                )
+                layout(constraints.maxWidth, placeable.height) {
+                    placeable.placeRelative(inset, 0)
+                }
+            }
             .offset {
                 val raw = dockCollapseProgressProvider()
                 val progress = if (raw.isFinite()) raw.coerceIn(0f, 1f) else 0f

@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.luminance
 import com.anuj.obsidian.ui.util.ArtworkPaletteCache
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
@@ -709,8 +710,8 @@ fun MiniPlayerBar(
                                     color = colors.textPrimary,
                                     fontFamily = ObsidianTheme.displayFont,
                                     fontSize = DesignTokens.Type.headline,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.25).sp
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = (-0.23).sp
                                 ),
                                 reducedMotion = isReducedMotion,
                                 active = isPlaying,
@@ -722,9 +723,14 @@ fun MiniPlayerBar(
                             MarqueeText(
                                 text = animTrack.artist.ifBlank { "Unknown Artist" },
                                 style = TextStyle(
-                                    color = colors.textSecondary,
+                                    color = androidx.compose.ui.graphics.lerp(
+                                        colorScheme.onSurfaceVariant,
+                                        colorScheme.onSurface,
+                                        if (colorScheme.background.luminance() < 0.5f) 0.7f else 0.6f
+                                    ),
                                     fontFamily = ObsidianTheme.bodyFont,
-                                    fontSize = DesignTokens.Type.body
+                                    fontSize = DesignTokens.Type.body,
+                                    letterSpacing = (-0.08).sp
                                 ),
                                 reducedMotion = isReducedMotion,
                                 active = isPlaying,
@@ -1175,7 +1181,9 @@ private fun MarqueeText(
                 val travelPx = fullWidthPx + gapPx
                 val durationMs = (travelPx / velocityPxPerSec * 1000f)
                     .toInt().coerceAtLeast(600)
-                while (true) {
+                // Mornye OverflowMarquee: reveal overflow for two cycles while
+                // playing, then rest (avoids endless repaint under glass).
+                repeat(2) {
                     kotlinx.coroutines.delay(1200L)
                     offsetAnim.snapTo(0f)
                     offsetAnim.animateTo(
@@ -1184,6 +1192,7 @@ private fun MarqueeText(
                     )
                     kotlinx.coroutines.delay(2000L)
                 }
+                offsetAnim.snapTo(0f)
             }
             Box(modifier = Modifier.clip(androidx.compose.ui.graphics.RectangleShape)) {
                 Row(
