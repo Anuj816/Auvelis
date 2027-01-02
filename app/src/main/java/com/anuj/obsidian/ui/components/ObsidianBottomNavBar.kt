@@ -900,14 +900,16 @@ fun ObsidianSlidingBottomNavBar(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .selectable(
-                                        selected = isSelectedDest,
+                                    .semantics(mergeDescendants = true) {
+                                        selected = isSelectedDest
+                                        contentDescription = dest.label
+                                    }
+                                    .clickable(
                                         enabled = !halfFolded,
                                         role = Role.Tab,
                                         onClick = { onDestinationChanged(index) }
                                     )
-                                    .testTag(dest.testTag)
-                                    .semantics { contentDescription = dest.label },
+                                    .testTag(dest.testTag),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(
@@ -1241,14 +1243,16 @@ private fun androidx.compose.foundation.layout.BoxScope.CompactCircle(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .selectable(
-                        selected = isSelected,
+                    .semantics(mergeDescendants = true) {
+                        selected = isSelected
+                        contentDescription = dest.label
+                    }
+                    .clickable(
                         enabled = enabled,
                         role = Role.Tab,
                         onClick = onClick
                     )
-                    .testTag(dest.testTag + "_compact")
-                    .semantics { contentDescription = dest.label },
+                    .testTag(dest.testTag + "_compact"),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
