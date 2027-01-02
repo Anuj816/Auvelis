@@ -25,6 +25,19 @@ Updated: 2027-01-01
   selection sheet showing per-provider lyrics previews; discovery always
   collects every tier (bounded deadlines) incl. unverified results tagged
   in the sheet, fastest verified result remains the default winner.
+- 2.18.0 release: tag v2.18.0 currently points at `42f6448` (build green +
+  assets published). Post-tag main commits (`73ca076`..`f2f4560`) add: single
+  proven awaitEachGesture nav detector (replaced 3 competing gesture paths),
+  Mornye compact mini-player (art38/btn40/seekbar hidden when folded), mini
+  forward/next button REMOVED (swipe/queue only; MiniPlayerGestureArbitrationTest
+  updated), Discord 45s heartbeat + CONNECTED re-assert, palette tween 220ms +
+  mini prewarm, folded CompactCircles composed ONLY when fullyFolded (alpha-0
+  circles were still hit-testable over resting slots = dead-touch bug).
+  Nav Compose drag test de-flaked: rapid-swipe removed from Compose (velocity
+  math covered by pure resolveNavDragSettleIndex tests); tap + right-drag +
+  vertical rejection + integrated-search click remain. TODO after green: move
+  v2.18.0 tag to f2f4560 and confirm rebuild; device-check mini<->full transition
+  skip (drag-offset vs slideOut double transform in FullPlayerSheet).
 - Nav reliability pass (2.18.0 tag moved): replaced the overlay gesture stack
   with the proven single `awaitEachGesture`+slop+vertical-reject detector on the
   pill stage (delta-slot math, resolveNavDragSettleIndex); miniplayer gains real
