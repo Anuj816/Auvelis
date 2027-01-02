@@ -144,8 +144,10 @@ class NavigationAndFastScrollTest {
     fun bottomNavBar_tapDragQuickSwipeAndVerticalRejectionWorkReliably() {
         val navItems = buildNavItems()
         var selectedTab by mutableStateOf(AppTab.HOME)
-        var searchClickedCount by mutableIntStateOf(0)
 
+        // Gesture arbitration uses the 3-tab configuration (no integrated
+        // search destination); the 4-destination search layout is covered by
+        // integratedSearchSegment_opensSearch below.
         composeTestRule.setContent {
             ObsidianTheme {
                 val pagerState = rememberPagerState(
@@ -158,7 +160,7 @@ class NavigationAndFastScrollTest {
                         pagerState = pagerState,
                         activeIndex = navItems.indexOfFirst { it.tab == selectedTab },
                         appColors = ObsidianTheme.colors,
-                        onOpenSearch = { searchClickedCount++ },
+                        onOpenSearch = null,
                         onSelectTab = { selectedTab = it },
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
@@ -185,8 +187,7 @@ class NavigationAndFastScrollTest {
         composeTestRule.waitForIdle()
         assertEquals(AppTab.LIBRARY, selectedTab)
 
-        // Dragging to the far right lands on the integrated Search segment
-        // (slot 3 of 4, Mornye layout) and opens search instead of switching tabs.
+        // Single-finger horizontal drag from left toward Queue settles near rightmost destination
         composeTestRule.onNodeWithTag("nav_dock_container").performTouchInput {
             down(Offset(left + width * 0.14f, centerY))
             moveTo(Offset(left + width * 0.50f, centerY))
@@ -194,33 +195,65 @@ class NavigationAndFastScrollTest {
             up()
         }
         composeTestRule.waitForIdle()
-        assertEquals(1, searchClickedCount)
-        assertEquals(AppTab.LIBRARY, selectedTab)
-
-        // Tapping Queue selects it (setup for the left-swipe step below).
-        composeTestRule.onNodeWithTag("nav_tab_queue").performClick()
-        composeTestRule.waitForIdle()
         assertEquals(AppTab.QUEUE, selectedTab)
 
-        // Left drag from the Queue area settles on Library/Home (strictly left
-        // of Queue). Gradual moves (same reliable style as the rightward drag
-        // above): delta-based resolution must not depend on synthetic event
-        // timing in Robolectric.
+        // Rapid left swipe settles smoothly toward Player or Library (strictly left of Queue)
         composeTestRule.onNodeWithTag("nav_dock_container").performTouchInput {
             val y = centerY
-            down(Offset(left + width * 0.70f, y))
-            moveTo(Offset(left + width * 0.58f, y))
-            moveTo(Offset(left + width * 0.46f, y))
-            moveTo(Offset(left + width * 0.32f, y))
+            down(Offset(left + width * 0.85f, y))
+            advanceEventTime(16L)
+            moveTo(Offset(left + width * 0.62f, y))
+            advanceEventTime(16L)
+            moveTo(Offset(left + width * 0.38f, y))
+            advanceEventTime(16L)
             up()
         }
         composeTestRule.waitForIdle()
         assertTrue("Expected swipe left from QUEUE to land left of QUEUE, got $selectedTab", selectedTab.ordinal < AppTab.QUEUE.ordinal)
+    }
 
-        // Integrated search segment tap works alongside draggable pill
+    @Test
+    fun integratedSearchSegment_opensSearchAndKeepsTabSelection() {
+        val navItems = buildNavItems()
+        var selectedTab by mutableStateOf(AppTab.LIBRARY)
+        var searchClickedCount by mutableIntStateOf(0)
+
+        composeTestRule.setContent {
+            ObsidianTheme {
+                val pagerState = rememberPagerState(
+                    initialPage = navItems.indexOfFirst { it.tab == selectedTab }.coerceAtLeast(0),
+                    pageCount = { navItems.size }
+                )
+                Box(modifier = Modifier.size(width = 400.dp, height = 220.dp)) {
+                    ObsidianSlidingBottomNavBar(
+                        items = navItems,
+                        pagerState = pagerState,
+                        activeIndex = navItems.indexOfFirst { it.tab == selectedTab },
+                        appColors = ObsidianTheme.colors,
+                        onOpenSearch = { searchClickedCount++ },
+                        onSelectTab = { selectedTab = it },
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
+            }
+        }
+
+        // The integrated search segment (last destination) is clickable.
         composeTestRule.onNodeWithTag("nav_search_orb").performClick()
         composeTestRule.waitForIdle()
+        assertEquals(1, searchClickedCount)
+        assertEquals(AppTab.LIBRARY, selectedTab)
+
+        // Dragging far right onto the search segment commits search, not a tab.
+        composeTestRule.onNodeWithTag("nav_dock_container").performTouchInput {
+            down(Offset(left + width * 0.14f, centerY))
+            moveTo(Offset(left + width * 0.50f, centerY))
+            moveTo(Offset(left + width * 0.90f, centerY))
+            up()
+        }
+        composeTestRule.waitForIdle()
         assertEquals(2, searchClickedCount)
+        assertEquals(AppTab.LIBRARY, selectedTab)
     }
 
     // ------------------------------------------------------------------------
