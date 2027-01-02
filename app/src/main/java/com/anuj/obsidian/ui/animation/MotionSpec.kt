@@ -437,9 +437,10 @@ object ObsidianMotion {
             durationMillis = 360,
             easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
         )
-        // Slow enough that a song change / swipe reads as the whole palette drifting, not a cut.
+        // Superfast adaptation: palette lands in ~220ms so a song change
+        // recolors the player almost immediately (still a glide, not a cut).
         val ColorExtractTween: TweenSpec<Color> = tween(
-            durationMillis = 850,
+            durationMillis = 220,
             easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
         )
     }

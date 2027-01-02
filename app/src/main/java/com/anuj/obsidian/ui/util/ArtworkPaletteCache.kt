@@ -95,8 +95,8 @@ object ArtworkPaletteCache {
                     val sampleEdge = when (tier) {
                         com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.POTATO,
                         com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.LOW -> 32
-                        com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.BALANCED -> 48
-                        com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.HIGH -> 64
+                        com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.BALANCED -> 40
+                        com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.HIGH -> 48
                     }
                     val colorCount = when (tier) {
                         com.anuj.obsidian.ui.visualizer.DevicePerformanceTier.POTATO -> 6

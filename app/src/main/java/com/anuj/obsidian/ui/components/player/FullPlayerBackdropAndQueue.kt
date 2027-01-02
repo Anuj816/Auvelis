@@ -569,7 +569,7 @@ internal fun FullPlayerAmbientBackdrop(
             AnimatedContent(
                 targetState = artworkRequest,
                 transitionSpec = {
-                    fadeIn(tween(450)) togetherWith fadeOut(tween(450))
+                    fadeIn(tween(180)) togetherWith fadeOut(tween(180))
                 },
                 label = "ambient_art_crossfade",
                 modifier = Modifier.fillMaxSize()

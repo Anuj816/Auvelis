@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import com.anuj.obsidian.ui.util.ArtworkPaletteCache
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.Constraints
@@ -154,6 +155,25 @@ fun MiniPlayerBar(
     val latestOnPlayNext by androidx.compose.runtime.rememberUpdatedState(onPlayNext)
     val latestOnPlayPrevious by androidx.compose.runtime.rememberUpdatedState(onPlayPrevious)
     val playbackArtRevision by ArtworkAvailabilityCache.playbackArtworkRevision.collectAsStateWithLifecycle()
+
+    // Palette prewarm: extract the playing track's colors now (miniplayer
+    // is composed at playback start) so the full player's adapted
+    // background is a cache hit the moment it opens.
+    LaunchedEffect(currentTrack.id) {
+        try {
+            ArtworkPaletteCache.extractColors(
+                context = context,
+                track = currentTrack,
+                fallbackPrimary = colors.primary,
+                fallbackSecondary = colors.secondary,
+                fallbackBackground = Color.Black
+            )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // Cache warm is best-effort; the sheet extracts on demand.
+        }
+    }
 
     Box(
         modifier = modifier
