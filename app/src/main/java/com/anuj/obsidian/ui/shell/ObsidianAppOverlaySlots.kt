@@ -125,6 +125,7 @@ private fun PlayerState.toFullPlayerOverlaySlice() = FullPlayerOverlayStateSlice
 @Composable
 internal fun ObsidianMiniPlayerSlot(
     viewModel: ObsidianViewModel,
+    compact: Boolean = false,
     miniDragOffsetProvider: () -> Float,
     onVerticalDrag: (Float) -> Unit,
     onVerticalDragEnd: (Float) -> Unit,
@@ -179,28 +180,16 @@ internal fun ObsidianMiniPlayerSlot(
                 // underneath instead of merely translating with the finger.
                 val rawExpand = expandProgressProvider()
                 val expand = if (isReducedMotion || !rawExpand.isFinite()) 0f else rawExpand.coerceIn(0f, 1f)
-                // Dock-collapse shrink in the draw phase: the old layout-phase width
-                // animation re-measured the whole bar every frame (text/artwork
-                // relayout thrash = visible glitch), and a horizontal-only scale
-                // squashed the text/artwork. Mornye's folded chrome leaves a 60dp
-                // spacer each side of the player; mirror that with a uniform
-                // scale (both axes, so content actually shrinks proportionally
-                // instead of congesting) inset 84dp per side (72dp circle zone
-                // + 12dp internal card padding), zero relayout.
-                val rawCollapse = dockCollapseProgressProvider()
-                val collapse = if (rawCollapse.isFinite()) rawCollapse.coerceIn(0f, 1f) else 0f
-                val foldedFraction = if (size.width > 0f) {
-                    ((size.width - 168.dp.toPx()) / size.width).coerceIn(0.58f, 1f)
-                } else {
-                    1f
-                }
-                val collapseScale = 1f - collapse * (1f - foldedFraction)
-                scaleX = (1f + expand * 0.13f) * collapseScale
-                scaleY = (1f + expand * 0.13f) * collapseScale
+                // Fold is handled by the bar's compact layout (Mornye): artwork,
+                // buttons and paddings animate to compact sizes, and the seekbar
+                // hides — no layer scaling that congested text/artwork.
+                scaleX = 1f + expand * 0.13f
+                scaleY = 1f + expand * 0.13f
                 alpha = 1f - expand * 0.16f
                 // Anchor lift at the dock edge so the bar grows upward, not over the nav bar.
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
             },
+        compact = compact,
         track = miniSlice.currentTrack,
         isPlaying = miniSlice.isPlaying,
         playbackSpeed = miniSlice.speed,

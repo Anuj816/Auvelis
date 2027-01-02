@@ -426,6 +426,7 @@ fun ObsidianSlidingBottomNavBar(
     var previewJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var pressJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val lensEnabledNow by rememberUpdatedState(lensEnabled)
+    val latestSelectedDestState by rememberUpdatedState(selectedDest)
     val draggingNow by rememberUpdatedState(dragging)
     val searchActiveNow by rememberUpdatedState(isSearchActive && hasSearch)
 
@@ -536,6 +537,7 @@ fun ObsidianSlidingBottomNavBar(
     }
 
     val velocityTracker = remember { VelocityTracker() }
+    val latestOnDestinationChange by rememberUpdatedState<(Int) -> Unit> { idx -> onDestinationChanged(idx) }
 
     fun alignmentVelocityPx(velocityPxPerSec: Float, widthPx: Float): Float {
         val travel = widthPx * (1f - 1f / destCount.coerceAtLeast(1))
@@ -844,6 +846,101 @@ fun ObsidianSlidingBottomNavBar(
                         .fillMaxWidth()
                         .height(64.dp)
                         .padding(horizontal = 6.dp, vertical = 5.dp)
+                        .pointerInput(destCount) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(
+                                    requireUnconsumed = false,
+                                    pass = PointerEventPass.Initial
+                                )
+                                var totalDx = 0f
+                                var totalDy = 0f
+                                var originAlignment = slideAnim.value
+                                var horizontalLocked = false
+                                var interrupted = false
+                                var activePointerId = down.id
+                                val gestureVelocity = VelocityTracker()
+                                gestureVelocity.addPosition(down.uptimeMillis, down.position)
+                                val touchSlopPx = viewConfiguration.touchSlop
+                                val horizontalSlopPx = (touchSlopPx * 0.75f).coerceAtLeast(6f)
+                                try {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        val change = event.changes.firstOrNull { it.id == activePointerId }
+                                            ?: event.changes.firstOrNull()
+                                            ?: break
+                                        activePointerId = change.id
+                                        val pressedCount = event.changes.count { it.pressed }
+                                        if (horizontalLocked && pressedCount > 1) {
+                                            interrupted = true
+                                            break
+                                        }
+                                        gestureVelocity.addPosition(change.uptimeMillis, change.position)
+                                        if (!change.pressed) {
+                                            if (horizontalLocked) change.consume()
+                                            break
+                                        }
+                                        if (change.isConsumed && !horizontalLocked) {
+                                            interrupted = true
+                                            break
+                                        }
+                                        val delta = change.positionChange()
+                                        totalDx += delta.x
+                                        totalDy += delta.y
+                                        if (!horizontalLocked) {
+                                            if (abs(totalDy) > touchSlopPx && abs(totalDy) >= abs(totalDx)) break
+                                            if (abs(totalDx) > horizontalSlopPx && abs(totalDx) > abs(totalDy) * 1.25f) {
+                                                horizontalLocked = true
+                                                dragging = true
+                                                originAlignment = slideAnim.value
+                                                pressJob?.cancel()
+                                                pressJob = scope.launch {
+                                                    pressAnim.animateTo(1f, MornyeFastSpring)
+                                                }
+                                                change.consume()
+                                            }
+                                        } else {
+                                            change.consume()
+                                            val slotWidth = (size.width.toFloat() / destCount).coerceAtLeast(1f)
+                                            val deltaSlots = (if (isRtl) -totalDx else totalDx) / slotWidth
+                                            val originSlot = (originAlignment + 1f) / 2f * (destCount - 1)
+                                            val targetSlot = computeNavRubberBandSlot(
+                                                originSlot + deltaSlots,
+                                                (destCount - 1).toFloat()
+                                            )
+                                            slideAnim.snapTo(slotAlignmentForSlotFloat(targetSlot))
+                                        }
+                                    }
+                                } finally {
+                                    if (horizontalLocked) {
+                                        val slotWidth = (size.width.toFloat() / destCount).coerceAtLeast(1f)
+                                        val rawVelX = gestureVelocity.calculateVelocity().x
+                                        val velSlots = (if (isRtl) -rawVelX else rawVelX) / slotWidth
+                                        val currentSlot = (slideAnim.value + 1f) / 2f * (destCount - 1)
+                                        val startIndex = latestSelectedDestState.coerceIn(0, destCount - 1)
+                                        val targetIdx = if (interrupted) {
+                                            currentSlot.roundToInt().coerceIn(0, destCount - 1)
+                                        } else {
+                                            resolveNavDragSettleIndex(
+                                                currentSlot = currentSlot,
+                                                velocityXSlotsPerSec = velSlots,
+                                                itemCount = destCount,
+                                                startIndex = startIndex
+                                            )
+                                        }
+                                        dragging = false
+                                        dragIndex = null
+                                        pressJob?.cancel()
+                                        pressJob = scope.launch {
+                                            pressAnim.animateTo(0f, MornyeFastSpring)
+                                            if (targetIdx == latestSelectedDestState) {
+                                                slideAnim.animateTo(slotAlignment(targetIdx), MornyeCarrySpring)
+                                            }
+                                        }
+                                        latestOnDestinationChange(targetIdx)
+                                    }
+                                }
+                            }
+                        }
                 ) {
                     val pillWidthPx = with(density) { maxWidth.toPx() }
                     val pillHeightPx = with(density) { maxHeight.toPx() }
@@ -966,71 +1063,6 @@ fun ObsidianSlidingBottomNavBar(
                             isDark = isDark
                         )
                     }
-
-                    // Gesture overlay (Mornye Listener + GestureDetector sit
-                    // above the items): topmost in Main pass so drags commit
-                    // reliably both directions; the press observer reads the
-                    // Initial pass only and never consumes, so item taps and
-                    // drag commits are never starved.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .pointerInput(destCount, lensEnabled) {
-                                if (!lensEnabled) return@pointerInput
-                                awaitPointerEventScope {
-                                    while (true) {
-                                        val down = awaitFirstDown(requireUnconsumed = false)
-                                        val widthPx = size.width.toFloat()
-                                        if (widthPx > 0f && !halfFolded) {
-                                            val visual = floor(down.position.x / widthPx * destCount)
-                                                .toInt().coerceIn(0, destCount - 1)
-                                            pressedIndex = if (isRtl) destCount - 1 - visual else visual
-                                            syncLift()
-                                        }
-                                        var done = false
-                                        while (!done) {
-                                            val ev = awaitPointerEvent(PointerEventPass.Initial)
-                                            val ch = ev.changes.firstOrNull { it.id == down.id } ?: continue
-                                            if (!ch.pressed) done = true
-                                        }
-                                        pressedIndex = null
-                                        syncLift()
-                                    }
-                                }
-                            }
-                            .pointerInput(destCount) {
-                                detectHorizontalDragGestures(
-                                    onDragStart = { offset ->
-                                        velocityTracker.resetTracking()
-                                        preview(offset.x, size.width.toFloat())
-                                    },
-                                    onHorizontalDrag = { change, _ ->
-                                        velocityTracker.addPosition(change.uptimeMillis, change.position)
-                                        preview(change.position.x, size.width.toFloat())
-                                        change.consume()
-                                    },
-                                    onDragEnd = {
-                                        val index = dragIndex
-                                        val velocity = alignmentVelocityPx(
-                                            velocityTracker.calculateVelocity().x,
-                                            size.width.toFloat()
-                                        )
-                                        dragIndex = null
-                                        dragging = false
-                                        releaseVelocity = velocity
-                                        if (index != null) onDestinationChanged(index)
-                                        syncLift()
-                                    },
-                                    onDragCancel = {
-                                        dragIndex = null
-                                        dragging = false
-                                        releaseVelocity = null
-                                        followTo(slotAlignment(selectedDest), null)
-                                        syncLift()
-                                    }
-                                )
-                            }
-                    )
 
                 }
             }

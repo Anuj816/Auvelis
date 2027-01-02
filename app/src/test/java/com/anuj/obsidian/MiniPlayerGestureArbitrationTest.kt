@@ -109,17 +109,13 @@ class MiniPlayerGestureArbitrationTest {
         assertEquals(0, nextClicks)
         assertEquals(0, prevClicks)
 
-        composeTestRule.onNodeWithTag("mini_player_next").performClick()
-        composeTestRule.waitForIdle()
-        assertEquals(1, nextClicks)
-        assertEquals(0, barClicks)
-        assertEquals(1, playPauseClicks)
-
+        // The forward button was removed from the mini-player by design;
+        // track skipping remains available via horizontal swipe / queue.
         composeTestRule.onNodeWithTag("mini_player_title", useUnmergedTree = true).performClick()
         composeTestRule.waitForIdle()
         assertEquals(1, barClicks)
         assertEquals(1, playPauseClicks)
-        assertEquals(1, nextClicks)
+        assertEquals(0, nextClicks)
         assertEquals(0, verticalDragEvents)
     }
 

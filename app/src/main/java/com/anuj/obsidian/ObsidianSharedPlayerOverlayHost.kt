@@ -162,6 +162,7 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
                 ) {
                     ObsidianMiniPlayerSlot(
                         viewModel = viewModel,
+                        compact = isDockCollapsed,
                         dockCollapseProgressProvider = dockCollapseProgressProvider
                             ?: { fallbackDockCollapseState.value },
                         bottomNavOffsetPxProvider = { bottomNavOffsetPx },

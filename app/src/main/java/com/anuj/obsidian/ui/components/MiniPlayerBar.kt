@@ -6,6 +6,7 @@ import com.anuj.obsidian.ui.theme.DesignTokens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
@@ -111,6 +112,7 @@ private val MiniThumbNextShape = ObsidianShapes.Dp9
 @Composable
 fun MiniPlayerBar(
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     track: DownloadedTrack?,
     isPlaying: Boolean,
     playbackSpeed: Float = 1.0f,
@@ -148,6 +150,38 @@ fun MiniPlayerBar(
     val horizontalDragAnim = remember { Animatable(0f) }
     var horizontalSnapJob by remember { androidx.compose.runtime.mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val dragOffsetPx = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val compactArtSize by animateDpAsState(
+        targetValue = if (compact) 38.dp else 46.dp,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+            stiffness = 420f
+        ),
+        label = "mini_art_size"
+    )
+    val compactButtonSize by animateDpAsState(
+        targetValue = if (compact) 40.dp else 48.dp,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+            stiffness = 420f
+        ),
+        label = "mini_button_size"
+    )
+    val compactIconSize by animateDpAsState(
+        targetValue = if (compact) 23.dp else 27.dp,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+            stiffness = 420f
+        ),
+        label = "mini_icon_size"
+    )
+    val compactRowPadV by animateDpAsState(
+        targetValue = if (compact) 5.dp else 9.dp,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+            stiffness = 420f
+        ),
+        label = "mini_row_pad_v"
+    )
     var isDraggingHorizontally by remember { androidx.compose.runtime.mutableStateOf(false) }
     val latestTrackId by androidx.compose.runtime.rememberUpdatedState(currentTrack.id)
     val latestOnVerticalDrag by androidx.compose.runtime.rememberUpdatedState(onVerticalDrag)
@@ -549,7 +583,7 @@ fun MiniPlayerBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 10.dp, end = 4.dp, top = 9.dp, bottom = 7.dp),
+                        .padding(start = if (compact) 8.dp else 10.dp, end = 4.dp, top = compactRowPadV, bottom = compactRowPadV - 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val previousArtCacheKeySlot = remember { arrayOfNulls<coil.memory.MemoryCache.Key>(1) }
@@ -574,7 +608,7 @@ fun MiniPlayerBar(
                     val hasWarmSameTrackArt = warmSharedPlaceholder != null
                     Box(
                         modifier = Modifier
-                            .size(46.dp)
+                            .size(compactArtSize)
                             .testTag("mini_player_artwork")
                             .sharedAlbumArt(currentTrack.id, MiniArtShape)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = glassFillAlpha))
@@ -717,7 +751,7 @@ fun MiniPlayerBar(
                                 onTogglePlayPause()
                             },
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(compactButtonSize)
                                 .semantics {
                                     contentDescription = miniPlayPauseLabel
                                 }
@@ -734,31 +768,14 @@ fun MiniPlayerBar(
                                 AnimatedPlayPauseIcon(
                                     isPlaying = isPlaying,
                                     tint = colors.textPrimary,
-                                    size = 27.dp
+                                    size = compactIconSize
                                 )
                             }
-                        }
-
-                        IconButton(
-                            onClick = {
-                                ObsidianHapticService.onTrackTransition(isManual = true, view = view)
-                                onPlayNext()
-                            },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .pressSpring(scaleDown = 0.88f)
-                                .testTag("mini_player_next")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.SkipNext,
-                                contentDescription = "Next track",
-                                tint = colors.textPrimary,
-                                modifier = Modifier.size(27.dp)
-                            )
                         }
                     }
                 }
 
+                if (!compact) {
                 MiniPlayerSeekbar(
                     trackId = currentTrack.id,
                     safeDuration = safeDuration,
@@ -770,6 +787,7 @@ fun MiniPlayerBar(
                     onSeek = onSeek,
                     modifier = Modifier.nonArtContentTransition()
                 )
+                }
             }
             }
         }

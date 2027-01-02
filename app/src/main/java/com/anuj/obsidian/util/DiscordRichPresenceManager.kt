@@ -97,6 +97,25 @@ class DiscordRichPresenceManager(
                 rpc.disconnect()
             }
         }
+        // Heartbeat: the Discord app can silently drop/clear a presence while
+        // the binder connection stays READY (app backgrounding, its own
+        // service restart, gateway reconnect). Re-assert the current activity
+        // periodically and immediately after the RPC state returns to
+        // CONNECTED, so "sometimes it stops showing" self-heals.
+        scope.launch {
+            rpc.state.distinctUntilChanged().collect { state ->
+                if (state == DiscordRpcState.CONNECTED && active) {
+                    delay(1_200L)
+                    if (active && hasPayload) refresh(force = true)
+                }
+            }
+        }
+        scope.launch {
+            while (true) {
+                delay(PRESENCE_HEARTBEAT_MS)
+                if (active && hasPayload) refresh(force = true)
+            }
+        }
     }
 
     /** Recomputes the payload from the current playback state, if it changed meaningfully. */
@@ -429,6 +448,9 @@ private const val DISCORD_ART_LOOKUP_RETRY_DELAY_MS = 300L
 internal const val DISCORD_ART_NEGATIVE_CACHE_TTL_MS = 60_000L
 private const val MAX_DISCORD_ART_CACHE_ENTRIES = 64
 private const val SEEK_RESEND_THRESHOLD_MS = 2_000L
+
+/** Re-assert the activity even when playback state did not change (Discord may drop it). */
+private const val PRESENCE_HEARTBEAT_MS = 45_000L
 
 /**
  * Normalizes album art for Discord's external image proxy. Only short public HTTPS URLs are usable

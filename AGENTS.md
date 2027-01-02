@@ -25,6 +25,12 @@ Updated: 2027-01-01
   selection sheet showing per-provider lyrics previews; discovery always
   collects every tier (bounded deadlines) incl. unverified results tagged
   in the sheet, fastest verified result remains the default winner.
+- Nav reliability pass (2.18.0 tag moved): replaced the overlay gesture stack
+  with the proven single `awaitEachGesture`+slop+vertical-reject detector on the
+  pill stage (delta-slot math, resolveNavDragSettleIndex); miniplayer gains real
+  `compact` layout (art 38/buttons 40, seekbar hidden) driven by isDockCollapsed,
+  forward/next button removed; Discord presence gains 45s heartbeat + CONNECTED
+  re-assert. `v2.18.0`@vc75 release build green; tests watch nav gesture.
 - Local-only `482ce83` (NOT pushed): nav reverted from Mornye replica to old
   Material design (detached search orb, no magnifying lens, plain tonal pill,
   outlined unselected glyphs); miniplayer collapse-shrink moved to draw-phase
