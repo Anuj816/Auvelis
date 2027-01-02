@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.core.spring
 import kotlin.coroutines.resume
@@ -530,7 +529,36 @@ fun ObsidianSlidingBottomNavBar(
         }
     }
 
-    // ---- Backdrop capture over the exact chrome rect (frost + sharp).
+    val velocityTracker = remember { VelocityTracker() }
+
+    fun alignmentVelocityPx(velocityPxPerSec: Float, widthPx: Float): Float {
+        val travel = widthPx * (1f - 1f / destCount.coerceAtLeast(1))
+        if (travel <= 0f) return 0f
+        val rtl = if (isRtl) -1f else 1f
+        return velocityPxPerSec * 2f / travel * rtl
+    }
+
+    fun preview(pointerXPx: Float, widthPx: Float) {
+        if (widthPx <= 0f || destCount == 0 || halfFolded) return
+        val visual = floor(pointerXPx / widthPx * destCount).toInt().coerceIn(0, destCount - 1)
+        val logical = if (isRtl) destCount - 1 - visual else visual
+        val halfItem = widthPx / destCount / 2f
+        val position = if (widthPx <= halfItem * 2f) {
+            0f
+        } else {
+            ((pointerXPx.coerceIn(halfItem, widthPx - halfItem) - halfItem) /
+                (widthPx - 2f * halfItem)) * 2f - 1f
+        }
+        val alignment = if (isRtl) -position else position
+        dragIndex = logical
+        dragging = true
+        slideTarget = null
+        previewJob?.cancel()
+        previewJob = scope.launch { slideAnim.snapTo(alignment.coerceIn(-1f, 1f)) }
+        syncLift()
+    }
+
+    // ---- Backdrop capture over the exact chrome rect (frost).
     val backdropWindow = (LocalContext.current as? Activity)?.window
     val frostState = remember { mutableStateOf<ImageBitmap?>(null) }
     var frostBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -807,38 +835,65 @@ fun ObsidianSlidingBottomNavBar(
                         .fillMaxWidth()
                         .height(64.dp)
                         .padding(horizontal = 6.dp, vertical = 5.dp)
+                        .pointerInput(destCount, lensEnabled) {
+                            if (!lensEnabled) return@pointerInput
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val widthPx = size.width.toFloat()
+                                    if (widthPx > 0f && !halfFolded) {
+                                        val visual = floor(down.position.x / widthPx * destCount)
+                                            .toInt().coerceIn(0, destCount - 1)
+                                        pressedIndex = if (isRtl) destCount - 1 - visual else visual
+                                        syncLift()
+                                    }
+                                    var done = false
+                                    while (!done) {
+                                        val ev = awaitPointerEvent(PointerEventPass.Initial)
+                                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: continue
+                                        if (!ch.pressed) done = true
+                                    }
+                                    pressedIndex = null
+                                    syncLift()
+                                }
+                            }
+                        }
+                        .pointerInput(destCount) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { offset ->
+                                    velocityTracker.resetTracking()
+                                    preview(offset.x, size.width.toFloat())
+                                },
+                                onHorizontalDrag = { change, _ ->
+                                    velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                    preview(change.position.x, size.width.toFloat())
+                                    change.consume()
+                                },
+                                onDragEnd = {
+                                    val index = dragIndex
+                                    val velocity = alignmentVelocityPx(
+                                        velocityTracker.calculateVelocity().x,
+                                        size.width.toFloat()
+                                    )
+                                    dragIndex = null
+                                    dragging = false
+                                    releaseVelocity = velocity
+                                    if (index != null) onDestinationChanged(index)
+                                    syncLift()
+                                },
+                                onDragCancel = {
+                                    dragIndex = null
+                                    dragging = false
+                                    releaseVelocity = null
+                                    followTo(slotAlignment(selectedDest), null)
+                                    syncLift()
+                                }
+                            )
+                        }
                 ) {
                     val pillWidthPx = with(density) { maxWidth.toPx() }
                     val pillHeightPx = with(density) { maxHeight.toPx() }
                     val slotWPx = if (destCount > 0) pillWidthPx / destCount else pillWidthPx
-                    val velocityTracker = remember { VelocityTracker() }
-
-                    fun alignmentVelocityPx(velocityPxPerSec: Float, widthPx: Float): Float {
-                        val travel = widthPx * (1f - 1f / destCount.coerceAtLeast(1))
-                        if (travel <= 0f) return 0f
-                        val rtl = if (isRtl) -1f else 1f
-                        return velocityPxPerSec * 2f / travel * rtl
-                    }
-                    fun preview(pointerXPx: Float, widthPx: Float) {
-                        if (widthPx <= 0f || destCount == 0 || halfFolded) return
-                        val visual = floor(pointerXPx / widthPx * destCount).toInt().coerceIn(0, destCount - 1)
-                        val logical = if (isRtl) destCount - 1 - visual else visual
-                        val halfItem = widthPx / destCount / 2f
-                        val position = if (widthPx <= halfItem * 2f) {
-                            0f
-                        } else {
-                            ((pointerXPx.coerceIn(halfItem, widthPx - halfItem) - halfItem) /
-                                (widthPx - 2f * halfItem)) * 2f - 1f
-                        }
-                        val alignment = if (isRtl) -position else position
-                        dragIndex = logical
-                        dragging = true
-                        slideTarget = null
-                        previewJob?.cancel()
-                        previewJob = scope.launch { slideAnim.snapTo(alignment.coerceIn(-1f, 1f)) }
-                        syncLift()
-                    }
-
                     // Moving pill slot (fill + held lens), fixed slot size.
                     Box(
                         modifier = Modifier
@@ -949,67 +1004,6 @@ fun ObsidianSlidingBottomNavBar(
                         )
                     }
 
-                    // Gestures: press-lift tracking + horizontal drag preview.
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .pointerInput(destCount, lensEnabled) {
-                                if (!lensEnabled) return@pointerInput
-                                awaitPointerEventScope {
-                                    while (true) {
-                                        val down = awaitFirstDown(requireUnconsumed = false)
-                                        val widthPx = size.width.toFloat()
-                                        if (widthPx > 0f && !halfFolded) {
-                                            val visual = floor(down.position.x / widthPx * destCount)
-                                                .toInt().coerceIn(0, destCount - 1)
-                                            pressedIndex = if (isRtl) destCount - 1 - visual else visual
-                                            syncLift()
-                                        }
-                                        val up = waitForUpOrCancellation()
-                                        if (up != null) {
-                                            pressedIndex = null
-                                            syncLift()
-                                        } else {
-                                            pressedIndex = null
-                                            syncLift()
-                                        }
-                                    }
-                                }
-                            }
-                            .pointerInput(destCount, pillWidthPx, lensEnabled) {
-                                velocityTracker.resetTracking()
-                                detectHorizontalDragGestures(
-                                    onDragStart = { offset ->
-                                        velocityTracker.resetTracking()
-                                        preview(offset.x, pillWidthPx)
-                                    },
-                                    onHorizontalDrag = { change, _ ->
-                                        velocityTracker.addPosition(change.uptimeMillis, change.position)
-                                        preview(change.position.x, pillWidthPx)
-                                        change.consume()
-                                    },
-                                    onDragEnd = {
-                                        val index = dragIndex
-                                        val velocity = alignmentVelocityPx(
-                                            velocityTracker.calculateVelocity().x,
-                                            pillWidthPx
-                                        )
-                                        dragIndex = null
-                                        dragging = false
-                                        releaseVelocity = velocity
-                                        if (index != null) onDestinationChanged(index)
-                                        syncLift()
-                                    },
-                                    onDragCancel = {
-                                        dragIndex = null
-                                        dragging = false
-                                        releaseVelocity = null
-                                        followTo(slotAlignment(selectedDest), null)
-                                        syncLift()
-                                    }
-                                )
-                            }
-                    )
                 }
             }
 
