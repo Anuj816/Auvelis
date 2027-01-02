@@ -392,18 +392,32 @@ object ObsidianMotion {
         // collapse), so the two layers read as one surface turning into the full player.
         // Fewer competing transforms: fade plus a dock-anchored scale only, so the bar never
         // fights the sheet's slide and cannot jump between two animated positions.
-        val MiniBarEnter: EnterTransition = fadeIn(animationSpec = MotionSpec.TweenQuick) +
+        val MiniBarEnter: EnterTransition = fadeIn(
+            animationSpec = spring(
+                dampingRatio = 0.90f,
+                stiffness = 340f,
+                visibilityThreshold = 0.001f
+            )
+        ) +
             scaleIn(
                 // Grows out of the dock edge as the sheet folds back down into it.
-                initialScale = 0.92f,
+                // Specs mirror the sheet exit (420/0.98 slide, 420/0.95 scale to
+                // 0.97) so the handoff is one continuous transform, no skip.
+                initialScale = 0.97f,
                 animationSpec = spring(
-                    dampingRatio = 0.90f,
-                    stiffness = 380f,
+                    dampingRatio = 0.95f,
+                    stiffness = 420f,
                     visibilityThreshold = 0.001f
                 ),
                 transformOrigin = TransformOrigin(0.5f, 1f)
             )
-        val MiniBarExit: ExitTransition = fadeOut(animationSpec = MotionSpec.TweenQuick)
+        val MiniBarExit: ExitTransition = fadeOut(
+            animationSpec = spring(
+                dampingRatio = 0.90f,
+                stiffness = 340f,
+                visibilityThreshold = 0.001f
+            )
+        )
         // The full sheet rides up from the mini-player dock to the top in one spring, like the
         // reference recording: no crossfade, the handle leads and the home stays visible above.
         // Snappier stiffness keeps the travel under ~0.6s so fewer full-sheet frames are drawn.
@@ -414,6 +428,11 @@ object ObsidianMotion {
                 visibilityThreshold = IntOffset(1, 1)
             ),
             initialOffsetY = { fullHeight -> (fullHeight * 0.90f).toInt() }
+        ) + scaleIn(
+            // Mirror of the exit scaleOut so open/close are exact reverses.
+            initialScale = 0.97f,
+            animationSpec = spring(dampingRatio = 0.95f, stiffness = 420f),
+            transformOrigin = TransformOrigin(0.5f, 1f)
         )
         val FullSheetExit: ExitTransition = slideOutVertically(
             animationSpec = spring(

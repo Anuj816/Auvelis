@@ -277,8 +277,26 @@ internal fun BoxScope.ObsidianSharedPlayerOverlayHost(
                             val shouldDismiss = curY > dismissThreshold || velocityY > 450f
                             fullSheetSnapJobProvider()?.cancel()
                             if (shouldDismiss) {
-                                // Preserve dragged placement offset into collapse handoff; settled LaunchedEffect resets to 0f.
                                 viewModel.showFullPlayer(false)
+                                // Decay the held drag offset to zero across the
+                                // exit slide (matched 420/0.98 spring) so the two
+                                // transforms sum continuously — previously the
+                                // held offset stacked on the exit slide and the
+                                // sheet teleported at handoff.
+                                val job = coroutineScope.launch {
+                                    fullSheetDragAnimatable.snapTo(curY)
+                                    fullSheetDragAnimatable.animateTo(
+                                        targetValue = 0f,
+                                        initialVelocity = (velocityY * 0.45f).coerceIn(-2400f, 2400f),
+                                        animationSpec = androidx.compose.animation.core.spring(
+                                            dampingRatio = 0.98f,
+                                            stiffness = 420f
+                                        )
+                                    ) {
+                                        fullSheetDragOffsetState.floatValue = value
+                                    }
+                                }
+                                onUpdateFullSheetSnapJob(job)
                             } else {
                                 val job = coroutineScope.launch {
                                     fullSheetDragAnimatable.snapTo(curY)
