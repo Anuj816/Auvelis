@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.awaitPointerEventScope
 import androidx.compose.animation.core.spring
 import kotlin.coroutines.resume
 import kotlinx.coroutines.withContext
@@ -30,6 +29,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.boundsInWindow
@@ -526,7 +526,7 @@ fun ObsidianSlidingBottomNavBar(
             onSelectTab(dest.tab)
         }
         if (index != selectedDest) {
-            safePerform(haptic) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+            haptic.safePerform(HapticFeedbackType.TextHandleMove)
         }
     }
 
@@ -738,16 +738,15 @@ fun ObsidianSlidingBottomNavBar(
                         }
                         .drawWithCache {
                             val rimBrush = Brush.verticalGradient(
-                                colors = listOf(
-                                    Color(0x40FFFFFF),
-                                    Color(0x0DFFFFFF),
-                                    Color(0x0A000000),
-                                    Color(0x0DFFFFFF),
-                                    Color(0x26FFFFFF)
+                                colorStops = arrayOf(
+                                    0f to Color(0x40FFFFFF),
+                                    0.14f to Color(0x0DFFFFFF),
+                                    0.5f to Color(0x0A000000),
+                                    0.86f to Color(0x0DFFFFFF),
+                                    1f to Color(0x26FFFFFF)
                                 ),
                                 startY = 0f,
-                                endY = size.height,
-                                stops = listOf(0f, 0.14f, 0.5f, 0.86f, 1f)
+                                endY = size.height
                             )
                             val corner = CornerRadius(size.height / 2f, size.height / 2f)
                             onDrawBehind {
@@ -1134,7 +1133,7 @@ private fun HeldLens(
 }
 
 @Composable
-private fun CompactCircle(
+private fun androidx.compose.foundation.layout.BoxScope.CompactCircle(
     dest: ObsidianNavItem,
     isSelected: Boolean,
     alignStart: Boolean,
@@ -1187,16 +1186,15 @@ private fun CompactCircle(
                 .clip(CircleShape)
                 .drawWithCache {
                     val rimBrush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0x40FFFFFF),
-                            Color(0x0DFFFFFF),
-                            Color(0x0A000000),
-                            Color(0x0DFFFFFF),
-                            Color(0x26FFFFFF)
+                        colorStops = arrayOf(
+                            0f to Color(0x40FFFFFF),
+                            0.14f to Color(0x0DFFFFFF),
+                            0.5f to Color(0x0A000000),
+                            0.86f to Color(0x0DFFFFFF),
+                            1f to Color(0x26FFFFFF)
                         ),
                         startY = 0f,
-                        endY = size.height,
-                        stops = listOf(0f, 0.14f, 0.5f, 0.86f, 1f)
+                        endY = size.height
                     )
                     onDrawBehind {
                         drawRect(color = if (glassOn) Color.Transparent else colorScheme.surfaceContainerHigh)
@@ -1300,7 +1298,6 @@ private fun MornyePressBox(
                         pointerPos = down.position
                         dragOffset = Offset.Zero
                         settle()
-                        var cancelled = false
                         var done = false
                         while (!done) {
                             val event = awaitPointerEvent()
@@ -1309,12 +1306,10 @@ private fun MornyePressBox(
                             pointerPos = change.position
                             dragOffset = change.position - down.position
                             if (!change.pressed) {
-                                cancelled = change.isCanceled
                                 done = true
                             }
                         }
                         active = false
-                        if (cancelled) dragOffset = Offset.Zero
                         settle()
                     }
                 }
