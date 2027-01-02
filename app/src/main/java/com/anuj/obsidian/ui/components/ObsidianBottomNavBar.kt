@@ -1128,35 +1128,6 @@ fun ObsidianSlidingBottomNavBar(
                 }
             }
         }
-        if (false) {
-            ObsidianNavSearchOrb(
-                isSearchActive = isSearchActive,
-                activeBgColor = searchActiveFill,
-                inactiveBgColor = searchGlassFill,
-                activeTintColor = if (glassOn) Color(0xFF3FE3F5) else colorScheme.onSurface,
-                inactiveTintColor = if (glassOn) Color.White.copy(alpha = 0.95f) else colorScheme.onSurface,
-                activeBorder = BorderStroke(0.dp, Color.Transparent),
-                inactiveBorder = BorderStroke(0.dp, Color.Transparent),
-                isReducedMotion = isReducedMotion,
-                onOpenSearch = onOpenSearch,
-                backdropImageState = combinedBackdropState,
-                backdropAlphaAnim = backdropAlpha,
-                backdropSrcOffsetFraction = dockWindowRect?.let { r ->
-                    val gapPx = with(density) { 10.dp.toPx() }
-                    val orbWPx = with(density) { 64.dp.toPx() }
-                    (r.width() + gapPx) / (r.width() + gapPx + orbWPx).coerceAtLeast(1f)
-                } ?: 0f,
-                backdropSrcWidthFraction = dockWindowRect?.let { r ->
-                    val gapPx = with(density) { 10.dp.toPx() }
-                    val orbWPx = with(density) { 64.dp.toPx() }
-                    orbWPx / (r.width() + gapPx + orbWPx).coerceAtLeast(1f)
-                } ?: 0f,
-                hiddenForCapture = captureHidden
-            )
-        }
-    }
-}
-
 @Composable
 private fun ObsidianNavTabItem(
     item: ObsidianNavItem,
