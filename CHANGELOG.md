@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.18.1] - 2027-01-02
+
+### Fixed
+- Navigation touches no longer randomly die: folded compact circles are only composed while folded (invisible alpha-0 circles were still hit-tested over the resting tabs), and the pill uses one proven gesture detector (slop + vertical rejection + velocity settle) instead of competing overlay handlers that consumed tap/drag events.
+- Discord presence now self-heals: a periodic heartbeat re-asserts the activity and reconnects re-send it immediately, fixing cases where the presence silently disappeared while the connection stayed alive.
+
+### Changed
+- Folded mini-player is now a true Mornye-style compact bar (smaller art/buttons, seekbar hidden, no layer scaling), and its forward button was removed — skip tracks by swiping or from the queue.
+- Adapted background is superfast and live: 220ms palette glide, 180ms ambient crossfade, palette prewarmed at playback start so opening the player recolors instantly.
+
 ## [2.18.0] - 2027-01-02
 
 ### Changed
