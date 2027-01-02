@@ -117,7 +117,7 @@ class NavBarCollapseUnitTest {
         assertEquals(37f, miniPlayerDockCollapseTranslationPx(0.5f, 74f), 0.001f)
         assertEquals(74f, miniPlayerDockCollapseTranslationPx(1.5f, 74f), 0.001f)
         assertEquals(0f, miniPlayerDockCollapseReserveDp(0f), 0.001f)
-        assertEquals(68f, miniPlayerDockCollapseReserveDp(1.5f), 0.001f)
+        assertEquals(76f, miniPlayerDockCollapseReserveDp(1.5f), 0.001f)
     }
 
     @Test
@@ -126,8 +126,8 @@ class NavBarCollapseUnitTest {
         val reserve = miniPlayerDockCollapseReserveDp(1f)
         // MiniPlayerBar adds 12dp horizontal padding inside the reserved-end slot.
         val cardRight = screenWidthDp - reserve - 12f
-        // Nav row end padding 14dp + 56dp orb.
-        val orbLeft = screenWidthDp - 14f - 56f
+        // Nav row end padding 14dp + 64dp orb.
+        val orbLeft = screenWidthDp - 14f - 64f
         assertEquals(10f, orbLeft - cardRight, 0.001f)
         assertTrue(cardRight <= orbLeft)
     }

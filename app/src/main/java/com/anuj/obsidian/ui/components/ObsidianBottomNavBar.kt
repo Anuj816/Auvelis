@@ -869,7 +869,7 @@ fun ObsidianSlidingBottomNavBar(
                                     }
                                     val morphDist = kotlin.math.abs(morphTarget - slot)
                                     val velStretch = (kotlin.math.abs(indicatorSlotAnim.velocity) * 0.012f).coerceIn(0f, 0.18f)
-                                    val widthMorph = 1f + (morphDist * 0.70f).coerceIn(0f, 0.80f) + velStretch * 0.5f
+                                    val widthMorph = 1f + (morphDist * 0.22f).coerceIn(0f, 0.20f) + velStretch * 0.15f
                                     scaleX = lens.first * 1.05f * widthMorph
                                     // Lens floats inset (slot height ~84% of capsule):
                                     // it no longer overflows into the rim; a wide

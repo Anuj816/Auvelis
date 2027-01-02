@@ -194,7 +194,10 @@ internal fun ObsidianMiniPlayerSlot(
                 scaleY = 1f + expand * 0.13f
                 alpha = 1f - expand * 0.16f
                 // Anchor lift at the dock edge so the bar grows upward, not over the nav bar.
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                // As dock-collapse progresses the X anchor slides to the left edge:
+                // the shrink then eats in from the right, leaving the search orb
+                // (which stays visible while the dock collapses) uncovered.
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f * (1f - collapse), 1f)
             },
         track = miniSlice.currentTrack,
         isPlaying = miniSlice.isPlaying,

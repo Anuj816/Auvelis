@@ -38,7 +38,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-internal const val MINI_PLAYER_DOCK_COLLAPSE_RESERVE_DP = 68f
+internal const val MINI_PLAYER_DOCK_COLLAPSE_RESERVE_DP = 76f
 
 internal fun miniPlayerDockCollapseTarget(isDockCollapsed: Boolean, isExpandedLayout: Boolean): Float =
     if (isDockCollapsed && !isExpandedLayout) 1f else 0f
