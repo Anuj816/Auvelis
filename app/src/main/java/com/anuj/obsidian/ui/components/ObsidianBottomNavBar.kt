@@ -425,6 +425,7 @@ fun ObsidianSlidingBottomNavBar(
     var followJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var previewJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var pressJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var dragSnapJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val lensEnabledNow by rememberUpdatedState(lensEnabled)
     val latestSelectedDestState by rememberUpdatedState(selectedDest)
     val draggingNow by rememberUpdatedState(dragging)
@@ -907,7 +908,14 @@ fun ObsidianSlidingBottomNavBar(
                                                 originSlot + deltaSlots,
                                                 (destCount - 1).toFloat()
                                             )
-                                            slideAnim.snapTo(slotAlignmentForSlotFloat(targetSlot))
+                                            // snapTo is suspend and the gesture
+                                            // scope is @RestrictsSuspension: run it
+                                            // on the composition scope, cancelling
+                                            // the previous queued snap.
+                                            dragSnapJob?.cancel()
+                                            dragSnapJob = scope.launch {
+                                                slideAnim.snapTo(slotAlignmentForSlotFloat(targetSlot))
+                                            }
                                         }
                                     }
                                 } finally {
@@ -915,7 +923,14 @@ fun ObsidianSlidingBottomNavBar(
                                         val slotWidth = (size.width.toFloat() / destCount).coerceAtLeast(1f)
                                         val rawVelX = gestureVelocity.calculateVelocity().x
                                         val velSlots = (if (isRtl) -rawVelX else rawVelX) / slotWidth
-                                        val currentSlot = (slideAnim.value + 1f) / 2f * (destCount - 1)
+                                        // Exact finger-derived slot (do not read the
+                                        // animation: the last snap launch may not have run).
+                                        val originSlotForSettle = (originAlignment + 1f) / 2f * (destCount - 1)
+                                        val deltaSlotsForSettle = (if (isRtl) -totalDx else totalDx) / slotWidth
+                                        val currentSlot = computeNavRubberBandSlot(
+                                            originSlotForSettle + deltaSlotsForSettle,
+                                            (destCount - 1).toFloat()
+                                        )
                                         val startIndex = latestSelectedDestState.coerceIn(0, destCount - 1)
                                         val targetIdx = if (interrupted) {
                                             currentSlot.roundToInt().coerceIn(0, destCount - 1)
@@ -929,6 +944,8 @@ fun ObsidianSlidingBottomNavBar(
                                         }
                                         dragging = false
                                         dragIndex = null
+                                        dragSnapJob?.cancel()
+                                        dragSnapJob = null
                                         pressJob?.cancel()
                                         pressJob = scope.launch {
                                             pressAnim.animateTo(0f, MornyeFastSpring)

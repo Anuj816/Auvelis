@@ -103,7 +103,9 @@ class DiscordRichPresenceManager(
         // periodically and immediately after the RPC state returns to
         // CONNECTED, so "sometimes it stops showing" self-heals.
         scope.launch {
-            rpc.state.distinctUntilChanged().collect { state ->
+            // StateFlow already replays distinct latest values; no
+            // distinctUntilChanged (deprecated no-op on StateFlow).
+            rpc.state.collect { state ->
                 if (state == DiscordRpcState.CONNECTED && active) {
                     delay(1_200L)
                     if (active && hasPayload) refresh(force = true)
