@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.17.15] - 2027-01-02
+
+### Changed
+- Navigation bar fully replicated from the Mornye reference recording: search is now the fifth dock segment (the selection lens travels onto it while search is active, and dragging to the far right opens search), all glyphs are filled (white unselected), and the selected item uses your theme's primary color for its icon and label.
+- Selection lens is a true oval matching the reference: ~1.5 slots wide at rest, slightly taller than the dock, with barrel-distortion magnification (center bulges most) and chromatic rim fringe over a live frosted backdrop.
+- Nav backdrop now refreshes during any scrolling (page swipes and in-page list scrolls in Library/Discover and everywhere else), so the glass stays live instead of freezing over content.
+
+### Fixed
+- Trending This Week list no longer freezes on the same top entries for weeks: chart sources are now interleaved round-robin (daily iTunes RSS leads, then YouTube, then streaming charts) so fresh entries reach the visible top instead of sitting below a capped feed.
+
 ## [2.17.14] - 2027-01-01
 
 ### Added
